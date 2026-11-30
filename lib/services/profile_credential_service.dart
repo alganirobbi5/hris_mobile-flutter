@@ -38,7 +38,6 @@ class ProfileCredentialService {
     final String? token = await AppSession.resolveToken();
     final String body = jsonEncode(
       EmployeeRequest.credentialUpdateBody(
-        username: username,
         oldPassword: oldPassword,
         newPassword: newPassword,
         confirmPassword: confirmPassword,
