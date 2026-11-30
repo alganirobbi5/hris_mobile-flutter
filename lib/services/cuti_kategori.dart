@@ -25,3 +25,26 @@ class CutiKategori {
   static bool isSetengahHari(String? value) =>
       (value ?? '').trim() == cutiSetengahHari;
 }
+
+class IzinKeluarKategori {
+  const IzinKeluarKategori._();
+
+  static const String tugasLuarKantor = 'Tugas Luar Kantor';
+  static const String keperluanPribadi = 'Keperluan Pribadi';
+  static const String keperluanKeluarga = 'Keperluan Keluarga';
+  static const String urusanKesehatan = 'Urusan Kesehatan / Medis';
+  static const String lainnya = 'Lainnya';
+
+  static const List<String> daftar = <String>[
+    tugasLuarKantor,
+    keperluanPribadi,
+    keperluanKeluarga,
+    urusanKesehatan,
+    lainnya,
+  ];
+
+  static const List<String> daftarDenganSemua = <String>[
+    'Semua Tipe Izin',
+    ...daftar,
+  ];
+}

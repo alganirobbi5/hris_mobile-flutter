@@ -15,6 +15,7 @@ import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/section_card.dart';
 import '../widgets/status_badge.dart';
+import '../widgets/ticket_attachment_preview.dart';
 
 typedef HrTicketDetailLoader = Future<HrTicketDetail> Function(int ticketId);
 typedef HrTicketStatusUpdater = Future<void> Function(int id, String status);
@@ -60,6 +61,7 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
   late HrTicket _ticket;
   List<HrTicketMessage> _messages = const <HrTicketMessage>[];
   List<HrTicketAttachment> _attachments = const <HrTicketAttachment>[];
+  List<PlatformFile> _chatAttachments = const <PlatformFile>[];
   bool _isLoading = true;
   bool _isSending = false;
   Timer? _pollingTimer;
@@ -151,9 +153,7 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
     try {
       final FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: <String>[
-          'pdf', 'png', 'jpg', 'jpeg', 'doc', 'docx', 'xls', 'xlsx',
-        ],
+        allowedExtensions: HrTicketService.attachmentExtensions,
         withData: true,
       );
       if (!mounted || result == null || result.files.isEmpty) return;
@@ -171,7 +171,7 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
         return;
       }
       final String ext = (file.extension ?? '').toLowerCase();
-      final String mime = _mimeFromExtension(ext);
+      final String mime = HrTicketService.mimeFromExtension(ext);
       final String dataUrl = 'data:$mime;base64,${base64Encode(bytes)}';
       final HrTicketAttachment attachment = widget.fileUploader != null
           ? await widget.fileUploader!(
@@ -208,22 +208,64 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
     }
   }
 
+  Future<void> _pickChatAttachments() async {
+    final List<PlatformFile> picked = await pickTicketFiles();
+    if (!mounted || picked.isEmpty) return;
+    setState(() {
+      _chatAttachments = <PlatformFile>[..._chatAttachments, ...picked];
+    });
+  }
+
   Future<void> _sendMessage() async {
     final String text = _chatController.text.trim();
-    if (text.isEmpty || _isSending) return;
+    final bool adaLampiran = _chatAttachments.isNotEmpty;
+    if ((text.isEmpty && !adaLampiran) || _isSending) return;
     setState(() => _isSending = true);
     try {
-      final HrTicketMessage message = widget.messageSender != null
-          ? await widget.messageSender!(widget.ticket.id, text)
-          : await HrTicketService.sendMessage(
-              widget.ticket.id,
-              text,
-              client: widget.httpClient,
-            );
+      late HrTicketMessage message;
+      if (!adaLampiran && widget.messageSender != null) {
+        message = await widget.messageSender!(widget.ticket.id, text);
+      } else if (adaLampiran) {
+        final List<HrTicketUpload> uploads = <HrTicketUpload>[];
+        for (final PlatformFile file in _chatAttachments) {
+          uploads.add(await toTicketUpload(file));
+        }
+        message = await HrTicketService.sendMessageWithAttachments(
+          ticketId: widget.ticket.id,
+          message: text,
+          attachments: uploads,
+          client: widget.httpClient,
+        );
+        if (message.attachment == null && uploads.isNotEmpty) {
+          message = HrTicketMessage(
+            id: message.id,
+            message: message.message,
+            senderName: message.senderName.isEmpty
+                ? AppSession.username ?? ''
+                : message.senderName,
+            senderRole: message.senderRole,
+            createdAt: message.createdAt,
+            attachment: HrTicketAttachment(
+              id: 0,
+              fileName: uploads.first.name,
+              url: '',
+              mime: uploads.first.mime,
+              uploadedByName: AppSession.username ?? '',
+            ),
+          );
+        }
+      } else {
+        message = await HrTicketService.sendMessage(
+          widget.ticket.id,
+          text,
+          client: widget.httpClient,
+        );
+      }
       if (!mounted) return;
       setState(() {
         _messages = <HrTicketMessage>[..._messages, message];
         _chatController.clear();
+        _chatAttachments = const <PlatformFile>[];
         _isSending = false;
       });
     } catch (_) {
@@ -387,8 +429,32 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
                 for (final HrTicketMessage message in _messages)
                   _buildChatBubble(message),
               const SizedBox(height: 12),
+              if (_chatAttachments.isNotEmpty) ...<Widget>[
+                for (int i = 0; i < _chatAttachments.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: TicketAttachmentPreview(
+                      file: _chatAttachments[i],
+                      onRemove: () => setState(
+                        () => _chatAttachments = _chatAttachments
+                            .asMap()
+                            .entries
+                            .where((MapEntry<int, PlatformFile> e) => e.key != i)
+                            .map((MapEntry<int, PlatformFile> e) => e.value)
+                            .toList(),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+              ],
               Row(
                 children: <Widget>[
+                  IconButton(
+                    tooltip: 'Lampirkan File / Foto / Video',
+                    onPressed: _pickChatAttachments,
+                    icon: const Icon(Icons.attach_file),
+                    color: AppColors.primary,
+                  ),
                   Expanded(
                     child: TextField(
                       controller: _chatController,
@@ -396,7 +462,6 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
                       maxLines: 4,
                       decoration: const InputDecoration(
                         hintText: 'Tulis pesan...',
-                        prefixIcon: Icon(Icons.chat_bubble_outline_rounded),
                       ),
                     ),
                   ),
@@ -489,8 +554,11 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
   }
 
   Widget _buildAttachmentCard(HrTicketAttachment attachment) {
+    final bool isImage = attachment.mime.startsWith('image/');
+    final bool isVideo = attachment.mime.startsWith('video/');
+    final bool bisaDibuka = attachment.url.trim().startsWith('http');
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: AppColors.field,
         borderRadius: BorderRadius.circular(14),
@@ -498,11 +566,27 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
       ),
       child: Row(
         children: <Widget>[
-          Icon(
-            attachment.mime.startsWith('image/')
-                ? Icons.image_outlined
-                : Icons.description_outlined,
-            color: AppColors.primary,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: isImage && bisaDibuka
+                  ? Image.network(
+                      attachment.url,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) =>
+                          const Icon(Icons.image_outlined),
+                    )
+                  : Icon(
+                      isVideo
+                          ? Icons.video_file_rounded
+                          : isImage
+                              ? Icons.image_outlined
+                              : Icons.description_outlined,
+                      color: isVideo ? AppColors.blue : AppColors.primary,
+                    ),
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -519,6 +603,17 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
                     color: AppColors.textPrimary,
                   ),
                 ),
+                Text(
+                  isVideo
+                      ? 'Video'
+                      : isImage
+                          ? 'Foto'
+                          : 'Dokumen',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
                 if (attachment.uploadedByName.isNotEmpty)
                   Text(
                     attachment.uploadedByName,
@@ -533,6 +628,15 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
           TextButton(
             onPressed: () => _openAttachment(attachment),
             child: const Text('Buka'),
+          ),
+          IconButton(
+            tooltip: 'Unduh lampiran',
+            onPressed: bisaDibuka
+                ? () => _openAttachment(attachment)
+                : null,
+            icon: const Icon(Icons.download_rounded, size: 18),
+            color: AppColors.primary,
+            visualDensity: VisualDensity.compact,
           ),
         ],
       ),
@@ -604,27 +708,6 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
     );
   }
 
-  static String _mimeFromExtension(String ext) {
-    switch (ext) {
-      case 'pdf':
-        return 'application/pdf';
-      case 'png':
-        return 'image/png';
-      case 'jpg':
-      case 'jpeg':
-        return 'image/jpeg';
-      case 'doc':
-        return 'application/msword';
-      case 'docx':
-        return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-      case 'xls':
-        return 'application/vnd.ms-excel';
-      case 'xlsx':
-        return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-      default:
-        return 'application/octet-stream';
-    }
-  }
 }
 
 class _PipelineStep extends StatelessWidget {

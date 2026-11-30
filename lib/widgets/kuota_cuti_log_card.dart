@@ -171,6 +171,17 @@ class KuotaCutiLogCard extends StatelessWidget {
             ),
           ),
         ],
+        if (item.hrName.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 5),
+          Text(
+            'HR: ${item.hrName}',
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
         const SizedBox(height: 5),
         Text(
           'Sisa kuota: ${item.sebelum} → ${item.sesudah} hari',

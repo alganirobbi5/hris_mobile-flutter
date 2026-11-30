@@ -33,6 +33,8 @@ class RiwayatCutiItem {
     this.department = '',
     this.startTime = '',
     this.endTime = '',
+    this.employeeId,
+    this.userId,
   });
 
   final int id;
@@ -51,6 +53,8 @@ class RiwayatCutiItem {
   final String department;
   final String startTime;
   final String endTime;
+  final int? employeeId;
+  final int? userId;
 
   factory RiwayatCutiItem.fromJson(Map<String, dynamic> json) {
     final String firstName = _text(json['first_name'] ?? json['firstName'], '');
@@ -101,6 +105,10 @@ class RiwayatCutiItem {
         json['end_time'] ?? json['jam_selesai'] ?? json['time_to'],
         '',
       ),
+      employeeId: _intOrNull(
+        json['employee_id'] ?? json['id_employee'] ?? json['id_pegawai'],
+      ),
+      userId: _intOrNull(json['user_id'] ?? json['id_user']),
     );
   }
 
@@ -115,12 +123,22 @@ class RiwayatCutiItem {
     if (value is int) return value;
     return int.tryParse(value?.toString() ?? '') ?? 0;
   }
+
+  static int? _intOrNull(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    final int? parsed = int.tryParse(value?.toString().trim() ?? '');
+    return (parsed == null || parsed <= 0) ? null : parsed;
+  }
 }
 
 class RiwayatCutiService {
   const RiwayatCutiService._();
 
-  static Future<List<RiwayatCutiItem>> fetch({http.Client? client}) async {
+  static Future<List<RiwayatCutiItem>> fetch({
+    http.Client? client,
+    String? scope,
+  }) async {
     final String? token = await AppSession.resolveToken();
     final int? employeeId = await AppSession.currentEmployeeId();
     final String? role = await AppSession.resolveRole();
@@ -130,7 +148,7 @@ class RiwayatCutiService {
     try {
       response = await httpClient
           .get(
-            EmployeeRequest.leaveHistory(employeeId, role: role),
+            EmployeeRequest.leaveHistory(employeeId, role: role, scope: scope),
             headers: ApiConfig.authHeaders(token),
           )
           .timeout(ApiConfig.requestTimeout);

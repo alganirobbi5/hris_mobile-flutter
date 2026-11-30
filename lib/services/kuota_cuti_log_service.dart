@@ -14,6 +14,7 @@ class KuotaCutiLogItem {
     required this.sebelum,
     required this.sesudah,
     required this.reason,
+    this.hrName = '',
   });
 
   final String tanggal;
@@ -23,6 +24,7 @@ class KuotaCutiLogItem {
   final String sebelum;
   final String sesudah;
   final String reason;
+  final String hrName;
 
   bool get isTambah => mode == 'tambah';
 
@@ -94,6 +96,15 @@ class KuotaCutiLogItem {
             0,
       ),
       reason: _text(json['reason'] ?? json['alasan'] ?? json['keterangan'], '-'),
+      hrName: _text(
+        json['nama_hr'] ??
+            json['hr_name'] ??
+            json['approved_by_name'] ??
+            json['updated_by_name'] ??
+            json['actor_name'] ??
+            json['user_name'],
+        '',
+      ),
     );
   }
 }
@@ -140,9 +151,18 @@ class KuotaCutiLogService {
           decoded['result'];
     }
     if (raw is! List) return const <KuotaCutiLogItem>[];
-    return raw
+    final List<KuotaCutiLogItem> items = raw
         .whereType<Map<String, dynamic>>()
         .map(KuotaCutiLogItem.fromJson)
         .toList();
+    items.sort(
+      (KuotaCutiLogItem a, KuotaCutiLogItem b) =>
+          _urutan(b.tanggal).compareTo(_urutan(a.tanggal)),
+    );
+    return items;
   }
+
+  static DateTime _urutan(String value) =>
+      DateTime.tryParse(value.trim()) ??
+      DateTime.fromMillisecondsSinceEpoch(0);
 }

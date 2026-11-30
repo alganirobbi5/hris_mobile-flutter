@@ -5,6 +5,21 @@ import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
 import 'app_session.dart';
 
+class HrTicketUpload {
+  const HrTicketUpload({
+    required this.name,
+    required this.bytes,
+    required this.mime,
+  });
+
+  final String name;
+  final List<int> bytes;
+  final String mime;
+
+  bool get isImage => mime.startsWith('image/');
+  bool get isVideo => mime.startsWith('video/');
+}
+
 class HrTicketException implements Exception {
   const HrTicketException(this.message);
 
@@ -189,6 +204,21 @@ class HrTicketService {
   static const String statusEndpoint = 'hr_ticket_status.php';
   static const String chatEndpoint = 'hr_ticket_chat.php';
   static const String attachEndpoint = 'hr_ticket_attach.php';
+
+  static const List<String> attachmentExtensions = <String>[
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'mp4',
+    'mov',
+    'mkv',
+    'pdf',
+    'doc',
+    'docx',
+    'xls',
+    'xlsx',
+  ];
 
   static Future<List<HrTicket>> fetchTickets({
     http.Client? client,
@@ -418,6 +448,143 @@ class HrTicketService {
     } finally {
       if (ownsClient) httpClient.close();
     }
+  }
+
+  static String mimeFromExtension(String extension) {
+    switch (extension.trim().toLowerCase()) {
+      case 'pdf':
+        return 'application/pdf';
+      case 'png':
+        return 'image/png';
+      case 'jpg':
+      case 'jpeg':
+        return 'image/jpeg';
+      case 'webp':
+        return 'image/webp';
+      case 'mp4':
+        return 'video/mp4';
+      case 'mov':
+        return 'video/quicktime';
+      case 'mkv':
+        return 'video/x-matroska';
+      case 'doc':
+        return 'application/msword';
+      case 'docx':
+        return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      case 'xls':
+        return 'application/vnd.ms-excel';
+      case 'xlsx':
+        return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      default:
+        return 'application/octet-stream';
+    }
+  }
+
+  static Future<HrTicket> createTicketWithAttachments({
+    required String type,
+    required String reason,
+    required List<HrTicketUpload> attachments,
+    http.Client? client,
+  }) async {
+    final Map<String, String> fields = <String, String>{
+      'action': 'create',
+      'type': type,
+      'request_type': type,
+      'reason': reason.trim(),
+      'alasan': reason.trim(),
+    };
+    final int? employeeId = AppSession.getEmployeeId();
+    if (employeeId != null) fields['employee_id'] = '$employeeId';
+    final http.Response response = await _sendMultipart(
+      endpoint: listEndpoint,
+      fields: fields,
+      attachments: attachments,
+      client: client,
+    );
+    final dynamic payload = _payload(response.body);
+    if (payload is Map<String, dynamic>) return HrTicket.fromJson(payload);
+    return HrTicket(id: 0, number: '-', type: type, reason: reason.trim());
+  }
+
+  static Future<HrTicketMessage> sendMessageWithAttachments({
+    required int ticketId,
+    required String message,
+    required List<HrTicketUpload> attachments,
+    http.Client? client,
+  }) async {
+    final http.Response response = await _sendMultipart(
+      endpoint: listEndpoint,
+      fields: <String, String>{
+        'action': 'send_message',
+        'ticket_id': '$ticketId',
+        'message': message.trim(),
+      },
+      attachments: attachments,
+      client: client,
+    );
+    final dynamic payload = _payload(response.body);
+    if (payload is Map<String, dynamic>) {
+      return HrTicketMessage.fromJson(payload);
+    }
+    return HrTicketMessage(
+      id: 0,
+      message: message.trim(),
+      senderName: AppSession.username ?? '',
+      senderRole: AppSession.role ?? '',
+    );
+  }
+
+  static Future<http.Response> _sendMultipart({
+    required String endpoint,
+    required Map<String, String> fields,
+    required List<HrTicketUpload> attachments,
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final Map<String, String> headers = <String, String>{};
+      final String? token = await AppSession.resolveToken();
+      if (token != null && token.trim().isNotEmpty) {
+        final String bearer = 'Bearer ${token.trim()}';
+        headers['Authorization'] = bearer;
+        headers['X-Authorization'] = bearer;
+      }
+      final http.MultipartRequest request = http.MultipartRequest(
+        'POST',
+        ApiConfig.uri(endpoint),
+      )
+        ..headers.addAll(headers)
+        ..fields.addAll(fields);
+      for (final HrTicketUpload attachment in attachments) {
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'attachments[]',
+            attachment.bytes,
+            filename: attachment.name,
+            contentType: _mediaType(attachment.mime),
+          ),
+        );
+      }
+      final http.StreamedResponse streamed = await httpClient
+          .send(request)
+          .timeout(const Duration(seconds: 30));
+      final http.Response response = await http.Response.fromStream(streamed);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HrTicketException(
+          'Gagal mengirim lampiran tiket (HTTP ${response.statusCode}).',
+        );
+      }
+      return response;
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static http.MediaType? _mediaType(String mime) {
+    final List<String> parts = mime.split('/');
+    if (parts.length != 2) return null;
+    return http.MediaType(parts[0], parts[1]);
   }
 
   static Future<Map<String, String>> _headers() async =>

@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
@@ -10,9 +11,12 @@ import '../widgets/glass_app_bar.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
 import '../widgets/status_badge.dart';
+import '../widgets/ticket_attachment_preview.dart';
 import 'hr_ticket_detail_screen.dart';
 
-typedef HrTicketLoader = Future<List<HrTicket>> Function({required bool allScope});
+typedef HrTicketLoader = Future<List<HrTicket>> Function({
+  required bool allScope,
+});
 
 class HrTicketScreen extends StatefulWidget {
   const HrTicketScreen({
@@ -84,6 +88,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
   Future<void> _showCreateForm() async {
     _reasonController.clear();
     String type = HrTicketService.requestTypes.first;
+    List<PlatformFile> lampiran = const <PlatformFile>[];
     final bool? dibuat = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -142,6 +147,36 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                     prefixIcon: Icon(Icons.notes_rounded),
                   ),
                 ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final List<PlatformFile> picked = await pickTicketFiles();
+                    if (picked.isEmpty || !context.mounted) return;
+                    setModalState(() {
+                      lampiran = <PlatformFile>[...lampiran, ...picked];
+                    });
+                  },
+                  icon: const Icon(Icons.attach_file, size: 18),
+                  label: const Text('Lampirkan File / Foto / Video'),
+                ),
+                if (lampiran.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 8),
+                  for (int i = 0; i < lampiran.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: TicketAttachmentPreview(
+                        file: lampiran[i],
+                        onRemove: () => setModalState(
+                          () => lampiran = lampiran
+                              .asMap()
+                              .entries
+                              .where((MapEntry<int, PlatformFile> e) => e.key != i)
+                              .map((MapEntry<int, PlatformFile> e) => e.value)
+                              .toList(),
+                        ),
+                      ),
+                    ),
+                ],
                 const SizedBox(height: 16),
                 PrimaryButton(
                   label: 'Kirim Tiket',
@@ -153,9 +188,14 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                     }
                     final NavigatorState navigator = Navigator.of(context);
                     try {
-                      await HrTicketService.createTicket(
+                      final List<HrTicketUpload> uploads = <HrTicketUpload>[];
+                      for (final PlatformFile file in lampiran) {
+                        uploads.add(await toTicketUpload(file));
+                      }
+                      await HrTicketService.createTicketWithAttachments(
                         type: type,
                         reason: _reasonController.text,
+                        attachments: uploads,
                         client: widget.httpClient,
                       );
                       if (!mounted) return;
@@ -220,7 +260,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 14),
                   child: PrimaryButton(
-                    label: '+ Buat Tiket Baru',
+                    label: 'Buat Tiket Baru',
                     icon: Icons.add_rounded,
                     onPressed: _showCreateForm,
                   ),
@@ -270,7 +310,10 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                 for (final HrTicket ticket in _tickets)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: _TicketCard(ticket: ticket, onTap: () => _bukaDetail(ticket)),
+                    child: _TicketCard(
+                      ticket: ticket,
+                      onTap: () => _bukaDetail(ticket),
+                    ),
                   ),
             ],
           ),
