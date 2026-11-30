@@ -5,13 +5,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hris_mobile/main.dart';
 import 'package:hris_mobile/screens/absen_success_screen.dart';
 import 'package:hris_mobile/screens/edit_perusahaan_screen.dart';
+import 'package:hris_mobile/screens/hr_ticket_screen.dart';
 import 'package:hris_mobile/screens/main_screen.dart';
+import 'package:hris_mobile/screens/menu_lainnya_screen.dart';
+import 'package:hris_mobile/screens/room_chat_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
 import 'package:hris_mobile/screens/login_screen.dart';
 import 'package:hris_mobile/services/company_profile.dart';
 import 'package:hris_mobile/widgets/glass_bottom_nav.dart';
 import 'package:hris_mobile/widgets/primary_button.dart';
 import 'package:hris_mobile/widgets/profile_avatar_button.dart';
+import 'package:hris_mobile/widgets/selfie_preview_card.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -88,11 +92,12 @@ void main() {
 
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
 
-    expect(find.text('Ambil Selfie & Absen Masuk'), findsOneWidget);
+    expect(find.text('Ambil Foto & Absen Masuk'), findsOneWidget);
 
     final Finder navigationBar = find.byType(GlassBottomNav);
 
     expect(find.text('Cuti & Izin'), findsOneWidget);
+    expect(tester.widget<GlassBottomNav>(navigationBar).currentIndex, 2);
 
     await tester.tap(
       find.descendant(
@@ -113,7 +118,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Settings'), findsWidgets);
-    expect(tester.widget<GlassBottomNav>(navigationBar).currentIndex, 3);
+    expect(tester.widget<GlassBottomNav>(navigationBar).currentIndex, 4);
+    expect(find.text('Open Tiket HR'), findsOneWidget);
 
     await tester.tap(find.text('Laporan'));
     await tester.pumpAndSettle();
@@ -150,6 +156,165 @@ void main() {
     expect(find.text('Persetujuan'), findsNothing);
   });
 
+  testWidgets('urutan lima tab navigasi bawah untuk akun HR', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'role': 'hr',
+      'api_token': 'token-widget-test',
+    });
+    AppSession.role = null;
+
+    await tester.pumpWidget(const MaterialApp(home: MainScreen()));
+    await tester.pumpAndSettle();
+
+    final Finder nav = find.byType(GlassBottomNav);
+    final List<String> labels = tester
+        .widgetList<Text>(find.descendant(of: nav, matching: find.byType(Text)))
+        .map((Text widget) => widget.data ?? '')
+        .toList();
+
+    expect(labels, <String>[
+      'Pengumuman',
+      'Cuti & Izin',
+      'Absen',
+      'Room Chat',
+      'Settings',
+    ]);
+    expect(tester.widget<GlassBottomNav>(nav).currentIndex, 2);
+  });
+
+  testWidgets('urutan lima tab navigasi bawah untuk akun karyawan', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{'role': 'employee'});
+    AppSession.role = null;
+
+    await tester.pumpWidget(const MaterialApp(home: MainScreen()));
+    await tester.pumpAndSettle();
+
+    final Finder nav = find.byType(GlassBottomNav);
+    final List<String> labels = tester
+        .widgetList<Text>(find.descendant(of: nav, matching: find.byType(Text)))
+        .map((Text widget) => widget.data ?? '')
+        .toList();
+
+    expect(labels, <String>[
+      'Pengumuman',
+      'Cuti & Izin',
+      'Absen',
+      'Room Chat',
+      'Menu Lainnya',
+    ]);
+    expect(tester.widget<GlassBottomNav>(nav).currentIndex, 2);
+    expect(find.text('Settings'), findsNothing);
+  });
+
+  testWidgets('tombol Absen di tengah menonjol di atas bar navigasi', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{'role': 'employee'});
+    AppSession.role = null;
+
+    await tester.pumpWidget(const MaterialApp(home: MainScreen()));
+    await tester.pumpAndSettle();
+
+    final Finder nav = find.byType(GlassBottomNav);
+    final Finder tombolAbsen = find.descendant(
+      of: nav,
+      matching: find.byWidgetPredicate(
+        (Widget widget) =>
+            widget is Semantics &&
+            widget.properties.button == true &&
+            widget.properties.label == 'Absen',
+      ),
+    );
+
+    expect(tombolAbsen, findsOneWidget);
+    final double atasBar = tester.getTopLeft(
+      find.descendant(of: nav, matching: find.byType(BackdropFilter)),
+    ).dy;
+    expect(tester.getTopLeft(tombolAbsen).dy, lessThan(atasBar));
+
+    await tester.tap(tombolAbsen);
+    await tester.pumpAndSettle();
+    expect(tester.widget<GlassBottomNav>(nav).currentIndex, 2);
+    expect(find.text('Ambil Foto & Absen Masuk'), findsOneWidget);
+  });
+
+  testWidgets('tab Room Chat dapat dibuka oleh karyawan dan HR', (
+    WidgetTester tester,
+  ) async {
+    for (final String role in <String>['employee', 'hr']) {
+      SharedPreferences.setMockInitialValues(<String, Object>{'role': role});
+      AppSession.role = null;
+      await tester.pumpWidget(const MaterialApp(home: MainScreen()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(GlassBottomNav),
+          matching: find.text('Room Chat'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RoomChatScreen), findsOneWidget);
+      expect(find.text('Room Chat Karyawan'), findsOneWidget);
+    }
+  });
+
+  testWidgets('Menu Lainnya karyawan membuka Open Tiket HR', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{'role': 'employee'});
+    AppSession.role = null;
+
+    await tester.pumpWidget(const MaterialApp(home: MainScreen()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Menu Lainnya'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MenuLainnyaScreen), findsOneWidget);
+    expect(find.text('Open Tiket HR'), findsOneWidget);
+    expect(find.text('Hubungi Karyawan'), findsOneWidget);
+
+    await tester.tap(find.text('Open Tiket HR'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(HrTicketScreen), findsOneWidget);
+  });
+
+  testWidgets('tombol Ambil Absen terlihat tanpa scroll di layar HP standar', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues(<String, Object>{'role': 'employee'});
+    AppSession.role = null;
+
+    await tester.pumpWidget(const MaterialApp(home: MainScreen()));
+    await tester.pumpAndSettle();
+
+    final Finder tombol = find.text('Ambil Foto & Absen Masuk');
+    expect(tombol, findsOneWidget);
+
+    final double bawahTombol = tester.getBottomLeft(tombol).dy;
+    expect(bawahTombol, lessThan(tester.getTopLeft(find.byType(GlassBottomNav)).dy));
+    expect(bawahTombol, lessThan(740));
+    expect(
+      tester.getTopLeft(find.textContaining('Hi,')).dy,
+      lessThan(tester.getTopLeft(find.byType(SelfiePreviewCard)).dy),
+    );
+    expect(
+      tester.getTopLeft(find.byType(SelfiePreviewCard)).dy,
+      lessThan(tester.getTopLeft(tombol).dy),
+    );
+  });
+
   testWidgets('Halaman Profil bisa dibuka oleh role employee', (
     WidgetTester tester,
   ) async {
@@ -163,7 +328,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Cuti & Izin'), findsWidgets);
-    expect(find.text('Ambil Selfie & Absen Masuk'), findsOneWidget);
+    expect(find.text('Ambil Foto & Absen Masuk'), findsOneWidget);
 
     await tester.tap(find.byType(ProfileAvatarButton));
     await tester.pumpAndSettle();
@@ -188,7 +353,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Ambil Selfie & Absen Masuk'), findsOneWidget);
+    expect(find.text('Ambil Foto & Absen Masuk'), findsOneWidget);
     expect(find.text('Pengumuman'), findsWidgets);
     expect(find.text('Settings'), findsWidgets);
 

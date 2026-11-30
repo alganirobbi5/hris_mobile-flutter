@@ -65,18 +65,16 @@ class KuotaCutiLogCard extends StatelessWidget {
                       ),
                     ),
                   )
-                : Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      physics: const ClampingScrollPhysics(),
-                      itemCount: items.length,
-                      separatorBuilder: (_, _) => const Divider(
-                        height: 16,
-                        color: AppColors.border,
-                      ),
-                      itemBuilder: (BuildContext context, int index) =>
-                          _buildItem(items[index]),
+                : ListView.separated(
+                    shrinkWrap: true,
+                    physics: const ClampingScrollPhysics(),
+                    itemCount: items.length,
+                    separatorBuilder: (_, _) => const Divider(
+                      height: 16,
+                      color: AppColors.border,
                     ),
+                    itemBuilder: (BuildContext context, int index) =>
+                        _buildItem(items[index]),
                   );
 
     Widget card = SectionCard(

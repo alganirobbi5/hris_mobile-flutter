@@ -35,17 +35,28 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final int hour = DateTime.now().hour;
-    final String sapaan = hour < 11
-        ? 'Selamat pagi'
-        : hour < 15
-            ? 'Selamat siang'
-            : hour < 18
-                ? 'Selamat sore'
-                : 'Selamat malam';
-    expect(find.text('$sapaan, Razu Pratama!'), findsOneWidget);
-    expect(find.text('Open Tiket HR'), findsOneWidget);
-    expect(find.text('Room Chat Karyawan'), findsOneWidget);
+    expect(find.text('Hi, Razu Pratama'), findsOneWidget);
+    expect(find.text('Open Tiket HR'), findsNothing);
+    expect(find.text('Room Chat Karyawan'), findsNothing);
+  });
+
+  testWidgets('Sapaan dashboard menampilkan tanggal dalam satu blok ringkas', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DashboardWelcome(
+            usernameLoader: _username,
+            tanggal: 'Senin, 30 November 2026',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hi, razu'), findsOneWidget);
+    expect(find.text('Senin, 30 November 2026'), findsOneWidget);
   });
 
   testWidgets('Filter departemen history cuti diteruskan ke API', (
@@ -399,3 +410,5 @@ void main() {
 }
 
 Future<String?> _namaLengkap() async => 'Razu Pratama';
+
+Future<String?> _username() async => 'razu';

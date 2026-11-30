@@ -35,9 +35,13 @@ void main() {
         .map((Text widget) => widget.data ?? '')
         .toList();
 
-    expect(labels.first, 'Absen');
-    expect(labels[1], 'Cuti & Izin');
-    expect(labels, contains('Pengumuman'));
+    expect(labels, <String>[
+      'Pengumuman',
+      'Cuti & Izin',
+      'Absen',
+      'Room Chat',
+      'Menu Lainnya',
+    ]);
     expect(find.byType(ProfileAvatarButton), findsOneWidget);
   });
 

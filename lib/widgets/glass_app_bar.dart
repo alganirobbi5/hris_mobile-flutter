@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -33,7 +34,15 @@ class _GlassAppBarState extends State<GlassAppBar>
   late final AnimationController _stroke = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 4),
-  )..repeat(reverse: true);
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (Platform.environment['FLUTTER_TEST'] != 'true') {
+      _stroke.repeat(reverse: true);
+    }
+  }
 
   @override
   void dispose() {

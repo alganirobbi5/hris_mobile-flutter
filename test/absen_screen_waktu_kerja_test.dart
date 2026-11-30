@@ -45,7 +45,40 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Absen Pulang'), findsNothing);
-    expect(find.text('Ambil Selfie & Absen Masuk'), findsNothing);
+    expect(find.text('Ambil Foto & Absen Masuk'), findsNothing);
+  });
+
+  testWidgets('tombol absen langsung terlihat di bawah preview selfie', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final http.Client client = MockClient(
+      (http.Request request) async => http.Response('', 404),
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: AbsenScreen(httpClient: client)),
+    );
+    await tester.pumpAndSettle();
+
+    final Finder tombol = find.text('Ambil Foto & Absen Masuk');
+    expect(tombol, findsOneWidget);
+    expect(tester.getBottomLeft(tombol).dy, lessThan(740));
+    expect(
+      tester.getTopLeft(find.text('Hi, Karyawan')).dy,
+      lessThan(tester.getTopLeft(find.text('Belum ada foto selfie hari ini')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('Belum ada foto selfie hari ini')).dy,
+      lessThan(tester.getTopLeft(tombol).dy),
+    );
+    expect(
+      tester.getTopLeft(tombol).dy,
+      lessThan(tester.getTopLeft(find.text('LOKASI TERDETEKSI')).dy),
+    );
   });
 
   testWidgets('timestamp masuk dan pulang dengan detik dimuat dari prefs', (

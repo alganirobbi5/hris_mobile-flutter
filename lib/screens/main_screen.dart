@@ -15,7 +15,9 @@ import '../widgets/dashboard_identity_badges.dart';
 import '../widgets/glass_bottom_nav.dart';
 import 'absen_screen.dart';
 import 'layanan_cuti_screen.dart';
+import 'menu_lainnya_screen.dart';
 import 'pengumuman_screen.dart';
+import 'room_chat_screen.dart';
 import 'settings_screen.dart';
 
 class MainScreen extends StatefulWidget {
@@ -38,7 +40,7 @@ typedef _AksesNavigasi = ({
 class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   static const String _prefTabIndexKey = 'main_screen_tab_index';
 
-  int _currentIndex = 0;
+  int _currentIndex = 2;
   late final Future<_AksesNavigasi> _aksesFuture;
   PageController? _pageController;
   Timer? _pollingTimer;
@@ -68,7 +70,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       final int? saved = prefs.getInt(_prefTabIndexKey);
-      if (!mounted || saved == null || saved < 0 || saved > 3) return;
+      if (!mounted || saved == null || saved < 0 || saved > 4) return;
       setState(() => _currentIndex = saved);
       _pageController?.jumpToPage(saved);
     } catch (_) {}
@@ -134,7 +136,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   void _goToPengumuman() {
-    _goToPage(AppSession.isSuperAdmin ? 0 : 2);
+    _goToPage(0);
   }
 
   void _goToPage(int index) {
@@ -144,7 +146,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     if (index == _currentIndex) return;
     setState(() => _currentIndex = index);
     _simpanTabIndex(index);
-    if (index == (AppSession.isSuperAdmin ? 0 : 2)) {
+    if (index == 0) {
       PengumumanService.notifyPerubahan();
     }
     _pageController?.animateToPage(
@@ -162,14 +164,17 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       ];
     }
     return <Widget>[
-      const AbsenScreen(),
-      const LayananCutiScreen(),
       const PengumumanScreen(),
-      if (akses.tampilPersetujuan)
+      const LayananCutiScreen(),
+      const AbsenScreen(),
+      const RoomChatScreen(),
+      if (akses.isHr)
         SettingsScreen(
-          isHr: akses.isHr,
-          canApprove: akses.tampilPersetujuan,
-        ),
+          isHr: true,
+          canApprove: true,
+        )
+      else
+        MenuLainnyaScreen(canApprove: akses.tampilPersetujuan),
     ];
   }
 
@@ -190,9 +195,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     }
     return <AppNavItem>[
       const AppNavItem(
-        icon: Icons.camera_alt_outlined,
-        activeIcon: Icons.camera_alt_rounded,
-        label: 'Absen',
+        icon: Icons.campaign_outlined,
+        activeIcon: Icons.campaign_rounded,
+        label: 'Pengumuman',
       ),
       const AppNavItem(
         icon: Icons.event_available_outlined,
@@ -200,15 +205,26 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         label: 'Cuti & Izin',
       ),
       const AppNavItem(
-        icon: Icons.campaign_outlined,
-        activeIcon: Icons.campaign_rounded,
-        label: 'Pengumuman',
+        icon: Icons.camera_alt_outlined,
+        activeIcon: Icons.camera_alt_rounded,
+        label: 'Absen',
       ),
-      if (akses.tampilPersetujuan)
+      const AppNavItem(
+        icon: Icons.forum_outlined,
+        activeIcon: Icons.forum_rounded,
+        label: 'Room Chat',
+      ),
+      if (akses.isHr)
         const AppNavItem(
           icon: Icons.settings_outlined,
           activeIcon: Icons.settings_rounded,
           label: 'Settings',
+        )
+      else
+        const AppNavItem(
+          icon: Icons.apps_outlined,
+          activeIcon: Icons.apps_rounded,
+          label: 'Menu Lainnya',
         ),
     ];
   }
@@ -232,36 +248,36 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         final int index = _currentIndex < screens.length ? _currentIndex : 0;
         _pageController ??= PageController(initialPage: index);
 
-            return Scaffold(
-              extendBody: true,
-              body: Stack(
+        return Scaffold(
+          extendBody: true,
+          body: Stack(
+            children: [
+              PageView(
+                controller: _pageController,
+                physics: const NeverScrollableScrollPhysics(),
+                onPageChanged: (int pageIndex) {
+                  if (pageIndex != _currentIndex) {
+                    setState(() => _currentIndex = pageIndex);
+                  }
+                },
                 children: [
-                  PageView(
-                    controller: _pageController,
-                    physics: const NeverScrollableScrollPhysics(),
-                    onPageChanged: (int pageIndex) {
-                      if (pageIndex != _currentIndex) {
-                        setState(() => _currentIndex = pageIndex);
-                      }
-                    },
-                    children: [
-                      for (final Widget screen in screens)
-                        _KeepAlivePage(child: screen),
-                    ],
-                  ),
-                  const DashboardIdentityBadges(),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: GlassBottomNav(
-                      currentIndex: index,
-                      onTap: _goToPage,
-                      items: navItems,
-                    ),
-                  ),
+                  for (final Widget screen in screens)
+                    _KeepAlivePage(child: screen),
                 ],
               ),
+              const DashboardIdentityBadges(),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: GlassBottomNav(
+                  currentIndex: index,
+                  onTap: _goToPage,
+                  items: navItems,
+                ),
+              ),
+            ],
+          ),
         );
       },
     );

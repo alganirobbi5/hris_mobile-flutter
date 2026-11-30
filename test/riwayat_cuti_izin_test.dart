@@ -11,6 +11,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+void _besarLayar(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 1200);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -51,6 +58,7 @@ void main() {
   testWidgets('halaman Cuti & Izin menampilkan judul dan kedua riwayat', (
     WidgetTester tester,
   ) async {
+    _besarLayar(tester);
     await tester.pumpWidget(
       MaterialApp(
         home: LayananCutiScreen(
@@ -59,8 +67,7 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text('Riwayat Cuti & Izin Keluar'), findsOneWidget);
     expect(find.text('Cuti Tahunan'), findsOneWidget);
@@ -90,8 +97,7 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     await tester.drag(find.byType(ListView).first, const Offset(0, -500));
     await tester.pumpAndSettle();
@@ -112,6 +118,7 @@ void main() {
   testWidgets('riwayat tidak menampilkan pengajuan yang masih menunggu', (
     WidgetTester tester,
   ) async {
+    _besarLayar(tester);
     await tester.pumpWidget(
       MaterialApp(
         home: LayananCutiScreen(
@@ -144,8 +151,7 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text('Cuti Menunggu'), findsNothing);
     expect(find.text('Izin Menunggu'), findsNothing);
@@ -158,6 +164,7 @@ void main() {
   testWidgets('empty state saat kedua riwayat kosong', (
     WidgetTester tester,
   ) async {
+    _besarLayar(tester);
     await tester.pumpWidget(
       MaterialApp(
         home: LayananCutiScreen(
@@ -166,8 +173,7 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(
       find.text('Belum ada riwayat cuti & izin keluar'),
@@ -178,6 +184,7 @@ void main() {
   testWidgets('badge kategori dan jam tampil pada kartu riwayat cuti', (
     WidgetTester tester,
   ) async {
+    _besarLayar(tester);
     await tester.pumpWidget(
       MaterialApp(
         home: LayananCutiScreen(
@@ -198,8 +205,7 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text('Kategori: Cuti Setengah Hari'), findsOneWidget);
     expect(find.text('Jam: 08:00 - 12:00'), findsOneWidget);
@@ -279,6 +285,58 @@ void main() {
     expect(params.last['page'], 2);
   });
 
+  testWidgets('HR melihat log perubahan kuota cuti', (
+    WidgetTester tester,
+  ) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString('role', 'hr');
+    AppSession.role = 'hr';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LayananCutiScreen(
+          httpClient: MockClient(
+            (http.Request request) async => http.Response('', 404),
+          ),
+          cutiLoader: () async => const <RiwayatCutiItem>[],
+          izinLoader: () async => const <IzinKeluarItem>[],
+          holidayLoader: () async => const <HolidayItem>[],
+          pageLoader: ({
+            required int page,
+            required int limit,
+            String? search,
+            String? date,
+            String? category,
+            String? department,
+          }) async =>
+              RiwayatCutiPage(
+                items: const <RiwayatCutiItem>[],
+                page: page,
+                totalPages: 1,
+                total: 0,
+              ),
+          logLoader: () async => <KuotaCutiLogItem>[
+            const KuotaCutiLogItem(
+              tanggal: '2026-11-30T08:00:00Z',
+              employeeName: 'Andi Pratama',
+              mode: 'tambah',
+              days: '2',
+              sebelum: '10',
+              sesudah: '12',
+              reason: 'Penyesuaian kuota tahunan',
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -1800));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Log Perubahan Kuota Cuti'), findsOneWidget);
+    expect(find.text('Alasan: Penyesuaian kuota tahunan'), findsOneWidget);
+  });
+
   testWidgets('karyawan tidak melihat filter dan pagination riwayat cuti', (
     WidgetTester tester,
   ) async {
@@ -315,8 +373,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Username Akun'), findsOneWidget);
-    expect(find.text('@andi.hr'), findsOneWidget);
+    expect(find.text('Nama Karyawan'), findsOneWidget);
+    expect(find.text('andi'), findsOneWidget);
     expect(find.text('Sisa Kuota Cuti'), findsOneWidget);
     expect(find.text('11.5 Hari'), findsOneWidget);
     expect(
@@ -377,6 +435,7 @@ Future<void> _expectTanpaFilterPagination(
   WidgetTester tester,
   String role,
 ) async {
+  _besarLayar(tester);
   final SharedPreferences prefs = await SharedPreferences.getInstance();
   await prefs.setString('role', role);
   if (role == 'leader') {
@@ -440,6 +499,7 @@ Future<void> _expectTanpaFilterPagination(
   expect(find.text('Sebelumnya'), findsNothing);
   expect(find.text('Berikutnya'), findsNothing);
   expect(find.textContaining('Hal.'), findsNothing);
+  expect(find.text('Log Perubahan Kuota Cuti'), findsNothing);
 }
 
 Future<void> _expectFormPengajuanUntukRole(
