@@ -264,6 +264,39 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
                         ),
                       ),
                     ),
+                    if (adaLebihDariBatas && !_isLoading && _error == null)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 10),
+                        child: InkWell(
+                          onTap: _bukaRiwayat,
+                          borderRadius: BorderRadius.circular(8),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Icon(
+                                  Icons.history_rounded,
+                                  size: 14,
+                                  color: AppColors.primary,
+                                ),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Riwayat',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     if (!_isLoading && _error == null)
                       Text(
                         '${_daftarPengumuman.length} data',
@@ -277,19 +310,6 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
                 ),
                 const SizedBox(height: 10),
                 _buildList(),
-                if (adaLebihDariBatas && !_isLoading && _error == null) ...[
-                  const SizedBox(height: 4),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: _bukaRiwayat,
-                      icon: const Icon(Icons.history_rounded, size: 18),
-                      label: Text(
-                        'Lihat semua pengumuman (${_daftarPengumuman.length})',
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
