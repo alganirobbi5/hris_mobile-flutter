@@ -95,9 +95,22 @@ class AbsenPollingService {
   }
 
   static Future<void> _tampilkanNotifikasi(_NotifRow row, String role) async {
-    final String type = row.type;
-    if (type == 'attendance' && !AppSession.isHrRole(role)) return;
-    if (type == 'leave_request' && role == 'super_admin') return;
+    final String type = row.type.trim().toLowerCase();
+    final String currentRole = role.trim().toLowerCase();
+    final bool hr = currentRole == 'hr' || currentRole == 'admin';
+    final bool superAdmin = currentRole == 'super_admin';
+
+    if (superAdmin) {
+      if (type != 'announcement') return;
+      await AppNotificationService.showAnnouncement(
+        title: row.title,
+        body: row.message,
+      );
+      PengumumanService.notifyPerubahan();
+      return;
+    }
+
+    if (type == 'attendance' && !hr) return;
     if (type == 'attendance_self') {
       await AppNotificationService.showAttendanceReminderNow(
         id: 1000 + row.id,
@@ -119,12 +132,7 @@ class AbsenPollingService {
         title: row.title,
         body: row.message,
       );
-      return;
     }
-    await AppNotificationService.showHrAttendance(
-      employeeName: row.title,
-      time: row.message,
-    );
   }
 
   static Future<void> _pollAttendance(
