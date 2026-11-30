@@ -16,7 +16,7 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   final List<Widget> actions;
   final Widget? leading;
 
-  static const double _height = 76;
+  static const double _height = 88;
 
   @override
   Size get preferredSize => const Size.fromHeight(_height);
@@ -61,7 +61,7 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
               ],
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
                 children: <Widget>[
                   ?leading,
