@@ -94,13 +94,13 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
     }
   }
 
-  String get _username {
-    final String dariApi = (_quota?.username ?? '').trim();
+  String get _namaKaryawan {
+    final String dariApi = (_quota?.namaLengkap ?? '').trim();
     if (dariApi.isNotEmpty) return dariApi;
-    final String dariSesi = (AppSession.username ?? '').trim();
+    final String dariSesi = (AppSession.name ?? '').trim();
     if (dariSesi.isNotEmpty) return dariSesi;
-    final String dariNama = (AppSession.name ?? '').trim();
-    return dariNama.isEmpty ? '-' : dariNama;
+    final String dariUsername = (AppSession.username ?? '').trim();
+    return dariUsername.isEmpty ? '-' : dariUsername;
   }
 
   String get _kuotaLabel {
@@ -437,7 +437,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
         children: <Widget>[
           Expanded(
             child: Text(
-              '@$_username',
+              _namaKaryawan,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
