@@ -18,10 +18,13 @@ void main() {
       'nama_file': 'pengumuman-libur.png',
       'announcement_number': 'NO. 001/HRD/XI/2026',
       'created_by': 'Budi HR',
+      'created_by_role': 'hr',
+      'created_by_nama': 'Budi Santoso',
     });
 
     expect(item.nomor, 'NO. 001/HRD/XI/2026');
     expect(item.pembuat, 'Budi HR');
+    expect(item.pembuatLabel, 'hr/Budi Santoso');
     expect(item.namaLampiran, 'pengumuman-libur.png');
     expect(PengumumanItem.batasTampilUtama, 10);
 

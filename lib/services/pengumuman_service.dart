@@ -14,6 +14,8 @@ class PengumumanItem {
     required this.tanggal,
     this.nomor,
     this.pembuat,
+    this.pembuatRole,
+    this.pembuatNama,
     this.lampiran,
     this.namaLampiran,
   });
@@ -24,8 +26,19 @@ class PengumumanItem {
   final String tanggal;
   final String? nomor;
   final String? pembuat;
+  final String? pembuatRole;
+  final String? pembuatNama;
   final String? lampiran;
   final String? namaLampiran;
+
+  String? get pembuatLabel {
+    final String? nama = pembuatNama != null && pembuatNama!.isNotEmpty
+        ? pembuatNama
+        : pembuat;
+    if (nama == null || nama.isEmpty) return null;
+    final String role = pembuatRole?.trim() ?? '';
+    return role.isEmpty ? nama : '$role/$nama';
+  }
 
   static const int batasTampilUtama = 10;
 
@@ -70,6 +83,14 @@ class PengumumanItem {
                   json['created_by_name'],
               '',
             ),
+      pembuatRole: _textOf(json['created_by_role'] ?? json['role_pembuat'], '')
+          .isEmpty
+          ? null
+          : _textOf(json['created_by_role'] ?? json['role_pembuat'], ''),
+      pembuatNama: _textOf(json['created_by_nama'] ?? json['nama_pembuat'], '')
+          .isEmpty
+          ? null
+          : _textOf(json['created_by_nama'] ?? json['nama_pembuat'], ''),
       lampiran: _lampiranDari(json),
       namaLampiran: _textOf(
         json['nama_file'] ??
