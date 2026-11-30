@@ -203,7 +203,6 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
                 columns: const <DataColumn>[
                   DataColumn(label: Text('No')),
                   DataColumn(label: Text('Nama Leader')),
-                  DataColumn(label: Text('Jabatan')),
                 ],
                 rows: _leaders.asMap().entries.map((MapEntry<int, LeaveLeader> e) {
                   final LeaveLeader leader = e.value;
@@ -211,12 +210,6 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
                     cells: <DataCell>[
                       DataCell(Text('${e.key + 1}')),
                       DataCell(Text(leader.displayName)),
-                      DataCell(
-                        Text(
-                          leader.jabatan.isEmpty ? '-' : leader.jabatan,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
                     ],
                   );
                 }).toList(),

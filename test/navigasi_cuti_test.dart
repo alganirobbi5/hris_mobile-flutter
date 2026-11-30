@@ -61,7 +61,7 @@ void main() {
     expect(izinY, lessThan(riwayatY));
   });
 
-  testWidgets('tabel Leader Pemberi Izin Cuti menampilkan jabatan', (
+  testWidgets('tabel Leader Pemberi Izin Cuti hanya menampilkan nama leader', (
     WidgetTester tester,
   ) async {
     final http.Client client = MockClient((http.Request request) async {
@@ -97,9 +97,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Jabatan'), findsOneWidget);
-    expect(find.text('Kepala Bagian'), findsOneWidget);
-    expect(find.text('Username / Jabatan'), findsNothing);
+    expect(find.text('Jabatan'), findsNothing);
+    expect(find.text('Andi Pratama'), findsOneWidget);
+    expect(find.text('Kepala Bagian'), findsNothing);
   });
 
   testWidgets('tombol aksi tidak menampilkan badge status', (

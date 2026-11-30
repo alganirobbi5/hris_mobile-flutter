@@ -168,8 +168,9 @@ void main() {
 
     expect(find.text('Tambah Leader'), findsOneWidget);
     expect(find.byTooltip('Hapus leader'), findsOneWidget);
-    expect(find.text('Jabatan'), findsOneWidget);
-    expect(find.text('Kepala Bagian'), findsOneWidget);
+    expect(find.text('Jabatan'), findsNothing);
+    expect(find.text('Leader Satu'), findsOneWidget);
+    expect(find.text('Kepala Bagian'), findsNothing);
     expect(find.text('Setujui'), findsNothing);
     expect(find.text('Tolak'), findsNothing);
     expect(scopes, contains('all'));

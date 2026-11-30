@@ -1104,7 +1104,6 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                 columns: const <DataColumn>[
                   DataColumn(label: Text('No')),
                   DataColumn(label: Text('Nama Leader')),
-                  DataColumn(label: Text('Jabatan')),
                 ],
                 rows: _leaders.asMap().entries.map((MapEntry<int, LeaveLeader> entry) {
                   final int index = entry.key;
@@ -1112,17 +1111,11 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                   return DataRow(
                     cells: <DataCell>[
                       DataCell(Text('${index + 1}')),
-                      DataCell(Text(leader.displayName)),
                       DataCell(
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
-                            Expanded(
-                              child: Text(
-                                leader.jabatan.isEmpty ? '-' : leader.jabatan,
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                            ),
+                            Expanded(child: Text(leader.displayName)),
                             if (_isHr)
                               IconButton(
                                 visualDensity: VisualDensity.compact,
