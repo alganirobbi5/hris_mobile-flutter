@@ -44,6 +44,12 @@ class ProfileCredentialService {
         confirmPassword: confirmPassword,
       ),
     );
+    final String bodyFallback = jsonEncode(
+      EmployeeRequest.credentialUpdateFallbackBody(
+        oldPassword: oldPassword,
+        newPassword: newPassword,
+      ),
+    );
 
     final bool ownsClient = client == null;
     final http.Client httpClient = client ?? http.Client();
@@ -59,9 +65,9 @@ class ProfileCredentialService {
       if (response.statusCode == 404 || response.statusCode == 405) {
         response = await httpClient
             .post(
-              EmployeeRequest.credentialUpdateFallback(),
-              headers: ApiConfig.authHeaders(token),
-              body: body,
+            EmployeeRequest.credentialUpdateFallback(),
+            headers: ApiConfig.authHeaders(token),
+            body: bodyFallback,
             )
             .timeout(ApiConfig.requestTimeout);
       }

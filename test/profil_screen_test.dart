@@ -44,6 +44,42 @@ void main() {
     });
   });
 
+  test('fallback update password memakai update_account tanpa email/phone', () async {
+    final List<Map<String, dynamic>> terkirim = <Map<String, dynamic>>[];
+    final http.Client client = MockClient((http.Request request) async {
+      if (request.url.path.endsWith('/update_username_password.php')) {
+        return http.Response('', 404);
+      }
+      if (request.url.path.endsWith('/update_account.php')) {
+        terkirim.add(jsonDecode(request.body) as Map<String, dynamic>);
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'message': 'Password berhasil diubah',
+          }),
+          200,
+        );
+      }
+      return http.Response('', 500);
+    });
+
+    final ProfileCredentialResult hasil =
+        await ProfileCredentialService.update(
+      username: 'lama',
+      oldPassword: 'lama123',
+      newPassword: 'rahasia123',
+      confirmPassword: 'rahasia123',
+      client: client,
+    );
+
+    expect(hasil.username, 'lama');
+    expect(terkirim, hasLength(1));
+    expect(terkirim.single, <String, dynamic>{
+      'current_password': 'lama123',
+      'password': 'rahasia123',
+    });
+  });
+
   test('body update username memakai endpoint profil', () {
     expect(
       EmployeeRequest.usernameUpdate().path,
