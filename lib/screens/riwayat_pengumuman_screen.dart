@@ -7,7 +7,7 @@ import '../services/pengumuman_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/glass_app_bar.dart';
-import '../widgets/pengumuman_item_card.dart';
+import '../widgets/pengumuman_news_card.dart';
 import '../widgets/section_card.dart';
 import 'detail_pengumuman_screen.dart';
 import 'tambah_pengumuman_screen.dart';
@@ -194,37 +194,85 @@ class _RiwayatPengumumanScreenState extends State<RiwayatPengumumanScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  children: [
+                  children: <Widget>[
+                    const Text(
+                      'INTERNAL EDITION',
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 2,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      DateFormat('EEEE, d MMMM yyyy', 'id_ID')
+                          .format(DateTime.now()),
+                      style: const TextStyle(
+                        fontSize: 9.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const Divider(
+                  height: 1,
+                  thickness: 2,
+                  color: AppColors.textPrimary,
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Riwayat Pengumuman',
+                  style: TextStyle(
+                    fontSize: 27,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.7,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(width: 48, height: 3, color: AppColors.textPrimary),
+                const SizedBox(height: 20),
+                Row(
+                  children: <Widget>[
+                    Container(
+                      width: 4,
+                      height: 16,
+                      color: AppColors.textPrimary,
+                    ),
+                    const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
-                        'Semua Pengumuman',
+                        'ARSIP BERITA',
                         style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.2,
                           color: AppColors.textPrimary,
                         ),
                       ),
                     ),
                     if (!_isLoading && _error == null)
                       Text(
-                        '${_daftarTersaring.length} dari ${_daftar.length} data',
+                        '${_daftarTersaring.length} dari ${_daftar.length}',
                         style: const TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w600,
                           color: AppColors.textSecondary,
                         ),
                       ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 TextField(
                   controller: _searchController,
                   decoration: InputDecoration(
-                    hintText: 'Cari judul, isi, nomor, atau pembuat...',
+                    hintText: 'CARI JUDUL, NOMOR, ATAU PEMBUAT...',
                     prefixIcon: const Icon(
                       Icons.search_rounded,
-                      size: 20,
-                      color: AppColors.textSecondary,
+                      size: 18,
+                      color: AppColors.textPrimary,
                     ),
                     suffixIcon: _query.isEmpty
                         ? null
@@ -233,8 +281,9 @@ class _RiwayatPengumumanScreenState extends State<RiwayatPengumumanScreen> {
                             icon: const Icon(Icons.close_rounded, size: 18),
                             onPressed: () => _searchController.clear(),
                           ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
+                    border: const OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(4),
+                      borderSide: BorderSide(color: AppColors.border),
                     ),
                     isDense: true,
                   ),
@@ -245,10 +294,22 @@ class _RiwayatPengumumanScreenState extends State<RiwayatPengumumanScreen> {
                     OutlinedButton.icon(
                       onPressed: _pilihTanggal,
                       icon: const Icon(Icons.date_range_rounded, size: 16),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.textPrimary,
+                        side: const BorderSide(color: AppColors.border),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
                       label: Text(
                         _tanggalFilter == null
-                            ? 'Filter tanggal pembuatan'
-                            : 'Tanggal: ${DateFormat('d MMM yyyy', 'id_ID').format(_tanggalFilter!)}',
+                            ? 'FILTER TANGGAL'
+                            : 'TANGGAL: ${DateFormat('d MMM yyyy', 'id_ID').format(_tanggalFilter!).toUpperCase()}',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                        ),
                       ),
                     ),
                     if (_tanggalFilter != null)
@@ -272,11 +333,36 @@ class _RiwayatPengumumanScreenState extends State<RiwayatPengumumanScreen> {
 
   Widget _buildList() {
     if (_isLoading) {
-      return const SectionCard(
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 32),
-          child: Center(child: CircularProgressIndicator()),
-        ),
+      return Column(
+        children: <Widget>[
+          for (int i = 0; i < 3; i++)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Container(width: 90, height: 12, color: AppColors.border),
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    height: 16,
+                    color: AppColors.border,
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    height: 10,
+                    color: AppColors.border,
+                  ),
+                ],
+              ),
+            ),
+        ],
       );
     }
 
@@ -338,11 +424,12 @@ class _RiwayatPengumumanScreenState extends State<RiwayatPengumumanScreen> {
         final PengumumanItem item = daftar[index];
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: PengumumanItemCard(
+          child: PengumumanNewsCard(
             item: item,
             isHr: _roleUser == 'hr',
             onTap: () => _bukaDetail(item),
             onEdit: item.id != null ? () => _edit(item) : null,
+            featured: false,
           ),
         );
       },
