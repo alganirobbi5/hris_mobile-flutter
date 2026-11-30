@@ -267,9 +267,9 @@ class _RiwayatPengumumanScreenState extends State<RiwayatPengumumanScreen> {
                             icon: const Icon(Icons.close_rounded, size: 18),
                             onPressed: () => _searchController.clear(),
                           ),
-                    border: const OutlineInputBorder(
+                    border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(4),
-                      borderSide: BorderSide(color: AppColors.border),
+                      borderSide: const BorderSide(color: AppColors.border),
                     ),
                     isDense: true,
                   ),
