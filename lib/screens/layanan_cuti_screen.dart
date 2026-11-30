@@ -256,7 +256,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   Widget _buildLeaderCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -268,8 +268,12 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
               color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 6),
-          const Divider(height: 1, thickness: 0.5, color: AppColors.border),
+          const SizedBox(height: 4),
+          Divider(
+            height: 1,
+            thickness: 0.5,
+            color: AppColors.border.withValues(alpha: 0.5),
+          ),
           if (_isLoading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
@@ -312,7 +316,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
                   (MapEntry<int, LeaveLeader> e) => Column(
                     children: <Widget>[
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Row(
                           children: <Widget>[
                             SizedBox(
@@ -340,10 +344,10 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
                         ),
                       ),
                       if (e.key < _leaders.length - 1)
-                        const Divider(
+                        Divider(
                           height: 1,
                           thickness: 0.5,
-                          color: AppColors.border,
+                          color: AppColors.border.withValues(alpha: 0.5),
                         ),
                     ],
                   ),
@@ -428,13 +432,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   Widget _buildAccountQuotaCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      decoration: const BoxDecoration(
-        border: Border(
-          top: BorderSide(color: AppColors.border, width: 0.5),
-          bottom: BorderSide(color: AppColors.border, width: 0.5),
-        ),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
         children: <Widget>[
           Expanded(
