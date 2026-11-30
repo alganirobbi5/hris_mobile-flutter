@@ -25,6 +25,7 @@ void main() {
     expect(item.nomor, 'NO. 001/HRD/XI/2026');
     expect(item.pembuat, 'Budi HR');
     expect(item.pembuatLabel, 'hr/Budi Santoso');
+    expect(item.pembuatTampil, 'Budi Santoso');
     expect(item.namaLampiran, 'pengumuman-libur.png');
     expect(PengumumanItem.batasTampilUtama, 10);
 

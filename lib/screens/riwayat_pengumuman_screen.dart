@@ -47,7 +47,7 @@ class _RiwayatPengumumanScreenState extends State<RiwayatPengumumanScreen> {
           item.judul,
           item.isi,
           item.nomor ?? '',
-          item.pembuatLabel ?? '',
+          item.pembuatTampil ?? '',
           item.tanggal,
           PengumumanItem.formatTanggal(item.tanggal),
         ];
@@ -154,7 +154,7 @@ class _RiwayatPengumumanScreenState extends State<RiwayatPengumumanScreen> {
           isi: item.isi,
           tanggal: item.tanggal,
           nomor: item.nomor,
-          pembuat: item.pembuatLabel,
+          pembuat: item.pembuatTampil,
           lampiran: item.lampiran,
           namaLampiran: item.namaLampiran,
         ),

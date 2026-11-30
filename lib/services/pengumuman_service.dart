@@ -32,6 +32,18 @@ class PengumumanItem {
   final String? lampiran;
   final String? namaLampiran;
 
+  String? get pembuatTampil {
+    final String? nama = pembuatNama?.trim();
+    if (nama != null && nama.isNotEmpty) return nama;
+    final String? fallback = pembuat?.trim();
+    if (fallback == null || fallback.isEmpty) return null;
+    final int slash = fallback.lastIndexOf('/');
+    if (slash >= 0 && slash < fallback.length - 1) {
+      return fallback.substring(slash + 1).trim();
+    }
+    return fallback;
+  }
+
   String? get pembuatLabel {
     final String? nama = pembuatNama != null && pembuatNama!.isNotEmpty
         ? pembuatNama
