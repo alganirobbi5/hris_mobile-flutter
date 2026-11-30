@@ -8,6 +8,7 @@ import '../services/cuti_refresh.dart';
 import '../services/holidays_service.dart';
 import '../services/izin_keluar_service.dart';
 import '../services/kuota_cuti_log_service.dart';
+import '../services/leave_balance.dart';
 import '../services/leave_leader_service.dart';
 import '../services/riwayat_cuti_service.dart';
 import '../theme/app_theme.dart';
@@ -27,6 +28,7 @@ class LayananCutiScreen extends StatefulWidget {
     this.holidayLoader,
     this.logLoader,
     this.pageLoader,
+    this.quotaLoader,
     this.httpClient,
   });
 
@@ -35,6 +37,7 @@ class LayananCutiScreen extends StatefulWidget {
   final Future<List<HolidayItem>> Function()? holidayLoader;
   final Future<List<KuotaCutiLogItem>> Function()? logLoader;
   final RiwayatCutiPageLoader? pageLoader;
+  final Future<MyLeaveQuota?> Function()? quotaLoader;
   final http.Client? httpClient;
 
   @override
@@ -52,14 +55,57 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   String? _logError;
   bool _isHr = false;
   bool _roleLoaded = false;
+  MyLeaveQuota? _quota;
+  bool _isQuotaLoading = true;
 
   @override
   void initState() {
     super.initState();
+    LeaveBalanceService.quotaRevision.addListener(_onQuotaRevision);
     _loadRole();
     _fetchLeaders();
     _fetchHolidays();
     _fetchLog();
+    _fetchQuota();
+  }
+
+  @override
+  void dispose() {
+    LeaveBalanceService.quotaRevision.removeListener(_onQuotaRevision);
+    super.dispose();
+  }
+
+  void _onQuotaRevision() => _fetchQuota();
+
+  Future<void> _fetchQuota() async {
+    if (!mounted) return;
+    setState(() => _isQuotaLoading = true);
+    try {
+      final MyLeaveQuota? quota = widget.quotaLoader != null
+          ? await widget.quotaLoader!()
+          : await LeaveBalanceService.fetchMine(client: widget.httpClient);
+      if (!mounted) return;
+      setState(() {
+        _quota = quota;
+        _isQuotaLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isQuotaLoading = false);
+    }
+  }
+
+  String get _akunUsername {
+    final String dariApi = (_quota?.username ?? '').trim();
+    if (dariApi.isNotEmpty) return dariApi;
+    return (AppSession.username ?? '').trim();
+  }
+
+  String get _kuotaLabel {
+    final double? sisa =
+        _quota?.remainingDays ?? LeaveBalanceService.lastQuota?.remainingDays;
+    if (sisa == null) return 'Belum tersedia';
+    return MyLeaveQuota.formatHari(sisa);
   }
 
   Future<void> _loadRole() async {
@@ -201,6 +247,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
       _fetchLeaders(),
       _fetchHolidays(),
       _fetchLog(),
+      _fetchQuota(),
     ]);
     CutiRefresh.notify();
     await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -353,6 +400,98 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
     );
   }
 
+  Widget _buildAccountQuotaCard() {
+    final String rawUsername = _akunUsername;
+    final String username = rawUsername.isEmpty
+        ? '@-'
+        : (rawUsername.startsWith('@') ? rawUsername : '@$rawUsername');
+    return SectionCard(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: const Icon(
+              Icons.person_outline_rounded,
+              size: 21,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text(
+                  'Username Akun',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  username,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[
+                const Text(
+                  'Sisa Kuota Cuti',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                if (_isQuotaLoading)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  Text(
+                    _kuotaLabel,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildActionCard({
     required IconData icon,
     required String label,
@@ -406,18 +545,22 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
               const SizedBox(height: 16),
               _buildHolidayCard(),
               const SizedBox(height: 16),
+              _buildAccountQuotaCard(),
+              const SizedBox(height: 16),
               Row(
                 children: <Widget>[
                   Expanded(
                     child: _buildActionCard(
                       icon: Icons.calendar_month_outlined,
                       label: 'Pengajuan Cuti',
-                      onTap: () {
-                        Navigator.of(context).push<void>(
+                      onTap: () async {
+                        await Navigator.of(context).push<void>(
                           MaterialPageRoute<void>(
                             builder: (_) => const CutiScreen(),
                           ),
                         );
+                        if (!mounted) return;
+                        await _fetchQuota();
                       },
                     ),
                   ),

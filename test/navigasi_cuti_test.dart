@@ -6,6 +6,7 @@ import 'package:hris_mobile/screens/layanan_cuti_screen.dart';
 import 'package:hris_mobile/screens/main_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
 import 'package:hris_mobile/services/izin_keluar_service.dart';
+import 'package:hris_mobile/services/leave_balance.dart';
 import 'package:hris_mobile/services/riwayat_cuti_service.dart';
 import 'package:hris_mobile/widgets/glass_bottom_nav.dart';
 import 'package:hris_mobile/widgets/profile_avatar_button.dart';
@@ -192,6 +193,34 @@ void main() {
       find.descendant(of: kartuIzin, matching: find.text('Menunggu')),
       findsNothing,
     );
+  });
+
+  testWidgets('memilih ulang tab Cuti & Izin menyegarkan kuota', (
+    WidgetTester tester,
+  ) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString('role', 'employee');
+    AppSession.role = null;
+    LeaveBalanceService.applyQuota(null);
+
+    int pemberitahuan = 0;
+    void dengar() => pemberitahuan++;
+    LeaveBalanceService.quotaRevision.addListener(dengar);
+    addTearDown(
+      () => LeaveBalanceService.quotaRevision.removeListener(dengar),
+    );
+
+    await tester.pumpWidget(const MaterialApp(home: MainScreen()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Cuti & Izin'));
+    await tester.pumpAndSettle();
+    final int sebelum = pemberitahuan;
+
+    await tester.tap(find.text('Cuti & Izin'));
+    await tester.pumpAndSettle();
+
+    expect(pemberitahuan, greaterThan(sebelum));
   });
 }
 

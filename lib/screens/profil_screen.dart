@@ -14,6 +14,7 @@ import '../services/app_session.dart';
 import '../services/birthday_service.dart';
 import '../services/company_profile.dart';
 import '../services/employee_request.dart';
+import '../services/leave_balance.dart';
 import '../services/profile_avatar_store.dart';
 import '../services/profile_credential_service.dart';
 import '../services/profile_email_store.dart';
@@ -60,8 +61,13 @@ class _ProfilScreenState extends State<ProfilScreen> {
   @override
   void initState() {
     super.initState();
+    LeaveBalanceService.quotaRevision.addListener(_onQuotaRevision);
     _loadCompany();
     _fetchProfil();
+  }
+
+  void _onQuotaRevision() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadCompany({bool refreshFromApi = true}) async {
@@ -274,6 +280,9 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 
   String get _leaveQuota {
+    final MyLeaveQuota? cached = LeaveBalanceService.lastQuota;
+    if (cached != null) return MyLeaveQuota.formatHari(cached.remainingDays);
+
     final Map<String, dynamic>? data = _profil;
     if (data == null) return 'Belum tersedia';
 
@@ -285,6 +294,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
         data['sisa_kuota'];
 
     if (value == null) return 'Belum tersedia';
+
+    final double? angka = value is num
+        ? value.toDouble()
+        : double.tryParse(value.toString().trim());
+    if (angka != null) return MyLeaveQuota.formatHari(angka);
 
     final String text = value.toString().trim();
     return text.isEmpty ? 'Belum tersedia' : text;
@@ -1753,6 +1767,12 @@ class _ProfilScreenState extends State<ProfilScreen> {
         ),
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    LeaveBalanceService.quotaRevision.removeListener(_onQuotaRevision);
+    super.dispose();
   }
 }
 

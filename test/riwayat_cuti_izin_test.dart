@@ -5,6 +5,7 @@ import 'package:hris_mobile/services/app_session.dart';
 import 'package:hris_mobile/services/holidays_service.dart';
 import 'package:hris_mobile/services/izin_keluar_service.dart';
 import 'package:hris_mobile/services/kuota_cuti_log_service.dart';
+import 'package:hris_mobile/services/leave_balance.dart';
 import 'package:hris_mobile/services/riwayat_cuti_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -14,6 +15,8 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await AppSession.clear();
+    LeaveBalanceService.applyQuota(null);
+    AppSession.username = null;
   });
 
   RiwayatCutiItem cuti() => const RiwayatCutiItem(
@@ -90,12 +93,15 @@ void main() {
     await tester.pump();
     await tester.pump();
 
+    await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Cuti'));
     await tester.pump();
 
     expect(find.text('Cuti Tahunan'), findsOneWidget);
     expect(find.text('Ditolak oleh Admin HR'), findsNothing);
 
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Izin Keluar').last);
     await tester.tap(find.widgetWithText(ChoiceChip, 'Izin Keluar').last);
     await tester.pump();
 
@@ -281,6 +287,75 @@ void main() {
     WidgetTester tester,
   ) async {
     await _expectTanpaFilterPagination(tester, 'leader');
+  });
+
+  testWidgets('kartu username dan sisa kuota tampil di atas tombol aksi', (
+    WidgetTester tester,
+  ) async {
+    AppSession.username = 'andi';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LayananCutiScreen(
+          httpClient: MockClient(
+            (http.Request request) async => http.Response('', 404),
+          ),
+          cutiLoader: () async => const <RiwayatCutiItem>[],
+          izinLoader: () async => const <IzinKeluarItem>[],
+          holidayLoader: () async => const <HolidayItem>[],
+          logLoader: () async => const <KuotaCutiLogItem>[],
+          quotaLoader: () async => const MyLeaveQuota(
+            remainingDays: 11.5,
+            username: 'andi.hr',
+            employeeId: 3,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Username Akun'), findsOneWidget);
+    expect(find.text('@andi.hr'), findsOneWidget);
+    expect(find.text('Sisa Kuota Cuti'), findsOneWidget);
+    expect(find.text('11.5 Hari'), findsOneWidget);
+    expect(
+      tester.getBottomLeft(find.text('Sisa Kuota Cuti')).dy,
+      lessThan(tester.getTopLeft(find.text('Pengajuan Cuti')).dy),
+    );
+  });
+
+  testWidgets('kuota dimuat ulang saat notifikasi refresh diterima', (
+    WidgetTester tester,
+  ) async {
+    int pemanggilan = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LayananCutiScreen(
+          httpClient: MockClient(
+            (http.Request request) async => http.Response('', 404),
+          ),
+          cutiLoader: () async => const <RiwayatCutiItem>[],
+          izinLoader: () async => const <IzinKeluarItem>[],
+          holidayLoader: () async => const <HolidayItem>[],
+          logLoader: () async => const <KuotaCutiLogItem>[],
+          quotaLoader: () async {
+            pemanggilan++;
+            return MyLeaveQuota(
+              remainingDays: pemanggilan == 1 ? 12 : 11.5,
+              username: 'andi',
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('12 Hari'), findsOneWidget);
+
+    LeaveBalanceService.refresh();
+    await tester.pumpAndSettle();
+
+    expect(pemanggilan, greaterThanOrEqualTo(2));
+    expect(find.text('11.5 Hari'), findsOneWidget);
   });
 
   testWidgets('tombol Izin Keluar akun HR membuka form pengajuan', (

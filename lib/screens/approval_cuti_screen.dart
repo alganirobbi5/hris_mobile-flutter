@@ -1540,6 +1540,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
             title: target.title.isEmpty ? target.reason : target.title,
           ),
         );
+        LeaveBalanceService.refresh();
         _showMessage('Status berhasil diubah');
         await Future.wait<void>(<Future<void>>[
           _fetchPengajuan(),
