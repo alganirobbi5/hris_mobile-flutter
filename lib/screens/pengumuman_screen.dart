@@ -17,7 +17,7 @@ import 'detail_pengumuman_screen.dart';
 import 'main_screen.dart';
 import 'riwayat_pengumuman_screen.dart';
 import 'tambah_pengumuman_screen.dart';
-import '../widgets/pengumuman_item_card.dart';
+import '../widgets/pengumuman_news_card.dart';
 import '../widgets/section_card.dart';
 
 class PengumumanScreen extends StatefulWidget {
@@ -386,11 +386,50 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
 
   Widget _buildList() {
     if (_isLoading) {
-      return const SectionCard(
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 32),
-          child: Center(child: CircularProgressIndicator()),
-        ),
+      return Column(
+        children: <Widget>[
+          for (int i = 0; i < 3; i++)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Container(
+                    width: 90,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: AppColors.border.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    height: 16,
+                    decoration: BoxDecoration(
+                      color: AppColors.border.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: AppColors.border.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       );
     }
 
@@ -449,7 +488,7 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
         final PengumumanItem item = tampil[index];
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: PengumumanItemCard(
+          child: PengumumanNewsCard(
             item: item,
             isHr: _roleUser == 'hr',
             onTap: () => _bukaDetail(item),
