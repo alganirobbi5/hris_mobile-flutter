@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
 import '../services/app_session.dart';
 import '../services/notification_service.dart';
+import '../services/pengumuman_service.dart';
 
 class AbsenPollingService {
   AbsenPollingService._();
@@ -110,6 +111,7 @@ class AbsenPollingService {
         title: row.title,
         body: row.message,
       );
+      PengumumanService.notifyPerubahan();
       return;
     }
     if (type == 'leave_request') {
