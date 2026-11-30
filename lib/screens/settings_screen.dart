@@ -37,19 +37,14 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _bukaEditPerusahaan() async {
     await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => const EditPerusahaanScreen(),
-      ),
+      MaterialPageRoute<bool>(builder: (_) => const EditPerusahaanScreen()),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const GlassAppBar(
-        title: Text('Settings'),
-        showBackButton: false,
-      ),
+      appBar: const GlassAppBar(title: Text('Settings'), showBackButton: false),
       body: SafeArea(
         top: false,
         child: ListView(
@@ -89,43 +84,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ],
-            if (!widget.isSuperAdmin)
-              const Text(
-              'MENU',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 10),
-            if (widget.isHr && !widget.isSuperAdmin)
-              _buildMenuCard(
-                context: context,
-                icon: Icons.description_outlined,
-                label: 'Laporan',
-                subtitle: 'Lihat dan unduh laporan absensi',
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const LaporanScreen(),
-                  ),
-                ),
-              ),
-            if (widget.canApprove && !widget.isSuperAdmin)
-              _buildMenuCard(
-                context: context,
-                icon: Icons.fact_check_outlined,
-                label: 'Persetujuan',
-                subtitle: 'Periksa dan setujui cuti serta izin keluar',
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ApprovalCutiScreen(),
-                  ),
-                ),
-              ),
-            if (widget.isHr && !widget.isSuperAdmin) ...<Widget>[
-              const SizedBox(height: 18),
+            if (!widget.isSuperAdmin) ...<Widget>[
               const Text(
                 'MENU HR',
                 style: TextStyle(
@@ -136,112 +95,139 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              _buildMenuCard(
-                context: context,
-                icon: Icons.support_agent_outlined,
-                label: 'Open Tiket HR',
-                subtitle: 'Pantau tiket masuk dan lampirkan file balasan',
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const HrTicketScreen(),
+              if (widget.isHr && !widget.isSuperAdmin)
+                _buildMenuCard(
+                  context: context,
+                  icon: Icons.support_agent_outlined,
+                  label: 'Open Tiket HR',
+                  subtitle: 'Pantau tiket masuk dan lampirkan file balasan',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const HrTicketScreen(),
+                    ),
                   ),
                 ),
-              ),
-              _buildMenuCard(
-                context: context,
-                icon: Icons.business_center_outlined,
-                label: 'Edit Perusahaan',
-                subtitle: 'Ubah nama dan kode perusahaan',
-                onTap: _bukaEditPerusahaan,
-              ),
-              _buildMenuCard(
-                context: context,
-                icon: Icons.add_location_alt_rounded,
-                label: 'Tambah Lokasi',
-                subtitle: 'Atur lokasi absensi kantor',
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const TambahLokasiScreen(),
+              if (widget.isHr && !widget.isSuperAdmin)
+                _buildMenuCard(
+                  context: context,
+                  icon: Icons.description_outlined,
+                  label: 'Laporan',
+                  subtitle: 'Lihat dan unduh laporan absensi',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const LaporanScreen(),
+                    ),
                   ),
                 ),
-              ),
-              _buildMenuCard(
-                context: context,
-                icon: Icons.person_add_alt_1_rounded,
-                label: 'Tambah Karyawan',
-                subtitle: 'Daftarkan karyawan baru',
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const TambahKaryawanScreen(),
+              if (widget.canApprove && !widget.isSuperAdmin)
+                _buildMenuCard(
+                  context: context,
+                  icon: Icons.fact_check_outlined,
+                  label: 'Persetujuan',
+                  subtitle: 'Periksa dan setujui cuti serta izin keluar',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ApprovalCutiScreen(),
+                    ),
                   ),
                 ),
-              ),
-              _buildMenuCard(
-                context: context,
-                icon: Icons.person_outline_rounded,
-                label: 'Edit Karyawan',
-                subtitle: 'Ubah data karyawan perusahaan',
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const EditKaryawanScreen(),
+              if (widget.isHr && !widget.isSuperAdmin) ...<Widget>[
+                _buildMenuCard(
+                  context: context,
+                  icon: Icons.category_outlined,
+                  label: 'Kelola Kategori Pengajuan',
+                  subtitle: 'Tambah atau hapus tipe request, cuti, dan izin',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const KelolaKategoriScreen(),
+                    ),
                   ),
                 ),
-              ),
-              _buildMenuCard(
-                context: context,
-                icon: Icons.chat_bubble_outlined,
-                label: 'Hubungi Karyawan',
-                subtitle: 'ID Card dan chat WhatsApp karyawan',
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const KontakKaryawanScreen(),
+                _buildMenuCard(
+                  context: context,
+                  icon: Icons.business_center_outlined,
+                  label: 'Edit Perusahaan',
+                  subtitle: 'Ubah nama dan kode perusahaan',
+                  onTap: _bukaEditPerusahaan,
+                ),
+                _buildMenuCard(
+                  context: context,
+                  icon: Icons.add_location_alt_rounded,
+                  label: 'Tambah Lokasi',
+                  subtitle: 'Atur lokasi absensi kantor',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const TambahLokasiScreen(),
+                    ),
                   ),
                 ),
-              ),
-              _buildMenuCard(
-                context: context,
-                icon: Icons.schedule_rounded,
-                label: 'Atur Jam Kerja',
-                subtitle: 'Atur jam masuk dan pulang kerja',
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const AturJamScreen(),
+                _buildMenuCard(
+                  context: context,
+                  icon: Icons.person_add_alt_1_rounded,
+                  label: 'Tambah Karyawan',
+                  subtitle: 'Daftarkan karyawan baru',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const TambahKaryawanScreen(),
+                    ),
                   ),
                 ),
-              ),
-              _buildMenuCard(
-                context: context,
-                icon: Icons.groups_outlined,
-                label: 'Kelola Kuota Cuti',
-                subtitle: 'Tambah kuota cuti karyawan',
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const KelolaKuotaCutiScreen(),
+                _buildMenuCard(
+                  context: context,
+                  icon: Icons.person_outline_rounded,
+                  label: 'Edit Karyawan',
+                  subtitle: 'Ubah data karyawan perusahaan',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const EditKaryawanScreen(),
+                    ),
                   ),
                 ),
-              ),
-              _buildMenuCard(
-                context: context,
-                icon: Icons.category_outlined,
-                label: 'Kelola Kategori Pengajuan',
-                subtitle: 'Tambah atau hapus tipe request, cuti, dan izin',
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const KelolaKategoriScreen(),
+                _buildMenuCard(
+                  context: context,
+                  icon: Icons.chat_bubble_outlined,
+                  label: 'Hubungi Karyawan',
+                  subtitle: 'ID Card dan chat WhatsApp karyawan',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const KontakKaryawanScreen(),
+                    ),
                   ),
                 ),
-              ),
-              _buildMenuCard(
-                context: context,
-                icon: Icons.history_rounded,
-                label: 'Riwayat Cuti & Izin Keluar',
-                subtitle: 'Pantau seluruh pengajuan karyawan',
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const RiwayatCutiIzinSemuaScreen(),
+                _buildMenuCard(
+                  context: context,
+                  icon: Icons.schedule_rounded,
+                  label: 'Atur Jam Kerja',
+                  subtitle: 'Atur jam masuk dan pulang kerja',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AturJamScreen(),
+                    ),
                   ),
                 ),
-              ),
+                _buildMenuCard(
+                  context: context,
+                  icon: Icons.groups_outlined,
+                  label: 'Kelola Kuota Cuti',
+                  subtitle: 'Tambah kuota cuti karyawan',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const KelolaKuotaCutiScreen(),
+                    ),
+                  ),
+                ),
+                _buildMenuCard(
+                  context: context,
+                  icon: Icons.history_rounded,
+                  label: 'Riwayat Cuti & Izin Keluar',
+                  subtitle: 'Pantau seluruh pengajuan karyawan',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const RiwayatCutiIzinSemuaScreen(),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ],
         ),
