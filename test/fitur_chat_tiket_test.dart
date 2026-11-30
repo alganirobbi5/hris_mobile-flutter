@@ -35,7 +35,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Hi, Razu Pratama'), findsOneWidget);
+    final int jam = DateTime.now().hour;
+    final String sapaan = jam < 11
+        ? 'Selamat pagi'
+        : jam < 15
+            ? 'Selamat siang'
+            : jam < 18
+                ? 'Selamat sore'
+                : 'Selamat malam';
+    expect(find.text('$sapaan, Razu Pratama!'), findsOneWidget);
     expect(find.text('Open Tiket HR'), findsNothing);
     expect(find.text('Room Chat Karyawan'), findsNothing);
   });
@@ -55,7 +63,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Hi, razu'), findsOneWidget);
+    final int jam = DateTime.now().hour;
+    final String sapaan = jam < 11
+        ? 'Selamat pagi'
+        : jam < 15
+            ? 'Selamat siang'
+            : jam < 18
+                ? 'Selamat sore'
+                : 'Selamat malam';
+    expect(find.text('$sapaan, razu!'), findsOneWidget);
     expect(find.text('Senin, 30 November 2026'), findsOneWidget);
   });
 
