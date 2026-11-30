@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
 
 import '../services/app_session.dart';
 import '../services/pengumuman_service.dart';
@@ -30,6 +31,7 @@ class _RiwayatPengumumanScreenState extends State<RiwayatPengumumanScreen> {
   String? _error;
   String _roleUser = '';
   String _query = '';
+  DateTime? _tanggalFilter;
   List<PengumumanItem> _daftar = const <PengumumanItem>[];
 
   http.Client get _httpClient {
@@ -38,20 +40,46 @@ class _RiwayatPengumumanScreenState extends State<RiwayatPengumumanScreen> {
   }
 
   List<PengumumanItem> get _daftarTersaring {
-    if (_query.isEmpty) return _daftar;
-    return _daftar.where((PengumumanItem item) {
-      final List<String> field = <String>[
-        item.judul,
-        item.isi,
-        item.nomor ?? '',
-        item.pembuatLabel ?? '',
-        item.tanggal,
-        PengumumanItem.formatTanggal(item.tanggal),
-      ];
-      return field.any(
-        (String value) => value.toLowerCase().contains(_query),
-      );
-    }).toList();
+    List<PengumumanItem> hasil = _daftar;
+    if (_query.isNotEmpty) {
+      hasil = hasil.where((PengumumanItem item) {
+        final List<String> field = <String>[
+          item.judul,
+          item.isi,
+          item.nomor ?? '',
+          item.pembuatLabel ?? '',
+          item.tanggal,
+          PengumumanItem.formatTanggal(item.tanggal),
+        ];
+        return field.any(
+          (String value) => value.toLowerCase().contains(_query),
+        );
+      }).toList();
+    }
+    if (_tanggalFilter != null) {
+      hasil = hasil.where((PengumumanItem item) {
+        final DateTime? tanggal = PengumumanItem.parseTanggal(item.tanggal);
+        return tanggal != null &&
+            tanggal.year == _tanggalFilter!.year &&
+            tanggal.month == _tanggalFilter!.month &&
+            tanggal.day == _tanggalFilter!.day;
+      }).toList();
+    }
+    return hasil;
+  }
+
+  Future<void> _pilihTanggal() async {
+    final DateTime sekarang = DateTime.now();
+    final DateTime? dipilih = await showDatePicker(
+      context: context,
+      initialDate: _tanggalFilter ?? sekarang,
+      firstDate: DateTime(sekarang.year - 5),
+      lastDate: DateTime(sekarang.year + 1),
+    );
+    if (dipilih == null || !mounted) return;
+    setState(() {
+      _tanggalFilter = DateTime(dipilih.year, dipilih.month, dipilih.day);
+    });
   }
 
   @override
@@ -210,6 +238,27 @@ class _RiwayatPengumumanScreenState extends State<RiwayatPengumumanScreen> {
                     ),
                     isDense: true,
                   ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _pilihTanggal,
+                      icon: const Icon(Icons.date_range_rounded, size: 16),
+                      label: Text(
+                        _tanggalFilter == null
+                            ? 'Filter tanggal pembuatan'
+                            : 'Tanggal: ${DateFormat('d MMM yyyy', 'id_ID').format(_tanggalFilter!)}',
+                      ),
+                    ),
+                    if (_tanggalFilter != null)
+                      IconButton(
+                        tooltip: 'Hapus filter tanggal',
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () =>
+                            setState(() => _tanggalFilter = null),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 14),
                 _buildList(),

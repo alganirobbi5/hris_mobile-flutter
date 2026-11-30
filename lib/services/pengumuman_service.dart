@@ -145,16 +145,23 @@ class PengumumanItem {
     return text.isEmpty ? fallback : text;
   }
 
-  static String formatTanggal(String value) {
+  static DateTime? parseTanggal(String value) {
     final String trimmed = value.trim();
-    if (trimmed.isEmpty || trimmed == '-') return '-';
+    if (trimmed.isEmpty || trimmed == '-') return null;
 
-    final DateTime? parsed = DateTime.tryParse(trimmed) ??
+    return DateTime.tryParse(trimmed) ??
         (int.tryParse(trimmed) == null
             ? null
             : DateTime.fromMillisecondsSinceEpoch(
                 _epochKeMilidetik(int.parse(trimmed)),
               ));
+  }
+
+  static String formatTanggal(String value) {
+    final String trimmed = value.trim();
+    if (trimmed.isEmpty || trimmed == '-') return '-';
+
+    final DateTime? parsed = parseTanggal(trimmed);
     if (parsed == null) return trimmed;
 
     return DateFormat('d MMMM yyyy', 'id_ID').format(parsed);
