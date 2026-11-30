@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../services/cuti_kategori.dart';
+import '../services/company_option_service.dart';
 import '../services/izin_keluar_service.dart';
+import '../services/pengajuan_kategori_service.dart';
 import '../services/riwayat_cuti_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_app_bar.dart';
@@ -25,27 +26,9 @@ class RiwayatCutiIzinSemuaScreen extends StatefulWidget {
 
 class _RiwayatCutiIzinSemuaScreenState
     extends State<RiwayatCutiIzinSemuaScreen> {
-  static const String _semuaBulan = 'Semua Bulan';
-  static const String _semuaTahun = 'Semua Tahun';
-  static const List<String> _namaBulan = <String>[
-    'Januari',
-    'Februari',
-    'Maret',
-    'April',
-    'Mei',
-    'Juni',
-    'Juli',
-    'Agustus',
-    'September',
-    'Oktober',
-    'November',
-    'Desember',
-  ];
-  static const List<int> _daftarTahun = <int>[2025, 2026, 2027];
+  final TextEditingController _searchController = TextEditingController();
 
   DateTime? _tanggal;
-  int? _bulan;
-  int? _tahun;
   String _jenis = 'all';
   String _tipeCuti = 'Semua Tipe Cuti';
   String _tipeIzin = 'Semua Tipe Izin';
@@ -53,11 +36,38 @@ class _RiwayatCutiIzinSemuaScreenState
   bool _isLoading = true;
   String? _error;
   List<_SemuaItem> _items = const <_SemuaItem>[];
+  List<String> _daftarCuti = const <String>[];
+  List<String> _daftarIzin = const <String>[];
 
   @override
   void initState() {
     super.initState();
+    CompanyOptionService.revision.addListener(_onOptionsChanged);
     _fetch();
+    _muatKategori();
+  }
+
+  @override
+  void dispose() {
+    CompanyOptionService.revision.removeListener(_onOptionsChanged);
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onOptionsChanged() => _muatKategori();
+
+  Future<void> _muatKategori() async {
+    final List<List<String>> hasil = await Future.wait<List<String>>(
+      <Future<List<String>>>[
+        PengajuanKategoriService.cutiDenganSemua(),
+        PengajuanKategoriService.izinDenganSemua(),
+      ],
+    );
+    if (!mounted) return;
+    setState(() {
+      _daftarCuti = hasil[0];
+      _daftarIzin = hasil[1];
+    });
   }
 
   Future<void> _fetch() async {
@@ -190,22 +200,7 @@ class _RiwayatCutiIzinSemuaScreenState
   }
 
   void _resetFilterTanggal() {
-    setState(() {
-      _tanggal = null;
-      _bulan = null;
-      _tahun = null;
-    });
-  }
-
-  void _resetSemuaFilter() {
-    setState(() {
-      _tanggal = null;
-      _bulan = null;
-      _tahun = null;
-      _jenis = 'all';
-      _tipeCuti = 'Semua Tipe Cuti';
-      _tipeIzin = 'Semua Tipe Izin';
-    });
+    setState(() => _tanggal = null);
   }
 
   void _pilihJenis(String value) {
@@ -215,23 +210,28 @@ class _RiwayatCutiIzinSemuaScreenState
   }
 
   bool _cocokTanggal(_SemuaItem item) {
-    final bool adaFilter =
-        _tanggal != null || _bulan != null || _tahun != null;
-    if (!adaFilter) return true;
+    if (_tanggal == null) return true;
     final DateTime? tanggal = item.tanggal;
     if (tanggal == null) return false;
-    if (_tanggal != null) {
-      return tanggal.year == _tanggal!.year &&
-          tanggal.month == _tanggal!.month &&
-          tanggal.day == _tanggal!.day;
-    }
-    if (_bulan != null && tanggal.month != _bulan) return false;
-    if (_tahun != null && tanggal.year != _tahun) return false;
-    return true;
+    return tanggal.year == _tanggal!.year &&
+        tanggal.month == _tanggal!.month &&
+        tanggal.day == _tanggal!.day;
+  }
+
+  bool _cocokPencarian(_SemuaItem item) {
+    final String kata = _searchController.text.trim().toLowerCase();
+    if (kata.isEmpty) return true;
+    return <String>[
+      item.namaKaryawan,
+      item.judul,
+      item.kategori,
+      item.alasan,
+      item.departemen,
+    ].any((String value) => value.toLowerCase().contains(kata));
   }
 
   List<_SemuaItem> get _terfilter => _items.where((_SemuaItem item) {
-        if (!_cocokTanggal(item)) return false;
+        if (!_cocokTanggal(item) || !_cocokPencarian(item)) return false;
         if (_jenis == 'cuti') {
           if (item.jenis != 'Cuti') return false;
           if (_tipeCuti != 'Semua Tipe Cuti' && item.kategori != _tipeCuti) {
@@ -389,49 +389,24 @@ class _RiwayatCutiIzinSemuaScreenState
             ],
           ),
           const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
-            initialValue: _bulan == null ? _semuaBulan : _namaBulan[_bulan! - 1],
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Bulan'),
-            items: <String>[_semuaBulan, ..._namaBulan]
-                .map(
-                  (String value) => DropdownMenuItem<String>(
-                    value: value,
-                    child: Text(value, overflow: TextOverflow.ellipsis),
-                  ),
-                )
-                .toList(),
-            onChanged: (String? value) {
-              if (value == null) return;
-              setState(() {
-                _bulan = value == _semuaBulan
-                    ? null
-                    : _namaBulan.indexOf(value) + 1;
-              });
-            },
-          ),
-          const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
-            initialValue: _tahun == null ? _semuaTahun : '$_tahun',
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Tahun'),
-            items: <String>[
-              _semuaTahun,
-              ..._daftarTahun.map((int value) => '$value'),
-            ]
-                .map(
-                  (String value) => DropdownMenuItem<String>(
-                    value: value,
-                    child: Text(value),
-                  ),
-                )
-                .toList(),
-            onChanged: (String? value) {
-              if (value == null) return;
-              setState(() {
-                _tahun = value == _semuaTahun ? null : int.tryParse(value);
-              });
-            },
+          TextField(
+            controller: _searchController,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'Cari nama / judul / alasan',
+              hintText: 'Cari riwayat cuti atau izin keluar...',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _searchController.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Bersihkan pencarian',
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {});
+                      },
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+            ),
           ),
         ],
       ),
@@ -439,6 +414,10 @@ class _RiwayatCutiIzinSemuaScreenState
   }
 
   Widget _buildFilterJenis() {
+    final List<String> cutiItems =
+        _daftarCuti.isEmpty ? <String>['Semua Tipe Cuti'] : _daftarCuti;
+    final List<String> izinItems =
+        _daftarIzin.isEmpty ? <String>['Semua Tipe Izin'] : _daftarIzin;
     return SectionCard(
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -466,13 +445,12 @@ class _RiwayatCutiIzinSemuaScreenState
           if (_jenis == 'cuti') ...<Widget>[
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
-              initialValue: _tipeCuti,
+              initialValue: cutiItems.contains(_tipeCuti)
+                  ? _tipeCuti
+                  : cutiItems.first,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Tipe Cuti'),
-              items: <String>[
-                'Semua Tipe Cuti',
-                ...CutiKategori.daftar,
-              ]
+              items: cutiItems
                   .map(
                     (String value) => DropdownMenuItem<String>(
                       value: value,
@@ -489,10 +467,12 @@ class _RiwayatCutiIzinSemuaScreenState
           if (_jenis == 'izin') ...<Widget>[
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
-              initialValue: _tipeIzin,
+              initialValue: izinItems.contains(_tipeIzin)
+                  ? _tipeIzin
+                  : izinItems.first,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Tipe Izin Keluar'),
-              items: IzinKeluarKategori.daftarDenganSemua
+              items: izinItems
                   .map(
                     (String value) => DropdownMenuItem<String>(
                       value: value,
@@ -506,14 +486,6 @@ class _RiwayatCutiIzinSemuaScreenState
               },
             ),
           ],
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: _resetSemuaFilter,
-              icon: const Icon(Icons.restart_alt_rounded, size: 16),
-              label: const Text('Semua'),
-            ),
-          ),
         ],
       ),
     );

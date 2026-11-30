@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../services/app_session.dart';
+import '../services/company_option_service.dart';
 import '../services/cuti_kategori.dart';
 import '../services/izin_keluar_service.dart';
+import '../services/pengajuan_kategori_service.dart';
 import '../widgets/glass_app_bar.dart';
 import '../services/leave_leader_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
-import '../widgets/status_badge.dart';
 import '../widgets/app_refresh_indicator.dart';
 
 class IzinKeluarScreen extends StatefulWidget {
@@ -29,13 +30,11 @@ class IzinKeluarScreen extends StatefulWidget {
 }
 
 class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
-  static const List<String> kategoriList = IzinKeluarKategori.daftar;
+  List<String> _kategoriList = IzinKeluarKategori.daftar;
 
   final TextEditingController _alasanController = TextEditingController();
 
-  bool _isLoading = true;
   bool _isSubmitting = false;
-  String? _error;
   List<IzinKeluarItem> _items = const <IzinKeluarItem>[];
 
   DateTime _tanggal = DateTime.now();
@@ -45,15 +44,28 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
     minute: TimeOfDay.now().minute,
   );
   bool _kembaliKeKantor = true;
-  String _kategori = kategoriList.first;
+  String _kategori = IzinKeluarKategori.daftar.first;
   List<LeaveLeader> _leaders = const <LeaveLeader>[];
   int? _selectedLeaderId;
 
   @override
   void initState() {
     super.initState();
+    CompanyOptionService.revision.addListener(_onOptionsChanged);
     _fetchLeaders();
     _fetchData();
+    _muatKategori();
+  }
+
+  void _onOptionsChanged() => _muatKategori();
+
+  Future<void> _muatKategori() async {
+    final List<String> daftar = await PengajuanKategoriService.izin();
+    if (!mounted) return;
+    setState(() {
+      _kategoriList = daftar;
+      if (!daftar.contains(_kategori)) _kategori = daftar.first;
+    });
   }
 
   Future<void> _fetchLeaders() async {
@@ -76,38 +88,19 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
 
   @override
   void dispose() {
+    CompanyOptionService.revision.removeListener(_onOptionsChanged);
     _alasanController.dispose();
     super.dispose();
   }
 
   Future<void> _fetchData() async {
-    if (!mounted) return;
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
     try {
       final List<IzinKeluarItem> items = widget.loader != null
           ? await widget.loader!()
           : await IzinKeluarService.fetch();
       if (!mounted) return;
-      setState(() {
-        _items = items;
-        _isLoading = false;
-      });
-    } on IzinKeluarException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.message;
-        _isLoading = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _error = 'Gagal terhubung ke server';
-        _isLoading = false;
-      });
-    }
+      setState(() => _items = items);
+    } catch (_) {}
   }
 
   Future<void> _submit() async {
@@ -198,17 +191,6 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
     return 'Menunggu';
   }
 
-  Color _statusColor(String status) {
-    switch (_statusLabel(status)) {
-      case 'Disetujui':
-        return AppColors.success;
-      case 'Ditolak':
-        return AppColors.danger;
-      default:
-        return AppColors.pending;
-    }
-  }
-
   Map<String, int> _ringkasanStatus() {
     int menunggu = 0;
     int disetujui = 0;
@@ -275,17 +257,6 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
           ),
           const SizedBox(height: 16),
           _buildForm(),
-          const SizedBox(height: 20),
-          const Text(
-            'Riwayat Izin Keluar',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 12),
-          _buildList(),
         ],
       ),
     );
@@ -380,7 +351,7 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
             initialValue: _kategori,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'Kategori'),
-            items: kategoriList
+            items: _kategoriList
                 .map(
                   (String value) => DropdownMenuItem<String>(
                     value: value,
@@ -441,136 +412,6 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
     );
   }
 
-  Widget _buildList() {
-    if (_isLoading) {
-      return const SectionCard(
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 28),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      );
-    }
-    if (_error != null) {
-      return SectionCard(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 10),
-            TextButton.icon(
-              onPressed: _fetchData,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Coba lagi'),
-            ),
-          ],
-        ),
-      );
-    }
-    if (_items.isEmpty) {
-      return const SectionCard(
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 26),
-          child: Center(
-            child: Text(
-              'Belum ada pengajuan izin keluar',
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      children: _items
-          .map(
-            (IzinKeluarItem item) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _buildItem(item),
-            ),
-          )
-          .toList(),
-    );
-  }
-
-  Widget _buildItem(IzinKeluarItem item) {
-    final String statusLabel = _statusLabel(item.status);
-    final Color statusColor = _statusColor(item.status);
-    final String jam = item.jamKembaliPendek == '-'
-        ? item.jamKeluarPendek
-        : '${item.jamKeluarPendek} - ${item.jamKembaliPendek}';
-
-    return SectionCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  '${item.tanggal} • $jam',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
-              StatusBadge(label: statusLabel, color: statusColor),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            item.kategori,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            item.alasan,
-            style: const TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
-          ),
-          if (item.targetLeaderName.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 8),
-            Text(
-              'Ditujukan ke: ${item.targetLeaderName}',
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-          if (item.approvedByName.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 6),
-            Text(
-              '$statusLabel oleh ${item.approvedByName}',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: statusColor,
-              ),
-            ),
-          ],
-          if (item.catatanHr.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 8),
-            Text(
-              'Catatan HR: ${item.catatanHr}',
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 }
 
 class _StatusSummary extends StatelessWidget {

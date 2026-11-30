@@ -8,7 +8,9 @@ import 'package:intl/intl.dart';
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
+import '../services/company_option_service.dart';
 import '../services/cuti_kategori.dart';
+import '../services/pengajuan_kategori_service.dart';
 import '../services/cuti_refresh.dart';
 import '../services/employee_request.dart';
 import '../services/leave_balance.dart';
@@ -76,6 +78,7 @@ class _CutiScreenState extends State<CutiScreen>
   String? _riwayatError;
   List<_RiwayatCuti> _riwayat = const [];
   bool _isHr = false;
+  List<String> _daftarKategori = CutiKategori.daftar;
   final Set<int> _deletingIds = <int>{};
 
   @override
@@ -83,8 +86,18 @@ class _CutiScreenState extends State<CutiScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     CutiRefresh.revision.addListener(_onCutiChanged);
+    CompanyOptionService.revision.addListener(_onOptionsChanged);
     _loadRole();
+    _muatKategori();
     if (!widget.onlyHistory) _fetchLeaders();
+  }
+
+  void _onOptionsChanged() => _muatKategori();
+
+  Future<void> _muatKategori() async {
+    final List<String> daftar = await PengajuanKategoriService.cuti();
+    if (!mounted) return;
+    setState(() => _daftarKategori = daftar);
   }
 
   Future<void> _fetchLeaders() async {
@@ -197,6 +210,7 @@ class _CutiScreenState extends State<CutiScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     CutiRefresh.revision.removeListener(_onCutiChanged);
+    CompanyOptionService.revision.removeListener(_onOptionsChanged);
     _titleController.dispose();
     _reasonController.dispose();
     _startDateController.dispose();
@@ -1191,7 +1205,7 @@ class _CutiScreenState extends State<CutiScreen>
                           prefixIcon: Icon(Icons.category_outlined),
                         ),
                         hint: const Text('Pilih kategori cuti'),
-                        items: CutiKategori.daftar
+                        items: _daftarKategori
                             .map(
                               (String value) => DropdownMenuItem<String>(
                                 value: value,
@@ -1469,37 +1483,6 @@ class _CutiScreenState extends State<CutiScreen>
                     ],
                   ),
                 ),
-                const SizedBox(height: 28),
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Riwayat Cuti',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    if (_isLoadingRiwayat)
-                      const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Daftar pengajuan cuti terbaru',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _buildRiwayatCuti(),
         ],
       ),
     );

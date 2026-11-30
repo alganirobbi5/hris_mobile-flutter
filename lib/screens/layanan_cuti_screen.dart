@@ -256,7 +256,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   Widget _buildLeaderCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -448,8 +448,9 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   }
 
   Widget _buildAccountQuotaCard() {
-    return SectionCard(
-      padding: const EdgeInsets.all(16),
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: <Widget>[
           Container(
