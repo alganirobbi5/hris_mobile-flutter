@@ -5,36 +5,53 @@ import '../screens/room_chat_screen.dart';
 import '../services/app_session.dart';
 import '../theme/app_theme.dart';
 
-typedef DashboardUsernameLoader = Future<String?> Function();
+typedef DashboardNameLoader = Future<String?> Function();
 
 class DashboardWelcome extends StatelessWidget {
-  const DashboardWelcome({super.key, this.usernameLoader});
+  const DashboardWelcome({super.key, this.nameLoader});
 
-  final DashboardUsernameLoader? usernameLoader;
+  final DashboardNameLoader? nameLoader;
+
+  static String _sapaan(int hour) {
+    if (hour < 11) return 'Selamat pagi';
+    if (hour < 15) return 'Selamat siang';
+    if (hour < 18) return 'Selamat sore';
+    return 'Selamat malam';
+  }
+
+  static String _doa(int hour) {
+    if (hour < 11) return 'Semoga pagimu segar dan hari ini penuh semangat.';
+    if (hour < 15) return 'Semoga siangmu lancar dan ide baik datang silih berganti.';
+    if (hour < 18) return 'Semoga soremu tenang dan lelahmu terbayar hasilnya.';
+    return 'Semoga malammu nyaman dan besok dibawa haru bahagia.';
+  }
 
   @override
   Widget build(BuildContext context) {
+    final int hour = DateTime.now().hour;
     return FutureBuilder<String?>(
-      future: usernameLoader?.call() ?? AppSession.resolveUsername(),
+      future: nameLoader?.call() ??
+          Future<String?>.value(AppSession.getName() ?? AppSession.getUsername()),
       builder: (BuildContext context, AsyncSnapshot<String?> snapshot) {
-        final String username = snapshot.data?.trim() ?? '';
-        final String greeting = username.isEmpty ? 'Hi, Karyawan' : 'Hi, $username';
+        final String nama = snapshot.data?.trim() ?? '';
+        final String namaTampil = nama.isEmpty ? 'Karyawan' : nama;
+        final String greeting = '${_sapaan(hour)}, @$namaTampil!';
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
               greeting,
               style: const TextStyle(
-                fontSize: 22,
+                fontSize: 20,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.4,
                 color: AppColors.textPrimary,
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
-              'Selamat datang kembali',
-              style: TextStyle(
+            Text(
+              _doa(hour),
+              style: const TextStyle(
                 fontSize: 12.5,
                 color: AppColors.textSecondary,
               ),

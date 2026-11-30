@@ -23,20 +23,27 @@ void main() {
     await AppSession.clear();
   });
 
-  testWidgets('Sapaan dashboard memakai username sesi aktif', (
+  testWidgets('Sapaan dashboard memakai nama lengkap sesi aktif', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: DashboardWelcome(usernameLoader: _username),
+          body: DashboardWelcome(nameLoader: _namaLengkap),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Hi, razu'), findsOneWidget);
-    expect(find.text('Selamat datang kembali'), findsOneWidget);
+    final int hour = DateTime.now().hour;
+    final String sapaan = hour < 11
+        ? 'Selamat pagi'
+        : hour < 15
+            ? 'Selamat siang'
+            : hour < 18
+                ? 'Selamat sore'
+                : 'Selamat malam';
+    expect(find.text('$sapaan, @Razu Pratama!'), findsOneWidget);
     expect(find.text('Open Tiket HR'), findsOneWidget);
     expect(find.text('Room Chat Karyawan'), findsOneWidget);
   });
@@ -391,4 +398,4 @@ void main() {
   });
 }
 
-Future<String?> _username() async => 'razu';
+Future<String?> _namaLengkap() async => 'Razu Pratama';
