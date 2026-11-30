@@ -43,7 +43,7 @@ void main() {
             : hour < 18
                 ? 'Selamat sore'
                 : 'Selamat malam';
-    expect(find.text('$sapaan, @Razu Pratama!'), findsOneWidget);
+    expect(find.text('$sapaan, Razu Pratama!'), findsOneWidget);
     expect(find.text('Open Tiket HR'), findsOneWidget);
     expect(find.text('Room Chat Karyawan'), findsOneWidget);
   });

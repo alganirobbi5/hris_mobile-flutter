@@ -35,7 +35,7 @@ class DashboardWelcome extends StatelessWidget {
       builder: (BuildContext context, AsyncSnapshot<String?> snapshot) {
         final String nama = snapshot.data?.trim() ?? '';
         final String namaTampil = nama.isEmpty ? 'Karyawan' : nama;
-        final String greeting = '${_sapaan(hour)}, @$namaTampil!';
+        final String greeting = '${_sapaan(hour)}, $namaTampil!';
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
