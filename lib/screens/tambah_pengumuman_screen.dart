@@ -13,6 +13,7 @@ import '../models/lampiran_pengumuman.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/app_text_field.dart';
+import '../widgets/lampiran_preview.dart';
 import '../widgets/primary_button.dart';
 
 class TambahPengumumanScreen extends StatefulWidget {
@@ -22,6 +23,7 @@ class TambahPengumumanScreen extends StatefulWidget {
     this.judulAwal,
     this.isiAwal,
     this.lampiranAwal,
+    this.namaLampiranAwal,
     this.nomorAwal,
   });
 
@@ -29,6 +31,7 @@ class TambahPengumumanScreen extends StatefulWidget {
   final String? judulAwal;
   final String? isiAwal;
   final String? lampiranAwal;
+  final String? namaLampiranAwal;
   final String? nomorAwal;
 
   bool get isEdit => id != null;
@@ -48,7 +51,10 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
     super.initState();
     _titleController = TextEditingController(text: widget.judulAwal ?? '');
     _messageController = TextEditingController(text: widget.isiAwal ?? '');
-    _lampiran = LampiranPengumuman.fromJsonValue(widget.lampiranAwal);
+    _lampiran = LampiranPengumuman.fromJsonValue(
+      widget.lampiranAwal,
+      namaFileFallback: widget.namaLampiranAwal,
+    );
   }
 
   @override
@@ -120,6 +126,19 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
         return 'text/csv';
       case 'gif':
         return 'image/gif';
+      case 'mp4':
+      case 'm4v':
+        return 'video/mp4';
+      case 'mov':
+        return 'video/quicktime';
+      case 'webm':
+        return 'video/webm';
+      case 'mkv':
+        return 'video/x-matroska';
+      case 'avi':
+        return 'video/x-msvideo';
+      case '3gp':
+        return 'video/3gpp';
       case 'zip':
         return 'application/zip';
       case 'json':
@@ -202,7 +221,6 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
   }
 
   Widget _buildLampiran() {
-    final bytes = _lampiran?.decodeBytes();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -210,51 +228,18 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
           'Lampiran (opsional)',
           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         ),
+        const SizedBox(height: 6),
+        const Text(
+          'Bisa berupa gambar, video, atau file lain.',
+          style: TextStyle(fontSize: 11.5, color: Colors.grey),
+        ),
         const SizedBox(height: 8),
         if (_lampiran != null)
-          _lampiran!.isImage
-              ? ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: bytes == null
-                      ? Container(
-                          height: 140,
-                          alignment: Alignment.center,
-                          color: Colors.grey.shade200,
-                          child: const Text('Pratinjau tidak tersedia'),
-                        )
-                      : Image.memory(
-                          bytes,
-                          height: 140,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => Container(
-                            height: 140,
-                            alignment: Alignment.center,
-                            color: Colors.grey.shade200,
-                            child: const Text('Pratinjau tidak tersedia'),
-                          ),
-                        ),
-                )
-              : Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade100,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.insert_drive_file_rounded),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          _lampiran!.namaFile,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+          LampiranPreview(
+            lampiran: _lampiran!,
+            height: 150,
+            allowPlayback: true,
+          ),
         const SizedBox(height: 8),
         Row(
           children: [

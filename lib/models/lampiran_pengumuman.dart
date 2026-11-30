@@ -14,6 +14,8 @@ class LampiranPengumuman {
 
   bool get isImage => mime.startsWith('image/');
 
+  bool get isVideo => mime.startsWith('video/');
+
   Uint8List? decodeBytes() {
     try {
       final String raw = dataUrl.contains(',')
@@ -31,15 +33,27 @@ class LampiranPengumuman {
     'mime': mime,
   });
 
-  static LampiranPengumuman? fromJsonValue(dynamic value) {
+  static String _mimeDariDataUrl(String dataUrl) {
+    if (!dataUrl.startsWith('data:') || !dataUrl.contains(';base64,')) {
+      return 'application/octet-stream';
+    }
+    return dataUrl.substring(5, dataUrl.indexOf(';base64,'));
+  }
+
+  static LampiranPengumuman? fromJsonValue(
+    dynamic value, {
+    String? namaFileFallback,
+  }) {
     if (value == null) return null;
     if (value is Map<String, dynamic>) {
       final String dataUrl = (value['dataUrl'] ?? '').toString();
       if (dataUrl.isEmpty) return null;
+      final String nama = (value['namaFile'] ?? namaFileFallback ?? 'lampiran')
+          .toString();
       return LampiranPengumuman(
         dataUrl: dataUrl,
-        namaFile: (value['namaFile'] ?? 'lampiran').toString(),
-        mime: (value['mime'] ?? 'application/octet-stream').toString(),
+        namaFile: nama.isEmpty ? 'lampiran' : nama,
+        mime: (value['mime'] ?? _mimeDariDataUrl(dataUrl)).toString(),
       );
     }
     final String raw = value.toString().trim();
@@ -48,13 +62,14 @@ class LampiranPengumuman {
     try {
       final dynamic decoded = jsonDecode(raw);
       if (decoded is Map<String, dynamic>) {
-        return fromJsonValue(decoded);
+        return fromJsonValue(decoded, namaFileFallback: namaFileFallback);
       }
     } catch (_) {}
 
-    final String mime = raw.startsWith('data:') && raw.contains(';base64,')
-        ? raw.substring(5, raw.indexOf(';base64,'))
-        : 'application/octet-stream';
-    return LampiranPengumuman(dataUrl: raw, namaFile: 'lampiran', mime: mime);
+    return LampiranPengumuman(
+      dataUrl: raw,
+      namaFile: namaFileFallback ?? 'lampiran',
+      mime: _mimeDariDataUrl(raw),
+    );
   }
 }

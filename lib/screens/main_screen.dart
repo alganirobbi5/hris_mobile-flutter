@@ -1,9 +1,11 @@
 ﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/absen_polling_service.dart';
 import '../services/app_session.dart';
+import '../services/birthday_service.dart';
 import '../services/company_profile.dart';
 import '../services/notification_service.dart';
 import '../widgets/dashboard_identity_badges.dart';
@@ -16,6 +18,10 @@ import 'settings_screen.dart';
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
 
+  static void pindahKePengumuman(BuildContext context) {
+    context.findAncestorStateOfType<_MainScreenState>()?._goToPengumuman();
+  }
+
   @override
   State<MainScreen> createState() => _MainScreenState();
 }
@@ -27,6 +33,8 @@ typedef _AksesNavigasi = ({
 });
 
 class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
+  static const String _prefTabIndexKey = 'main_screen_tab_index';
+
   int _currentIndex = 0;
   late final Future<_AksesNavigasi> _aksesFuture;
   PageController? _pageController;
@@ -37,7 +45,25 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _aksesFuture = _loadAkses();
+    _loadTabIndex();
     _startPolling();
+  }
+
+  Future<void> _loadTabIndex() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final int? saved = prefs.getInt(_prefTabIndexKey);
+      if (!mounted || saved == null || saved < 0 || saved > 3) return;
+      setState(() => _currentIndex = saved);
+      _pageController?.jumpToPage(saved);
+    } catch (_) {}
+  }
+
+  Future<void> _simpanTabIndex(int index) async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_prefTabIndexKey, index);
+    } catch (_) {}
   }
 
   Future<void> _startPolling() async {
@@ -59,6 +85,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       AbsenPollingService.pollOnce();
+      BirthdayService.checkAndNotify();
     }
   }
 
@@ -89,9 +116,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     }
   }
 
+  void _goToPengumuman() {
+    _goToPage(AppSession.isSuperAdmin ? 0 : 2);
+  }
+
   void _goToPage(int index) {
     if (index == _currentIndex) return;
     setState(() => _currentIndex = index);
+    _simpanTabIndex(index);
     _pageController?.animateToPage(
       index,
       duration: const Duration(milliseconds: 380),

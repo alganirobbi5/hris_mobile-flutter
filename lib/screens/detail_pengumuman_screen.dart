@@ -1,14 +1,11 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
 import '../widgets/glass_app_bar.dart';
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../models/lampiran_pengumuman.dart';
 import '../theme/app_theme.dart';
+import '../widgets/lampiran_preview.dart';
 import '../widgets/nomor_pengumuman_badge.dart';
 import '../widgets/section_card.dart';
 
@@ -19,6 +16,7 @@ class DetailPengumumanScreen extends StatelessWidget {
     required this.isi,
     required this.tanggal,
     this.lampiran,
+    this.namaLampiran,
     this.nomorPengumuman,
   });
 
@@ -26,14 +24,15 @@ class DetailPengumumanScreen extends StatelessWidget {
   final String isi;
   final String tanggal;
   final String? lampiran;
+  final String? namaLampiran;
   final String? nomorPengumuman;
 
   @override
   Widget build(BuildContext context) {
     final LampiranPengumuman? lampiranData = LampiranPengumuman.fromJsonValue(
       lampiran,
+      namaFileFallback: namaLampiran,
     );
-    final lampiranBytes = lampiranData?.decodeBytes();
 
     return Scaffold(
       appBar: GlassAppBar(title: const Text('Detail Pengumuman')),
@@ -122,54 +121,11 @@ class DetailPengumumanScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      if (lampiranData.isImage)
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: lampiranBytes == null
-                              ? const Text(
-                                  'Pratinjau lampiran tidak tersedia',
-                                  style: TextStyle(
-                                    color: AppColors.textSecondary,
-                                  ),
-                                )
-                              : Image.memory(
-                                  lampiranBytes,
-                                  width: double.infinity,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => const Text(
-                                    'Pratinjau lampiran tidak tersedia',
-                                    style: TextStyle(
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ),
-                        )
-                      else
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade100,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.insert_drive_file_rounded),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  lampiranData.namaFile,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      const SizedBox(height: 10),
-                      OutlinedButton.icon(
-                        onPressed: () => _bagikanLampiran(lampiranData),
-                        icon: const Icon(Icons.share_outlined),
-                        label: const Text('Buka / Bagikan Lampiran'),
+                      LampiranPreview(
+                        lampiran: lampiranData,
+                        allowPlayback: true,
+                        showShare: true,
+                        shareText: judul,
                       ),
                     ],
                   ],
@@ -180,23 +136,6 @@ class DetailPengumumanScreen extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  Future<void> _bagikanLampiran(LampiranPengumuman lampiran) async {
-    try {
-      final bytes = lampiran.decodeBytes();
-      if (bytes == null) return;
-      final Directory dir = await getTemporaryDirectory();
-      final String safeName = lampiran.namaFile.replaceAll(
-        RegExp(r'[^a-zA-Z0-9._-]'),
-        '_',
-      );
-      final File file = File('${dir.path}/$safeName');
-      await file.writeAsBytes(bytes, flush: true);
-      await SharePlus.instance.share(
-        ShareParams(files: <XFile>[XFile(file.path)], text: judul),
-      );
-    } catch (_) {}
   }
 
   String _formatTanggal(String raw) {

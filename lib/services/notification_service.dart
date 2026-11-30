@@ -138,6 +138,12 @@ class AppNotificationService {
         channelDescription: 'Pengumuman baru dari HR dan super admin',
       );
 
+  static NotificationDetails get _birthdayDetails => _details(
+        channelId: 'birthday',
+        channelName: 'Ulang Tahun',
+        channelDescription: 'Pengingat ulang tahun karyawan',
+      );
+
   static Future<void> showNow({
     required int id,
     required String title,
@@ -227,6 +233,18 @@ class AppNotificationService {
         body: body,
         details: _announcementDetails,
         payload: 'announcement',
+      );
+
+  static Future<void> showBirthday({
+    required String title,
+    required String body,
+  }) =>
+      showNow(
+        id: 5001,
+        title: title,
+        body: body,
+        details: _birthdayDetails,
+        payload: 'birthday',
       );
 
   static Future<void> scheduleDaily({

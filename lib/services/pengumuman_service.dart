@@ -1,0 +1,168 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
+
+import '../config/api_config.dart';
+import 'app_session.dart';
+
+class PengumumanItem {
+  const PengumumanItem({
+    required this.id,
+    required this.judul,
+    required this.isi,
+    required this.tanggal,
+    this.lampiran,
+    this.namaLampiran,
+    this.announcementNumber = '',
+  });
+
+  final int? id;
+  final String judul;
+  final String isi;
+  final String tanggal;
+  final String? lampiran;
+  final String? namaLampiran;
+  final String announcementNumber;
+
+  static const int batasTampilUtama = 10;
+
+  factory PengumumanItem.fromJson(Map<String, dynamic> json) {
+    final dynamic idValue = json['id'] ?? json['pengumuman_id'];
+    return PengumumanItem(
+      id: idValue is int ? idValue : int.tryParse(idValue?.toString() ?? ''),
+      judul: _textOf(
+        json['judul'] ?? json['title'] ?? json['nama_pengumuman'],
+        'Tanpa Judul',
+      ),
+      isi: _textOf(
+        json['isi'] ??
+            json['pesan'] ??
+            json['content'] ??
+            json['message'] ??
+            json['deskripsi'],
+        'Tidak ada isi pengumuman.',
+      ),
+      tanggal: _textOf(
+        json['tanggal'] ??
+            json['date'] ??
+            json['created_at'] ??
+            json['tanggal_post'],
+        '-',
+      ),
+      lampiran: _lampiranDari(json),
+      announcementNumber: _textOf(
+        json['announcement_number'] ??
+            json['nomor_pengumuman'] ??
+            json['no_pengumuman'] ??
+            json['nomor'],
+        '',
+      ),
+      namaLampiran: _textOf(
+        json['nama_file'] ??
+            json['nama_lampiran'] ??
+            json['attachment_name'] ??
+            json['file_name'] ??
+            json['filename'],
+        '',
+      ).isEmpty
+          ? null
+          : _textOf(
+              json['nama_file'] ??
+                  json['nama_lampiran'] ??
+                  json['attachment_name'] ??
+                  json['file_name'] ??
+                  json['filename'],
+              '',
+            ),
+    );
+  }
+
+  static String? _lampiranDari(Map<String, dynamic> json) {
+    final String value = _textOf(
+      json['attachment'] ?? json['lampiran'] ?? json['file'],
+      '',
+    );
+    return value.isEmpty ? null : value;
+  }
+
+  static String _textOf(dynamic value, String fallback) {
+    if (value == null) return fallback;
+    final String text = value.toString().trim();
+    return text.isEmpty ? fallback : text;
+  }
+
+  static String formatTanggal(String value) {
+    final String trimmed = value.trim();
+    if (trimmed.isEmpty || trimmed == '-') return '-';
+
+    final DateTime? parsed = DateTime.tryParse(trimmed) ??
+        (int.tryParse(trimmed) == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(
+                _epochKeMilidetik(int.parse(trimmed)),
+              ));
+    if (parsed == null) return trimmed;
+
+    return DateFormat('d MMMM yyyy', 'id_ID').format(parsed);
+  }
+
+  static int _epochKeMilidetik(int value) {
+    final bool inSeconds = value.abs() < 100000000000;
+    return inSeconds ? value * 1000 : value;
+  }
+}
+
+class PengumumanServiceException implements Exception {
+  const PengumumanServiceException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class PengumumanService {
+  PengumumanService._();
+
+  static Future<List<PengumumanItem>> fetch({
+    http.Client? client,
+  }) async {
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final String? token = await AppSession.resolveToken();
+      final Uri url = Uri.parse('${ApiConfig.baseUrl}/pengumuman.php');
+      final http.Response response = await httpClient
+          .get(url, headers: ApiConfig.authHeaders(token))
+          .timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) {
+        throw PengumumanServiceException(
+          'Gagal memuat pengumuman (HTTP ${response.statusCode}).',
+        );
+      }
+
+      final dynamic decoded = jsonDecode(response.body);
+      dynamic rawData = decoded;
+      if (decoded is Map<String, dynamic>) {
+        rawData = decoded['data'] ??
+            decoded['pengumuman'] ??
+            decoded['result'] ??
+            decoded['list'];
+      }
+      if (rawData is! List) return const <PengumumanItem>[];
+
+      return rawData
+          .whereType<Map<String, dynamic>>()
+          .map(PengumumanItem.fromJson)
+          .toList();
+    } on PengumumanServiceException {
+      rethrow;
+    } on FormatException {
+      throw const PengumumanServiceException(
+        'Format data pengumuman tidak valid.',
+      );
+    } catch (_) {
+      throw const PengumumanServiceException('Gagal terhubung ke server');
+    }
+  }
+}
