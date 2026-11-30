@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../services/absen_polling_service.dart';
 import '../services/app_session.dart';
+import '../services/birthday_service.dart';
 import '../services/company_profile.dart';
 import '../services/notification_service.dart';
 import '../widgets/dashboard_identity_badges.dart';
@@ -59,6 +60,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       AbsenPollingService.pollOnce();
+      BirthdayService.checkAndNotify();
     }
   }
 

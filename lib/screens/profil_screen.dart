@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import '../config/avatar_catalog.dart';
 import '../config/company_config.dart';
 import '../services/app_session.dart';
+import '../services/birthday_service.dart';
 import '../services/company_profile.dart';
 import '../services/employee_request.dart';
 import '../services/profile_avatar_store.dart';
@@ -246,6 +248,15 @@ class _ProfilScreenState extends State<ProfilScreen> {
   String get _role => _profileValue('role');
   String get _email => _profileValue('email');
   String get _username => _profileValue('username');
+
+  String get _tanggalLahir {
+    final Map<String, dynamic>? data = _profil;
+    if (data == null) return 'Belum tersedia';
+    final DateTime? tanggal =
+        BirthdayService.parseTanggalLahir(BirthdayService.tanggalLahirDari(data));
+    if (tanggal == null) return 'Belum tersedia';
+    return DateFormat('d MMMM yyyy', 'id_ID').format(tanggal);
+  }
 
   String get _phone {
     final Map<String, dynamic>? data = _profil;
@@ -1705,6 +1716,13 @@ class _ProfilScreenState extends State<ProfilScreen> {
                   _buildUsernameRow(),
                   _buildPasswordRow(),
                   _buildPhoneRow(),
+                  if (_tanggalLahir != 'Belum tersedia')
+                    InfoRow(
+                      icon: Icons.cake_outlined,
+                      label: 'Tanggal Lahir',
+                      value: _tanggalLahir,
+                      isLast: AppSession.isSuperAdmin,
+                    ),
                   if (!AppSession.isSuperAdmin)
                     InfoRow(
                       icon: Icons.beach_access_outlined,
