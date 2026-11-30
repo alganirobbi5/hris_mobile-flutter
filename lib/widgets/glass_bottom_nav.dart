@@ -113,7 +113,7 @@ class GlassBottomNav extends StatelessWidget {
           ),
           if (_tampilTombolTengah)
             Positioned(
-              bottom: 28,
+              bottom: 22,
               child: _TombolAbsenTengah(
                 item: items[tombolTengahIndex],
                 selected: currentIndex == tombolTengahIndex,
