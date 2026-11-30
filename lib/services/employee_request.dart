@@ -96,6 +96,7 @@ class EmployeeRequest {
     String? search,
     String? date,
     String? category,
+    String? department,
   }) {
     final Map<String, String> params = <String, String>{};
     if (page != null) params['page'] = '$page';
@@ -107,6 +108,12 @@ class EmployeeRequest {
     final String? tipe = category?.trim();
     if (tipe != null && tipe.isNotEmpty && tipe != 'Semua Tipe') {
       params['category'] = tipe;
+    }
+    final String? departemen = department?.trim();
+    if (departemen != null &&
+        departemen.isNotEmpty &&
+        departemen != 'Semua Departemen') {
+      params['department'] = departemen;
     }
     return ApiConfig.uri('riwayat_cuti.php').replace(
       queryParameters: params.isEmpty ? null : params,

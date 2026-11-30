@@ -287,6 +287,15 @@ class AppSession {
     return stored;
   }
 
+  static Future<String?> resolveUsername() async {
+    final String? current = _text(username);
+    if (current != null) return current;
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final String? stored = _text(prefs.getString('username'));
+    if (stored != null) username = stored;
+    return stored;
+  }
+
   static Future<bool> resolveIsLeaveLeader() async {
     if (isLeaveLeader) return true;
     final SharedPreferences prefs = await SharedPreferences.getInstance();

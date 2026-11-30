@@ -1,0 +1,364 @@
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+import '../services/app_session.dart';
+import '../services/hr_ticket_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_refresh_indicator.dart';
+import '../widgets/app_toast.dart';
+import '../widgets/glass_app_bar.dart';
+import '../widgets/primary_button.dart';
+import '../widgets/section_card.dart';
+import '../widgets/status_badge.dart';
+import 'hr_ticket_detail_screen.dart';
+
+typedef HrTicketLoader = Future<List<HrTicket>> Function({required bool allScope});
+
+class HrTicketScreen extends StatefulWidget {
+  const HrTicketScreen({
+    super.key,
+    this.httpClient,
+    this.ticketLoader,
+    this.roleLoader,
+  });
+
+  final http.Client? httpClient;
+  final HrTicketLoader? ticketLoader;
+  final Future<String?> Function()? roleLoader;
+
+  @override
+  State<HrTicketScreen> createState() => _HrTicketScreenState();
+}
+
+class _HrTicketScreenState extends State<HrTicketScreen> {
+  final TextEditingController _reasonController = TextEditingController();
+  List<HrTicket> _tickets = const <HrTicket>[];
+  bool _isHr = false;
+  bool _isLoading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _reasonController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      final String? role = widget.roleLoader != null
+          ? await widget.roleLoader!()
+          : await AppSession.resolveRole();
+      final bool isHr = AppSession.isHrRole(role);
+      final List<HrTicket> tickets = widget.ticketLoader != null
+          ? await widget.ticketLoader!(allScope: isHr)
+          : await HrTicketService.fetchTickets(
+              client: widget.httpClient,
+              allScope: isHr,
+            );
+      if (!mounted) return;
+      setState(() {
+        _isHr = isHr;
+        _tickets = tickets;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Gagal memuat tiket HR';
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _showCreateForm() async {
+    _reasonController.clear();
+    String type = HrTicketService.requestTypes.first;
+    final bool? dibuat = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (BuildContext context) => Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 20,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+        ),
+        child: StatefulBuilder(
+          builder: (BuildContext context, StateSetter setModalState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                const Text(
+                  'Buat Tiket Baru',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue: type,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Tipe Request',
+                    prefixIcon: Icon(Icons.category_outlined),
+                  ),
+                  items: HrTicketService.requestTypes
+                      .map(
+                        (String value) => DropdownMenuItem<String>(
+                          value: value,
+                          child: Text(value, overflow: TextOverflow.ellipsis),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (String? value) {
+                    if (value != null) setModalState(() => type = value);
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _reasonController,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    labelText: 'Alasan / Keterangan Pengajuan',
+                    alignLabelWithHint: true,
+                    prefixIcon: Icon(Icons.notes_rounded),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                PrimaryButton(
+                  label: 'Kirim Tiket',
+                  icon: Icons.send_rounded,
+                  onPressed: () async {
+                    if (_reasonController.text.trim().isEmpty) {
+                      AppToast.warning('Alasan pengajuan wajib diisi.');
+                      return;
+                    }
+                    final NavigatorState navigator = Navigator.of(context);
+                    try {
+                      await HrTicketService.createTicket(
+                        type: type,
+                        reason: _reasonController.text,
+                        client: widget.httpClient,
+                      );
+                      if (!mounted) return;
+                      AppToast.success('Tiket berhasil dibuat.');
+                      navigator.pop(true);
+                    } catch (_) {
+                      AppToast.error('Gagal membuat tiket. Coba lagi.');
+                    }
+                  },
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+    if (dibuat == true) await _load();
+  }
+
+  Future<void> _bukaDetail(HrTicket ticket) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => HrTicketDetailScreen(
+          ticket: ticket,
+          isHr: _isHr,
+          httpClient: widget.httpClient,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: GlassAppBar(title: const Text('Tiket HR')),
+      body: SafeArea(
+        top: false,
+        child: AppRefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 110),
+            children: <Widget>[
+              Text(
+                _isHr ? 'Tiket Karyawan' : 'Open Tiket HR',
+                style: const TextStyle(
+                  fontSize: 23,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Ajukan kebutuhan administrasi dan pantau prosesnya bersama HR.',
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 16),
+              if (!_isHr)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: PrimaryButton(
+                    label: '+ Buat Tiket Baru',
+                    icon: Icons.add_rounded,
+                    onPressed: _showCreateForm,
+                  ),
+                ),
+              if (_isLoading)
+                const SectionCard(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 28),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                )
+              else if (_error != null)
+                SectionCard(
+                  child: Column(
+                    children: <Widget>[
+                      Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: _load,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Coba lagi'),
+                      ),
+                    ],
+                  ),
+                )
+              else if (_tickets.isEmpty)
+                const SectionCard(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 28),
+                    child: Text(
+                      'Belum ada tiket HR',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                for (final HrTicket ticket in _tickets)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _TicketCard(ticket: ticket, onTap: () => _bukaDetail(ticket)),
+                  ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TicketCard extends StatelessWidget {
+  const _TicketCard({required this.ticket, required this.onTap});
+
+  final HrTicket ticket;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color = _statusColor(ticket.status);
+    return SectionCard(
+      padding: const EdgeInsets.all(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    ticket.number,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                StatusBadge(label: ticket.statusLabel, color: color),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              ticket.type,
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            if (ticket.employeeName.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 4),
+              Text(
+                ticket.employeeName,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+            if (ticket.reason.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 6),
+              Text(
+                ticket.reason,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  static Color _statusColor(String status) {
+    switch (status) {
+      case 'completed':
+        return AppColors.success;
+      case 'attached':
+        return AppColors.blue;
+      case 'in_progress':
+        return AppColors.warning;
+      default:
+        return AppColors.pending;
+    }
+  }
+}

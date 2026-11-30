@@ -1,0 +1,394 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hris_mobile/screens/chat_detail_screen.dart';
+import 'package:hris_mobile/screens/hr_ticket_detail_screen.dart';
+import 'package:hris_mobile/screens/hr_ticket_screen.dart';
+import 'package:hris_mobile/screens/room_chat_screen.dart';
+import 'package:hris_mobile/services/app_session.dart';
+import 'package:hris_mobile/services/hr_ticket_service.dart';
+import 'package:hris_mobile/services/karyawan_option_service.dart';
+import 'package:hris_mobile/services/riwayat_cuti_service.dart';
+import 'package:hris_mobile/services/room_chat_service.dart';
+import 'package:hris_mobile/widgets/dashboard_welcome.dart';
+import 'package:hris_mobile/widgets/riwayat_cuti_paginated.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await AppSession.clear();
+  });
+
+  testWidgets('Sapaan dashboard memakai username sesi aktif', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DashboardWelcome(usernameLoader: _username),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hi, razu'), findsOneWidget);
+    expect(find.text('Selamat datang kembali'), findsOneWidget);
+    expect(find.text('Open Tiket HR'), findsOneWidget);
+    expect(find.text('Room Chat Karyawan'), findsOneWidget);
+  });
+
+  testWidgets('Filter departemen history cuti diteruskan ke API', (
+    WidgetTester tester,
+  ) async {
+    Map<String, dynamic>? captured;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RiwayatCutiPaginated(
+            departmentLoader: () async => const <KaryawanOption>[
+              KaryawanOption(id: 1, name: 'IT Support'),
+              KaryawanOption(id: 2, name: 'HRD'),
+            ],
+            pageLoader: ({
+              required int page,
+              required int limit,
+              String? search,
+              String? date,
+              String? category,
+              String? department,
+            }) async {
+              captured = <String, dynamic>{
+                'page': page,
+                'category': category,
+                'department': department,
+              };
+              return RiwayatCutiPage(
+                items: <RiwayatCutiItem>[
+                  RiwayatCutiItem(
+                    id: 1,
+                    type: 'Cuti Tahunan',
+                    leavFrom: '2026-11-01',
+                    leavTo: '2026-11-02',
+                    status: 'approved',
+                    employeeName: 'Budi',
+                    department: 'IT Support',
+                  ),
+                ],
+                page: 1,
+                totalPages: 1,
+                total: 1,
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Semua Departemen'), findsOneWidget);
+    expect(find.text('Semua Tipe'), findsOneWidget);
+    expect(find.text('IT Support'), findsOneWidget);
+    expect(captured!['department'], isNull);
+
+    await tester.tap(find.text('Semua Departemen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('HRD').last);
+    await tester.pumpAndSettle();
+
+    expect(captured!['department'], 'HRD');
+  });
+
+  testWidgets('Karyawan dapat membuat tiket HR dan melihat daftar tiket', (
+    WidgetTester tester,
+  ) async {
+    final http.Client client = MockClient((http.Request request) async {
+      if (request.url.path.endsWith('hr_ticket_create.php')) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'data': <String, dynamic>{
+              'id': 7,
+              'ticket_number': 'TK-7',
+              'type': 'Slip Gaji',
+              'status': 'submitted',
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response('[]', 200);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HrTicketScreen(
+          httpClient: client,
+          roleLoader: () async => 'employee',
+          ticketLoader: ({required bool allScope}) async => <HrTicket>[
+            HrTicket(
+              id: 3,
+              number: 'TK-3',
+              type: 'Surat Keterangan Kerja',
+              reason: 'Butuh surat untuk visa',
+              status: 'in_progress',
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Open Tiket HR'), findsOneWidget);
+    expect(find.text('+ Buat Tiket Baru'), findsOneWidget);
+    expect(find.text('TK-3'), findsOneWidget);
+    expect(find.text('Diproses HR'), findsOneWidget);
+
+    await tester.tap(find.text('+ Buat Tiket Baru'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tipe Request'), findsOneWidget);
+    expect(find.text('Alasan / Keterangan Pengajuan'), findsOneWidget);
+
+    await tester.enterText(
+      find.byType(TextField),
+      'Mohon slip gaji bulan ini',
+    );
+    await tester.ensureVisible(find.text('Kirim Tiket'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kirim Tiket'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Buat Tiket Baru'), findsNothing);
+  });
+
+  testWidgets('HR melihat seluruh tiket tanpa tombol buat tiket', (
+    WidgetTester tester,
+  ) async {
+    bool? capturedAllScope;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HrTicketScreen(
+          roleLoader: () async => 'hr',
+          ticketLoader: ({required bool allScope}) async {
+            capturedAllScope = allScope;
+            return const <HrTicket>[];
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(capturedAllScope, isTrue);
+    expect(find.text('Tiket Karyawan'), findsOneWidget);
+    expect(find.text('+ Buat Tiket Baru'), findsNothing);
+  });
+
+  testWidgets('Detail tiket menampilkan pipeline, lampiran, dan chat HR', (
+    WidgetTester tester,
+  ) async {
+    final HrTicket ticket = HrTicket(
+      id: 9,
+      number: 'TK-9',
+      type: 'Slip Gaji',
+      reason: 'Mohon slip gaji',
+      status: 'in_progress',
+      employeeName: 'Razu',
+    );
+    final HrTicketAttachment attachment = HrTicketAttachment(
+      id: 4,
+      fileName: 'slip-gaji.pdf',
+      url: 'https://example.com/slip-gaji.pdf',
+      mime: 'application/pdf',
+      uploadedByName: 'HR Dignity',
+    );
+    final HrTicketDetail detail = HrTicketDetail(
+      ticket: ticket,
+      messages: <HrTicketMessage>[
+        HrTicketMessage(
+          id: 1,
+          message: 'Sedang kami proses',
+          senderName: 'HR Dignity',
+          senderRole: 'hr',
+          attachment: attachment,
+        ),
+        HrTicketMessage(
+          id: 2,
+          message: 'Baik, terima kasih',
+          senderName: 'Razu',
+          senderRole: 'employee',
+        ),
+      ],
+      attachments: <HrTicketAttachment>[attachment],
+    );
+    String? updatedStatus;
+    String? sentMessage;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HrTicketDetailScreen(
+          ticket: ticket,
+          isHr: true,
+          pollInterval: null,
+          detailLoader: (int id) async => detail,
+          statusUpdater: (int id, String status) async {
+            updatedStatus = status;
+          },
+          messageSender: (int id, String message) async {
+            sentMessage = message;
+            return HrTicketMessage(
+              id: 0,
+              message: message,
+              senderName: 'admin',
+              senderRole: 'hr',
+            );
+          },
+          fileUploader: (
+            int id,
+            String fileName,
+            String mime,
+            String dataUrl,
+          ) async =>
+              attachment,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Diajukan'), findsWidgets);
+    expect(find.text('Diproses HR'), findsWidgets);
+    expect(find.text('File Dilampirkan'), findsWidgets);
+    expect(find.text('Selesai'), findsWidgets);
+    expect(find.text('Lampirkan File (Attach)'), findsOneWidget);
+    expect(find.text('Ubah Pipeline Proses'), findsOneWidget);
+    expect(find.text('slip-gaji.pdf'), findsWidgets);
+    expect(find.text('HR Dignity'), findsOneWidget);
+
+    final Finder pipelineDropdown =
+        find.byType(DropdownButtonFormField<String>);
+    await tester.ensureVisible(pipelineDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(pipelineDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Selesai').last);
+    await tester.pumpAndSettle();
+    expect(updatedStatus, 'completed');
+
+    await tester.drag(find.byType(ListView), const Offset(0, -520));
+    await tester.pumpAndSettle();
+    expect(find.text('Sedang kami proses'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Sudah kami kirim');
+    await tester.tap(find.byTooltip('Kirim pesan'));
+    await tester.pumpAndSettle();
+    expect(sentMessage, 'Sudah kami kirim');
+    expect(find.text('Sudah kami kirim'), findsOneWidget);
+  });
+
+  testWidgets('Room chat menampilkan grup, rekan kerja, dan membuka chat', (
+    WidgetTester tester,
+  ) async {
+    final http.Client client = MockClient((http.Request request) async {
+      return http.Response('[]', 200);
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RoomChatScreen(
+          httpClient: client,
+          roomLoader: () async => <ChatRoom>[
+            ChatRoom(
+              id: 'employee:5',
+              name: 'Budi',
+              peerName: 'Budi',
+              peerRole: 'employee',
+            ),
+          ],
+          contactLoader: () async => <ChatContact>[
+            ChatContact(employeeId: 5, name: 'Budi', role: 'employee'),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ruang Obrolan Karyawan'), findsOneWidget);
+    expect(find.text('Obrolan Pribadi Rekan Kerja'), findsOneWidget);
+    expect(find.text('+ Chat Rekan Kerja'), findsOneWidget);
+    expect(find.text('Budi'), findsOneWidget);
+
+    await tester.tap(find.text('+ Chat Rekan Kerja'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chat Rekan Kerja'), findsOneWidget);
+    await tester.tap(find.text('Budi').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ChatDetailScreen), findsOneWidget);
+  });
+
+  testWidgets('Chat detail menampilkan bubble dan memperbarui pesan otomatis', (
+    WidgetTester tester,
+  ) async {
+    AppSession.username = 'admin';
+    AppSession.name = 'Admin HR';
+    int calls = 0;
+    String? sent;
+    Future<List<ChatMessage>> loader(String roomId) async {
+      calls++;
+      return <ChatMessage>[
+        ChatMessage(
+          id: 1,
+          message: calls == 1 ? 'Pesan awal' : 'Pesan baru otomatis',
+          senderName: 'Budi',
+          senderRole: 'employee',
+        ),
+      ];
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ChatDetailScreen(
+          room: const ChatRoom(
+            id: 'employee:5',
+            name: 'Budi',
+            peerName: 'Budi',
+            peerRole: 'employee',
+          ),
+          pollInterval: const Duration(seconds: 5),
+          messageLoader: loader,
+          messageSender: (String roomId, String message) async {
+            sent = message;
+            return ChatMessage(
+              id: 0,
+              message: message,
+              senderName: 'Saya',
+              senderRole: 'hr',
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('Pesan awal'), findsOneWidget);
+    expect(find.text('Budi'), findsWidgets);
+    expect(find.text('employee'), findsWidgets);
+
+    await tester.enterText(find.byType(TextField), 'Halo Budi');
+    await tester.tap(find.byTooltip('Kirim pesan'));
+    await tester.pump();
+    await tester.pump();
+    expect(sent, 'Halo Budi');
+    expect(find.text('Halo Budi'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Pesan baru otomatis'), findsOneWidget);
+  });
+}
+
+Future<String?> _username() async => 'razu';

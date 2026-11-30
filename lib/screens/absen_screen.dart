@@ -20,6 +20,7 @@ import '../services/work_duration.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/birthday_card.dart';
+import '../widgets/dashboard_welcome.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
@@ -1155,6 +1156,8 @@ class _AbsenScreenState extends State<AbsenScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const DashboardWelcome(),
+                const SizedBox(height: 16),
                 const BirthdayCard(),
                 const SizedBox(height: 16),
                 SelfiePreviewCard(
