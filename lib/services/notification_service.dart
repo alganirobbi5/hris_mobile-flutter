@@ -138,6 +138,12 @@ class AppNotificationService {
         channelDescription: 'Pengumuman baru dari HR dan super admin',
       );
 
+  static NotificationDetails get _loginDetails => _details(
+        channelId: 'login',
+        channelName: 'Login Karyawan',
+        channelDescription: 'Pemberitahuan saat karyawan masuk ke akun',
+      );
+
   static NotificationDetails get _birthdayDetails => _details(
         channelId: 'birthday',
         channelName: 'Ulang Tahun',
@@ -233,6 +239,18 @@ class AppNotificationService {
         body: body,
         details: _announcementDetails,
         payload: 'announcement',
+      );
+
+  static Future<void> showLogin({
+    required String title,
+    required String body,
+  }) =>
+      showNow(
+        id: 5002,
+        title: title,
+        body: body,
+        details: _loginDetails,
+        payload: 'login',
       );
 
   static Future<void> showBirthday({

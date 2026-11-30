@@ -133,6 +133,14 @@ class AbsenPollingService {
     }
 
     if (type == 'attendance' && !hr) return;
+    if (type == 'login') {
+      if (!hr) return;
+      await AppNotificationService.showLogin(
+        title: row.title,
+        body: row.message,
+      );
+      return;
+    }
     if (type == 'attendance_self') {
       await AppNotificationService.showAttendanceReminderNow(
         id: 1000 + row.id,
