@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../models/lampiran_pengumuman.dart';
 import '../theme/app_theme.dart';
 import '../widgets/lampiran_preview.dart';
+import '../widgets/nomor_pengumuman_badge.dart';
 import '../widgets/section_card.dart';
 
 class DetailPengumumanScreen extends StatelessWidget {
@@ -71,26 +72,9 @@ class DetailPengumumanScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              if (nomor != null && nomor!.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.confirmation_number_outlined,
-                      size: 14,
-                      color: AppColors.primary,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      nomor!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ],
-                ),
+              if (NomorPengumumanBadge.label(nomor).isNotEmpty) ...[
+                const SizedBox(height: 12),
+                NomorPengumumanBadge(nomor: nomor),
               ],
               if (pembuat != null && pembuat!.isNotEmpty) ...[
                 const SizedBox(height: 14),

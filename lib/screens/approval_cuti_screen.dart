@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../config/api_config.dart';
 import '../services/app_session.dart';
 import '../services/cuti_approval_access.dart';
+import '../services/cuti_kategori.dart';
 import '../services/employee_request.dart';
 import '../services/cuti_refresh.dart';
 import '../services/izin_keluar_service.dart';
@@ -1586,6 +1587,12 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
     AppToast.show(message, type: AppToast.typeFromMessage(message));
   }
 
+  static String _formatJamSingkat(String value) {
+    final List<String> parts = value.trim().split(':');
+    if (parts.length < 2) return value.trim();
+    return '${parts[0].padLeft(2, '0')}:${parts[1].padLeft(2, '0')}';
+  }
+
   String _formatDate(String value) {
     final String trimmed = value.trim();
     if (trimmed.isEmpty || trimmed == '-') return '-';
@@ -2009,6 +2016,28 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
               StatusBadge(label: statusLabel, color: statusColor),
             ],
           ),
+          if (item.category.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 8),
+            StatusBadge(
+              label: 'Kategori: ${item.category}',
+              color: AppColors.primary,
+              icon: Icons.category_outlined,
+            ),
+          ],
+          if (CutiKategori.isSetengahHari(item.category) &&
+              item.startTime.isNotEmpty &&
+              item.endTime.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(
+              'Jam: ${_formatJamSingkat(item.startTime)} - '
+              '${_formatJamSingkat(item.endTime)}',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
           const SizedBox(height: 6),
           Align(
             alignment: Alignment.centerLeft,
@@ -2206,6 +2235,9 @@ class _PengajuanCuti {
     this.leaderUserId = 0,
     this.approvedByUserId = 0,
     this.phone = '',
+    this.category = '',
+    this.startTime = '',
+    this.endTime = '',
   });
 
   factory _PengajuanCuti.fromJson(Map<String, dynamic> json) {
@@ -2279,6 +2311,21 @@ class _PengajuanCuti {
         json['mobile_no'] ?? json['no_hp'] ?? json['phone'] ?? json['whatsapp'],
         '',
       ),
+      category: _stringValue(
+        json['category'] ??
+            json['kategori'] ??
+            json['jenis_cuti'] ??
+            json['leave_category'],
+        '',
+      ),
+      startTime: _stringValue(
+        json['start_time'] ?? json['jam_mulai'] ?? json['time_from'],
+        '',
+      ),
+      endTime: _stringValue(
+        json['end_time'] ?? json['jam_selesai'] ?? json['time_to'],
+        '',
+      ),
     );
   }
 
@@ -2304,6 +2351,9 @@ class _PengajuanCuti {
   final int leaderUserId;
   final int approvedByUserId;
   final String phone;
+  final String category;
+  final String startTime;
+  final String endTime;
 
   static String _stringValue(dynamic value, String fallback) {
     if (value == null) return fallback;

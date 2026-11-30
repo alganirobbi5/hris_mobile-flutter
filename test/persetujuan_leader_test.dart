@@ -371,6 +371,32 @@ void main() {
     expect(find.text('Leader masih memiliki pengajuan pending'), findsOneWidget);
     client.close();
   });
+
+  testWidgets('kartu persetujuan cuti menampilkan badge kategori dan jam', (
+    WidgetTester tester,
+  ) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString('role', 'employee');
+    await prefs.setInt(AppSession.userIdPrefKey, 9);
+    await prefs.setString('auth_token', 'leader-token');
+    AppSession.token = 'leader-token';
+
+    final http.Client client = _approvalClient(
+      isLeaveLeader: true,
+      scopes: <String>[],
+      cutiCategory: 'Cuti Setengah Hari',
+      cutiStartTime: '08:00',
+      cutiEndTime: '12:00',
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: ApprovalCutiScreen(httpClient: client)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kategori: Cuti Setengah Hari'), findsOneWidget);
+    expect(find.text('Jam: 08:00 - 12:00'), findsOneWidget);
+    client.close();
+  });
 }
 
 Finder _statLabel(String label) => find.descendant(
@@ -395,6 +421,9 @@ http.Client _approvalClient({
   int leaderUserId = 9,
   String leaderName = 'Leader Satu',
   String cutiStatus = 'pending',
+  String? cutiCategory,
+  String? cutiStartTime,
+  String? cutiEndTime,
   String izinStatus = 'pending',
   String approvedByName = '',
 }) {
@@ -469,6 +498,9 @@ http.Client _approvalClient({
               'status': cutiStatus,
               'leader_user_id': leaderUserId,
               'approved_by_name': approvedByName,
+              'category': ?cutiCategory,
+              'start_time': ?cutiStartTime,
+              'end_time': ?cutiEndTime,
             },
           ],
         }),

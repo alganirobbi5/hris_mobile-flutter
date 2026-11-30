@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
 import '../services/app_session.dart';
 import '../models/lampiran_pengumuman.dart';
+import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/lampiran_preview.dart';
@@ -23,6 +24,7 @@ class TambahPengumumanScreen extends StatefulWidget {
     this.isiAwal,
     this.lampiranAwal,
     this.namaLampiranAwal,
+    this.nomorAwal,
   });
 
   final int? id;
@@ -30,6 +32,7 @@ class TambahPengumumanScreen extends StatefulWidget {
   final String? isiAwal;
   final String? lampiranAwal;
   final String? namaLampiranAwal;
+  final String? nomorAwal;
 
   bool get isEdit => id != null;
 
@@ -273,6 +276,37 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
               label: 'Judul Pengumuman',
               hint: 'Contoh: Libur Nasional',
               controller: _titleController,
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.07),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.info_outline_rounded,
+                    size: 17,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      (widget.nomorAwal ?? '').trim().isEmpty
+                          ? 'Nomor pengumuman digenerate otomatis oleh sistem.'
+                          : 'Nomor pengumuman digenerate otomatis oleh sistem: ${widget.nomorAwal}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        height: 1.35,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             AppTextField(

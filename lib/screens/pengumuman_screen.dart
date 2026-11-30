@@ -20,14 +20,21 @@ import '../widgets/pengumuman_item_card.dart';
 import '../widgets/section_card.dart';
 
 class PengumumanScreen extends StatefulWidget {
-  const PengumumanScreen({super.key});
+  const PengumumanScreen({super.key, this.httpClient});
+
+  final http.Client? httpClient;
 
   @override
   State<PengumumanScreen> createState() => _PengumumanScreenState();
 }
 
 class _PengumumanScreenState extends State<PengumumanScreen> {
-  final http.Client _httpClient = http.Client();
+  http.Client? _ownedClient;
+
+  http.Client get _httpClient {
+    if (widget.httpClient != null) return widget.httpClient!;
+    return _ownedClient ??= http.Client();
+  }
 
   bool _isLoading = true;
   String? _error;
@@ -42,7 +49,7 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
 
   @override
   void dispose() {
-    _httpClient.close();
+    _ownedClient?.close();
     super.dispose();
   }
 
@@ -112,6 +119,7 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
           isiAwal: item.isi,
           lampiranAwal: item.lampiran,
           namaLampiranAwal: item.namaLampiran,
+          nomorAwal: item.nomor,
         ),
       ),
     );

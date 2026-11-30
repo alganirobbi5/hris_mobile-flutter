@@ -8,14 +8,17 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
+import '../services/kuota_cuti_log_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
+import '../widgets/kuota_cuti_log_card.dart';
 import '../widgets/section_card.dart';
 
 class KelolaKuotaCutiScreen extends StatefulWidget {
-  const KelolaKuotaCutiScreen({super.key, this.httpClient});
+  const KelolaKuotaCutiScreen({super.key, this.httpClient, this.logLoader});
 
   final http.Client? httpClient;
+  final Future<List<KuotaCutiLogItem>> Function()? logLoader;
 
   @override
   State<KelolaKuotaCutiScreen> createState() => _KelolaKuotaCutiScreenState();
@@ -23,6 +26,7 @@ class KelolaKuotaCutiScreen extends StatefulWidget {
 
 class _KelolaKuotaCutiScreenState extends State<KelolaKuotaCutiScreen> {
   final TextEditingController _hariController = TextEditingController();
+  final TextEditingController _alasanController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
   final Set<int> _selectedIds = <int>{};
 
@@ -39,19 +43,48 @@ class _KelolaKuotaCutiScreenState extends State<KelolaKuotaCutiScreen> {
   String _mode = 'tambah';
   String? _error;
   List<_KaryawanKuota> _karyawan = const [];
+  List<KuotaCutiLogItem> _log = const <KuotaCutiLogItem>[];
+  bool _isLogLoading = true;
+  String? _logError;
 
   @override
   void initState() {
     super.initState();
     _fetchKaryawan();
+    _fetchLog();
   }
 
   @override
   void dispose() {
     _ownedClient?.close();
     _hariController.dispose();
+    _alasanController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _fetchLog() async {
+    if (!mounted) return;
+    setState(() {
+      _isLogLoading = true;
+      _logError = null;
+    });
+    try {
+      final List<KuotaCutiLogItem> items = widget.logLoader != null
+          ? await widget.logLoader!()
+          : await KuotaCutiLogService.fetch(client: widget.httpClient);
+      if (!mounted) return;
+      setState(() {
+        _log = items;
+        _isLogLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _logError = 'Gagal memuat log perubahan kuota cuti';
+        _isLogLoading = false;
+      });
+    }
   }
 
   Future<void> _fetchKaryawan() async {
@@ -151,12 +184,17 @@ class _KelolaKuotaCutiScreenState extends State<KelolaKuotaCutiScreen> {
 
   Future<void> _simpanKuota() async {
     final int? tambahan = int.tryParse(_hariController.text.trim());
+    final String reason = _alasanController.text.trim();
     if (_selectedIds.isEmpty) {
       _showMessage('Pilih minimal satu karyawan terlebih dahulu.');
       return;
     }
     if (tambahan == null || tambahan <= 0) {
       _showMessage('Masukkan jumlah hari yang valid.');
+      return;
+    }
+    if (reason.isEmpty) {
+      _showMessage('Alasan perubahan kuota wajib diisi.');
       return;
     }
     if (!mounted) return;
@@ -172,6 +210,7 @@ class _KelolaKuotaCutiScreenState extends State<KelolaKuotaCutiScreen> {
               'employee_ids': _selectedIds.toList(),
               'tambahan_hari': tambahan,
               'mode': _mode,
+              'reason': reason,
             }),
           )
           .timeout(const Duration(seconds: 20));
@@ -202,8 +241,12 @@ class _KelolaKuotaCutiScreenState extends State<KelolaKuotaCutiScreen> {
       _showMessage(message);
       if (success) {
         _hariController.clear();
+        _alasanController.clear();
         _selectedIds.clear();
-        await _fetchKaryawan();
+        await Future.wait<void>(<Future<void>>[
+          _fetchKaryawan(),
+          _fetchLog(),
+        ]);
       }
     } catch (_) {
       if (!mounted) return;
@@ -272,11 +315,16 @@ class _KelolaKuotaCutiScreenState extends State<KelolaKuotaCutiScreen> {
     return Scaffold(
       appBar: GlassAppBar(title: const Text('Kelola Kuota Cuti')),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            return SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
               SectionCard(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -292,6 +340,17 @@ class _KelolaKuotaCutiScreenState extends State<KelolaKuotaCutiScreen> {
                         labelText: 'Jumlah Hari',
                         hintText: '0',
                         prefixIcon: Icon(Icons.calendar_month_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _alasanController,
+                      keyboardType: TextInputType.multiline,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Alasan Perubahan Kuota',
+                        hintText: 'Contoh: Penyesuaian kuota tahunan',
+                        prefixIcon: Icon(Icons.notes_rounded),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -376,10 +435,22 @@ class _KelolaKuotaCutiScreenState extends State<KelolaKuotaCutiScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
-              Expanded(child: _buildList()),
-            ],
-          ),
+                    const SizedBox(height: 12),
+                    SizedBox(height: 240, child: _buildList()),
+                    const SizedBox(height: 12),
+                    KuotaCutiLogCard(
+                      items: _log,
+                      isLoading: _isLogLoading,
+                      error: _logError,
+                      onRefresh: _fetchLog,
+                      height: 210,
+                    ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
