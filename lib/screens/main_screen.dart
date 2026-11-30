@@ -1,7 +1,6 @@
 ﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/absen_polling_service.dart';
 import '../services/app_session.dart';
@@ -39,8 +38,6 @@ typedef _AksesNavigasi = ({
 });
 
 class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
-  static const String _prefTabIndexKey = 'main_screen_tab_index';
-
   int _currentIndex = 2;
   late final Future<_AksesNavigasi> _aksesFuture;
   PageController? _pageController;
@@ -51,7 +48,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _aksesFuture = _loadAkses();
-    _loadTabIndex();
     _startPolling();
     BirthdayService.surprise.addListener(_onBirthdaySurprise);
     if (BirthdayService.surprise.value != null) _onBirthdaySurprise();
@@ -65,23 +61,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       if (!mounted) return;
       BirthdaySurpriseDialog.show(context, person);
     });
-  }
-
-  Future<void> _loadTabIndex() async {
-    try {
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
-      final int? saved = prefs.getInt(_prefTabIndexKey);
-      if (!mounted || saved == null || saved < 0 || saved > 4) return;
-      setState(() => _currentIndex = saved);
-      _pageController?.jumpToPage(saved);
-    } catch (_) {}
-  }
-
-  Future<void> _simpanTabIndex(int index) async {
-    try {
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(_prefTabIndexKey, index);
-    } catch (_) {}
   }
 
   Future<void> _startPolling() async {
@@ -149,7 +128,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     if (index == _currentIndex) return;
     final int indexSebelumnya = _currentIndex;
     setState(() => _currentIndex = index);
-    _simpanTabIndex(index);
     if (index == 0) {
       PengumumanService.notifyPerubahan();
     }
