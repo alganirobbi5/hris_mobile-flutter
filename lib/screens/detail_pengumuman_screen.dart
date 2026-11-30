@@ -1,13 +1,10 @@
 import 'package:flutter/material.dart';
-
-import '../widgets/glass_app_bar.dart';
 import 'package:intl/intl.dart';
 
 import '../models/lampiran_pengumuman.dart';
 import '../theme/app_theme.dart';
+import '../widgets/glass_app_bar.dart';
 import '../widgets/lampiran_preview.dart';
-import '../widgets/nomor_pengumuman_badge.dart';
-import '../widgets/section_card.dart';
 
 class DetailPengumumanScreen extends StatelessWidget {
   const DetailPengumumanScreen({
@@ -35,124 +32,135 @@ class DetailPengumumanScreen extends StatelessWidget {
       lampiran,
       namaFileFallback: namaLampiran,
     );
+    final String namaPembuat = (pembuat ?? '').trim().isEmpty
+        ? 'HR'
+        : pembuat!.trim();
 
     return Scaffold(
-      appBar: GlassAppBar(title: const Text('Detail Pengumuman')),
+      appBar: const GlassAppBar(title: Text('Detail Pengumuman')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+            children: <Widget>[
               Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: const Icon(
-                      Icons.campaign_outlined,
-                      color: AppColors.primary,
-                      size: 22,
+                children: <Widget>[
+                  const Text(
+                    'PENGUMUMAN',
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 2,
+                      color: AppColors.textSecondary,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      judul,
+                  const Spacer(),
+                  if ((nomor ?? '').trim().isNotEmpty)
+                    Text(
+                      nomor!.trim().toUpperCase(),
                       style: const TextStyle(
-                        fontSize: 19,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const Divider(height: 1, thickness: 2, color: AppColors.textPrimary),
+              const SizedBox(height: 18),
+              Text(
+                judul,
+                style: const TextStyle(
+                  fontSize: 25,
+                  fontWeight: FontWeight.w800,
+                  height: 1.25,
+                  letterSpacing: -0.6,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: <Widget>[
+                  Container(
+                    width: 28,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: AppColors.border),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      namaPembuat.substring(0, 1).toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 11,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                       ),
                     ),
                   ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          namaPembuat,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _formatTanggal(tanggal),
+                          style: const TextStyle(
+                            fontSize: 10,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-              if (NomorPengumumanBadge.label(nomor).isNotEmpty) ...[
-                const SizedBox(height: 12),
-                NomorPengumumanBadge(nomor: nomor),
-              ],
-              if (pembuat != null && pembuat!.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.person_outline,
-                      size: 14,
-                      color: AppColors.textSecondary,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Dibuat oleh $pembuat',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: 18),
+              const Divider(height: 1, color: AppColors.border),
+              const SizedBox(height: 20),
+              Text(
+                isi,
+                style: const TextStyle(
+                  fontSize: 14,
+                  height: 1.75,
+                  color: AppColors.textPrimary,
                 ),
-              ],
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.calendar_today_outlined,
-                    size: 14,
+              ),
+              if (lampiranData != null) ...<Widget>[
+                const SizedBox(height: 24),
+                const Divider(height: 1, color: AppColors.border),
+                const SizedBox(height: 16),
+                const Text(
+                  'LAMPIRAN',
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.6,
                     color: AppColors.textSecondary,
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    _formatTanggal(tanggal),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              SectionCard(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isi,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        height: 1.6,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    if (lampiranData != null) ...[
-                      const SizedBox(height: 16),
-                      const Divider(color: AppColors.border),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Lampiran',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      LampiranPreview(
-                        lampiran: lampiranData,
-                        allowPlayback: true,
-                        showShare: true,
-                        shareText: judul,
-                      ),
-                    ],
-                  ],
                 ),
-              ),
+                const SizedBox(height: 10),
+                LampiranPreview(
+                  lampiran: lampiranData,
+                  allowPlayback: true,
+                  showShare: true,
+                  shareText: judul,
+                ),
+              ],
             ],
           ),
         ),
