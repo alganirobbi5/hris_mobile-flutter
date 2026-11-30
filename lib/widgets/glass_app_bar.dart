@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'glass_back_button.dart';
 
 class GlassAppBar extends StatefulWidget implements PreferredSizeWidget {
   const GlassAppBar({
@@ -118,12 +119,7 @@ class _GlassAppBarState extends State<GlassAppBar>
     if (effectiveLeading == null &&
         widget.showBackButton &&
         Navigator.of(context).canPop()) {
-      effectiveLeading = IconButton(
-        tooltip: 'Kembali',
-        color: AppColors.textPrimary,
-        icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-        onPressed: () => Navigator.of(context).pop(),
-      );
+      effectiveLeading = const GlassBackButton();
     }
     return Semantics(
       header: true,
