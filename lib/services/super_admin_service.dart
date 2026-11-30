@@ -52,6 +52,11 @@ class HrAdminItem {
     required this.username,
     required this.email,
     required this.companyName,
+    this.firstName = '',
+    this.lastName = '',
+    this.mobileNo = '',
+    this.isActive = true,
+    this.employeeId = 0,
   });
 
   final int id;
@@ -59,6 +64,11 @@ class HrAdminItem {
   final String username;
   final String email;
   final String companyName;
+  final String firstName;
+  final String lastName;
+  final String mobileNo;
+  final bool isActive;
+  final int employeeId;
 
   factory HrAdminItem.fromJson(Map<String, dynamic> json) {
     final String firstName = SuperAdminService.textValue(json['first_name']);
@@ -78,6 +88,16 @@ class HrAdminItem {
       companyName: SuperAdminService.textValue(
         json['company_name'] ?? json['company'] ?? json['perusahaan'],
       ),
+      firstName: firstName,
+      lastName: lastName,
+      mobileNo: SuperAdminService.textValue(
+        json['mobile_no'] ?? json['phone'] ?? json['no_hp'],
+      ),
+      isActive: SuperAdminService.boolValue(
+        json['is_active'],
+        fallback: true,
+      ),
+      employeeId: SuperAdminService.intValue(json['employee_id']),
     );
   }
 }
@@ -111,6 +131,59 @@ class SuperAdminService {
         .whereType<Map<String, dynamic>>()
         .map(HrAdminItem.fromJson)
         .toList();
+  }
+
+  static Future<HrAdminItem?> fetchHrAdminDetail(
+    int id, {
+    http.Client? client,
+  }) async {
+    final String? token = await AppSession.resolveToken();
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    final http.Response response;
+    try {
+      response = await httpClient
+          .get(
+            ApiConfig.uri('super_admin_hr.php')
+                .replace(queryParameters: <String, String>{'id': '$id'}),
+            headers: ApiConfig.authHeaders(token),
+          )
+          .timeout(ApiConfig.requestTimeout);
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+    if (response.statusCode != 200) return null;
+    final Map<String, dynamic> envelope = _decode(response.body);
+    final dynamic data = envelope['data'];
+    if (data is! Map<String, dynamic>) return null;
+    return HrAdminItem.fromJson(data);
+  }
+
+  static Future<void> editHrAdmin({
+    required int id,
+    required String firstName,
+    required String lastName,
+    required String username,
+    required String email,
+    required String password,
+    required bool isActive,
+    http.Client? client,
+  }) async {
+    await _post(
+      'super_admin_hr.php',
+      <String, dynamic>{
+        'action': 'update',
+        'id': id,
+        'first_name': firstName.trim(),
+        'last_name': lastName.trim(),
+        'username': username.trim(),
+        'email': email.trim(),
+        if (password.trim().isNotEmpty) 'password': password,
+        'is_active': isActive,
+      },
+      'Gagal memperbarui akun HR/Admin.',
+      client: client,
+    );
   }
 
   static Future<int> tambahPerusahaan({

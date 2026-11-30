@@ -99,6 +99,44 @@ class _KelolaHrAdminScreenState extends State<KelolaHrAdminScreen> {
     }
   }
 
+  Future<void> _edit(HrAdminItem item) async {
+    HrAdminItem? detail;
+    try {
+      detail = await SuperAdminService.fetchHrAdminDetail(
+        item.id,
+        client: _httpClient,
+      );
+    } catch (_) {
+      detail = null;
+    }
+    if (!mounted) return;
+    final _HrAdminEditResult? hasil = await showDialog<_HrAdminEditResult>(
+      context: context,
+      builder: (BuildContext dialogContext) =>
+          _HrAdminEditDialog(item: detail ?? item),
+    );
+    if (hasil == null || !mounted) return;
+    try {
+      await SuperAdminService.editHrAdmin(
+        id: item.id,
+        firstName: hasil.firstName,
+        lastName: hasil.lastName,
+        username: hasil.username,
+        email: hasil.email,
+        password: hasil.password,
+        isActive: hasil.isActive,
+        client: _httpClient,
+      );
+      if (!mounted) return;
+      AppToast.success('Akun HR/Admin berhasil diperbarui');
+      await _fetch();
+    } on SuperAdminException catch (e) {
+      if (mounted) AppToast.error(e.message);
+    } catch (_) {
+      if (mounted) AppToast.error('Gagal terhubung ke server');
+    }
+  }
+
   Future<void> _hapus(HrAdminItem item) async {
     final String nama = item.name.isEmpty ? item.username : item.name;
     final bool? konfirmasi = await showDialog<bool>(
@@ -205,7 +243,9 @@ class _KelolaHrAdminScreenState extends State<KelolaHrAdminScreen> {
                           <String>[
                             item.username,
                             item.email,
+                            if (item.mobileNo.isNotEmpty) item.mobileNo,
                             item.companyName,
+                            item.isActive ? 'Aktif' : 'Nonaktif',
                           ].where((String value) => value.isNotEmpty).join(' • '),
                         ),
                         trailing: _deletingIds.contains(item.id)
@@ -219,13 +259,26 @@ class _KelolaHrAdminScreenState extends State<KelolaHrAdminScreen> {
                                   ),
                                 ),
                               )
-                            : IconButton(
-                                tooltip: 'Hapus akun HR/Admin',
-                                icon: const Icon(
-                                  Icons.delete_outline_rounded,
-                                  color: AppColors.danger,
-                                ),
-                                onPressed: () => _hapus(item),
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  IconButton(
+                                    tooltip: 'Lihat / edit akun HR/Admin',
+                                    icon: const Icon(
+                                      Icons.manage_accounts_rounded,
+                                      color: AppColors.primary,
+                                    ),
+                                    onPressed: () => _edit(item),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Hapus akun HR/Admin',
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                      color: AppColors.danger,
+                                    ),
+                                    onPressed: () => _hapus(item),
+                                  ),
+                                ],
                               ),
                       ),
                     ),
@@ -394,6 +447,179 @@ class _HrAdminDialogState extends State<_HrAdminDialog> {
                 _usernameController.text.trim(),
                 _emailController.text.trim(),
                 _passwordController.text,
+              ),
+            );
+          },
+          child: const Text('Simpan'),
+        ),
+      ],
+    );
+  }
+}
+
+class _HrAdminEditResult {
+  const _HrAdminEditResult({
+    required this.firstName,
+    required this.lastName,
+    required this.username,
+    required this.email,
+    required this.password,
+    required this.isActive,
+  });
+
+  final String firstName;
+  final String lastName;
+  final String username;
+  final String email;
+  final String password;
+  final bool isActive;
+}
+
+class _HrAdminEditDialog extends StatefulWidget {
+  const _HrAdminEditDialog({required this.item});
+
+  final HrAdminItem item;
+
+  @override
+  State<_HrAdminEditDialog> createState() => _HrAdminEditDialogState();
+}
+
+class _HrAdminEditDialogState extends State<_HrAdminEditDialog> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  late final TextEditingController _firstNameController =
+      TextEditingController(text: widget.item.firstName);
+  late final TextEditingController _lastNameController =
+      TextEditingController(text: widget.item.lastName);
+  late final TextEditingController _usernameController =
+      TextEditingController(text: widget.item.username);
+  late final TextEditingController _emailController =
+      TextEditingController(text: widget.item.email);
+  final TextEditingController _passwordController = TextEditingController();
+  late bool _isActive = widget.item.isActive;
+
+  @override
+  void dispose() {
+    _firstNameController.dispose();
+    _lastNameController.dispose();
+    _usernameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  String? _wajib(String? value, String label) =>
+      (value == null || value.trim().isEmpty) ? '$label wajib diisi' : null;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Detail / Edit HR / Admin'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                'ID ${widget.item.id} • ${widget.item.companyName}',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              if (widget.item.mobileNo.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'No. HP: ${widget.item.mobileNo}',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 10),
+                child: Text(
+                  'Password tersimpan disembunyikan. Isi kolom password hanya untuk mengganti.',
+                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                ),
+              ),
+              const FormSectionHeader(
+                title: 'Data Pribadi',
+                icon: Icons.person_outline_rounded,
+              ),
+              AppTextField(
+                label: 'Nama Depan',
+                hint: 'Masukkan nama depan',
+                controller: _firstNameController,
+                prefixIcon: Icons.badge_outlined,
+                validator: (String? value) => _wajib(value, 'Nama depan'),
+              ),
+              const SizedBox(height: 14),
+              AppTextField(
+                label: 'Nama Belakang',
+                hint: 'Masukkan nama belakang',
+                controller: _lastNameController,
+                prefixIcon: Icons.badge_outlined,
+                validator: (String? value) => _wajib(value, 'Nama belakang'),
+              ),
+              const SizedBox(height: 20),
+              const FormSectionHeader(
+                title: 'Akun Login',
+                icon: Icons.lock_outline_rounded,
+              ),
+              AppTextField(
+                label: 'Username',
+                hint: 'Masukkan username',
+                controller: _usernameController,
+                prefixIcon: Icons.person_outline_rounded,
+                validator: (String? value) => _wajib(value, 'Username'),
+              ),
+              const SizedBox(height: 14),
+              AppTextField(
+                label: 'Email',
+                hint: 'nama@perusahaan.com',
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                prefixIcon: Icons.mail_outline_rounded,
+                validator: (String? value) => _wajib(value, 'Email'),
+              ),
+              const SizedBox(height: 14),
+              AppTextField(
+                label: 'Password Baru',
+                hint: 'Kosongkan jika tidak diubah',
+                controller: _passwordController,
+                obscureText: true,
+                prefixIcon: Icons.lock_outline_rounded,
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Akun aktif'),
+                value: _isActive,
+                onChanged: (bool value) => setState(() => _isActive = value),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (!_formKey.currentState!.validate()) return;
+            Navigator.of(context).pop(
+              _HrAdminEditResult(
+                firstName: _firstNameController.text.trim(),
+                lastName: _lastNameController.text.trim(),
+                username: _usernameController.text.trim(),
+                email: _emailController.text.trim(),
+                password: _passwordController.text,
+                isActive: _isActive,
               ),
             );
           },
