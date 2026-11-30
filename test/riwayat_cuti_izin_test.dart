@@ -279,6 +279,58 @@ void main() {
     expect(params.last['page'], 2);
   });
 
+  testWidgets('HR melihat log perubahan kuota cuti', (
+    WidgetTester tester,
+  ) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString('role', 'hr');
+    AppSession.role = 'hr';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LayananCutiScreen(
+          httpClient: MockClient(
+            (http.Request request) async => http.Response('', 404),
+          ),
+          cutiLoader: () async => const <RiwayatCutiItem>[],
+          izinLoader: () async => const <IzinKeluarItem>[],
+          holidayLoader: () async => const <HolidayItem>[],
+          pageLoader: ({
+            required int page,
+            required int limit,
+            String? search,
+            String? date,
+            String? category,
+            String? department,
+          }) async =>
+              RiwayatCutiPage(
+                items: const <RiwayatCutiItem>[],
+                page: page,
+                totalPages: 1,
+                total: 0,
+              ),
+          logLoader: () async => <KuotaCutiLogItem>[
+            const KuotaCutiLogItem(
+              tanggal: '2026-11-30T08:00:00Z',
+              employeeName: 'Andi Pratama',
+              mode: 'tambah',
+              days: '2',
+              sebelum: '10',
+              sesudah: '12',
+              reason: 'Penyesuaian kuota tahunan',
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -1800));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Log Perubahan Kuota Cuti'), findsOneWidget);
+    expect(find.text('Alasan: Penyesuaian kuota tahunan'), findsOneWidget);
+  });
+
   testWidgets('karyawan tidak melihat filter dan pagination riwayat cuti', (
     WidgetTester tester,
   ) async {
@@ -440,6 +492,7 @@ Future<void> _expectTanpaFilterPagination(
   expect(find.text('Sebelumnya'), findsNothing);
   expect(find.text('Berikutnya'), findsNothing);
   expect(find.textContaining('Hal.'), findsNothing);
+  expect(find.text('Log Perubahan Kuota Cuti'), findsNothing);
 }
 
 Future<void> _expectFormPengajuanUntukRole(

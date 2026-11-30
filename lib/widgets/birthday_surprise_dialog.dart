@@ -65,7 +65,7 @@ class _BirthdaySurpriseDialogState extends State<BirthdaySurpriseDialog>
           image = Image.memory(
             base64Decode(payload),
             fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
           );
         } catch (_) {
           image = null;
@@ -74,13 +74,13 @@ class _BirthdaySurpriseDialogState extends State<BirthdaySurpriseDialog>
         image = Image.network(
           value,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          errorBuilder: (_, _, _) => const SizedBox.shrink(),
         );
       } else if (value.startsWith('assets/')) {
         image = Image.asset(
           value,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          errorBuilder: (_, _, _) => const SizedBox.shrink(),
         );
       }
     }
@@ -89,7 +89,7 @@ class _BirthdaySurpriseDialogState extends State<BirthdaySurpriseDialog>
         : Image.asset(
             ProfileAvatarCatalog.byId(widget.person.avatarId)!.assetPath,
             fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
           );
 
     return Container(

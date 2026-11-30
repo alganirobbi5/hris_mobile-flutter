@@ -36,9 +36,27 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Hi, razu'), findsOneWidget);
-    expect(find.text('Selamat datang kembali'), findsOneWidget);
-    expect(find.text('Open Tiket HR'), findsOneWidget);
-    expect(find.text('Room Chat Karyawan'), findsOneWidget);
+    expect(find.text('Open Tiket HR'), findsNothing);
+    expect(find.text('Room Chat Karyawan'), findsNothing);
+  });
+
+  testWidgets('Sapaan dashboard menampilkan tanggal dalam satu blok ringkas', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DashboardWelcome(
+            usernameLoader: _username,
+            tanggal: 'Senin, 30 November 2026',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hi, razu'), findsOneWidget);
+    expect(find.text('Senin, 30 November 2026'), findsOneWidget);
   });
 
   testWidgets('Filter departemen history cuti diteruskan ke API', (

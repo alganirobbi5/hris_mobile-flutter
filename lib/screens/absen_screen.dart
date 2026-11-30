@@ -1079,27 +1079,7 @@ class _AbsenScreenState extends State<AbsenScreen> {
     );
 
     return Scaffold(
-      appBar: GlassAppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Absen',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              _tanggalHariIni(),
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
+      appBar: GlassAppBar(title: const Text('Absen')),
       body: SafeArea(
         top: false,
         child: AppRefreshIndicator(
@@ -1116,10 +1096,8 @@ class _AbsenScreenState extends State<AbsenScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const DashboardWelcome(),
-                const SizedBox(height: 16),
-                const BirthdayCard(),
-                const SizedBox(height: 16),
+                DashboardWelcome(tanggal: _tanggalHariIni()),
+                const SizedBox(height: 12),
                 SelfiePreviewCard(
                   sudahMasuk: _sudahAbsenMasuk,
                   sudahPulang: _sudahAbsenPulang,
@@ -1134,7 +1112,74 @@ class _AbsenScreenState extends State<AbsenScreen> {
                       ? _koordinatTeks
                       : _koordinatAbsenTeks,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
+                if (!_sudahAbsenMasuk) ...[
+                  PrimaryButton(
+                    label: _isProcessing
+                        ? 'Memproses...'
+                        : 'Ambil Foto & Absen Masuk',
+                    icon: Icons.camera_front_rounded,
+                    isLoading: _isProcessing,
+                    onPressed: _isProcessing ? null : _handleAbsenMasuk,
+                  ),
+                ] else if (!_sudahAbsenPulang) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _isProcessing ? null : _handleAbsenPulang,
+                      icon: const Icon(Icons.logout_rounded),
+                      label: const Text('Ambil Foto & Absen Pulang'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        side: const BorderSide(
+                          color: AppColors.primary,
+                          width: 2,
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                ] else ...[
+                  Center(
+                    child: Text(
+                      'Anda sudah menyelesaikan absensi hari ini. '
+                      'Waktu Kerja: $_waktuKerjaTeks',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.green,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 15,
+                      color: AppColors.textSecondary,
+                    ),
+                    SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Pastikan kamu berada di area kantor dan izinkan akses kamera serta lokasi saat melakukan absensi.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                const BirthdayCard(),
+                const SizedBox(height: 14),
 
                 SectionCard(
                   padding: const EdgeInsets.all(18),
@@ -1349,79 +1394,6 @@ class _AbsenScreenState extends State<AbsenScreen> {
                   ),
                 ],
 
-                const SizedBox(height: 24),
-
-                // LOGIKA TOMBOL DINAMIS
-                // Tombol "Absen Masuk" hanya muncul jika belum absen masuk
-                if (!_sudahAbsenMasuk) ...[
-                  PrimaryButton(
-                    label: _isProcessing
-                        ? 'Memproses...'
-                        : 'Ambil Selfie & Absen Masuk',
-                    icon: Icons.camera_front_rounded,
-                    isLoading: _isProcessing,
-                    onPressed: _isProcessing ? null : _handleAbsenMasuk,
-                  ),
-                ]
-                // Tombol "Absen Pulang" hanya muncul jika sudah absen masuk TAPI belum absen pulang
-                else if (!_sudahAbsenPulang) ...[
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: _isProcessing ? null : _handleAbsenPulang,
-                      icon: const Icon(Icons.logout_rounded),
-                      label: const Text('Absen Pulang'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.primary,
-                        side: const BorderSide(
-                          color: AppColors.primary,
-                          width: 2,
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                ]
-                // Jika sudah absen pulang, tampilkan teks status
-                else ...[
-                  Center(
-                    child: Text(
-                      'Anda sudah menyelesaikan absensi hari ini. '
-                      'Waktu Kerja: $_waktuKerjaTeks',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.green,
-                      ),
-                    ),
-                  ),
-                ],
-
-                const SizedBox(height: 14),
-                const Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      size: 15,
-                      color: AppColors.textSecondary,
-                    ),
-                    SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Pastikan kamu berada di area kantor dan izinkan akses kamera serta lokasi saat melakukan absensi.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.4,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
               ],
             ),
           ),

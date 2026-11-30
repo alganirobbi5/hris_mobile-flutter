@@ -7,6 +7,7 @@ import 'approval_cuti_screen.dart';
 import 'atur_jam_screen.dart';
 import 'edit_karyawan_screen.dart';
 import 'edit_perusahaan_screen.dart';
+import 'hr_ticket_screen.dart';
 import 'kelola_hr_admin_screen.dart';
 import 'kelola_kuota_cuti_screen.dart';
 import 'kontak_karyawan_screen.dart';
@@ -47,7 +48,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: SafeArea(
         top: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 110),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 116),
           children: <Widget>[
             if (widget.isSuperAdmin) ...<Widget>[
               const Text(
@@ -130,6 +131,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 10),
+              _buildMenuCard(
+                context: context,
+                icon: Icons.support_agent_outlined,
+                label: 'Open Tiket HR',
+                subtitle: 'Pantau tiket masuk dan lampirkan file balasan',
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const HrTicketScreen(),
+                  ),
+                ),
+              ),
               _buildMenuCard(
                 context: context,
                 icon: Icons.business_center_outlined,

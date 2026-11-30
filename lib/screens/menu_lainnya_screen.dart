@@ -1,0 +1,137 @@
+import 'package:flutter/material.dart';
+
+import '../theme/app_theme.dart';
+import '../widgets/glass_app_bar.dart';
+import 'approval_cuti_screen.dart';
+import 'hr_ticket_screen.dart';
+import 'kontak_karyawan_screen.dart';
+
+class MenuLainnyaScreen extends StatelessWidget {
+  const MenuLainnyaScreen({super.key, this.canApprove = false});
+
+  final bool canApprove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: GlassAppBar(title: const Text('Menu Lainnya')),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 116),
+          children: <Widget>[
+            const Text(
+              'MENU KARYAWAN',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 10),
+            _buildMenuCard(
+              context: context,
+              icon: Icons.support_agent_outlined,
+              label: 'Open Tiket HR',
+              subtitle: 'Ajukan request dan pantau prosesnya',
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const HrTicketScreen(),
+                ),
+              ),
+            ),
+            _buildMenuCard(
+              context: context,
+              icon: Icons.chat_bubble_outlined,
+              label: 'Hubungi Karyawan',
+              subtitle: 'ID Card dan chat WhatsApp karyawan',
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const KontakKaryawanScreen(),
+                ),
+              ),
+            ),
+            if (canApprove)
+              _buildMenuCard(
+                context: context,
+                icon: Icons.fact_check_outlined,
+                label: 'Persetujuan',
+                subtitle: 'Periksa dan setujui cuti serta izin keluar',
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ApprovalCutiScreen(),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMenuCard({
+    required BuildContext context,
+    required IconData icon,
+    required String label,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Card(
+        margin: EdgeInsets.zero,
+        elevation: 1,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(icon, size: 21, color: AppColors.primary),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        label,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.textSecondary,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

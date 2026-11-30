@@ -80,7 +80,7 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
     final bool fotoAktifAda = _adaFoto(lokal, url);
 
     return SizedBox(
-      height: 195,
+      height: 180,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
         child: Stack(
@@ -205,7 +205,7 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
 
   Widget _buildKosong() {
     return SizedBox(
-      height: 195,
+      height: 180,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
         child: Stack(
@@ -243,7 +243,7 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: 24),
                     child: Text(
-                      'Tekan tombol di bawah untuk mengambil selfie absen masuk',
+                      'Tekan tombol di bawah untuk mengambil foto absen masuk',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 11.5,

@@ -194,7 +194,7 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 116),
             children: <Widget>[
               const Text(
                 'Room Chat Karyawan',
