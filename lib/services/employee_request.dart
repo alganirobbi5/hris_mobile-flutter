@@ -91,6 +91,7 @@ class EmployeeRequest {
   static Uri leaveHistory(
     int? employeeId, {
     String? role,
+    String? scope,
     int? page,
     int? limit,
     String? search,
@@ -99,6 +100,10 @@ class EmployeeRequest {
     String? department,
   }) {
     final Map<String, String> params = <String, String>{};
+    final String? selectedScope = scope?.trim();
+    if (selectedScope != null && selectedScope.isNotEmpty) {
+      params['scope'] = selectedScope;
+    }
     if (page != null) params['page'] = '$page';
     if (limit != null) params['limit'] = '$limit';
     final String? keyword = search?.trim();

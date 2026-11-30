@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/app_session.dart';
+import '../services/cuti_kategori.dart';
 import '../services/izin_keluar_service.dart';
 import '../widgets/glass_app_bar.dart';
 import '../services/leave_leader_service.dart';
@@ -28,12 +29,7 @@ class IzinKeluarScreen extends StatefulWidget {
 }
 
 class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
-  static const List<String> kategoriList = <String>[
-    'Tugas Luar Kantor',
-    'Keluarga / Saudara Sakit',
-    'Keperluan Pribadi',
-    'Lainnya',
-  ];
+  static const List<String> kategoriList = IzinKeluarKategori.daftar;
 
   final TextEditingController _alasanController = TextEditingController();
 

@@ -33,6 +33,7 @@ class MainScreen extends StatefulWidget {
 
 typedef _AksesNavigasi = ({
   bool isHr,
+  bool isLeader,
   bool tampilPersetujuan,
   bool isSuperAdmin,
 });
@@ -123,12 +124,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       final bool isHr = AppSession.isHrRole(role);
       return (
         isHr: isHr,
+        isLeader: AppSession.isLeaveLeader,
         tampilPersetujuan: isHr || AppSession.isLeaveLeader,
         isSuperAdmin: AppSession.isSuperAdmin,
       );
     } catch (_) {
       return (
         isHr: false,
+        isLeader: false,
         tampilPersetujuan: false,
         isSuperAdmin: false,
       );
@@ -174,7 +177,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           canApprove: true,
         )
       else
-        MenuLainnyaScreen(canApprove: akses.tampilPersetujuan),
+        MenuLainnyaScreen(
+          canApprove: akses.tampilPersetujuan,
+          isLeader: akses.isLeader,
+        ),
     ];
   }
 
@@ -240,6 +246,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         final _AksesNavigasi akses = snapshot.data ??
             const (
               isHr: false,
+              isLeader: false,
               tampilPersetujuan: false,
               isSuperAdmin: false,
             );

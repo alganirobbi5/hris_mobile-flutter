@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
 
+import '../services/app_session.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_app_bar.dart';
 import 'approval_cuti_screen.dart';
 import 'hr_ticket_screen.dart';
 import 'kontak_karyawan_screen.dart';
+import 'riwayat_cuti_izin_semua_screen.dart';
 
 class MenuLainnyaScreen extends StatelessWidget {
-  const MenuLainnyaScreen({super.key, this.canApprove = false});
+  const MenuLainnyaScreen({
+    super.key,
+    this.canApprove = false,
+    this.isLeader = false,
+  });
 
   final bool canApprove;
+  final bool isLeader;
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +71,18 @@ class MenuLainnyaScreen extends StatelessWidget {
                 onTap: () => Navigator.of(context).push<void>(
                   MaterialPageRoute<void>(
                     builder: (_) => const ApprovalCutiScreen(),
+                  ),
+                ),
+              ),
+            if (isLeader || AppSession.isLeader)
+              _buildMenuCard(
+                context: context,
+                icon: Icons.history_rounded,
+                label: 'Riwayat Cuti & Izin Keluar',
+                subtitle: 'Pantau seluruh pengajuan karyawan',
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RiwayatCutiIzinSemuaScreen(),
                   ),
                 ),
               ),

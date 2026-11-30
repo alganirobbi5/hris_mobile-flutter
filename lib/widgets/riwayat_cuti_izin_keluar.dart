@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/app_session.dart';
 import '../services/cuti_kategori.dart';
 import '../services/izin_keluar_service.dart';
 import '../services/riwayat_cuti_service.dart';
@@ -12,10 +13,14 @@ class RiwayatCutiIzinKeluar extends StatefulWidget {
     super.key,
     this.cutiLoader,
     this.izinLoader,
+    this.maksItem,
+    this.onHistory,
   });
 
   final Future<List<RiwayatCutiItem>> Function()? cutiLoader;
   final Future<List<IzinKeluarItem>> Function()? izinLoader;
+  final int? maksItem;
+  final VoidCallback? onHistory;
 
   @override
   State<RiwayatCutiIzinKeluar> createState() =>
@@ -26,8 +31,8 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
   static const List<MapEntry<String, String>> _filterList =
       <MapEntry<String, String>>[
     MapEntry<String, String>('all', 'Semua'),
-    MapEntry<String, String>('cuti', 'Cuti'),
-    MapEntry<String, String>('izin', 'Izin Keluar'),
+    MapEntry<String, String>('cuti', 'Riwayat Cuti'),
+    MapEntry<String, String>('izin', 'Riwayat Izin Keluar'),
   ];
   static const List<String> _bulan = <String>[
     'Jan',
@@ -48,6 +53,8 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
   bool _isLoading = true;
   String? _error;
   List<_RiwayatItem> _items = const <_RiwayatItem>[];
+  int? _ownEmployeeId;
+  int? _ownUserId;
 
   @override
   void initState() {
@@ -62,16 +69,33 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
       _error = null;
     });
     try {
+      _ownEmployeeId = await AppSession.currentEmployeeId();
+      _ownUserId = await AppSession.resolveUserId();
       final Future<List<RiwayatCutiItem>> cutiFuture =
-          (widget.cutiLoader ?? (() => RiwayatCutiService.fetch()))();
+          (widget.cutiLoader ??
+              (() => RiwayatCutiService.fetch(scope: 'self')))();
       final Future<List<IzinKeluarItem>> izinFuture =
-          (widget.izinLoader ?? (() => IzinKeluarService.fetch()))();
+          (widget.izinLoader ?? (() => IzinKeluarService.fetch(scope: 'self')))();
       final List<dynamic> results = await Future.wait<dynamic>(
         <Future<dynamic>>[cutiFuture, izinFuture],
       );
       final List<_RiwayatItem> merged = <_RiwayatItem>[
-        ...(results[0] as List<RiwayatCutiItem>).map(_dariCuti),
-        ...(results[1] as List<IzinKeluarItem>).map(_dariIzin),
+        ...(results[0] as List<RiwayatCutiItem>)
+            .where(
+              (RiwayatCutiItem item) => _milikSendiri(
+                employeeId: item.employeeId,
+                userId: item.userId,
+              ),
+            )
+            .map(_dariCuti),
+        ...(results[1] as List<IzinKeluarItem>)
+            .where(
+              (IzinKeluarItem item) => _milikSendiri(
+                employeeId: item.employeeId,
+                userId: item.userId,
+              ),
+            )
+            .map(_dariIzin),
       ]
         ..removeWhere((_RiwayatItem item) =>
             item.status != 'Disetujui' && item.status != 'Ditolak')
@@ -89,6 +113,21 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
         _isLoading = false;
       });
     }
+  }
+
+  bool _milikSendiri({required int? employeeId, required int? userId}) {
+    final bool adaIdentitasSesi =
+        _ownEmployeeId != null || _ownUserId != null;
+    if (!adaIdentitasSesi) return true;
+
+    final bool adaIdentitasItem =
+        (employeeId != null && employeeId > 0) ||
+        (userId != null && userId > 0);
+    if (!adaIdentitasItem) return true;
+
+    if (_ownEmployeeId != null && employeeId == _ownEmployeeId) return true;
+    if (_ownUserId != null && userId == _ownUserId) return true;
+    return false;
   }
 
   _RiwayatItem _dariCuti(RiwayatCutiItem item) {
@@ -208,6 +247,9 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
                       : item.jenis == 'Izin Keluar',
             )
             .toList();
+    final List<_RiwayatItem> tampil = widget.maksItem == null
+        ? terfilter
+        : terfilter.take(widget.maksItem!).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -254,7 +296,7 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
               ],
             ),
           )
-        else if (terfilter.isEmpty)
+        else if (tampil.isEmpty)
           SectionCard(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 26),
@@ -273,12 +315,29 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
             ),
           )
         else
-          ...terfilter.map(
+          ...tampil.map(
             (_RiwayatItem item) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: _buildCard(item),
             ),
           ),
+        if (widget.onHistory != null) ...<Widget>[
+          const SizedBox(height: 4),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: widget.onHistory,
+              icon: const Icon(Icons.history_rounded, size: 18),
+              label: const Text('History'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

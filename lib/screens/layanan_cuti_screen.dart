@@ -18,6 +18,7 @@ import '../widgets/riwayat_cuti_paginated.dart';
 import '../widgets/section_card.dart';
 import 'cuti_screen.dart';
 import 'izin_keluar_screen.dart';
+import 'personal_cuti_izin_history_screen.dart';
 import '../widgets/app_refresh_indicator.dart';
 
 class LayananCutiScreen extends StatefulWidget {
@@ -53,8 +54,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   List<KuotaCutiLogItem> _log = const <KuotaCutiLogItem>[];
   bool _isLogLoading = true;
   String? _logError;
-  bool _isHr = false;
-  bool _roleLoaded = false;
+  bool _tampilSemuaLog = false;
   MyLeaveQuota? _quota;
   bool _isQuotaLoading = true;
 
@@ -62,7 +62,6 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   void initState() {
     super.initState();
     LeaveBalanceService.quotaRevision.addListener(_onQuotaRevision);
-    _loadRole();
     _fetchLeaders();
     _fetchHolidays();
     _fetchLog();
@@ -95,12 +94,13 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
     }
   }
 
-  String get _namaKaryawan {
-    final String dariApi = (_quota?.namaLengkap ?? '').trim();
+  String get _username {
+    final String dariApi = (_quota?.username ?? '').trim();
     if (dariApi.isNotEmpty) return dariApi;
-    final String dariSesi = (AppSession.name ?? '').trim();
+    final String dariSesi = (AppSession.username ?? '').trim();
     if (dariSesi.isNotEmpty) return dariSesi;
-    return (AppSession.username ?? '').trim();
+    final String dariNama = (AppSession.name ?? '').trim();
+    return dariNama.isEmpty ? '-' : dariNama;
   }
 
   String get _kuotaLabel {
@@ -108,17 +108,6 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
         _quota?.remainingDays ?? LeaveBalanceService.lastQuota?.remainingDays;
     if (sisa == null) return 'Belum tersedia';
     return MyLeaveQuota.formatHari(sisa);
-  }
-
-  Future<void> _loadRole() async {
-    try {
-      await AppSession.resolveRole();
-    } catch (_) {}
-    if (!mounted) return;
-    setState(() {
-      _isHr = AppSession.isHr;
-      _roleLoaded = true;
-    });
   }
 
   Future<void> _fetchLog() async {
@@ -134,9 +123,14 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
               client: widget.httpClient,
               employeeId: await AppSession.currentEmployeeId(),
             );
+      final List<KuotaCutiLogItem> terurut = List<KuotaCutiLogItem>.from(items)
+        ..sort(
+          (KuotaCutiLogItem a, KuotaCutiLogItem b) =>
+              _urutanLog(b).compareTo(_urutanLog(a)),
+        );
       if (!mounted) return;
       setState(() {
-        _log = items;
+        _log = terurut;
         _isLogLoading = false;
       });
     } catch (_) {
@@ -147,6 +141,10 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
       });
     }
   }
+
+  static DateTime _urutanLog(KuotaCutiLogItem item) =>
+      DateTime.tryParse(item.tanggal.trim()) ??
+      DateTime.fromMillisecondsSinceEpoch(0);
 
   Future<void> _fetchLeaders() async {
     if (!mounted) return;
@@ -256,75 +254,100 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   }
 
   Widget _buildLeaderCard() {
-    return SectionCard(
-      padding: const EdgeInsets.all(16),
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           const Text(
             'Leader Pemberi Izin Cuti',
             style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
+          const Divider(height: 1, thickness: 0.5, color: AppColors.border),
           if (_isLoading)
             const Padding(
-              padding: EdgeInsets.symmetric(vertical: 18),
-              child: Center(child: CircularProgressIndicator()),
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Center(
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
             )
           else if (_error != null)
-            Column(
+            Row(
               children: <Widget>[
-                Text(
-                  _error!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.textSecondary,
+                Expanded(
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
-                TextButton.icon(
+                TextButton(
                   onPressed: _fetchLeaders,
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('Coba lagi'),
+                  child: const Text('Coba lagi'),
                 ),
               ],
             )
           else if (_leaders.isEmpty)
-            const Text(
-              'Belum ada Leader terdaftar.',
-              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                'Belum ada Leader terdaftar.',
+                style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+              ),
             )
           else
-            SizedBox(
-              width: double.infinity,
-              child: DataTable(
-                horizontalMargin: 0,
-                columnSpacing: 12,
-                columns: const <DataColumn>[
-                  DataColumn(
-                    label: Text('No'),
-                    columnWidth: FixedColumnWidth(44),
-                  ),
-                  DataColumn(
-                    label: Text('Nama Leader'),
-                    columnWidth: FlexColumnWidth(),
-                  ),
-                ],
-                rows: _leaders.asMap().entries.map((MapEntry<int, LeaveLeader> e) {
-                  final LeaveLeader leader = e.value;
-                  return DataRow(
-                    cells: <DataCell>[
-                      DataCell(Text('${e.key + 1}')),
-                      DataCell(Text(leader.displayName)),
+            ..._leaders.asMap().entries.map(
+                  (MapEntry<int, LeaveLeader> e) => Column(
+                    children: <Widget>[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Row(
+                          children: <Widget>[
+                            SizedBox(
+                              width: 26,
+                              child: Text(
+                                '${e.key + 1}',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                e.value.displayName,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (e.key < _leaders.length - 1)
+                        const Divider(
+                          height: 1,
+                          thickness: 0.5,
+                          color: AppColors.border,
+                        ),
                     ],
-                  );
-                }).toList(),
-              ),
-            ),
+                  ),
+                ),
         ],
       ),
     );
@@ -403,91 +426,75 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   }
 
   Widget _buildAccountQuotaCard() {
-    final String nama = _namaKaryawan.isEmpty ? '-' : _namaKaryawan;
-    return SectionCard(
-      padding: const EdgeInsets.all(16),
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      decoration: const BoxDecoration(
+        border: Border(
+          top: BorderSide(color: AppColors.border, width: 0.5),
+          bottom: BorderSide(color: AppColors.border, width: 0.5),
+        ),
+      ),
       child: Row(
         children: <Widget>[
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: const Icon(
-              Icons.person_outline_rounded,
-              size: 21,
-              color: AppColors.primary,
+          Expanded(
+            child: Text(
+              '@$_username',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
           const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                const Text(
-                  'Nama Karyawan',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.6,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  nama,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ],
+          if (_isQuotaLoading)
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          else
+            Text(
+              _kuotaLabel,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                color: AppColors.primary,
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
-                const Text(
-                  'Sisa Kuota Cuti',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                if (_isQuotaLoading)
-                  const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                else
-                  Text(
-                    _kuotaLabel,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
-                    ),
-                  ),
-              ],
-            ),
-          ),
         ],
       ),
+    );
+  }
+
+  Widget _buildLogCard() {
+    final List<KuotaCutiLogItem> tampil =
+        _tampilSemuaLog ? _log : _log.take(3).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        KuotaCutiLogCard(
+          items: tampil,
+          isLoading: _isLogLoading,
+          error: _logError,
+          onRefresh: _fetchLog,
+          showEmployeeName: false,
+        ),
+        if (!_isLogLoading && _logError == null && _log.length > 3)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () =>
+                  setState(() => _tampilSemuaLog = !_tampilSemuaLog),
+              child: Text(
+                _tampilSemuaLog ? 'Tampilkan Lebih Sedikit' : 'Lihat Semua Log',
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -544,9 +551,11 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
             children: <Widget>[
               _buildLeaderCard(),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               _buildHolidayCard(),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+              _buildLogCard(),
+              const SizedBox(height: 12),
               _buildAccountQuotaCard(),
               const SizedBox(height: 16),
               Row(
@@ -596,31 +605,18 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
               RiwayatCutiIzinKeluar(
                 cutiLoader: widget.cutiLoader,
                 izinLoader: widget.izinLoader,
+                maksItem: 3,
+                onHistory: () {
+                  Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PersonalCutiIzinHistoryScreen(
+                        cutiLoader: widget.cutiLoader,
+                        izinLoader: widget.izinLoader,
+                      ),
+                    ),
+                  );
+                },
               ),
-              if (_roleLoaded && _isHr) ...[
-                const SizedBox(height: 20),
-                const Text(
-                  'Riwayat Cuti',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                RiwayatCutiPaginated(
-                  pageLoader: widget.pageLoader,
-                  httpClient: widget.httpClient,
-                ),
-                const SizedBox(height: 20),
-                KuotaCutiLogCard(
-                  items: _log,
-                  isLoading: _isLogLoading,
-                  error: _logError,
-                  onRefresh: _fetchLog,
-                  showEmployeeName: false,
-                ),
-              ],
             ],
           ),
         ),

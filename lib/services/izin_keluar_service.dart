@@ -33,6 +33,7 @@ class IzinKeluarItem {
     this.targetLeaderName = '',
     this.createdAt = '',
     this.phone = '',
+    this.userId,
   });
 
   final int id;
@@ -51,6 +52,7 @@ class IzinKeluarItem {
   final String targetLeaderName;
   final String createdAt;
   final String phone;
+  final int? userId;
 
   String get jamKeluarPendek => _jamPendek(jamKeluar);
   String get jamKembaliPendek => _jamPendek(jamKembali);
@@ -96,6 +98,7 @@ class IzinKeluarItem {
       phone: _text(
         json['mobile_no'] ?? json['no_hp'] ?? json['phone'] ?? json['whatsapp'],
       ),
+      userId: _int(json['user_id'] ?? json['id_user']),
     );
   }
 

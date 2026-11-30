@@ -484,6 +484,7 @@ class AppSession {
   static bool get isSuperAdmin =>
       (role ?? '').trim().toLowerCase() == 'super_admin';
   static bool get isHr => isHrRole(role);
+  static bool get isLeader => isLeaveLeader;
 
   static int? getUserId() => userId;
   static int? getEmployeeId() => employeeId;

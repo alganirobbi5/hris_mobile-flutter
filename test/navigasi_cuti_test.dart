@@ -4,8 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hris_mobile/screens/layanan_cuti_screen.dart';
 import 'package:hris_mobile/screens/main_screen.dart';
+import 'package:hris_mobile/screens/menu_lainnya_screen.dart';
+import 'package:hris_mobile/screens/riwayat_cuti_izin_semua_screen.dart';
+import 'package:hris_mobile/screens/settings_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
+import 'package:hris_mobile/services/holidays_service.dart';
 import 'package:hris_mobile/services/izin_keluar_service.dart';
+import 'package:hris_mobile/services/kuota_cuti_log_service.dart';
 import 'package:hris_mobile/services/leave_balance.dart';
 import 'package:hris_mobile/services/riwayat_cuti_service.dart';
 import 'package:hris_mobile/widgets/glass_bottom_nav.dart';
@@ -45,23 +50,51 @@ void main() {
     expect(find.byType(ProfileAvatarButton), findsOneWidget);
   });
 
-  testWidgets('halaman Cuti & Izin menyusun tabel, tombol, lalu riwayat', (
+  testWidgets('halaman Cuti & Izin menyusunleader, libur, log, username, tombol, lalu riwayat', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: LayananCutiScreen()));
-    await tester.pump(const Duration(milliseconds: 200));
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LayananCutiScreen(
+          httpClient: _statusClient(),
+          cutiLoader: () async => const <RiwayatCutiItem>[],
+          izinLoader: () async => const <IzinKeluarItem>[],
+          holidayLoader: () async => const <HolidayItem>[],
+          logLoader: () async => const <KuotaCutiLogItem>[],
+          quotaLoader: () async => const MyLeaveQuota(
+            remainingDays: 12,
+            username: 'andi',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
 
     expect(find.text('Leader Pemberi Izin Cuti'), findsOneWidget);
+    expect(find.text('Hari Libur Terdekat'), findsOneWidget);
+    expect(find.text('Log Perubahan Kuota Cuti'), findsOneWidget);
+    expect(find.text('@andi'), findsOneWidget);
     expect(find.text('Pengajuan Cuti'), findsOneWidget);
     expect(find.text('Izin Keluar'), findsWidgets);
     expect(find.text('Riwayat Cuti & Izin Keluar'), findsOneWidget);
 
-    final double tabelY = _y(tester, 'Leader Pemberi Izin Cuti');
+    final double leaderY = _y(tester, 'Leader Pemberi Izin Cuti');
+    final double liburY = _y(tester, 'Hari Libur Terdekat');
+    final double logY = _y(tester, 'Log Perubahan Kuota Cuti');
+    final double usernameY = _y(tester, '@andi');
     final double pengajuanY = _y(tester, 'Pengajuan Cuti');
     final double izinY = _y(tester, 'Izin Keluar');
     final double riwayatY = _y(tester, 'Riwayat Cuti & Izin Keluar');
 
-    expect(tabelY, lessThan(pengajuanY));
+    expect(leaderY, lessThan(liburY));
+    expect(liburY, lessThan(logY));
+    expect(logY, lessThan(usernameY));
+    expect(usernameY, lessThan(pengajuanY));
     expect(pengajuanY, closeTo(izinY, 4));
     expect(izinY, lessThan(riwayatY));
   });
@@ -197,6 +230,86 @@ void main() {
       find.descendant(of: kartuIzin, matching: find.text('Menunggu')),
       findsNothing,
     );
+  });
+
+  testWidgets('navigasi bawah lima slot identik untuk HR, leader, dan employee', (
+    WidgetTester tester,
+  ) async {
+    for (final String role in <String>['employee', 'leader', 'hr']) {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString('role', role);
+      await prefs.setBool(
+        AppSession.isLeaveLeaderPrefKey,
+        role == 'leader',
+      );
+      AppSession.role = null;
+      AppSession.isLeaveLeader = false;
+
+      await tester.pumpWidget(const MaterialApp(home: MainScreen()));
+      await tester.pumpAndSettle();
+
+      final Finder nav = find.byType(GlassBottomNav);
+      final List<String> labels = tester
+          .widgetList<Text>(find.descendant(of: nav, matching: find.byType(Text)))
+          .map((Text widget) => widget.data ?? '')
+          .toList();
+      final String expected = role == 'hr' ? 'Settings' : 'Menu Lainnya';
+      expect(labels, <String>[
+        'Pengumuman',
+        'Cuti & Izin',
+        'Absen',
+        'Room Chat',
+        expected,
+      ]);
+      expect(tester.widget<GlassBottomNav>(nav).currentIndex, 2);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('menu Riwayat Cuti & Izin Keluar HR membuka halaman semua karyawan', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: SettingsScreen(isHr: true, canApprove: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kelola Kuota Cuti'), findsOneWidget);
+    final Finder menu = find.text('Riwayat Cuti & Izin Keluar');
+    expect(menu, findsOneWidget);
+    expect(
+      tester.getTopLeft(menu).dy,
+      greaterThan(tester.getTopLeft(find.text('Kelola Kuota Cuti')).dy),
+    );
+
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    expect(find.byType(RiwayatCutiIzinSemuaScreen), findsOneWidget);
+  });
+
+  testWidgets('menu Riwayat Cuti & Izin Keluar hanya untuk leader', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: MenuLainnyaScreen(isLeader: true)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Riwayat Cuti & Izin Keluar'), findsOneWidget);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: MenuLainnyaScreen(isLeader: false)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Riwayat Cuti & Izin Keluar'), findsNothing);
   });
 
   testWidgets('memilih ulang tab Cuti & Izin menyegarkan kuota', (

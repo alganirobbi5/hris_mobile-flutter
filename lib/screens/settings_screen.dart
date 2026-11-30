@@ -13,6 +13,7 @@ import 'kelola_kuota_cuti_screen.dart';
 import 'kontak_karyawan_screen.dart';
 import 'kelola_perusahaan_screen.dart';
 import 'laporan_screen.dart';
+import 'riwayat_cuti_izin_semua_screen.dart';
 import 'tambah_karyawan_screen.dart';
 import 'tambah_lokasi_screen.dart';
 
@@ -215,6 +216,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: () => Navigator.of(context).push<void>(
                   MaterialPageRoute<void>(
                     builder: (_) => const KelolaKuotaCutiScreen(),
+                  ),
+                ),
+              ),
+              _buildMenuCard(
+                context: context,
+                icon: Icons.history_rounded,
+                label: 'Riwayat Cuti & Izin Keluar',
+                subtitle: 'Pantau seluruh pengajuan karyawan',
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RiwayatCutiIzinSemuaScreen(),
                   ),
                 ),
               ),
