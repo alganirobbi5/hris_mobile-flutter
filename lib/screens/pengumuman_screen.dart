@@ -4,18 +4,20 @@ import 'package:flutter/material.dart';
 
 import '../widgets/glass_app_bar.dart';
 import 'package:http/http.dart' as http;
-import 'package:intl/intl.dart';
 
 import '../config/api_config.dart';
-import '../models/lampiran_pengumuman.dart';
 import '../services/app_session.dart';
 import '../services/pengumuman_overlay.dart';
+import '../services/pengumuman_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_toast.dart';
-import '../widgets/section_card.dart';
-import 'detail_pengumuman_screen.dart';
-import 'tambah_pengumuman_screen.dart';
 import '../widgets/app_refresh_indicator.dart';
+import '../widgets/app_toast.dart';
+import 'detail_pengumuman_screen.dart';
+import 'main_screen.dart';
+import 'riwayat_pengumuman_screen.dart';
+import 'tambah_pengumuman_screen.dart';
+import '../widgets/pengumuman_item_card.dart';
+import '../widgets/section_card.dart';
 
 class PengumumanScreen extends StatefulWidget {
   const PengumumanScreen({super.key});
@@ -25,14 +27,12 @@ class PengumumanScreen extends StatefulWidget {
 }
 
 class _PengumumanScreenState extends State<PengumumanScreen> {
-  static const String _pengumumanUrl = '${ApiConfig.baseUrl}/pengumuman.php';
-
   final http.Client _httpClient = http.Client();
 
   bool _isLoading = true;
   String? _error;
   String _roleUser = '';
-  List<_Pengumuman> _daftarPengumuman = const [];
+  List<PengumumanItem> _daftarPengumuman = const <PengumumanItem>[];
 
   @override
   void initState() {
@@ -71,11 +71,12 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
     );
     if (!mounted) return;
     if (berhasil == true) {
+      MainScreen.pindahKePengumuman(context);
       await _fetchPengumuman();
     }
   }
 
-  Future<void> _bukaDetail(_Pengumuman item) async {
+  Future<void> _bukaDetail(PengumumanItem item) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => DetailPengumumanScreen(
@@ -83,12 +84,23 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
           isi: item.isi,
           tanggal: item.tanggal,
           lampiran: item.lampiran,
+          namaLampiran: item.namaLampiran,
         ),
       ),
     );
   }
 
-  Future<void> _editPengumuman(_Pengumuman item) async {
+  Future<void> _bukaRiwayat() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const RiwayatPengumumanScreen(),
+      ),
+    );
+    if (!mounted) return;
+    await _fetchPengumuman();
+  }
+
+  Future<void> _editPengumuman(PengumumanItem item) async {
     if (item.id == null) return;
     final bool? berhasil = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
@@ -97,14 +109,18 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
           judulAwal: item.judul,
           isiAwal: item.isi,
           lampiranAwal: item.lampiran,
+          namaLampiranAwal: item.namaLampiran,
         ),
       ),
     );
     if (!mounted) return;
-    if (berhasil == true) await _fetchPengumuman();
+    if (berhasil == true) {
+      MainScreen.pindahKePengumuman(context);
+      await _fetchPengumuman();
+    }
   }
 
-  Future<void> _hapusPengumuman(_Pengumuman item) async {
+  Future<void> _hapusPengumuman(PengumumanItem item) async {
     if (item.id == null) return;
     final bool? yakin = await showDialog<bool>(
       context: context,
@@ -161,39 +177,20 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
     }
 
     try {
-      final String? token = await AppSession.resolveToken();
-      final http.Response response = await _httpClient
-          .get(Uri.parse(_pengumumanUrl), headers: ApiConfig.authHeaders(token))
-          .timeout(const Duration(seconds: 12));
-
+      final List<PengumumanItem> dariServer =
+          await PengumumanService.fetch(client: _httpClient);
+      await PengumumanOverlay.clear();
       if (!mounted) return;
-
-      if (response.statusCode == 200) {
-        final List<_Pengumuman> dariServer = _parsePengumuman(response.body);
-        await PengumumanOverlay.clear();
-        if (!mounted) return;
-        setState(() {
-          _daftarPengumuman = dariServer;
-          _isLoading = false;
-          _error = null;
-        });
-      } else {
-        if (!mounted) return;
-        setState(() {
-          _isLoading = false;
-          if (!punyaDataLama) {
-            _error = _apiErrorMessage(
-              response,
-              'Gagal memuat pengumuman (HTTP ${response.statusCode}).',
-            );
-          }
-        });
-      }
-    } on FormatException {
+      setState(() {
+        _daftarPengumuman = dariServer;
+        _isLoading = false;
+        _error = null;
+      });
+    } on PengumumanServiceException catch (e) {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        if (!punyaDataLama) _error = 'Format data pengumuman tidak valid.';
+        if (!punyaDataLama) _error = e.message;
       });
     } catch (_) {
       if (!mounted) return;
@@ -204,73 +201,10 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
     }
   }
 
-  List<_Pengumuman> _parsePengumuman(String body) {
-    if (body.trim().isEmpty) return const [];
-
-    final dynamic decoded = jsonDecode(body);
-    dynamic rawData = decoded;
-
-    if (decoded is Map<String, dynamic>) {
-      rawData =
-          decoded['data'] ??
-          decoded['pengumuman'] ??
-          decoded['result'] ??
-          decoded['list'];
-    }
-
-    if (rawData is! List) return const [];
-
-    return rawData
-        .whereType<Map<String, dynamic>>()
-        .map(_Pengumuman.fromJson)
-        .toList();
-  }
-
-  String _apiErrorMessage(http.Response response, String fallback) {
-    final String body = response.body.trim();
-    if (body.isEmpty) return fallback;
-
-    try {
-      final dynamic decoded = jsonDecode(body);
-      if (decoded is Map<String, dynamic>) {
-        final dynamic message =
-            decoded['message'] ?? decoded['error'] ?? decoded['pesan'];
-        if (message is String && message.trim().isNotEmpty) {
-          return message.trim();
-        }
-      }
-    } on FormatException {
-      return body.length <= 140 ? body : fallback;
-    }
-
-    return body.length <= 140 ? body : fallback;
-  }
-
-  String _formatTanggal(String value) {
-    final String trimmed = value.trim();
-    if (trimmed.isEmpty || trimmed == '-') return '-';
-
-    final DateTime? parsed = _parseTanggal(trimmed);
-    if (parsed == null) return trimmed;
-
-    return DateFormat('d MMMM yyyy', 'id_ID').format(parsed);
-  }
-
-  DateTime? _parseTanggal(String value) {
-    final DateTime? parsed = DateTime.tryParse(value);
-    if (parsed != null) return parsed;
-
-    final int? timestamp = int.tryParse(value);
-    if (timestamp == null) return null;
-
-    final bool inSeconds = timestamp.abs() < 100000000000;
-    return DateTime.fromMillisecondsSinceEpoch(
-      inSeconds ? timestamp * 1000 : timestamp,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
+    final bool adaLebihDariBatas =
+        _daftarPengumuman.length > PengumumanItem.batasTampilUtama;
     return Scaffold(
       appBar: GlassAppBar(title: const Text('Pengumuman')),
       body: SafeArea(
@@ -326,6 +260,19 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
                 ),
                 const SizedBox(height: 10),
                 _buildList(),
+                if (adaLebihDariBatas && !_isLoading && _error == null) ...[
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _bukaRiwayat,
+                      icon: const Icon(Icons.history_rounded, size: 18),
+                      label: Text(
+                        'Lihat semua pengumuman (${_daftarPengumuman.length})',
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -400,222 +347,26 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
       );
     }
 
+    final List<PengumumanItem> tampil = _daftarPengumuman
+        .take(PengumumanItem.batasTampilUtama)
+        .toList();
     return ListView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      itemCount: _daftarPengumuman.length,
+      itemCount: tampil.length,
       itemBuilder: (BuildContext context, int index) {
+        final PengumumanItem item = tampil[index];
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: _buildItem(_daftarPengumuman[index]),
+          child: PengumumanItemCard(
+            item: item,
+            isHr: _roleUser == 'hr',
+            onTap: () => _bukaDetail(item),
+            onEdit: item.id != null ? () => _editPengumuman(item) : null,
+            onDelete: item.id != null ? () => _hapusPengumuman(item) : null,
+          ),
         );
       },
     );
-  }
-
-  Widget _buildLampiranRingkas(String raw) {
-    final LampiranPengumuman? lampiran = LampiranPengumuman.fromJsonValue(raw);
-    if (lampiran == null) return const SizedBox.shrink();
-
-    if (lampiran.isImage) {
-      final bytes = lampiran.decodeBytes();
-      if (bytes == null) return const SizedBox.shrink();
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: Image.memory(
-          bytes,
-          height: 90,
-          width: double.infinity,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const SizedBox.shrink(),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.insert_drive_file_rounded,
-            size: 18,
-            color: AppColors.primary,
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              lampiran.namaFile,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: AppColors.primary),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildItem(_Pengumuman item) {
-    final bool isHr = _roleUser == 'hr';
-    return SectionCard(
-      padding: const EdgeInsets.all(16),
-      child: InkWell(
-        onTap: () => _bukaDetail(item),
-        borderRadius: BorderRadius.circular(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: const Icon(
-                    Icons.campaign_outlined,
-                    size: 21,
-                    color: AppColors.primary,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.judul,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.calendar_today_outlined,
-                            size: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              _formatTanggal(item.tanggal),
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                if (isHr)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.edit_outlined, size: 20),
-                        color: AppColors.primary,
-                        tooltip: 'Edit',
-                        onPressed: () => _editPengumuman(item),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline, size: 20),
-                        color: AppColors.danger,
-                        tooltip: 'Hapus',
-                        onPressed: () => _hapusPengumuman(item),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-            const Divider(height: 20, color: AppColors.border),
-            Text(
-              item.isi,
-              style: const TextStyle(
-                fontSize: 13,
-                height: 1.5,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            if (item.lampiran != null && item.lampiran!.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              _buildLampiranRingkas(item.lampiran!),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Pengumuman {
-  const _Pengumuman({
-    required this.id,
-    required this.judul,
-    required this.isi,
-    required this.tanggal,
-    this.lampiran,
-  });
-
-  final int? id;
-  final String judul;
-  final String isi;
-  final String tanggal;
-  final String? lampiran;
-
-  factory _Pengumuman.fromJson(Map<String, dynamic> json) {
-    final dynamic idValue = json['id'] ?? json['pengumuman_id'];
-
-    return _Pengumuman(
-      id: idValue is int ? idValue : int.tryParse(idValue?.toString() ?? ''),
-      judul: _textOf(
-        json['judul'] ?? json['title'] ?? json['nama_pengumuman'],
-        'Tanpa Judul',
-      ),
-      isi: _textOf(
-        json['isi'] ??
-            json['pesan'] ??
-            json['content'] ??
-            json['message'] ??
-            json['deskripsi'],
-        'Tidak ada isi pengumuman.',
-      ),
-      tanggal: _textOf(
-        json['tanggal'] ??
-            json['date'] ??
-            json['created_at'] ??
-            json['tanggal_post'],
-        '-',
-      ),
-      lampiran: _lampiranDari(json),
-    );
-  }
-
-  static String? _lampiranDari(Map<String, dynamic> json) {
-    final String value = _textOf(
-      json['attachment'] ?? json['lampiran'] ?? json['file'],
-      '',
-    );
-    return value.isEmpty ? null : value;
-  }
-
-  static String _textOf(dynamic value, String fallback) {
-    if (value == null) return fallback;
-    final String text = value.toString().trim();
-    return text.isEmpty ? fallback : text;
   }
 }
