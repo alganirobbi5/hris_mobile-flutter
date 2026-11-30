@@ -50,13 +50,27 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   List<KuotaCutiLogItem> _log = const <KuotaCutiLogItem>[];
   bool _isLogLoading = true;
   String? _logError;
+  bool _isHr = false;
+  bool _roleLoaded = false;
 
   @override
   void initState() {
     super.initState();
+    _loadRole();
     _fetchLeaders();
     _fetchHolidays();
     _fetchLog();
+  }
+
+  Future<void> _loadRole() async {
+    try {
+      await AppSession.resolveRole();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _isHr = AppSession.isHr;
+      _roleLoaded = true;
+    });
   }
 
   Future<void> _fetchLog() async {
@@ -438,20 +452,22 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
                 cutiLoader: widget.cutiLoader,
                 izinLoader: widget.izinLoader,
               ),
-              const SizedBox(height: 20),
-              const Text(
-                'Riwayat Cuti',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
+              if (_roleLoaded && _isHr) ...[
+                const SizedBox(height: 20),
+                const Text(
+                  'Riwayat Cuti',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              RiwayatCutiPaginated(
-                pageLoader: widget.pageLoader,
-                httpClient: widget.httpClient,
-              ),
+                const SizedBox(height: 12),
+                RiwayatCutiPaginated(
+                  pageLoader: widget.pageLoader,
+                  httpClient: widget.httpClient,
+                ),
+              ],
               const SizedBox(height: 20),
               KuotaCutiLogCard(
                 items: _log,

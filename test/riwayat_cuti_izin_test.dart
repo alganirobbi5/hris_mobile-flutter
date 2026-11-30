@@ -199,9 +199,13 @@ void main() {
     expect(find.text('Jam: 08:00 - 12:00'), findsOneWidget);
   });
 
-  testWidgets('filter dan pagination riwayat cuti mengirim parameter ke API', (
+  testWidgets('HR melihat filter dan pagination riwayat cuti', (
     WidgetTester tester,
   ) async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString('role', 'hr');
+    AppSession.role = null;
+
     final List<Map<String, dynamic>> params = <Map<String, dynamic>>[];
     final http.Client client = MockClient(
       (http.Request request) async => http.Response('', 404),
@@ -267,6 +271,18 @@ void main() {
     expect(params.last['page'], 2);
   });
 
+  testWidgets('karyawan tidak melihat filter dan pagination riwayat cuti', (
+    WidgetTester tester,
+  ) async {
+    await _expectTanpaFilterPagination(tester, 'employee');
+  });
+
+  testWidgets('leader tidak melihat filter dan pagination riwayat cuti', (
+    WidgetTester tester,
+  ) async {
+    await _expectTanpaFilterPagination(tester, 'leader');
+  });
+
   testWidgets('tombol Izin Keluar akun HR membuka form pengajuan', (
     WidgetTester tester,
   ) async {
@@ -278,6 +294,74 @@ void main() {
   ) async {
     await _expectFormPengajuanUntukRole(tester, 'employee');
   });
+}
+
+Future<void> _expectTanpaFilterPagination(
+  WidgetTester tester,
+  String role,
+) async {
+  final SharedPreferences prefs = await SharedPreferences.getInstance();
+  await prefs.setString('role', role);
+  if (role == 'leader') {
+    await prefs.setBool(AppSession.isLeaveLeaderPrefKey, true);
+  }
+  AppSession.role = null;
+
+  int cutiCalls = 0;
+  int pageCalls = 0;
+  await tester.pumpWidget(
+    MaterialApp(
+      home: LayananCutiScreen(
+        httpClient: MockClient(
+          (http.Request request) async => http.Response('', 404),
+        ),
+        cutiLoader: () async {
+          cutiCalls++;
+          return <RiwayatCutiItem>[
+            const RiwayatCutiItem(
+              id: 11,
+              type: 'Cuti Tahunan',
+              leavFrom: '2026-11-20',
+              leavTo: '2026-11-22',
+              status: 'approved',
+              createdAt: '2026-11-19T08:00:00Z',
+            ),
+          ];
+        },
+        izinLoader: () async => const <IzinKeluarItem>[],
+        holidayLoader: () async => const <HolidayItem>[],
+        logLoader: () async => const <KuotaCutiLogItem>[],
+        pageLoader: ({
+          required int page,
+          required int limit,
+          String? search,
+          String? date,
+          String? category,
+        }) async {
+          pageCalls++;
+          return RiwayatCutiPage(
+            items: const <RiwayatCutiItem>[],
+            page: page,
+            totalPages: 1,
+            total: 0,
+          );
+        },
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+
+  expect(cutiCalls, 1);
+  expect(pageCalls, 0);
+  expect(find.text('Riwayat Cuti & Izin Keluar'), findsOneWidget);
+  expect(find.text('Cuti Tahunan'), findsOneWidget);
+  expect(find.text('Riwayat Cuti'), findsNothing);
+  expect(find.text('Cari Nama / Judul'), findsNothing);
+  expect(find.text('Filter Tanggal'), findsNothing);
+  expect(find.text('Semua Tipe'), findsNothing);
+  expect(find.text('Sebelumnya'), findsNothing);
+  expect(find.text('Berikutnya'), findsNothing);
+  expect(find.textContaining('Hal.'), findsNothing);
 }
 
 Future<void> _expectFormPengajuanUntukRole(
