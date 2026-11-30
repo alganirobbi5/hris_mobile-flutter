@@ -34,121 +34,110 @@ class PengumumanNewsCard extends StatelessWidget {
       item.lampiran,
       namaFileFallback: item.namaLampiran,
     );
-    final Color textColor = featured ? Colors.white : AppColors.textPrimary;
-    final Color mutedColor =
-        featured ? Colors.white70 : AppColors.textSecondary;
 
     final Widget content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        if (featured)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: const Text(
-              'BERITA UTAMA',
-              style: TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        if (featured) const SizedBox(height: 12),
         Row(
           children: <Widget>[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: featured
-                    ? Colors.white.withValues(alpha: 0.16)
-                    : AppColors.primary.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(7),
-              ),
-              child: Text(
-                (item.nomor ?? 'PENGUMUMAN').toUpperCase(),
+            if (featured)
+              const Text(
+                'BERITA UTAMA',
                 style: TextStyle(
                   fontSize: 9,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: 0.6,
-                  color: featured ? Colors.white : AppColors.primary,
+                  letterSpacing: 1.4,
+                  color: AppColors.textPrimary,
+                ),
+              )
+            else
+              Text(
+                (item.nomor ?? 'PENGUMUMAN').toUpperCase(),
+                style: const TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1,
+                  color: AppColors.textPrimary,
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                PengumumanItem.formatTanggal(item.tanggal),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 10.5, color: mutedColor),
+            const Spacer(),
+            Text(
+              PengumumanItem.formatTanggal(item.tanggal).toUpperCase(),
+              style: const TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.4,
+                color: AppColors.textSecondary,
               ),
             ),
             if (isHr && (onEdit != null || onDelete != null)) ...<Widget>[
+              const SizedBox(width: 4),
               if (onEdit != null)
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   tooltip: 'Edit',
-                  icon: Icon(Icons.edit_outlined, size: 18, color: mutedColor),
+                  icon: const Icon(Icons.edit_outlined, size: 17),
+                  color: AppColors.textSecondary,
                   onPressed: onEdit,
                 ),
               if (onDelete != null)
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   tooltip: 'Hapus',
-                  icon: Icon(Icons.delete_outline, size: 18, color: mutedColor),
+                  icon: const Icon(Icons.delete_outline, size: 17),
+                  color: AppColors.textSecondary,
                   onPressed: onDelete,
                 ),
             ],
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
+        const Divider(height: 1, thickness: 1, color: AppColors.border),
+        const SizedBox(height: 14),
         Text(
           item.judul,
           maxLines: featured ? 3 : 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: featured ? 19 : 15.5,
+            fontSize: featured ? 21 : 16,
             fontWeight: FontWeight.w800,
-            height: 1.3,
-            color: textColor,
+            height: 1.25,
+            letterSpacing: -0.3,
+            color: AppColors.textPrimary,
           ),
         ),
-        const SizedBox(height: 7),
+        const SizedBox(height: 8),
         Text(
           item.isi,
           maxLines: featured ? 3 : 2,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: featured ? 12.5 : 12,
-            height: 1.5,
-            color: mutedColor,
+          style: const TextStyle(
+            fontSize: 12.5,
+            height: 1.55,
+            color: AppColors.textSecondary,
           ),
         ),
         if (lampiran != null) ...<Widget>[
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           LampiranPreview(lampiran: lampiran, compact: true),
         ],
-        SizedBox(height: featured ? 14 : 12),
-        Divider(height: 1, color: featured ? Colors.white24 : AppColors.border),
-        const SizedBox(height: 10),
+        const SizedBox(height: 14),
         Row(
           children: <Widget>[
-            CircleAvatar(
-              radius: 13,
-              backgroundColor: featured
-                  ? Colors.white.withValues(alpha: 0.20)
-                  : AppColors.primary.withValues(alpha: 0.10),
+            Container(
+              width: 24,
+              height: 24,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.border),
+                borderRadius: BorderRadius.circular(50),
+              ),
               child: Text(
                 _pembuat.substring(0, 1).toUpperCase(),
-                style: TextStyle(
-                  fontSize: 11,
+                style: const TextStyle(
+                  fontSize: 10,
                   fontWeight: FontWeight.w800,
-                  color: featured ? Colors.white : AppColors.primary,
+                  color: AppColors.textPrimary,
                 ),
               ),
             ),
@@ -158,21 +147,27 @@ class PengumumanNewsCard extends StatelessWidget {
                 _pembuat,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 10.5, color: mutedColor),
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
               ),
             ),
-            Text(
-              'Baca berita',
+            const Text(
+              'BACA',
               style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                color: featured ? Colors.white : AppColors.primary,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1,
+                color: AppColors.textPrimary,
               ),
             ),
-            Icon(
+            const SizedBox(width: 4),
+            const Icon(
               Icons.arrow_forward_rounded,
               size: 14,
-              color: featured ? Colors.white : AppColors.primary,
+              color: AppColors.textPrimary,
             ),
           ],
         ),
@@ -181,55 +176,33 @@ class PengumumanNewsCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: featured ? null : AppColors.surface,
-        gradient: featured
-            ? const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: <Color>[
-                  Color(0xFF312E81),
-                  Color(0xFF6D28D9),
-                  Color(0xFFBE185D),
-                ],
-              )
-            : null,
-        borderRadius: BorderRadius.circular(22),
-        border: featured ? null : Border.all(color: AppColors.border),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: (featured ? AppColors.primary : AppColors.textPrimary)
-                .withValues(alpha: 0.08),
-            blurRadius: featured ? 24 : 14,
-            offset: Offset(0, featured ? 10 : 5),
-          ),
-        ],
+        color: AppColors.surface,
+        border: Border.all(
+          color: AppColors.border,
+          width: featured ? 1.4 : 1,
+        ),
+        borderRadius: BorderRadius.circular(4),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: featured
-                  ? content
-                  : Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Container(
-                          width: 3,
-                          height: 108,
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.45),
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(child: content),
-                      ],
-                    ),
-            ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.all(featured ? 20 : 16),
+            child: featured
+                ? content
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Container(
+                        width: 2,
+                        height: 116,
+                        color: AppColors.textPrimary,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(child: content),
+                    ],
+                  ),
           ),
         ),
       ),
