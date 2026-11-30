@@ -142,12 +142,13 @@ class _TombolAbsenTengah extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: item.label,
-      child: GestureDetector(
-        onTap: onTap,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: item.label,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
