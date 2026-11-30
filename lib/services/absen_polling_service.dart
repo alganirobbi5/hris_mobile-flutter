@@ -74,12 +74,34 @@ class AbsenPollingService {
         : decoded;
     if (raw is! List) return;
 
-    final List<_NotifRow> baru = raw
+    List<_NotifRow> baru = raw
         .whereType<Map<String, dynamic>>()
         .map(_NotifRow.fromJson)
         .where((_NotifRow row) =>
             row.id > 0 && !_seenNotif.contains(row.id))
         .toList();
+    if (baru.isEmpty) return;
+
+    final bool adaPengumuman = baru.any(
+      (_NotifRow row) =>
+          row.type == 'announcement' && row.relatedEntityId != null,
+    );
+    if (adaPengumuman) {
+      try {
+        final List<PengumumanItem> pengumuman =
+            await PengumumanService.fetch(client: client);
+        final Set<int> idAktif = pengumuman
+            .where((PengumumanItem item) => item.id != null)
+            .map((PengumumanItem item) => item.id!)
+            .toSet();
+        baru = baru.where((_NotifRow row) {
+          if (row.type != 'announcement' || row.relatedEntityId == null) {
+            return true;
+          }
+          return idAktif.contains(row.relatedEntityId);
+        }).toList();
+      } catch (_) {}
+    }
     if (baru.isEmpty) return;
 
     for (final _NotifRow row in baru) {
@@ -220,6 +242,7 @@ class _NotifRow {
     required this.title,
     required this.message,
     required this.type,
+    this.relatedEntityId,
   });
 
   factory _NotifRow.fromJson(Map<String, dynamic> json) {
@@ -228,6 +251,9 @@ class _NotifRow {
       title: (json['title'] ?? 'Notifikasi').toString().trim(),
       message: (json['message'] ?? '').toString().trim(),
       type: (json['type'] ?? 'general').toString().trim(),
+      relatedEntityId: int.tryParse(
+        (json['related_entity_id'] ?? json['entity_id'])?.toString() ?? '',
+      ),
     );
   }
 
@@ -235,6 +261,7 @@ class _NotifRow {
   final String title;
   final String message;
   final String type;
+  final int? relatedEntityId;
 }
 
 class _AbsenRow {
