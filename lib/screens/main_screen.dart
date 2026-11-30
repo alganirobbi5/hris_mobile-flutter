@@ -210,8 +210,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         label: 'Cuti & Izin',
       ),
       const AppNavItem(
-        icon: Icons.face_outlined,
-        activeIcon: Icons.face_rounded,
+        icon: Icons.photo_camera_outlined,
+        activeIcon: Icons.photo_camera_rounded,
         label: 'Absen',
       ),
       const AppNavItem(
