@@ -13,6 +13,7 @@ class PengumumanItem {
     required this.isi,
     required this.tanggal,
     this.nomor,
+    this.pembuat,
     this.lampiran,
     this.namaLampiran,
   });
@@ -22,6 +23,7 @@ class PengumumanItem {
   final String isi;
   final String tanggal;
   final String? nomor;
+  final String? pembuat;
   final String? lampiran;
   final String? namaLampiran;
 
@@ -51,6 +53,23 @@ class PengumumanItem {
         '-',
       ),
       nomor: _nomorDari(json, idValue),
+      pembuat: _textOf(
+        json['created_by'] ??
+            json['insert_by'] ??
+            json['pembuat'] ??
+            json['dibuat_oleh'] ??
+            json['created_by_name'],
+        '',
+      ).isEmpty
+          ? null
+          : _textOf(
+              json['created_by'] ??
+                  json['insert_by'] ??
+                  json['pembuat'] ??
+                  json['dibuat_oleh'] ??
+                  json['created_by_name'],
+              '',
+            ),
       lampiran: _lampiranDari(json),
       namaLampiran: _textOf(
         json['nama_file'] ??

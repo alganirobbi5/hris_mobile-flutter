@@ -17,9 +17,11 @@ void main() {
       'attachment': 'data:image/png;base64,iVBORw0KGgo=',
       'nama_file': 'pengumuman-libur.png',
       'announcement_number': 'NO. 001/HRD/XI/2026',
+      'created_by': 'Budi HR',
     });
 
     expect(item.nomor, 'NO. 001/HRD/XI/2026');
+    expect(item.pembuat, 'Budi HR');
     expect(item.namaLampiran, 'pengumuman-libur.png');
     expect(PengumumanItem.batasTampilUtama, 10);
 
