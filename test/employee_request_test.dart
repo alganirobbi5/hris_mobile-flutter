@@ -11,6 +11,7 @@ void main() {
     expect(profil.queryParameters['employee_id'], '42');
     expect(riwayat.path, endsWith('/riwayat_cuti.php'));
     expect(riwayat.queryParameters['employee_id'], isNull);
+    expect(riwayat.queryParameters, isEmpty);
     expect(profil.toString(), startsWith(ApiConfig.baseUrl));
   });
 
