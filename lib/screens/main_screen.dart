@@ -10,6 +10,7 @@ import '../services/company_profile.dart';
 import '../services/leave_balance.dart';
 import '../services/notification_service.dart';
 import '../services/pengumuman_service.dart';
+import '../widgets/birthday_surprise_dialog.dart';
 import '../widgets/dashboard_identity_badges.dart';
 import '../widgets/glass_bottom_nav.dart';
 import 'absen_screen.dart';
@@ -49,6 +50,18 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _aksesFuture = _loadAkses();
     _loadTabIndex();
     _startPolling();
+    BirthdayService.surprise.addListener(_onBirthdaySurprise);
+    if (BirthdayService.surprise.value != null) _onBirthdaySurprise();
+  }
+
+  void _onBirthdaySurprise() {
+    final BirthdayPerson? person = BirthdayService.surprise.value;
+    if (person == null || !mounted) return;
+    BirthdayService.surprise.value = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      BirthdaySurpriseDialog.show(context, person);
+    });
   }
 
   Future<void> _loadTabIndex() async {
@@ -95,6 +108,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    BirthdayService.surprise.removeListener(_onBirthdaySurprise);
     _pollingTimer?.cancel();
     _pageController?.dispose();
     super.dispose();

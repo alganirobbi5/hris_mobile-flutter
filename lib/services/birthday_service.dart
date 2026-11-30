@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,17 +9,24 @@ import '../config/api_config.dart';
 import 'app_session.dart';
 import 'employee_request.dart';
 import 'notification_service.dart';
+import 'profile_avatar_store.dart';
 
 class BirthdayPerson {
   const BirthdayPerson({
     required this.nama,
     required this.tanggalLahir,
     this.isSelf = false,
+    this.avatarValue,
+    this.avatarId,
+    this.employeeId,
   });
 
   final String nama;
   final DateTime tanggalLahir;
   final bool isSelf;
+  final String? avatarValue;
+  final String? avatarId;
+  final int? employeeId;
 
   DateTime ulangTahunBerikutnya(DateTime now) => DateTime(
         now.year,
@@ -35,6 +43,15 @@ class BirthdayPerson {
     return target.difference(hariIni).inDays;
   }
 
+  int ulangTahunKe(DateTime now) {
+    final DateTime hariIni = DateTime(now.year, now.month, now.day);
+    DateTime target = ulangTahunBerikutnya(now);
+    if (target.isBefore(hariIni)) {
+      target = DateTime(now.year + 1, tanggalLahir.month, tanggalLahir.day);
+    }
+    return target.year - tanggalLahir.year;
+  }
+
   bool isHariIni(DateTime now) => hariMenuju(now) == 0;
 
   String labelHariIni(DateTime now) {
@@ -47,6 +64,9 @@ class BirthdayPerson {
 
 class BirthdayService {
   BirthdayService._();
+
+  static final ValueNotifier<BirthdayPerson?> surprise =
+      ValueNotifier<BirthdayPerson?>(null);
 
   static const String _notifiedKey = 'hr_birthday_notified_date';
 
@@ -151,10 +171,19 @@ class BirthdayService {
               'Karyawan')
           .toString()
           .trim();
+      final int? userId = await AppSession.resolveUserId();
+      final String? avatarImage = await ProfileAvatarStore.loadImage(userId);
+      final String? avatarId = await ProfileAvatarStore.load(userId);
+      final dynamic rawEmployeeId = rawData['employee_id'] ?? rawData['id'];
       return BirthdayPerson(
         nama: nama.isEmpty ? 'Karyawan' : nama,
         tanggalLahir: tanggal,
         isSelf: true,
+        avatarValue: avatarImage,
+        avatarId: avatarId,
+        employeeId: rawEmployeeId is int
+            ? rawEmployeeId
+            : int.tryParse(rawEmployeeId?.toString() ?? ''),
       );
     } catch (_) {
       return null;
@@ -197,13 +226,39 @@ class BirthdayService {
                 .toString()
                 .trim();
             if (nama.isEmpty) return null;
-            return BirthdayPerson(nama: nama, tanggalLahir: tanggal);
+            final dynamic rawEmployeeId = json['id'] ?? json['employee_id'];
+            return BirthdayPerson(
+              nama: nama,
+              tanggalLahir: tanggal,
+              avatarValue: _avatarDari(json),
+              employeeId: rawEmployeeId is int
+                  ? rawEmployeeId
+                  : int.tryParse(rawEmployeeId?.toString() ?? ''),
+            );
           })
           .whereType<BirthdayPerson>()
           .toList();
     } catch (_) {
       return const <BirthdayPerson>[];
     }
+  }
+
+  static String? _avatarDari(Map<String, dynamic> json) {
+    final dynamic raw = json['avatar'] ??
+        json['photo'] ??
+        json['foto'] ??
+        json['photo_url'] ??
+        json['avatar_url'] ??
+        json['image_url'] ??
+        json['gambar'];
+    final String value = raw?.toString().trim() ?? '';
+    if (value.isEmpty || value.toLowerCase() == 'null') return null;
+    if (value.startsWith('data:') ||
+        value.startsWith('http') ||
+        value.startsWith('assets/')) {
+      return value;
+    }
+    return 'http://31.97.199.58/hris/uploads/$value';
   }
 
   static Future<List<BirthdayPerson>> loadUpcoming({
@@ -256,6 +311,7 @@ class BirthdayService {
           title: 'Selamat Ulang Tahun!',
           body: 'Selamat ulang tahun, ${self.nama}. Semoga harinya menyenangkan.',
         );
+        surprise.value = self;
       } else if (ulangTahunHariIni.isNotEmpty) {
         final List<String> nama = ulangTahunHariIni
             .take(3)
@@ -268,6 +324,7 @@ class BirthdayService {
           title: 'Ulang Tahun Karyawan Hari Ini',
           body: '${nama.join(', ')}$sisa merayakan ulang tahun hari ini.',
         );
+        surprise.value = ulangTahunHariIni.first;
       }
 
       await prefs.setString(_notifiedKey, hariIni);
