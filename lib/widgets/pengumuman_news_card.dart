@@ -38,28 +38,30 @@ class PengumumanNewsCard extends StatelessWidget {
     final Widget content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
+        if (featured)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: Text(
+              'BERITA UTAMA',
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.4,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
         Row(
           children: <Widget>[
-            if (featured)
-              const Text(
-                'BERITA UTAMA',
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.4,
-                  color: AppColors.textPrimary,
-                ),
-              )
-            else
-              Text(
-                (item.nomor ?? 'PENGUMUMAN').toUpperCase(),
-                style: const TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1,
-                  color: AppColors.textPrimary,
-                ),
+            Text(
+              (item.nomor ?? 'PENGUMUMAN').toUpperCase(),
+              style: const TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1,
+                color: AppColors.textPrimary,
               ),
+            ),
             const Spacer(),
             Text(
               PengumumanItem.formatTanggal(item.tanggal).toUpperCase(),
