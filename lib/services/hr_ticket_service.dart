@@ -1,0 +1,469 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../config/api_config.dart';
+import 'app_session.dart';
+
+class HrTicketException implements Exception {
+  const HrTicketException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+const List<String> hrTicketPipeline = <String>[
+  'submitted',
+  'in_progress',
+  'attached',
+  'completed',
+];
+
+const Map<String, String> hrTicketPipelineLabels = <String, String>{
+  'submitted': 'Diajukan',
+  'in_progress': 'Diproses HR',
+  'attached': 'File Dilampirkan',
+  'completed': 'Selesai',
+};
+
+class HrTicketAttachment {
+  const HrTicketAttachment({
+    required this.id,
+    required this.fileName,
+    required this.url,
+    this.mime = '',
+    this.uploadedByName = '',
+    this.createdAt = '',
+  });
+
+  final int id;
+  final String fileName;
+  final String url;
+  final String mime;
+  final String uploadedByName;
+  final String createdAt;
+
+  factory HrTicketAttachment.fromJson(Map<String, dynamic> json) {
+    return HrTicketAttachment(
+      id: _intOf(json['id'] ?? json['attachment_id']),
+      fileName: _textOf(
+        json['file_name'] ?? json['nama_file'] ?? json['filename'],
+        'lampiran',
+      ),
+      url: _textOf(json['url'] ?? json['file_url'] ?? json['path'], ''),
+      mime: _textOf(json['mime'] ?? json['mime_type'], ''),
+      uploadedByName: _textOf(
+        json['uploaded_by_name'] ?? json['uploaded_by'] ?? json['nama'],
+        '',
+      ),
+      createdAt: _textOf(json['created_at'], ''),
+    );
+  }
+}
+
+class HrTicketMessage {
+  const HrTicketMessage({
+    required this.id,
+    required this.message,
+    this.senderName = '',
+    this.senderRole = '',
+    this.createdAt = '',
+    this.attachment,
+  });
+
+  final int id;
+  final String message;
+  final String senderName;
+  final String senderRole;
+  final String createdAt;
+  final HrTicketAttachment? attachment;
+
+  factory HrTicketMessage.fromJson(Map<String, dynamic> json) {
+    final dynamic rawAttachment = json['attachment'] ?? json['lampiran'];
+    return HrTicketMessage(
+      id: _intOf(json['id'] ?? json['message_id']),
+      message: _textOf(json['message'] ?? json['pesan'] ?? json['chat'], ''),
+      senderName: _textOf(
+        json['sender_name'] ?? json['nama'] ?? json['employee_name'],
+        '',
+      ),
+      senderRole: _textOf(json['sender_role'] ?? json['role'], ''),
+      createdAt: _textOf(json['created_at'], ''),
+      attachment: rawAttachment is Map<String, dynamic>
+          ? HrTicketAttachment.fromJson(rawAttachment)
+          : null,
+    );
+  }
+}
+
+class HrTicket {
+  const HrTicket({
+    required this.id,
+    required this.number,
+    required this.type,
+    required this.reason,
+    this.status = 'submitted',
+    this.employeeName = '',
+    this.employeeId,
+    this.createdAt = '',
+    this.attachments = const <HrTicketAttachment>[],
+  });
+
+  final int id;
+  final String number;
+  final String type;
+  final String reason;
+  final String status;
+  final String employeeName;
+  final int? employeeId;
+  final String createdAt;
+  final List<HrTicketAttachment> attachments;
+
+  String get statusLabel => hrTicketPipelineLabels[status] ?? status;
+
+  int get stageIndex {
+    final int index = hrTicketPipeline.indexOf(status);
+    return index < 0 ? 0 : index;
+  }
+
+  factory HrTicket.fromJson(Map<String, dynamic> json) {
+    final dynamic rawAttachments = json['attachments'] ?? json['lampiran'];
+    final List<HrTicketAttachment> attachments = rawAttachments is List
+        ? rawAttachments
+            .whereType<Map<String, dynamic>>()
+            .map(HrTicketAttachment.fromJson)
+            .toList()
+        : const <HrTicketAttachment>[];
+    return HrTicket(
+      id: _intOf(json['id'] ?? json['ticket_id']),
+      number: _textOf(
+        json['ticket_number'] ?? json['nomor_tiket'] ?? json['number'],
+        json['id'] != null ? 'TK-${_intOf(json['id'])}' : '-',
+      ),
+      type: _textOf(json['type'] ?? json['request_type'] ?? json['tipe'], '-'),
+      reason: _textOf(
+        json['reason'] ?? json['alasan'] ?? json['keterangan'],
+        '',
+      ),
+      status: _textOf(json['status'] ?? json['pipeline'], 'submitted'),
+      employeeName: _textOf(
+        json['employee_name'] ?? json['nama_karyawan'] ?? json['nama'],
+        '',
+      ),
+      employeeId: _intOrNull(json['employee_id']),
+      createdAt: _textOf(json['created_at'], ''),
+      attachments: attachments,
+    );
+  }
+}
+
+class HrTicketDetail {
+  const HrTicketDetail({
+    required this.ticket,
+    this.messages = const <HrTicketMessage>[],
+    this.attachments = const <HrTicketAttachment>[],
+  });
+
+  final HrTicket ticket;
+  final List<HrTicketMessage> messages;
+  final List<HrTicketAttachment> attachments;
+}
+
+class HrTicketService {
+  HrTicketService._();
+
+  static const List<String> requestTypes = <String>[
+    'Slip Gaji',
+    'Surat Keterangan Kerja',
+    'Perubahan Data Pribadi',
+    'BPJS & Asuransi',
+    'Reimbursement / Klaim',
+    'Lainnya',
+  ];
+
+  static const String listEndpoint = 'hr_tickets.php';
+  static const String detailEndpoint = 'hr_ticket_detail.php';
+  static const String createEndpoint = 'hr_ticket_create.php';
+  static const String statusEndpoint = 'hr_ticket_status.php';
+  static const String chatEndpoint = 'hr_ticket_chat.php';
+  static const String attachEndpoint = 'hr_ticket_attach.php';
+
+  static Future<List<HrTicket>> fetchTickets({
+    http.Client? client,
+    bool allScope = false,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final Uri uri = ApiConfig.uri(listEndpoint).replace(
+        queryParameters: allScope ? <String, String>{'scope': 'all'} : null,
+      );
+      final http.Response response = await httpClient
+          .get(uri, headers: await _headers())
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode != 200) {
+        throw HrTicketException(
+          'Gagal memuat tiket HR (HTTP ${response.statusCode}).',
+        );
+      }
+      return parseTickets(response.body);
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static List<HrTicket> parseTickets(String body) {
+    final dynamic raw = _payload(body);
+    if (raw is! List) return const <HrTicket>[];
+    return raw
+        .whereType<Map<String, dynamic>>()
+        .map(HrTicket.fromJson)
+        .toList();
+  }
+
+  static Future<HrTicketDetail> fetchDetail(
+    int ticketId, {
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final Uri uri = ApiConfig.uri(detailEndpoint).replace(
+        queryParameters: <String, String>{'ticket_id': '$ticketId'},
+      );
+      final http.Response response = await httpClient
+          .get(uri, headers: await _headers())
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode != 200) {
+        throw HrTicketException(
+          'Gagal memuat detail tiket (HTTP ${response.statusCode}).',
+        );
+      }
+      return parseDetail(response.body);
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static HrTicketDetail parseDetail(String body) {
+    final dynamic decoded = _decoded(body);
+    Map<String, dynamic> envelope =
+        decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+    final dynamic data = envelope['data'] ?? envelope['ticket'];
+    if (data is Map<String, dynamic>) {
+      envelope = data;
+    }
+    final HrTicket ticket = HrTicket.fromJson(
+      envelope['ticket'] is Map<String, dynamic>
+          ? envelope['ticket'] as Map<String, dynamic>
+          : envelope,
+    );
+    final List<HrTicketMessage> messages = _listOf(
+      envelope['messages'] ?? envelope['chat'],
+    )
+        .map(HrTicketMessage.fromJson)
+        .toList();
+    final List<HrTicketAttachment> attachments = _listOf(
+      envelope['attachments'] ?? envelope['lampiran'],
+    )
+        .map(HrTicketAttachment.fromJson)
+        .toList();
+    return HrTicketDetail(
+      ticket: ticket,
+      messages: messages,
+      attachments: attachments,
+    );
+  }
+
+  static Future<HrTicket> createTicket({
+    required String type,
+    required String reason,
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(createEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(<String, dynamic>{
+              'type': type,
+              'request_type': type,
+              'reason': reason.trim(),
+              'alasan': reason.trim(),
+              'employee_id': AppSession.getEmployeeId(),
+            }),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HrTicketException(
+          'Gagal membuat tiket (HTTP ${response.statusCode}).',
+        );
+      }
+      final dynamic payload = _payload(response.body);
+      if (payload is Map<String, dynamic>) return HrTicket.fromJson(payload);
+      return HrTicket(
+        id: 0,
+        number: '-',
+        type: type,
+        reason: reason.trim(),
+      );
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static Future<void> updateStatus(
+    int ticketId,
+    String status, {
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(statusEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(<String, dynamic>{
+              'ticket_id': ticketId,
+              'status': status,
+            }),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HrTicketException(
+          'Gagal mengubah pipeline tiket (HTTP ${response.statusCode}).',
+        );
+      }
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static Future<HrTicketMessage> sendMessage(
+    int ticketId,
+    String message, {
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(chatEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(<String, dynamic>{
+              'ticket_id': ticketId,
+              'message': message.trim(),
+            }),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HrTicketException(
+          'Gagal mengirim pesan (HTTP ${response.statusCode}).',
+        );
+      }
+      final dynamic payload = _payload(response.body);
+      if (payload is Map<String, dynamic>) {
+        return HrTicketMessage.fromJson(payload);
+      }
+      return HrTicketMessage(
+        id: 0,
+        message: message.trim(),
+        senderName: AppSession.username ?? '',
+        senderRole: AppSession.role ?? '',
+      );
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static Future<HrTicketAttachment> attachFile({
+    required int ticketId,
+    required String fileName,
+    required String mime,
+    required String dataUrl,
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(attachEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(<String, dynamic>{
+              'ticket_id': ticketId,
+              'file_name': fileName,
+              'mime': mime,
+              'file': dataUrl,
+              'attachment': dataUrl,
+            }),
+          )
+          .timeout(const Duration(seconds: 30));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HrTicketException(
+          'Gagal mengunggah lampiran (HTTP ${response.statusCode}).',
+        );
+      }
+      final dynamic payload = _payload(response.body);
+      if (payload is Map<String, dynamic>) {
+        return HrTicketAttachment.fromJson(payload);
+      }
+      return HrTicketAttachment(id: 0, fileName: fileName, url: dataUrl, mime: mime);
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static Future<Map<String, String>> _headers() async =>
+      ApiConfig.authHeaders(await AppSession.resolveToken());
+
+  static dynamic _decoded(String body) {
+    if (body.trim().isEmpty) return null;
+    try {
+      return jsonDecode(body);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  static dynamic _payload(String body) {
+    final dynamic decoded = _decoded(body);
+    if (decoded is List) return decoded;
+    if (decoded is Map<String, dynamic>) {
+      return decoded['data'] ??
+          decoded['tickets'] ??
+          decoded['result'] ??
+          decoded['items'] ??
+          decoded;
+    }
+    return null;
+  }
+
+  static List<Map<String, dynamic>> _listOf(dynamic raw) {
+    if (raw is! List) return const <Map<String, dynamic>>[];
+    return raw.whereType<Map<String, dynamic>>().toList();
+  }
+
+}
+
+String _textOf(dynamic value, String fallback) {
+  if (value == null) return fallback;
+  final String text = value.toString().trim();
+  if (text.isEmpty || text.toLowerCase() == 'null') return fallback;
+  return text;
+}
+
+int _intOf(dynamic value) => _intOrNull(value) ?? 0;
+
+int? _intOrNull(dynamic value) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value.trim());
+  return null;
+}

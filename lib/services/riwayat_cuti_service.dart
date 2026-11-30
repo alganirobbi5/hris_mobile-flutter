@@ -30,6 +30,7 @@ class RiwayatCutiItem {
     this.createdAt = '',
     this.employeeName = '',
     this.category = '',
+    this.department = '',
     this.startTime = '',
     this.endTime = '',
   });
@@ -47,6 +48,7 @@ class RiwayatCutiItem {
   final String createdAt;
   final String employeeName;
   final String category;
+  final String department;
   final String startTime;
   final String endTime;
 
@@ -81,6 +83,14 @@ class RiwayatCutiItem {
             json['kategori'] ??
             json['jenis_cuti'] ??
             json['leave_category'],
+        '',
+      ),
+      department: _text(
+        json['department'] ??
+            json['departemen'] ??
+            json['division'] ??
+            json['divisi'] ??
+            json['department_name'],
         '',
       ),
       startTime: _text(
@@ -160,6 +170,7 @@ class RiwayatCutiService {
     String? search,
     String? date,
     String? category,
+    String? department,
   }) async {
     final bool ownsClient = client == null;
     final http.Client httpClient = client ?? http.Client();
@@ -177,6 +188,7 @@ class RiwayatCutiService {
               search: search,
               date: date,
               category: category,
+              department: department,
             ),
             headers: ApiConfig.authHeaders(token),
           )

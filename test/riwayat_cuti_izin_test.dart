@@ -231,6 +231,7 @@ void main() {
             String? search,
             String? date,
             String? category,
+            String? department,
           }) async {
             params.add(<String, dynamic>{
               'page': page,
@@ -238,6 +239,7 @@ void main() {
               'search': search,
               'date': date,
               'category': category,
+              'department': department,
             });
             return RiwayatCutiPage(
               items: <RiwayatCutiItem>[
@@ -412,6 +414,7 @@ Future<void> _expectTanpaFilterPagination(
           String? search,
           String? date,
           String? category,
+          String? department,
         }) async {
           pageCalls++;
           return RiwayatCutiPage(

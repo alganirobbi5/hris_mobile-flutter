@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../services/cuti_kategori.dart';
+import '../services/karyawan_option_service.dart';
 import '../services/riwayat_cuti_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/section_card.dart';
@@ -15,13 +16,22 @@ typedef RiwayatCutiPageLoader = Future<RiwayatCutiPage> Function({
   String? search,
   String? date,
   String? category,
+  String? department,
 });
 
+typedef RiwayatDepartemenLoader = Future<List<KaryawanOption>> Function();
+
 class RiwayatCutiPaginated extends StatefulWidget {
-  const RiwayatCutiPaginated({super.key, this.pageLoader, this.httpClient});
+  const RiwayatCutiPaginated({
+    super.key,
+    this.pageLoader,
+    this.httpClient,
+    this.departmentLoader,
+  });
 
   final RiwayatCutiPageLoader? pageLoader;
   final http.Client? httpClient;
+  final RiwayatDepartemenLoader? departmentLoader;
 
   @override
   State<RiwayatCutiPaginated> createState() => _RiwayatCutiPaginatedState();
@@ -35,6 +45,9 @@ class _RiwayatCutiPaginatedState extends State<RiwayatCutiPaginated> {
   String _search = '';
   DateTime? _selectedDate;
   String _category = 'Semua Tipe';
+  static const String _semuaDepartemen = 'Semua Departemen';
+  String _department = _semuaDepartemen;
+  List<KaryawanOption> _departments = const <KaryawanOption>[];
   int _page = 1;
   int _totalPages = 1;
   List<RiwayatCutiItem> _items = const <RiwayatCutiItem>[];
@@ -45,7 +58,20 @@ class _RiwayatCutiPaginatedState extends State<RiwayatCutiPaginated> {
   @override
   void initState() {
     super.initState();
+    _fetchDepartments();
     _fetch();
+  }
+
+  Future<void> _fetchDepartments() async {
+    try {
+      final List<KaryawanOption> departments = widget.departmentLoader != null
+          ? await widget.departmentLoader!()
+          : (await KaryawanOptionService.fetchAll(
+              client: widget.httpClient,
+            )).departments;
+      if (!mounted) return;
+      setState(() => _departments = departments);
+    } catch (_) {}
   }
 
   @override
@@ -77,6 +103,8 @@ class _RiwayatCutiPaginatedState extends State<RiwayatCutiPaginated> {
               search: _search.trim().isEmpty ? null : _search.trim(),
               date: dateParam,
               category: _category,
+              department:
+                  _department == _semuaDepartemen ? null : _department,
             )
           : await RiwayatCutiService.fetchPaged(
               client: widget.httpClient,
@@ -85,6 +113,8 @@ class _RiwayatCutiPaginatedState extends State<RiwayatCutiPaginated> {
               search: _search.trim().isEmpty ? null : _search.trim(),
               date: dateParam,
               category: _category,
+              department:
+                  _department == _semuaDepartemen ? null : _department,
             );
       if (!mounted || token != _requestToken) return;
       setState(() {
@@ -131,6 +161,15 @@ class _RiwayatCutiPaginatedState extends State<RiwayatCutiPaginated> {
     _searchController.clear();
     setState(() {
       _search = '';
+      _page = 1;
+    });
+    _fetch(page: 1);
+  }
+
+  void _changeDepartment(String? value) {
+    if (value == null) return;
+    setState(() {
+      _department = value;
       _page = 1;
     });
     _fetch(page: 1);
@@ -225,6 +264,27 @@ class _RiwayatCutiPaginatedState extends State<RiwayatCutiPaginated> {
                   });
                   _fetch(page: 1);
                 },
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: _department,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Departemen',
+                  prefixIcon: Icon(Icons.business_outlined),
+                ),
+                items: <String>[
+                  _semuaDepartemen,
+                  ..._departments.map((KaryawanOption option) => option.name),
+                ]
+                    .map(
+                      (String value) => DropdownMenuItem<String>(
+                        value: value,
+                        child: Text(value, overflow: TextOverflow.ellipsis),
+                      ),
+                    )
+                    .toList(),
+                onChanged: _changeDepartment,
               ),
             ],
           ),
@@ -355,6 +415,28 @@ class _RiwayatCutiPaginatedState extends State<RiwayatCutiPaginated> {
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary,
               ),
+            ),
+          ],
+          if (item.department.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 5),
+            Row(
+              children: <Widget>[
+                const Icon(
+                  Icons.business_outlined,
+                  size: 13,
+                  color: AppColors.textSecondary,
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    item.department,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
           if (item.category.isNotEmpty) ...<Widget>[
