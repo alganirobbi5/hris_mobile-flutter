@@ -268,10 +268,20 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
                         ),
                       ),
                     ),
-                    TextButton.icon(
+                    FilledButton.tonalIcon(
                       onPressed: _pilihRekan,
                       icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
-                      label: const Text('+ Chat Rekan Kerja'),
+                      label: const Text('Chat Rekan Kerja'),
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                   ],
                 ),

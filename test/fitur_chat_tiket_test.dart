@@ -349,12 +349,12 @@ void main() {
 
     expect(find.text('Ruang Obrolan Karyawan'), findsOneWidget);
     expect(find.text('Obrolan Pribadi Rekan Kerja'), findsOneWidget);
-    expect(find.text('+ Chat Rekan Kerja'), findsOneWidget);
+    expect(find.text('Chat Rekan Kerja'), findsOneWidget);
     expect(find.text('Budi'), findsOneWidget);
 
-    await tester.tap(find.text('+ Chat Rekan Kerja'));
+    await tester.tap(find.text('Chat Rekan Kerja'));
     await tester.pumpAndSettle();
-    expect(find.text('Chat Rekan Kerja'), findsOneWidget);
+    expect(find.text('Chat Rekan Kerja'), findsNWidgets(2));
     await tester.tap(find.text('Budi').last);
     await tester.pumpAndSettle();
 
