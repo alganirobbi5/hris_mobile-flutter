@@ -55,6 +55,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
   int? _userId;
   String? _selectedAvatarId;
   String? _avatarUrl;
+  ImageProvider? _avatarProvider;
   String _companyName = CompanyConfig.namaPerusahaan;
   String _companyCode = CompanyConfig.kodePerusahaan;
 
@@ -112,9 +113,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
       setState(() {
         _selectedAvatarId = savedAvatar;
-        _avatarUrl = (savedAvatarFile == null || savedAvatarFile.trim().isEmpty)
-            ? null
-            : _resolveAvatarUrl(savedAvatarFile);
+        _setAvatarUrl(
+          (savedAvatarFile == null || savedAvatarFile.trim().isEmpty)
+              ? null
+              : _resolveAvatarUrl(savedAvatarFile),
+        );
       });
 
       if (_userId == null) {
@@ -168,10 +171,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
         if (!mounted) return;
         setState(() {
           _profil = profil;
-          _avatarUrl =
-              (effectiveAvatar == null || effectiveAvatar.trim().isEmpty)
-              ? null
-              : _resolveAvatarUrl(effectiveAvatar);
+          _setAvatarUrl(
+            (effectiveAvatar == null || effectiveAvatar.trim().isEmpty)
+                ? null
+                : _resolveAvatarUrl(effectiveAvatar),
+          );
           if (_avatarUrl != null && !hasLocalAvatar) _selectedAvatarId = null;
           _isLoading = false;
         });
@@ -441,7 +445,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
       if (!mounted) return;
       setState(() {
-        _avatarUrl = dataUrl;
+        _setAvatarUrl(dataUrl);
         _selectedAvatarId = null;
       });
       _showMessage('Avatar berhasil disimpan.');
@@ -471,7 +475,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
       if (!mounted) return;
       setState(() {
-        _avatarUrl = dataUrl;
+        _setAvatarUrl(dataUrl);
         _selectedAvatarId = avatarId;
       });
       _showMessage('Avatar berhasil disimpan.');
@@ -503,6 +507,30 @@ class _ProfilScreenState extends State<ProfilScreen> {
     return '$_uploadsBaseUrl/$fileName';
   }
 
+  void _setAvatarUrl(String? value) {
+    final String trimmed = (value ?? '').trim();
+    _avatarUrl = trimmed.isEmpty ? null : trimmed;
+    ImageProvider? provider;
+    if (_avatarUrl != null) {
+      if (_avatarUrl!.startsWith('data:image/')) {
+        final int comma = _avatarUrl!.indexOf(',');
+        if (comma > 0) {
+          try {
+            provider = MemoryImage(
+              base64Decode(_avatarUrl!.substring(comma + 1)),
+            );
+          } catch (_) {
+            provider = null;
+          }
+        }
+      } else if (_avatarUrl!.startsWith('http://') ||
+          _avatarUrl!.startsWith('https://')) {
+        provider = NetworkImage(_avatarUrl!);
+      }
+    }
+    _avatarProvider = provider;
+  }
+
   Future<void> _openAvatarPicker() async {
     final String? result = await showAvatarPicker(
       context,
@@ -520,7 +548,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
       if (!mounted) return;
       setState(() {
         _selectedAvatarId = null;
-        _avatarUrl = null;
+        _setAvatarUrl(null);
       });
       return;
     }
@@ -530,28 +558,15 @@ class _ProfilScreenState extends State<ProfilScreen> {
     await _uploadCatalogAvatar(entry.id, entry.assetPath);
   }
 
-  Widget _avatarImage(String value, Widget fallback) {
-    if (value.startsWith('data:image/')) {
-      final int comma = value.indexOf(',');
-      if (comma > 0) {
-        try {
-          return Image.memory(
-            base64Decode(value.substring(comma + 1)),
-            width: 90,
-            height: 90,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => fallback,
-          );
-        } catch (_) {
-          return fallback;
-        }
-      }
-    }
-    return Image.network(
-      value,
+  Widget _avatarImage(Widget fallback) {
+    final ImageProvider? provider = _avatarProvider;
+    if (provider == null) return fallback;
+    return Image(
+      image: provider,
       width: 90,
       height: 90,
       fit: BoxFit.cover,
+      gaplessPlayback: true,
       errorBuilder: (_, _, _) => fallback,
     );
   }
@@ -602,7 +617,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                       color: hasImage ? AppColors.primary : Colors.white,
                     )
                   : _avatarUrl != null
-                  ? ClipOval(child: _avatarImage(_avatarUrl!, initials))
+                  ? ClipOval(child: _avatarImage(initials))
                   : avatar != null
                   ? ClipOval(
                       child: Image.asset(
