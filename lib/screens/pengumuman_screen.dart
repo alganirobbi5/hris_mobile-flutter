@@ -236,27 +236,13 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: <Widget>[
-                    const Text(
-                      'INTERNAL EDITION',
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 2,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      DateFormat('EEEE, d MMMM yyyy', 'id_ID')
-                          .format(DateTime.now()),
-                      style: const TextStyle(
-                        fontSize: 9.5,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
+                Text(
+                  DateFormat('EEEE, d MMMM yyyy', 'id_ID')
+                      .format(DateTime.now()),
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 const Divider(height: 1, thickness: 2, color: AppColors.textPrimary),

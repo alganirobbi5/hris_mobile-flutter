@@ -193,27 +193,13 @@ class _RiwayatPengumumanScreenState extends State<RiwayatPengumumanScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: <Widget>[
-                    const Text(
-                      'INTERNAL EDITION',
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 2,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      DateFormat('EEEE, d MMMM yyyy', 'id_ID')
-                          .format(DateTime.now()),
-                      style: const TextStyle(
-                        fontSize: 9.5,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
+                Text(
+                  DateFormat('EEEE, d MMMM yyyy', 'id_ID')
+                      .format(DateTime.now()),
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 const Divider(
@@ -346,7 +332,11 @@ class _RiwayatPengumumanScreenState extends State<RiwayatPengumumanScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Container(width: 90, height: 12, color: AppColors.border),
+                  Container(
+                    width: 90,
+                    height: 12,
+                    color: AppColors.border,
+                  ),
                   const SizedBox(height: 12),
                   Container(
                     width: double.infinity,
