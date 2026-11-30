@@ -15,17 +15,17 @@ class DetailPengumumanScreen extends StatelessWidget {
     required this.judul,
     required this.isi,
     required this.tanggal,
+    this.nomor,
     this.lampiran,
     this.namaLampiran,
-    this.nomorPengumuman,
   });
 
   final String judul;
   final String isi;
   final String tanggal;
+  final String? nomor;
   final String? lampiran;
   final String? namaLampiran;
-  final String? nomorPengumuman;
 
   @override
   Widget build(BuildContext context) {
@@ -70,11 +70,9 @@ class DetailPengumumanScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              if (NomorPengumumanBadge.label(
-                    nomorPengumuman,
-                  ).isNotEmpty) ...[
+              if (NomorPengumumanBadge.label(nomor).isNotEmpty) ...[
                 const SizedBox(height: 12),
-                NomorPengumumanBadge(nomor: nomorPengumuman),
+                NomorPengumumanBadge(nomor: nomor),
               ],
               const SizedBox(height: 14),
               Row(

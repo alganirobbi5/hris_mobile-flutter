@@ -67,11 +67,9 @@ class PengumumanItemCard extends StatelessWidget {
                           color: AppColors.textPrimary,
                         ),
                       ),
-                      if (NomorPengumumanBadge.label(
-                            item.announcementNumber,
-                          ).isNotEmpty) ...[
+                      if (NomorPengumumanBadge.label(item.nomor).isNotEmpty) ...[
                         const SizedBox(height: 6),
-                        NomorPengumumanBadge(nomor: item.announcementNumber),
+                        NomorPengumumanBadge(nomor: item.nomor),
                       ],
                       const SizedBox(height: 4),
                       Row(

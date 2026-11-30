@@ -12,18 +12,18 @@ class PengumumanItem {
     required this.judul,
     required this.isi,
     required this.tanggal,
+    this.nomor,
     this.lampiran,
     this.namaLampiran,
-    this.announcementNumber = '',
   });
 
   final int? id;
   final String judul;
   final String isi;
   final String tanggal;
+  final String? nomor;
   final String? lampiran;
   final String? namaLampiran;
-  final String announcementNumber;
 
   static const int batasTampilUtama = 10;
 
@@ -50,14 +50,8 @@ class PengumumanItem {
             json['tanggal_post'],
         '-',
       ),
+      nomor: _nomorDari(json, idValue),
       lampiran: _lampiranDari(json),
-      announcementNumber: _textOf(
-        json['announcement_number'] ??
-            json['nomor_pengumuman'] ??
-            json['no_pengumuman'] ??
-            json['nomor'],
-        '',
-      ),
       namaLampiran: _textOf(
         json['nama_file'] ??
             json['nama_lampiran'] ??
@@ -76,6 +70,24 @@ class PengumumanItem {
               '',
             ),
     );
+  }
+
+  static String? _nomorDari(Map<String, dynamic> json, dynamic idValue) {
+    final String nomor = _textOf(
+      json['announcement_number'] ??
+          json['nomor_pengumuman'] ??
+          json['no_pengumuman'] ??
+          json['nomor'] ??
+          json['no'],
+      '',
+    );
+    if (nomor.isNotEmpty) return nomor;
+
+    final int? id = idValue is int
+        ? idValue
+        : int.tryParse(idValue?.toString() ?? '');
+    if (id == null) return null;
+    return 'NO. ${id.toString().padLeft(3, '0')}/HRD';
   }
 
   static String? _lampiranDari(Map<String, dynamic> json) {

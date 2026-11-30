@@ -90,9 +90,9 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
           judul: item.judul,
           isi: item.isi,
           tanggal: item.tanggal,
+          nomor: item.nomor,
           lampiran: item.lampiran,
           namaLampiran: item.namaLampiran,
-          nomorPengumuman: item.announcementNumber,
         ),
       ),
     );
@@ -118,7 +118,7 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
           isiAwal: item.isi,
           lampiranAwal: item.lampiran,
           namaLampiranAwal: item.namaLampiran,
-          nomorAwal: item.announcementNumber,
+          nomorAwal: item.nomor,
         ),
       ),
     );
