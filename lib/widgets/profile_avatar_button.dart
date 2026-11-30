@@ -17,7 +17,8 @@ class ProfileAvatarButton extends StatefulWidget {
 }
 
 class _ProfileAvatarButtonState extends State<ProfileAvatarButton> {
-  String? _avatar;
+  String? _avatarSource;
+  ImageProvider? _avatarProvider;
   String _initials = '';
 
   @override
@@ -44,33 +45,37 @@ class _ProfileAvatarButtonState extends State<ProfileAvatarButton> {
             ? parts.first.substring(0, 1).toUpperCase()
             : '${parts.first.substring(0, 1)}${parts.last.substring(0, 1)}'
                 .toUpperCase();
+    ImageProvider? provider;
+    if (image != null && image.isNotEmpty) {
+      if (image.startsWith('data:image/')) {
+        final int comma = image.indexOf(',');
+        if (comma > 0) {
+          try {
+            provider = MemoryImage(base64Decode(image.substring(comma + 1)));
+          } catch (_) {
+            provider = null;
+          }
+        }
+      } else {
+        provider = NetworkImage(image);
+      }
+    }
     if (!mounted) return;
+    if (_avatarSource == image && _initials == initials) return;
     setState(() {
-      _avatar = image;
+      _avatarSource = image;
+      _avatarProvider = provider;
       _initials = initials;
     });
   }
 
   Widget _avatarContent() {
-    final String? value = _avatar;
-    if (value != null && value.isNotEmpty) {
-      if (value.startsWith('data:image/')) {
-        final int comma = value.indexOf(',');
-        if (comma > 0) {
-          try {
-            return Image.memory(
-              base64Decode(value.substring(comma + 1)),
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Text(_initials),
-            );
-          } catch (_) {
-            return Text(_initials);
-          }
-        }
-      }
-      return Image.network(
-        value,
+    final ImageProvider? provider = _avatarProvider;
+    if (provider != null) {
+      return Image(
+        image: provider,
         fit: BoxFit.cover,
+        gaplessPlayback: true,
         errorBuilder: (_, _, _) => Text(_initials),
       );
     }
