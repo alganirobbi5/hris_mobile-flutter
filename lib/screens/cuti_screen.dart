@@ -361,7 +361,7 @@ class _CutiScreenState extends State<CutiScreen>
     }
 
     if (_selectedLeaderId == null) {
-      _showMessage('Pilih Leader pemberi persetujuan terlebih dahulu');
+      _showMessage('Pilih SLT pemberi persetujuan terlebih dahulu');
       return;
     }
 
@@ -1328,11 +1328,11 @@ class _CutiScreenState extends State<CutiScreen>
                         initialValue: _selectedLeaderId,
                         isExpanded: true,
                         decoration: const InputDecoration(
-                          labelText: 'Pilih Leader Pemberi Persetujuan',
+                          labelText: 'Pilih SLT Pemberi Persetujuan',
                         ),
                         hint: _isLoadingLeaders
-                            ? const Text('Memuat leader...')
-                            : const Text('Pilih leader'),
+                            ? const Text('Memuat SLT...')
+                            : const Text('Pilih SLT'),
                         items: _leaders
                             .map(
                               (LeaveLeader leader) => DropdownMenuItem<int>(
@@ -1346,7 +1346,7 @@ class _CutiScreenState extends State<CutiScreen>
                             )
                             .toList(),
                         validator: (int? value) => value == null
-                            ? 'Leader wajib dipilih'
+                            ? 'SLT wajib dipilih'
                             : null,
                         onChanged: (int? value) {
                           setState(() => _selectedLeaderId = value);

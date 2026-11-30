@@ -53,7 +53,7 @@ class KaryawanItem {
 
   String get roleLabel {
     final String value = role.trim().toLowerCase();
-    if (isLeader || value == 'leader') return 'LEADER';
+    if (isLeader || value == 'leader') return 'SLT';
     if (value == 'hr' || value == 'admin') return 'HR';
     if (value == 'super_admin' || value == 'superadmin') return 'SUPER ADMIN';
     return 'EMPLOYEE';

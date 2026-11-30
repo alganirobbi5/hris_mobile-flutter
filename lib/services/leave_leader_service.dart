@@ -131,7 +131,7 @@ class LeaveLeaderService {
     }
     final Map<String, dynamic> envelope = _decode(response.body);
     if (response.statusCode != 200 || envelope['success'] != true) {
-      throw LeaveLeaderException(_message(envelope, 'Gagal memuat daftar Leader.'));
+      throw LeaveLeaderException(_message(envelope, 'Gagal memuat daftar SLT.'));
     }
 
     final List<LeaveLeader> leaders = (envelope['leaders'] is List)
@@ -175,7 +175,7 @@ class LeaveLeaderService {
     final Map<String, dynamic> envelope = _decode(response.body);
     if (response.statusCode != 200 || envelope['success'] != true) {
       throw LeaveLeaderException(
-        _message(envelope, 'Gagal menambahkan Leader.'),
+        _message(envelope, 'Gagal menambahkan SLT.'),
       );
     }
   }
@@ -202,7 +202,7 @@ class LeaveLeaderService {
     final Map<String, dynamic> envelope = _decode(response.body);
     if (response.statusCode != 200 || envelope['success'] != true) {
       throw LeaveLeaderException(
-        _message(envelope, 'Gagal menghapus Leader.'),
+        _message(envelope, 'Gagal menghapus SLT.'),
       );
     }
   }

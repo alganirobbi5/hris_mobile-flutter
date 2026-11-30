@@ -117,7 +117,7 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
       return;
     }
     if (_selectedLeaderId == null) {
-      _showMessage('Pilih Leader pemberi persetujuan terlebih dahulu.');
+      _showMessage('Pilih SLT pemberi persetujuan terlebih dahulu.');
       return;
     }
     if (!mounted) return;
@@ -317,7 +317,7 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
             initialValue: _selectedLeaderId,
             isExpanded: true,
             decoration: const InputDecoration(
-              labelText: 'Pilih Leader Pemberi Persetujuan',
+              labelText: 'Pilih SLT Pemberi Persetujuan',
             ),
             items: _leaders
                 .map(
@@ -332,7 +332,7 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
                 )
                 .toList(),
             validator: (int? value) =>
-                value == null ? 'Leader wajib dipilih' : null,
+                value == null ? 'SLT wajib dipilih' : null,
             onChanged: (int? value) {
               setState(() => _selectedLeaderId = value);
             },

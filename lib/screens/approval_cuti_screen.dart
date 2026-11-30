@@ -1069,20 +1069,33 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
           Row(
             children: <Widget>[
               const Expanded(
-                child: Text(
-                  'Daftar Leader Pemberi Persetujuan Cuti',
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Daftar SLT Pemberi Persetujuan Cuti',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Senior Leadership Team',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (_isHr)
                 TextButton.icon(
                   onPressed: _tambahLeaderDialog,
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Tambah Leader'),
+                  label: const Text('Tambah SLT'),
                 ),
             ],
           ),
@@ -1094,7 +1107,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
             )
           else if (_leaders.isEmpty)
             const Text(
-              'Belum ada Leader terdaftar.',
+              'Belum ada SLT terdaftar.',
               style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
             )
           else
@@ -1109,7 +1122,11 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                     columnWidth: FixedColumnWidth(44),
                   ),
                   DataColumn(
-                    label: Text('Nama Leader'),
+                    label: Text('Nama SLT'),
+                    columnWidth: FlexColumnWidth(),
+                  ),
+                  DataColumn(
+                    label: Text('Jabatan'),
                     columnWidth: FlexColumnWidth(),
                   ),
                 ],
@@ -1127,7 +1144,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                             if (_isHr)
                               IconButton(
                                 visualDensity: VisualDensity.compact,
-                                tooltip: 'Hapus leader',
+                                tooltip: 'Hapus SLT',
                                 icon: const Icon(
                                   Icons.delete_outline_rounded,
                                   size: 18,
@@ -1136,6 +1153,12 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                                 onPressed: () => _hapusLeader(leader),
                               ),
                           ],
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          leader.jabatan.isEmpty ? '-' : leader.jabatan,
+                          style: const TextStyle(fontSize: 12),
                         ),
                       ),
                     ],
@@ -1162,7 +1185,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
         client: _client,
       );
       if (!mounted) return;
-      _showMessage('Leader berhasil ditambahkan');
+      _showMessage('SLT berhasil ditambahkan');
       await _fetchLeaders();
     } on LeaveLeaderException catch (e) {
       if (mounted) _showMessage(e.message);
@@ -1173,8 +1196,8 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
     final bool? yakin = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) => AlertDialog(
-        title: const Text('Hapus Leader?'),
-        content: Text('${leader.displayName} akan dihapus dari daftar Leader.'),
+        title: const Text('Hapus SLT?'),
+        content: Text('${leader.displayName} akan dihapus dari daftar SLT.'),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -1191,14 +1214,14 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
     try {
       await LeaveLeaderService.remove(leader.id, client: _client);
       if (!mounted) return;
-      _showMessage('Leader berhasil dihapus');
+      _showMessage('SLT berhasil dihapus');
       await _fetchLeaders();
     } on LeaveLeaderException catch (e) {
       if (!mounted) return;
       await showDialog<void>(
         context: context,
         builder: (BuildContext dialogContext) => AlertDialog(
-          title: const Text('Gagal menghapus Leader'),
+          title: const Text('Gagal menghapus SLT'),
           content: Text(e.message),
           actions: <Widget>[
             FilledButton(
@@ -2153,7 +2176,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
             if (item.catatanLeader.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(
-                'Catatan Leader: ${item.catatanLeader}',
+                'Catatan SLT: ${item.catatanLeader}',
                 style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.textSecondary,
@@ -2438,7 +2461,7 @@ class _TambahLeaderDialogState extends State<_TambahLeaderDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Tambah Leader'),
+      title: const Text('Tambah SLT'),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -2447,7 +2470,7 @@ class _TambahLeaderDialogState extends State<_TambahLeaderDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               const FormSectionHeader(
-                title: 'Data Leader',
+                title: 'Data SLT',
                 icon: Icons.supervisor_account_outlined,
               ),
               AppFormDropdown<int>(

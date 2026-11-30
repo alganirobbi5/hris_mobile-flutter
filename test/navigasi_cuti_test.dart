@@ -75,7 +75,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Leader Pemberi Izin Cuti'), findsOneWidget);
+    expect(find.text('SLT Pemberi Izin Cuti'), findsOneWidget);
     expect(find.text('Hari Libur Terdekat'), findsOneWidget);
     expect(find.text('Log Perubahan Kuota Cuti'), findsOneWidget);
     expect(find.text('@andi'), findsOneWidget);
@@ -83,7 +83,7 @@ void main() {
     expect(find.text('Izin Keluar'), findsWidgets);
     expect(find.text('Riwayat Cuti & Izin Keluar'), findsOneWidget);
 
-    final double leaderY = _y(tester, 'Leader Pemberi Izin Cuti');
+    final double leaderY = _y(tester, 'SLT Pemberi Izin Cuti');
     final double liburY = _y(tester, 'Hari Libur Terdekat');
     final double logY = _y(tester, 'Log Perubahan Kuota Cuti');
     final double usernameY = _y(tester, '@andi');
@@ -99,7 +99,7 @@ void main() {
     expect(izinY, lessThan(riwayatY));
   });
 
-  testWidgets('tabel Leader Pemberi Izin Cuti hanya menampilkan nama leader', (
+  testWidgets('tabel SLT Pemberi Izin Cuti menampilkan nama dan jabatan', (
     WidgetTester tester,
   ) async {
     final http.Client client = MockClient((http.Request request) async {
@@ -135,9 +135,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Jabatan'), findsNothing);
+    expect(find.text('Jabatan'), findsOneWidget);
     expect(find.text('Andi Pratama'), findsOneWidget);
-    expect(find.text('Kepala Bagian'), findsNothing);
+    expect(find.text('Kepala Bagian'), findsOneWidget);
   });
 
   testWidgets('tombol aksi tidak menampilkan badge status', (

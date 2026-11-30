@@ -91,7 +91,7 @@ void main() {
     expect(find.text('Persetujuan Izin Keluar (1)'), findsOneWidget);
     expect(find.text('Setujui'), findsOneWidget);
     expect(find.text('Tolak'), findsOneWidget);
-    expect(find.text('Tambah Leader'), findsNothing);
+    expect(find.text('Tambah SLT'), findsNothing);
     expect(scopes, contains('leader'));
     expect(scopes.where((String scope) => scope == 'leader').length, 2);
 
@@ -166,8 +166,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Tambah Leader'), findsOneWidget);
-    expect(find.byTooltip('Hapus leader'), findsOneWidget);
+    expect(find.text('Tambah SLT'), findsOneWidget);
+    expect(find.byTooltip('Hapus SLT'), findsOneWidget);
     expect(find.text('Jabatan'), findsNothing);
     expect(find.text('Leader Satu'), findsOneWidget);
     expect(find.text('Kepala Bagian'), findsNothing);
@@ -249,7 +249,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Tambah Leader'), findsOneWidget);
+    expect(find.text('Tambah SLT'), findsOneWidget);
     expect(find.text('Setujui'), findsOneWidget);
     expect(find.text('Tolak'), findsOneWidget);
     expect(scopes.where((String scope) => scope == 'leader').length, 2);
@@ -312,7 +312,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Tambah Leader'));
+    await tester.tap(find.text('Tambah SLT'));
     await tester.pumpAndSettle();
 
     expect(find.text('PILIH USER'), findsOneWidget);
@@ -362,7 +362,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Hapus leader'));
+    await tester.tap(find.byTooltip('Hapus SLT'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hapus'));
     await tester.pumpAndSettle();

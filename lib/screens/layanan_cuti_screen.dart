@@ -260,13 +260,26 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const Text(
-            'Leader Pemberi Izin Cuti',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-            ),
+          const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'SLT Pemberi Izin Cuti',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              SizedBox(height: 2),
+              Text(
+                'Senior Leadership Team',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 4),
           Divider(
@@ -307,51 +320,56 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                'Belum ada Leader terdaftar.',
+                'Belum ada SLT terdaftar.',
                 style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
               ),
             )
           else
-            ..._leaders.asMap().entries.map(
-                  (MapEntry<int, LeaveLeader> e) => Column(
-                    children: <Widget>[
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          children: <Widget>[
-                            SizedBox(
-                              width: 26,
-                              child: Text(
-                                '${e.key + 1}',
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ),
-                            Expanded(
-                              child: Text(
-                                e.value.displayName,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (e.key < _leaders.length - 1)
-                        Divider(
-                          height: 1,
-                          thickness: 0.5,
-                          color: AppColors.border.withValues(alpha: 0.5),
-                        ),
-                    ],
-                  ),
+            DataTable(
+              horizontalMargin: 0,
+              columnSpacing: 12,
+              columns: const <DataColumn>[
+                DataColumn(
+                  label: Text('No'),
+                  columnWidth: FixedColumnWidth(40),
                 ),
+                DataColumn(
+                  label: Text('Nama SLT'),
+                  columnWidth: FlexColumnWidth(),
+                ),
+                DataColumn(
+                  label: Text('Jabatan'),
+                  columnWidth: FlexColumnWidth(),
+                ),
+              ],
+              rows: _leaders.asMap().entries.map(
+                    (MapEntry<int, LeaveLeader> e) => DataRow(
+                      cells: <DataCell>[
+                        DataCell(
+                          Text(
+                            '${e.key + 1}',
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            e.value.displayName,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            e.value.jabatan.isEmpty ? '-' : e.value.jabatan,
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ).toList(),
+            ),
         ],
       ),
     );
@@ -430,39 +448,88 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   }
 
   Widget _buildAccountQuotaCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    return SectionCard(
+      padding: const EdgeInsets.all(16),
       child: Row(
         children: <Widget>[
-          Expanded(
-            child: Text(
-              _namaKaryawan,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: const Icon(
+              Icons.person_outline_rounded,
+              size: 21,
+              color: AppColors.primary,
             ),
           ),
           const SizedBox(width: 12),
-          if (_isQuotaLoading)
-            const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          else
-            Text(
-              _kuotaLabel,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-                color: AppColors.primary,
-              ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text(
+                  'Nama Karyawan',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _namaKaryawan,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
             ),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[
+                const Text(
+                  'Sisa Kuota Cuti',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                if (_isQuotaLoading)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  Text(
+                    _kuotaLabel,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary,
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );
