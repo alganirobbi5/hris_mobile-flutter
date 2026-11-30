@@ -30,7 +30,6 @@ class RiwayatCutiIzinKeluar extends StatefulWidget {
 class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
   static const List<MapEntry<String, String>> _filterList =
       <MapEntry<String, String>>[
-    MapEntry<String, String>('all', 'Semua'),
     MapEntry<String, String>('cuti', 'Riwayat Cuti'),
     MapEntry<String, String>('izin', 'Riwayat Izin Keluar'),
   ];
@@ -49,7 +48,7 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
     'Des',
   ];
 
-  String _filter = 'all';
+  String _filter = '';
   bool _isLoading = true;
   String? _error;
   List<_RiwayatItem> _items = const <_RiwayatItem>[];
@@ -96,11 +95,8 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
               ),
             )
             .map(_dariIzin),
-      ]
-        ..removeWhere((_RiwayatItem item) =>
-            item.status != 'Disetujui' && item.status != 'Ditolak')
-        ..sort((_RiwayatItem a, _RiwayatItem b) =>
-            b.urutan.compareTo(a.urutan));
+      ]..sort((_RiwayatItem a, _RiwayatItem b) =>
+          b.urutan.compareTo(a.urutan));
       if (!mounted) return;
       setState(() {
         _items = merged;
@@ -113,6 +109,10 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
         _isLoading = false;
       });
     }
+  }
+
+  void _pilihFilter(String key) {
+    setState(() => _filter = _filter == key ? '' : key);
   }
 
   bool _milikSendiri({required int? employeeId, required int? userId}) {
@@ -237,7 +237,7 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
 
   @override
   Widget build(BuildContext context) {
-    final List<_RiwayatItem> terfilter = _filter == 'all'
+    final List<_RiwayatItem> terfilter = _filter.isEmpty
         ? _items
         : _items
             .where(
@@ -262,7 +262,7 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
               selected: _filter == entry.key,
               onSelected: (bool selected) {
                 if (!selected) return;
-                setState(() => _filter = entry.key);
+                _pilihFilter(entry.key);
               },
             );
           }).toList(),

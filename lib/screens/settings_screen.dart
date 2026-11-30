@@ -9,6 +9,7 @@ import 'edit_karyawan_screen.dart';
 import 'edit_perusahaan_screen.dart';
 import 'hr_ticket_screen.dart';
 import 'kelola_hr_admin_screen.dart';
+import 'kelola_kategori_screen.dart';
 import 'kelola_kuota_cuti_screen.dart';
 import 'kontak_karyawan_screen.dart';
 import 'kelola_perusahaan_screen.dart';
@@ -216,6 +217,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: () => Navigator.of(context).push<void>(
                   MaterialPageRoute<void>(
                     builder: (_) => const KelolaKuotaCutiScreen(),
+                  ),
+                ),
+              ),
+              _buildMenuCard(
+                context: context,
+                icon: Icons.category_outlined,
+                label: 'Kelola Kategori Pengajuan',
+                subtitle: 'Tambah atau hapus tipe request, cuti, dan izin',
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const KelolaKategoriScreen(),
                   ),
                 ),
               ),

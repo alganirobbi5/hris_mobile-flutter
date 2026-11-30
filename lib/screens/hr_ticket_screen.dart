@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../services/app_session.dart';
 import '../services/hr_ticket_service.dart';
+import '../services/pengajuan_kategori_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/app_toast.dart';
@@ -87,7 +88,9 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
 
   Future<void> _showCreateForm() async {
     _reasonController.clear();
-    String type = HrTicketService.requestTypes.first;
+    final List<String> tipeRequest = await PengajuanKategoriService.requestTypes();
+    if (!mounted) return;
+    String type = tipeRequest.first;
     List<PlatformFile> lampiran = const <PlatformFile>[];
     final bool? dibuat = await showModalBottomSheet<bool>(
       context: context,
@@ -125,7 +128,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                     labelText: 'Tipe Request',
                     prefixIcon: Icon(Icons.category_outlined),
                   ),
-                  items: HrTicketService.requestTypes
+                  items: tipeRequest
                       .map(
                         (String value) => DropdownMenuItem<String>(
                           value: value,

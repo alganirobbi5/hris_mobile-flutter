@@ -256,12 +256,12 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   Widget _buildLeaderCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           const Text(
-            'Leader Pemberi Izin Cuti',
+            'SLT (Senior Leadership Team)',
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w800,
@@ -432,7 +432,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   Widget _buildAccountQuotaCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: <Widget>[
           Expanded(
