@@ -106,7 +106,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Daftar Pengumuman'), findsOneWidget);
+    expect(find.text('SOROTAN BERITA'), findsOneWidget);
 
     expect(find.byType(ProfileAvatarButton), findsOneWidget);
 

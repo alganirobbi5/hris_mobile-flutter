@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../widgets/glass_app_bar.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
@@ -16,7 +17,7 @@ import 'detail_pengumuman_screen.dart';
 import 'main_screen.dart';
 import 'riwayat_pengumuman_screen.dart';
 import 'tambah_pengumuman_screen.dart';
-import '../widgets/pengumuman_item_card.dart';
+import '../widgets/pengumuman_news_card.dart';
 import '../widgets/section_card.dart';
 
 class PengumumanScreen extends StatefulWidget {
@@ -98,7 +99,7 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
           isi: item.isi,
           tanggal: item.tanggal,
           nomor: item.nomor,
-          pembuat: item.pembuatLabel,
+          pembuat: item.pembuatTampil,
           lampiran: item.lampiran,
           namaLampiran: item.namaLampiran,
         ),
@@ -235,32 +236,44 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Pengumuman',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.4,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Informasi dan pengumuman terbaru dari perusahaan.',
-                  style: TextStyle(
-                    fontSize: 13.5,
+                Text(
+                  DateFormat('EEEE, d MMMM yyyy', 'id_ID')
+                      .format(DateTime.now()),
+                  style: const TextStyle(
+                    fontSize: 9.5,
                     color: AppColors.textSecondary,
                   ),
                 ),
+                const SizedBox(height: 10),
+                const Divider(height: 1, thickness: 2, color: AppColors.textPrimary),
+                const SizedBox(height: 14),
+                const Text(
+                  'Pengumuman',
+                  style: TextStyle(
+                    fontSize: 30,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.8,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(width: 48, height: 3, color: AppColors.textPrimary),
                 const SizedBox(height: 20),
                 Row(
                   children: [
+                    Container(
+                      width: 4,
+                      height: 16,
+                      color: AppColors.textPrimary,
+                    ),
+                    const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
-                        'Daftar Pengumuman',
+                        'SOROTAN BERITA',
                         style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.2,
                           color: AppColors.textPrimary,
                         ),
                       ),
@@ -332,11 +345,50 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
 
   Widget _buildList() {
     if (_isLoading) {
-      return const SectionCard(
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 32),
-          child: Center(child: CircularProgressIndicator()),
-        ),
+      return Column(
+        children: <Widget>[
+          for (int i = 0; i < 3; i++)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Container(
+                    width: 90,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: AppColors.border.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    height: 16,
+                    decoration: BoxDecoration(
+                      color: AppColors.border.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: AppColors.border.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       );
     }
 
@@ -395,8 +447,9 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
         final PengumumanItem item = tampil[index];
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: PengumumanItemCard(
+          child: PengumumanNewsCard(
             item: item,
+            featured: index == 0,
             isHr: _roleUser == 'hr',
             onTap: () => _bukaDetail(item),
             onEdit: item.id != null ? () => _editPengumuman(item) : null,
