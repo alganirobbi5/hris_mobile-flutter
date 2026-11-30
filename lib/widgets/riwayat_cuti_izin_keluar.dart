@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../services/app_session.dart';
+import '../services/company_option_service.dart';
 import '../services/cuti_kategori.dart';
 import '../services/izin_keluar_service.dart';
+import '../services/pengajuan_kategori_service.dart';
 import '../services/riwayat_cuti_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/section_card.dart';
@@ -28,11 +30,8 @@ class RiwayatCutiIzinKeluar extends StatefulWidget {
 }
 
 class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
-  static const List<MapEntry<String, String>> _filterList =
-      <MapEntry<String, String>>[
-    MapEntry<String, String>('cuti', 'Riwayat Cuti'),
-    MapEntry<String, String>('izin', 'Riwayat Izin Keluar'),
-  ];
+  static const String _labelCuti = 'Riwayat Cuti';
+  static const String _labelIzin = 'Riwayat Izin Keluar';
   static const List<String> _bulan = <String>[
     'Jan',
     'Feb',
@@ -48,7 +47,11 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
     'Des',
   ];
 
-  String _filter = '';
+  String? _selectedFilterType;
+  String _tipeCuti = 'Semua Tipe Cuti';
+  String _tipeIzin = 'Semua Tipe Izin';
+  List<String> _daftarCuti = const <String>['Semua Tipe Cuti'];
+  List<String> _daftarIzin = const <String>['Semua Tipe Izin'];
   bool _isLoading = true;
   String? _error;
   List<_RiwayatItem> _items = const <_RiwayatItem>[];
@@ -58,7 +61,31 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
   @override
   void initState() {
     super.initState();
+    CompanyOptionService.revision.addListener(_onOptionsChanged);
     _fetch();
+    _muatKategori();
+  }
+
+  @override
+  void dispose() {
+    CompanyOptionService.revision.removeListener(_onOptionsChanged);
+    super.dispose();
+  }
+
+  void _onOptionsChanged() => _muatKategori();
+
+  Future<void> _muatKategori() async {
+    final List<List<String>> hasil = await Future.wait<List<String>>(
+      <Future<List<String>>>[
+        PengajuanKategoriService.cutiDenganSemua(),
+        PengajuanKategoriService.izinDenganSemua(),
+      ],
+    );
+    if (!mounted) return;
+    setState(() {
+      _daftarCuti = hasil[0];
+      _daftarIzin = hasil[1];
+    });
   }
 
   Future<void> _fetch() async {
@@ -112,7 +139,11 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
   }
 
   void _pilihFilter(String key) {
-    setState(() => _filter = _filter == key ? '' : key);
+    setState(() {
+      _selectedFilterType = _selectedFilterType == key ? null : key;
+      if (key == 'cuti') _tipeCuti = 'Semua Tipe Cuti';
+      if (key == 'izin') _tipeIzin = 'Semua Tipe Izin';
+    });
   }
 
   bool _milikSendiri({required int? employeeId, required int? userId}) {
@@ -237,16 +268,22 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
 
   @override
   Widget build(BuildContext context) {
-    final List<_RiwayatItem> terfilter = _filter.isEmpty
-        ? _items
-        : _items
-            .where(
-              (_RiwayatItem item) =>
-                  _filter == 'cuti'
-                      ? item.jenis == 'Cuti'
-                      : item.jenis == 'Izin Keluar',
-            )
-            .toList();
+    final List<_RiwayatItem> terfilter = _items.where((_RiwayatItem item) {
+      if (_selectedFilterType == 'cuti') {
+        if (item.jenis != 'Cuti') return false;
+        if (_tipeCuti != 'Semua Tipe Cuti' &&
+            item.kategoriCuti != _tipeCuti) {
+          return false;
+        }
+      } else if (_selectedFilterType == 'izin') {
+        if (item.jenis != 'Izin Keluar') return false;
+        if (_tipeIzin != 'Semua Tipe Izin' &&
+            item.keterangan != _tipeIzin) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
     final List<_RiwayatItem> tampil = widget.maksItem == null
         ? terfilter
         : terfilter.take(widget.maksItem!).toList();
@@ -254,19 +291,69 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Wrap(
-          spacing: 8,
-          children: _filterList.map((MapEntry<String, String> entry) {
-            return ChoiceChip(
-              label: Text(entry.value),
-              selected: _filter == entry.key,
-              onSelected: (bool selected) {
-                if (!selected) return;
-                _pilihFilter(entry.key);
-              },
-            );
-          }).toList(),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: _tombolFilter(
+                label: _labelCuti,
+                selected: _selectedFilterType == 'cuti',
+                onTap: () => _pilihFilter('cuti'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _tombolFilter(
+                label: _labelIzin,
+                selected: _selectedFilterType == 'izin',
+                onTap: () => _pilihFilter('izin'),
+              ),
+            ),
+          ],
         ),
+        if (_selectedFilterType == 'cuti') ...<Widget>[
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            initialValue: _daftarCuti.contains(_tipeCuti)
+                ? _tipeCuti
+                : _daftarCuti.first,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Tipe Cuti'),
+            items: _daftarCuti
+                .map(
+                  (String value) => DropdownMenuItem<String>(
+                    value: value,
+                    child: Text(value, overflow: TextOverflow.ellipsis),
+                  ),
+                )
+                .toList(),
+            onChanged: (String? value) {
+              if (value == null) return;
+              setState(() => _tipeCuti = value);
+            },
+          ),
+        ],
+        if (_selectedFilterType == 'izin') ...<Widget>[
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            initialValue: _daftarIzin.contains(_tipeIzin)
+                ? _tipeIzin
+                : _daftarIzin.first,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Tipe Izin Keluar'),
+            items: _daftarIzin
+                .map(
+                  (String value) => DropdownMenuItem<String>(
+                    value: value,
+                    child: Text(value, overflow: TextOverflow.ellipsis),
+                  ),
+                )
+                .toList(),
+            onChanged: (String? value) {
+              if (value == null) return;
+              setState(() => _tipeIzin = value);
+            },
+          ),
+        ],
         const SizedBox(height: 12),
         if (_isLoading)
           const SectionCard(
@@ -339,6 +426,37 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _tombolFilter({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return SizedBox(
+      height: 44,
+      child: ElevatedButton(
+        onPressed: onTap,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: selected ? AppColors.primary : AppColors.surface,
+          foregroundColor: selected ? Colors.white : AppColors.primary,
+          elevation: selected ? 2 : 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+              color: AppColors.primary.withValues(alpha: selected ? 0 : 0.32),
+            ),
+          ),
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+        ),
+      ),
     );
   }
 

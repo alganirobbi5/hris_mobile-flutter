@@ -29,7 +29,7 @@ class _RiwayatCutiIzinSemuaScreenState
   final TextEditingController _searchController = TextEditingController();
 
   DateTime? _tanggal;
-  String _jenis = 'all';
+  String? _selectedFilterType;
   String _tipeCuti = 'Semua Tipe Cuti';
   String _tipeIzin = 'Semua Tipe Izin';
   bool _modeHistory = false;
@@ -205,7 +205,10 @@ class _RiwayatCutiIzinSemuaScreenState
 
   void _pilihJenis(String value) {
     setState(() {
-      _jenis = _jenis == value ? 'all' : value;
+      _selectedFilterType =
+          _selectedFilterType == value ? null : value;
+      if (value == 'cuti') _tipeCuti = 'Semua Tipe Cuti';
+      if (value == 'izin') _tipeIzin = 'Semua Tipe Izin';
     });
   }
 
@@ -232,12 +235,12 @@ class _RiwayatCutiIzinSemuaScreenState
 
   List<_SemuaItem> get _terfilter => _items.where((_SemuaItem item) {
         if (!_cocokTanggal(item) || !_cocokPencarian(item)) return false;
-        if (_jenis == 'cuti') {
+        if (_selectedFilterType == 'cuti') {
           if (item.jenis != 'Cuti') return false;
           if (_tipeCuti != 'Semua Tipe Cuti' && item.kategori != _tipeCuti) {
             return false;
           }
-        } else if (_jenis == 'izin') {
+        } else if (_selectedFilterType == 'izin') {
           if (item.jenis != 'Izin Keluar') return false;
           if (_tipeIzin != 'Semua Tipe Izin' && item.kategori != _tipeIzin) {
             return false;
@@ -429,7 +432,7 @@ class _RiwayatCutiIzinSemuaScreenState
                 child: _tombolJenis(
                   label: 'Riwayat Cuti',
                   value: 'cuti',
-                  selected: _jenis == 'cuti',
+                  selected: _selectedFilterType == 'cuti',
                 ),
               ),
               const SizedBox(width: 8),
@@ -437,12 +440,12 @@ class _RiwayatCutiIzinSemuaScreenState
                 child: _tombolJenis(
                   label: 'Riwayat Izin Keluar',
                   value: 'izin',
-                  selected: _jenis == 'izin',
+                  selected: _selectedFilterType == 'izin',
                 ),
               ),
             ],
           ),
-          if (_jenis == 'cuti') ...<Widget>[
+          if (_selectedFilterType == 'cuti') ...<Widget>[
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
               initialValue: cutiItems.contains(_tipeCuti)
@@ -464,7 +467,7 @@ class _RiwayatCutiIzinSemuaScreenState
               },
             ),
           ],
-          if (_jenis == 'izin') ...<Widget>[
+          if (_selectedFilterType == 'izin') ...<Widget>[
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
               initialValue: izinItems.contains(_tipeIzin)
