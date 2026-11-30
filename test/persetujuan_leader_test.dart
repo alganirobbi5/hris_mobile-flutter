@@ -95,6 +95,17 @@ void main() {
     expect(scopes, contains('leader'));
     expect(scopes.where((String scope) => scope == 'leader').length, 2);
 
+    expect(
+      find.text(
+        'Ringkasan Bulan ${DateFormat('MMMM', 'id_ID').format(DateTime.now())} ${DateTime.now().year}',
+      ),
+      findsOneWidget,
+    );
+    expect(_statValue('Total'), findsOneWidget);
+    expect(_statValue('Menunggu'), findsOneWidget);
+    expect(_statValue('Disetujui', '0'), findsOneWidget);
+    expect(_statValue('Ditolak', '0'), findsOneWidget);
+
     await tester.tap(find.text('Persetujuan Izin Keluar (1)'));
     await tester.pumpAndSettle();
 

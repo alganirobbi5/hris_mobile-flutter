@@ -35,7 +35,6 @@ class ApprovalCutiScreen extends StatefulWidget {
 
 class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
   static const String _approveUrl = '${ApiConfig.baseUrl}/approve_cuti.php';
-  static const String _ringkasanUrl = '${ApiConfig.baseUrl}/ringkasan_cuti.php';
 
   bool _isLoading = true;
   String? _error;
@@ -57,9 +56,6 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
   late final http.Client _client;
   bool _ownsClient = false;
 
-  _RingkasanCuti _ringkasan = const _RingkasanCuti();
-  bool _isLoadingRingkasan = true;
-  String? _ringkasanError;
   int _bulanRingkasan = DateTime.now().month;
   int _tahunRingkasan = DateTime.now().year;
 
@@ -111,7 +107,6 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
     });
     await Future.wait<void>(<Future<void>>[
       _fetchPengajuan(),
-      _fetchRingkasanCuti(),
       _fetchLeaders(),
       _fetchIzinKeluar(),
     ]);
@@ -259,70 +254,8 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
     );
   }
 
-  Future<void> _fetchRingkasanCuti() async {
-    if (!mounted) return;
-    setState(() {
-      _isLoadingRingkasan = true;
-      _ringkasanError = null;
-    });
-
-    try {
-      final String? token = await AppSession.resolveToken();
-      final Uri ringkasanUri = Uri.parse(_ringkasanUrl).replace(
-        queryParameters: <String, String>{
-          'bulan': '$_bulanRingkasan',
-          'tahun': '$_tahunRingkasan',
-        },
-      );
-
-      final http.Response response = await _client
-          .get(ringkasanUri, headers: ApiConfig.authHeaders(token))
-          .timeout(const Duration(seconds: 20));
-
-      if (!mounted) return;
-
-      if (response.statusCode == 200) {
-        final _RingkasanCuti? result = _parseRingkasan(response.body);
-        if (result == null) {
-          setState(() {
-            _ringkasanError = 'Format ringkasan cuti tidak valid.';
-            _isLoadingRingkasan = false;
-          });
-          return;
-        }
-        setState(() {
-          _ringkasan = result;
-          _isLoadingRingkasan = false;
-        });
-      } else {
-        setState(() {
-          _ringkasan = response.statusCode == 404
-              ? const _RingkasanCuti()
-              : _ringkasan;
-          _ringkasanError = _apiErrorMessage(
-            response,
-            'Gagal memuat ringkasan cuti (HTTP ${response.statusCode}).',
-          );
-          _isLoadingRingkasan = false;
-        });
-      }
-    } on FormatException {
-      if (!mounted) return;
-      setState(() {
-        _ringkasanError = 'Format ringkasan cuti tidak valid.';
-        _isLoadingRingkasan = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _ringkasanError = 'Gagal terhubung ke server';
-        _isLoadingRingkasan = false;
-      });
-    }
-  }
-
   void _geserBulanRingkasan(int delta) {
-    if (!mounted || _isLoadingRingkasan) return;
+    if (!mounted || _isLoading || _isLoadingIzin) return;
     final DateTime target = DateTime(
       _tahunRingkasan,
       _bulanRingkasan + delta,
@@ -332,40 +265,24 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
       _bulanRingkasan = target.month;
       _tahunRingkasan = target.year;
     });
-    _fetchRingkasanCuti();
     _fetchPengajuan();
     _fetchIzinKeluar();
   }
 
-  _RingkasanCuti? _parseRingkasan(String body) {
-    if (body.trim().isEmpty) return null;
+  List<_PengajuanCuti> _cutiDalamPeriode() =>
+      _visiblePengajuan().where(_sesuaiPeriode).toList();
 
-    final dynamic decoded = jsonDecode(body);
-    Map<String, dynamic>? data;
-
-    if (decoded is Map<String, dynamic>) {
-      final dynamic nested =
-          decoded['data'] ??
-          decoded['result'] ??
-          decoded['ringkasan'] ??
-          decoded['summary'];
-      if (nested is Map<String, dynamic>) {
-        data = nested;
-      } else if (nested is List &&
-          nested.isNotEmpty &&
-          nested.first is Map<String, dynamic>) {
-        data = nested.first as Map<String, dynamic>;
-      } else {
-        data = decoded;
-      }
-    } else if (decoded is List &&
-        decoded.isNotEmpty &&
-        decoded.first is Map<String, dynamic>) {
-      data = decoded.first as Map<String, dynamic>;
-    }
-
-    if (data == null) return null;
-    return _RingkasanCuti.fromJson(data);
+  int _cutiStatusCount(String statusKey) {
+    final List<_PengajuanCuti> items = _cutiDalamPeriode();
+    if (statusKey == 'all') return items.length;
+    final int kode = statusKey == 'pending'
+        ? 1
+        : statusKey == 'approved'
+            ? 2
+            : 3;
+    return items
+        .where((_PengajuanCuti item) => _statusCode(item.status) == kode)
+        .length;
   }
 
   Future<void> _fetchIzinKeluar() async {
@@ -460,7 +377,8 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
   }
 
   bool _sesuaiPeriodeIzin(IzinKeluarItem item) {
-    final DateTime? tanggal = _parseDateValue(item.tanggal);
+    final DateTime? tanggal =
+        _parseDateValue(item.createdAt) ?? _parseDateValue(item.tanggal);
     if (tanggal == null) return true;
     return tanggal.year == _tahunRingkasan && tanggal.month == _bulanRingkasan;
   }
@@ -507,7 +425,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
   Widget _buildRingkasanIzinCard() {
     final String namaBulan = DateFormat('MMMM', 'id_ID')
         .format(DateTime(_tahunRingkasan, _bulanRingkasan));
-    final bool sibuk = _isLoadingRingkasan || _isLoadingIzin;
+    final bool sibuk = _isLoading || _isLoadingIzin;
 
     return SectionCard(
       padding: const EdgeInsets.all(16),
@@ -1235,7 +1153,9 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
   }
 
   Widget _buildRingkasanCard() {
-    final _RingkasanCuti ringkasan = _ringkasan;
+    final String namaBulan = DateFormat('MMMM', 'id_ID')
+        .format(DateTime(_tahunRingkasan, _bulanRingkasan));
+    final bool sibuk = _isLoading || _isLoadingIzin;
 
     return SectionCard(
       padding: const EdgeInsets.all(16),
@@ -1263,7 +1183,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Ringkasan Bulan ${ringkasan.bulan}',
+                      'Ringkasan Bulan $namaBulan $_tahunRingkasan',
                       style: const TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
@@ -1284,7 +1204,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
               SizedBox(
                 width: 36,
                 height: 36,
-                child: _isLoadingRingkasan
+                child: _isLoading
                     ? const Padding(
                         padding: EdgeInsets.all(9),
                         child: CircularProgressIndicator(
@@ -1293,7 +1213,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                         ),
                       )
                     : IconButton(
-                        onPressed: _fetchRingkasanCuti,
+                        onPressed: _fetchPengajuan,
                         tooltip: 'Muat ulang ringkasan',
                         color: AppColors.primary,
                         icon: const Icon(Icons.refresh_rounded, size: 20),
@@ -1301,12 +1221,10 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
               ),
             ],
           ),
-          if (_ringkasanError != null) ...[
+          if (_error != null) ...[
             const SizedBox(height: 10),
             Text(
-              ringkasan.bulan == '-' && _ringkasanError == null
-                  ? 'Ringkasan belum tersedia.'
-                  : '$_ringkasanError',
+              '$_error',
               style: const TextStyle(
                 fontSize: 11,
                 color: AppColors.textSecondary,
@@ -1318,9 +1236,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               IconButton(
-                onPressed: _isLoadingRingkasan
-                    ? null
-                    : () => _geserBulanRingkasan(-1),
+                onPressed: sibuk ? null : () => _geserBulanRingkasan(-1),
                 tooltip: 'Bulan sebelumnya',
                 icon: const Icon(Icons.chevron_left_rounded, size: 20),
               ),
@@ -1333,9 +1249,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                 ),
               ),
               IconButton(
-                onPressed: _isLoadingRingkasan
-                    ? null
-                    : () => _geserBulanRingkasan(1),
+                onPressed: sibuk ? null : () => _geserBulanRingkasan(1),
                 tooltip: 'Bulan berikutnya',
                 icon: const Icon(Icons.chevron_right_rounded, size: 20),
               ),
@@ -1346,7 +1260,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
             children: [
               _buildRingkasanStat(
                 label: 'Total',
-                value: ringkasan.total,
+                value: _cutiStatusCount('all'),
                 color: AppColors.primary,
                 icon: Icons.format_list_bulleted_rounded,
                 filterKey: 'all',
@@ -1354,7 +1268,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
               const SizedBox(width: 8),
               _buildRingkasanStat(
                 label: 'Menunggu',
-                value: ringkasan.pending,
+                value: _cutiStatusCount('pending'),
                 color: AppColors.pending,
                 icon: Icons.schedule_rounded,
                 filterKey: 'pending',
@@ -1362,7 +1276,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
               const SizedBox(width: 8),
               _buildRingkasanStat(
                 label: 'Disetujui',
-                value: ringkasan.approved,
+                value: _cutiStatusCount('approved'),
                 color: AppColors.success,
                 icon: Icons.check_circle_outline_rounded,
                 filterKey: 'approved',
@@ -1370,7 +1284,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
               const SizedBox(width: 8),
               _buildRingkasanStat(
                 label: 'Ditolak',
-                value: ringkasan.rejected,
+                value: _cutiStatusCount('rejected'),
                 color: AppColors.danger,
                 icon: Icons.cancel_outlined,
                 filterKey: 'rejected',
@@ -1435,8 +1349,8 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
   }
 
   bool _sesuaiPeriode(_PengajuanCuti item) {
-    final DateTime? tanggal = _parseDateValue(item.leaveFrom) ??
-        _parseDateValue(item.createdAt);
+    final DateTime? tanggal = _parseDateValue(item.createdAt) ??
+        _parseDateValue(item.leaveFrom);
     if (tanggal == null) return true;
     return tanggal.year == _tahunRingkasan && tanggal.month == _bulanRingkasan;
   }
@@ -1565,10 +1479,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
         );
         LeaveBalanceService.refresh();
         _showMessage('Status berhasil diubah');
-        await Future.wait<void>(<Future<void>>[
-          _fetchPengajuan(),
-          _fetchRingkasanCuti(),
-        ]);
+        await _fetchPengajuan();
       } else {
         _showMessage(
           _apiErrorMessage(
@@ -1631,7 +1542,13 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
     final DateTime? parsed = DateTime.tryParse(value);
     if (parsed != null) return parsed;
 
-    for (final String format in <String>['dd/MM/yy', 'd/M/yy', 'dd-MM-yyyy']) {
+    for (final String format in <String>[
+      'dd/MM/yyyy',
+      'd/M/yyyy',
+      'dd/MM/yy',
+      'd/M/yy',
+      'dd-MM-yyyy',
+    ]) {
       try {
         final DateTime? formatted = DateFormat(format).tryParse(value);
         if (formatted != null) return formatted;
@@ -1705,7 +1622,6 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
           onRefresh: () async {
             await Future.wait<void>(<Future<void>>[
               _fetchPengajuan(),
-              _fetchRingkasanCuti(),
               _fetchIzinKeluar(),
             ]);
           },
@@ -2388,46 +2304,6 @@ class _PengajuanCuti {
   static int _intValue(dynamic value) {
     if (value is int) return value;
     return int.tryParse(value?.toString() ?? '') ?? 0;
-  }
-}
-
-class _RingkasanCuti {
-  const _RingkasanCuti({
-    this.bulan = '-',
-    this.total = 0,
-    this.pending = 0,
-    this.approved = 0,
-    this.rejected = 0,
-  });
-
-  factory _RingkasanCuti.fromJson(Map<String, dynamic> json) {
-    return _RingkasanCuti(
-      bulan: _textValue(json['bulan'] ?? json['month'] ?? json['nama_bulan']),
-      total: _intValue(
-        json['total'] ?? json['total_pengajuan'] ?? json['total_cuti'],
-      ),
-      pending: _intValue(json['pending'] ?? json['menunggu']),
-      approved: _intValue(json['approved'] ?? json['disetujui']),
-      rejected: _intValue(json['rejected'] ?? json['ditolak']),
-    );
-  }
-
-  final String bulan;
-  final int total;
-  final int pending;
-  final int approved;
-  final int rejected;
-
-  static String _textValue(dynamic value) {
-    if (value == null) return '-';
-    final String text = value.toString().trim();
-    return text.isEmpty ? '-' : text;
-  }
-
-  static int _intValue(dynamic value) {
-    if (value is num) return value.toInt();
-    if (value is String) return int.tryParse(value.trim()) ?? 0;
-    return 0;
   }
 }
 
