@@ -1099,6 +1099,7 @@ class _AbsenScreenState extends State<AbsenScreen> {
             ),
           ],
         ),
+        showBackButton: false,
       ),
       body: SafeArea(
         top: false,

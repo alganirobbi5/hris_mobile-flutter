@@ -533,7 +533,10 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: GlassAppBar(title: const Text('Cuti & Izin Keluar')),
+      appBar: const GlassAppBar(
+        title: Text('Cuti & Izin Keluar'),
+        showBackButton: false,
+      ),
       body: SafeArea(
         child: AppRefreshIndicator(
           onRefresh: _onRefresh,

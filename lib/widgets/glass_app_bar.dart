@@ -10,11 +10,13 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.title,
     this.actions = const <Widget>[],
     this.leading,
+    this.showBackButton = true,
   });
 
   final Widget title;
   final List<Widget> actions;
   final Widget? leading;
+  final bool showBackButton;
 
   static const double _height = 88;
 
@@ -24,6 +26,17 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final double top = MediaQuery.of(context).padding.top;
+    Widget? effectiveLeading = leading;
+    if (effectiveLeading == null &&
+        showBackButton &&
+        Navigator.of(context).canPop()) {
+      effectiveLeading = IconButton(
+        tooltip: 'Kembali',
+        color: AppColors.textPrimary,
+        icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+        onPressed: () => Navigator.of(context).pop(),
+      );
+    }
     return Semantics(
       header: true,
       child: ClipRRect(
@@ -64,8 +77,10 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
                 children: <Widget>[
-                  ?leading,
-                  const SizedBox(width: 8),
+                  if (effectiveLeading != null) ...<Widget>[
+                    effectiveLeading,
+                    const SizedBox(width: 12),
+                  ],
                   Expanded(
                     child: DefaultTextStyle(
                       style: const TextStyle(
