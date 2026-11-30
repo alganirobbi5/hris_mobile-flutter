@@ -37,11 +37,18 @@ class _RiwayatPengumumanScreenState extends State<RiwayatPengumumanScreen> {
   @override
   void initState() {
     super.initState();
+    PengumumanService.perubahan.addListener(_onPerubahan);
     _muatAwal();
+  }
+
+  void _onPerubahan() {
+    if (!mounted) return;
+    _fetch();
   }
 
   @override
   void dispose() {
+    PengumumanService.perubahan.removeListener(_onPerubahan);
     _ownedClient?.close();
     super.dispose();
   }

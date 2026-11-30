@@ -8,6 +8,7 @@ import '../services/app_session.dart';
 import '../services/birthday_service.dart';
 import '../services/company_profile.dart';
 import '../services/notification_service.dart';
+import '../services/pengumuman_service.dart';
 import '../widgets/dashboard_identity_badges.dart';
 import '../widgets/glass_bottom_nav.dart';
 import 'absen_screen.dart';
@@ -86,6 +87,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       AbsenPollingService.pollOnce();
       BirthdayService.checkAndNotify();
+      PengumumanService.notifyPerubahan();
     }
   }
 
@@ -124,6 +126,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     if (index == _currentIndex) return;
     setState(() => _currentIndex = index);
     _simpanTabIndex(index);
+    if (index == (AppSession.isSuperAdmin ? 0 : 2)) {
+      PengumumanService.notifyPerubahan();
+    }
     _pageController?.animateToPage(
       index,
       duration: const Duration(milliseconds: 380),

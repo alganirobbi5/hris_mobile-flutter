@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
@@ -176,6 +177,10 @@ class PengumumanServiceException implements Exception {
 
 class PengumumanService {
   PengumumanService._();
+
+  static final ValueNotifier<int> perubahan = ValueNotifier<int>(0);
+
+  static void notifyPerubahan() => perubahan.value++;
 
   static Future<List<PengumumanItem>> fetch({
     http.Client? client,
