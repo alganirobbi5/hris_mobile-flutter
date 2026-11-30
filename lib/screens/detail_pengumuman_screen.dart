@@ -14,6 +14,7 @@ class DetailPengumumanScreen extends StatelessWidget {
     required this.judul,
     required this.isi,
     required this.tanggal,
+    this.nomor,
     this.lampiran,
     this.namaLampiran,
   });
@@ -21,6 +22,7 @@ class DetailPengumumanScreen extends StatelessWidget {
   final String judul;
   final String isi;
   final String tanggal;
+  final String? nomor;
   final String? lampiran;
   final String? namaLampiran;
 
@@ -67,6 +69,27 @@ class DetailPengumumanScreen extends StatelessWidget {
                   ),
                 ],
               ),
+              if (nomor != null && nomor!.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.confirmation_number_outlined,
+                      size: 14,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      nomor!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 14),
               Row(
                 children: [

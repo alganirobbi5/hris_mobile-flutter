@@ -16,8 +16,10 @@ void main() {
       'tanggal': '2026-11-30 10:00:00',
       'attachment': 'data:image/png;base64,iVBORw0KGgo=',
       'nama_file': 'pengumuman-libur.png',
+      'announcement_number': 'NO. 001/HRD/XI/2026',
     });
 
+    expect(item.nomor, 'NO. 001/HRD/XI/2026');
     expect(item.namaLampiran, 'pengumuman-libur.png');
     expect(PengumumanItem.batasTampilUtama, 10);
 
@@ -29,6 +31,15 @@ void main() {
     expect(lampiran!.namaFile, 'pengumuman-libur.png');
     expect(lampiran.isImage, isTrue);
     expect(lampiran.isVideo, isFalse);
+  });
+
+  test('nomor pengumuman punya fallback dari id', () {
+    final PengumumanItem item = PengumumanItem.fromJson(<String, dynamic>{
+      'id': 7,
+      'judul': 'Libur',
+      'isi': 'Libur nasional',
+    });
+    expect(item.nomor, 'NO. 007/HRD');
   });
 
   test('video dikenali sebagai lampiran video', () {

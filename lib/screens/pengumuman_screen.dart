@@ -83,6 +83,7 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
           judul: item.judul,
           isi: item.isi,
           tanggal: item.tanggal,
+          nomor: item.nomor,
           lampiran: item.lampiran,
           namaLampiran: item.namaLampiran,
         ),
