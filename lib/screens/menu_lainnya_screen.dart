@@ -4,7 +4,6 @@ import '../theme/app_theme.dart';
 import '../widgets/glass_app_bar.dart';
 import 'approval_cuti_screen.dart';
 import 'hr_ticket_screen.dart';
-import 'kontak_karyawan_screen.dart';
 
 class MenuLainnyaScreen extends StatelessWidget {
   const MenuLainnyaScreen({super.key, this.canApprove = false});
@@ -41,17 +40,6 @@ class MenuLainnyaScreen extends StatelessWidget {
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
                   builder: (_) => const HrTicketScreen(),
-                ),
-              ),
-            ),
-            _buildMenuCard(
-              context: context,
-              icon: Icons.chat_bubble_outlined,
-              label: 'Hubungi Karyawan',
-              subtitle: 'ID Card dan chat WhatsApp karyawan',
-              onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (_) => const KontakKaryawanScreen(),
                 ),
               ),
             ),

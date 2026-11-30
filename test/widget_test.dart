@@ -278,7 +278,7 @@ void main() {
 
     expect(find.byType(MenuLainnyaScreen), findsOneWidget);
     expect(find.text('Open Tiket HR'), findsOneWidget);
-    expect(find.text('Hubungi Karyawan'), findsOneWidget);
+    expect(find.text('Hubungi Karyawan'), findsNothing);
 
     await tester.tap(find.text('Open Tiket HR'));
     await tester.pump();
