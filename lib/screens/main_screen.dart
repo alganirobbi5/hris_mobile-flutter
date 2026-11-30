@@ -144,10 +144,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       LeaveBalanceService.refresh();
     }
     if (index == _currentIndex) return;
+    final int indexSebelumnya = _currentIndex;
     setState(() => _currentIndex = index);
     _simpanTabIndex(index);
     if (index == 0) {
       PengumumanService.notifyPerubahan();
+    }
+    if ((index - indexSebelumnya).abs() > 1) {
+      _pageController?.jumpToPage(index);
+      return;
     }
     _pageController?.animateToPage(
       index,
