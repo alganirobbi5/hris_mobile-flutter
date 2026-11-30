@@ -490,6 +490,7 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
           padding: const EdgeInsets.only(bottom: 12),
           child: PengumumanNewsCard(
             item: item,
+            featured: index == 0,
             isHr: _roleUser == 'hr',
             onTap: () => _bukaDetail(item),
             onEdit: item.id != null ? () => _editPengumuman(item) : null,
