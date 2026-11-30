@@ -41,7 +41,7 @@ void main() {
     await tester.pump();
     expect(
       find.text('Anda sudah menyelesaikan absensi hari ini. '
-          'Waktu Kerja: 08:15:32'),
+          'Waktu Kerja: 08:15:32.000'),
       findsOneWidget,
     );
     expect(find.text('Absen Pulang'), findsNothing);
@@ -100,7 +100,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Waktu Kerja: 08:15:32'), findsWidgets);
+    expect(find.text('Waktu Kerja: 08:15:32.000'), findsWidgets);
   });
 
   testWidgets('durasi memakai working_seconds dari server bila tersedia', (
@@ -117,7 +117,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Waktu Kerja: 08:03:20'), findsWidgets);
+    expect(find.text('Waktu Kerja: 08:03:20.000'), findsWidgets);
     expect(find.text('Waktu Kerja: 00:00:00'), findsNothing);
   });
 
@@ -129,7 +129,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Waktu Kerja: 08:15:00'), findsWidgets);
+    expect(find.text('Waktu Kerja: 08:15:32.000'), findsWidgets);
     expect(find.text('Waktu Kerja: 00:00:00'), findsNothing);
   });
 }

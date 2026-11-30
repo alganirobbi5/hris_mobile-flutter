@@ -12,6 +12,17 @@ class WorkDuration {
     return '${_dua(jam)}:${_dua(menit)}:${_dua(detik)}';
   }
 
+  static String formatPresisi(Duration? value) {
+    if (value == null || value.isNegative) return '$kosong.000';
+    final int total = value.inMilliseconds;
+    final int jam = total ~/ 3600000;
+    final int menit = (total % 3600000) ~/ 60000;
+    final int detik = (total % 60000) ~/ 1000;
+    final int milidetik = total % 1000;
+    return '${_dua(jam)}:${_dua(menit)}:${_dua(detik)}.'
+        '${milidetik.toString().padLeft(3, '0')}';
+  }
+
   static DateTime? parse(dynamic value) {
     if (value is DateTime) return value;
     if (value == null) return null;
@@ -27,7 +38,7 @@ class WorkDuration {
     if (iso != null) return iso;
 
     final RegExpMatch? lengkap = RegExp(
-      r'^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?',
+      r'^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,6}))?)?',
     ).firstMatch(bersih);
     if (lengkap != null) {
       final int tahun = int.tryParse(lengkap.group(1) ?? '') ?? -1;
@@ -36,21 +47,39 @@ class WorkDuration {
       final int jam = int.tryParse(lengkap.group(4) ?? '') ?? -1;
       final int menit = int.tryParse(lengkap.group(5) ?? '') ?? -1;
       final int detik = int.tryParse(lengkap.group(6) ?? '0') ?? 0;
+      final int mikro = _pecahanDetik(lengkap.group(7));
       if (_valid(tahun, bulan, hari, jam, menit, detik)) {
-        return DateTime(tahun, bulan, hari, jam, menit, detik);
+        return DateTime(
+          tahun,
+          bulan,
+          hari,
+          jam,
+          menit,
+          detik,
+          (mikro / 1000).round(),
+        );
       }
       return null;
     }
 
     final RegExpMatch? jamSaja = RegExp(
-      r'^(\d{1,2}):(\d{2})(?::(\d{2}))?',
+      r'^(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,6}))?)?',
     ).firstMatch(bersih);
     if (jamSaja != null) {
       final int jam = int.tryParse(jamSaja.group(1) ?? '') ?? -1;
       final int menit = int.tryParse(jamSaja.group(2) ?? '') ?? -1;
       final int detik = int.tryParse(jamSaja.group(3) ?? '0') ?? 0;
+      final int mikro = _pecahanDetik(jamSaja.group(4));
       if (_valid(1970, 1, 1, jam, menit, detik)) {
-        return DateTime(1970, 1, 1, jam, menit, detik);
+        return DateTime(
+          1970,
+          1,
+          1,
+          jam,
+          menit,
+          detik,
+          (mikro / 1000).round(),
+        );
       }
     }
     return null;
@@ -129,6 +158,11 @@ class WorkDuration {
       return false;
     }
     return jam >= 0 && jam <= 23 && menit >= 0 && menit <= 59 && detik >= 0 && detik <= 59;
+  }
+
+  static int _pecahanDetik(String? nilai) {
+    if (nilai == null || nilai.isEmpty) return 0;
+    return int.tryParse(nilai.padRight(6, '0').substring(0, 6)) ?? 0;
   }
 
   static String _dua(int nilai) => nilai.toString().padLeft(2, '0');

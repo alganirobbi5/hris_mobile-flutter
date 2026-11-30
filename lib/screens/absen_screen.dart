@@ -182,24 +182,29 @@ class _AbsenScreenState extends State<AbsenScreen> {
     final String pulang = _waktuPulangLengkap.trim();
     final bool waktuLengkap = masuk.isNotEmpty && pulang.isNotEmpty;
 
-    if (waktuLengkap &&
-        _sudahAbsenPulang &&
-        _workingSecondsApi != null &&
-        _workingSecondsApi! >= 0) {
-      final String dariServer = WorkDuration.format(
-        Duration(seconds: _workingSecondsApi!),
-      );
-      if (dariServer != WorkDuration.kosong) return dariServer;
-    }
-
+    Duration? selisihLokal;
     if (waktuLengkap) {
       final DateTime? waktuMasuk = WorkDuration.parse(masuk);
       final DateTime? waktuPulang = WorkDuration.parse(pulang);
       if (waktuMasuk != null && waktuPulang != null) {
-        final String hasil =
-            WorkDuration.dariDateTime(waktuMasuk, waktuPulang);
-        if (hasil != WorkDuration.kosong) return hasil;
+        final Duration selisih = waktuPulang.difference(waktuMasuk);
+        if (!selisih.isNegative && selisih.inMilliseconds > 0) {
+          selisihLokal = selisih;
+        }
       }
+    }
+
+    if (_sudahAbsenPulang &&
+        _workingSecondsApi != null &&
+        _workingSecondsApi! > 0) {
+      final int pecahan = selisihLokal?.inMilliseconds.remainder(1000) ?? 0;
+      return WorkDuration.formatPresisi(
+        Duration(milliseconds: _workingSecondsApi! * 1000 + pecahan),
+      );
+    }
+
+    if (selisihLokal != null) {
+      return WorkDuration.formatPresisi(selisihLokal);
     }
 
     final String jamMasuk = _jamAbsenTeks.replaceAll(' WIB', '').trim();
@@ -208,11 +213,18 @@ class _AbsenScreenState extends State<AbsenScreen> {
         jamMasuk != '--:--' &&
         jamPulang.isNotEmpty &&
         jamPulang != '--:--') {
-      final String hasil = WorkDuration.dariString(jamMasuk, jamPulang);
-      if (hasil != WorkDuration.kosong) return hasil;
+      final DateTime? masukJam = WorkDuration.parse(jamMasuk);
+      final DateTime? pulangJam = WorkDuration.parse(jamPulang);
+      if (masukJam != null && pulangJam != null) {
+        Duration selisih = pulangJam.difference(masukJam);
+        if (selisih.isNegative) selisih += const Duration(days: 1);
+        if (!selisih.isNegative && selisih.inMilliseconds > 0) {
+          return WorkDuration.formatPresisi(selisih);
+        }
+      }
     }
 
-    return WorkDuration.kosong;
+    return WorkDuration.formatPresisi(Duration.zero);
   }
 
   void _terapkanWaktuPulangDariRespons(String body) {
@@ -250,7 +262,8 @@ class _AbsenScreenState extends State<AbsenScreen> {
         '${waktu.day.toString().padLeft(2, '0')} '
         '${waktu.hour.toString().padLeft(2, '0')}:'
         '${waktu.minute.toString().padLeft(2, '0')}:'
-        '${waktu.second.toString().padLeft(2, '0')}';
+        '${waktu.second.toString().padLeft(2, '0')}.'
+        '${waktu.millisecond.toString().padLeft(3, '0')}';
     await prefs.setString(
       jenis == 'masuk' ? _prefWaktuMasuk : _prefWaktuPulang,
       timestamp,
@@ -316,12 +329,21 @@ class _AbsenScreenState extends State<AbsenScreen> {
     if (nilai == null) return null;
     final String teks = nilai.toString().trim();
     if (teks.isEmpty) return null;
-    final RegExpMatch? match = RegExp(r'(\d{1,2}):(\d{2})').firstMatch(teks);
+    final RegExpMatch? match = RegExp(
+      r'(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,6}))?)?',
+    ).firstMatch(teks);
     if (match == null) return null;
     final int jam = int.tryParse(match.group(1) ?? '') ?? -1;
     final int menit = int.tryParse(match.group(2) ?? '') ?? -1;
+    final int detik = int.tryParse(match.group(3) ?? '0') ?? 0;
     if (jam < 0 || jam > 23 || menit < 0 || menit > 59) return null;
-    return '${jam.toString().padLeft(2, '0')}:${menit.toString().padLeft(2, '0')}';
+    final String dasar =
+        '${jam.toString().padLeft(2, '0')}:'
+        '${menit.toString().padLeft(2, '0')}:'
+        '${detik.toString().padLeft(2, '0')}';
+    final String? pecahan = match.group(4);
+    if (pecahan == null || pecahan.isEmpty) return dasar;
+    return '$dasar.${pecahan.padRight(3, '0').substring(0, 3)}';
   }
 
   Future<void> _fetchJamKerja() async {
