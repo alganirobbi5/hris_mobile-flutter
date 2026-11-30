@@ -374,6 +374,36 @@ class HrTicketService {
     }
   }
 
+  static Future<void> updateType(
+    int ticketId,
+    String type, {
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(listEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(<String, dynamic>{
+              'action': 'update_type',
+              'ticket_id': ticketId,
+              'request_type': type.trim(),
+              'type': type.trim(),
+            }),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HrTicketException(
+          'Gagal mengubah jenis request tiket (HTTP ${response.statusCode}).',
+        );
+      }
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
   static Future<HrTicketMessage> sendMessage(
     int ticketId,
     String message, {

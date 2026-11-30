@@ -19,6 +19,7 @@ import '../widgets/ticket_attachment_preview.dart';
 
 typedef HrTicketDetailLoader = Future<HrTicketDetail> Function(int ticketId);
 typedef HrTicketStatusUpdater = Future<void> Function(int id, String status);
+typedef HrTicketTypeUpdater = Future<void> Function(int id, String type);
 typedef HrTicketMessageSender = Future<HrTicketMessage> Function(
   int id,
   String message,
@@ -38,6 +39,7 @@ class HrTicketDetailScreen extends StatefulWidget {
     this.httpClient,
     this.detailLoader,
     this.statusUpdater,
+    this.typeUpdater,
     this.messageSender,
     this.fileUploader,
     this.pollInterval = const Duration(seconds: 6),
@@ -48,6 +50,7 @@ class HrTicketDetailScreen extends StatefulWidget {
   final http.Client? httpClient;
   final HrTicketDetailLoader? detailLoader;
   final HrTicketStatusUpdater? statusUpdater;
+  final HrTicketTypeUpdater? typeUpdater;
   final HrTicketMessageSender? messageSender;
   final HrTicketFileUploader? fileUploader;
   final Duration? pollInterval;
@@ -146,6 +149,40 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
       if (!mounted) return;
       setState(() => _ticket = previous);
       AppToast.error('Gagal memperbarui pipeline tiket.');
+    }
+  }
+
+  Future<void> _updateType(String type) async {
+    final HrTicket previous = _ticket;
+    setState(() {
+      _ticket = HrTicket(
+        id: previous.id,
+        number: previous.number,
+        type: type,
+        reason: previous.reason,
+        status: previous.status,
+        employeeName: previous.employeeName,
+        employeeId: previous.employeeId,
+        createdAt: previous.createdAt,
+        attachments: previous.attachments,
+      );
+    });
+    try {
+      if (widget.typeUpdater != null) {
+        await widget.typeUpdater!(widget.ticket.id, type);
+      } else {
+        await HrTicketService.updateType(
+          widget.ticket.id,
+          type,
+          client: widget.httpClient,
+        );
+      }
+      if (!mounted) return;
+      AppToast.success('Jenis request tiket diperbarui.');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _ticket = previous);
+      AppToast.error('Gagal memperbarui jenis request tiket.');
     }
   }
 
@@ -518,6 +555,29 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
             ),
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            initialValue: _ticket.type,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Ubah Tipe Request',
+              prefixIcon: Icon(Icons.category_outlined),
+            ),
+            items: <String>{
+              if (_ticket.type.isNotEmpty) _ticket.type,
+              ...HrTicketService.requestTypes,
+            }
+                .map(
+                  (String type) => DropdownMenuItem<String>(
+                    value: type,
+                    child: Text(type, overflow: TextOverflow.ellipsis),
+                  ),
+                )
+                .toList(),
+            onChanged: (String? value) {
+              if (value != null) _updateType(value);
+            },
           ),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
