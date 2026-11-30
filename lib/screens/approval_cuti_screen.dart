@@ -1097,13 +1097,20 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
               style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
             )
           else
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+            SizedBox(
+              width: double.infinity,
               child: DataTable(
-                columnSpacing: 16,
+                horizontalMargin: 0,
+                columnSpacing: 12,
                 columns: const <DataColumn>[
-                  DataColumn(label: Text('No')),
-                  DataColumn(label: Text('Nama Leader')),
+                  DataColumn(
+                    label: Text('No'),
+                    columnWidth: FixedColumnWidth(44),
+                  ),
+                  DataColumn(
+                    label: Text('Nama Leader'),
+                    columnWidth: FlexColumnWidth(),
+                  ),
                 ],
                 rows: _leaders.asMap().entries.map((MapEntry<int, LeaveLeader> entry) {
                   final int index = entry.key;
