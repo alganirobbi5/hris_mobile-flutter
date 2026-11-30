@@ -199,21 +199,48 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 116),
             children: <Widget>[
-              const Text(
-                'Room Chat Karyawan',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.4,
-                  color: AppColors.textPrimary,
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: AppColors.primaryGradient,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: <BoxShadow>[
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.18),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: const Row(
+                  children: <Widget>[
+                    Icon(Icons.forum_rounded, size: 30, color: Colors.white),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'Room Chat Karyawan',
+                            style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                          SizedBox(height: 4),
+                          Text(
+                            'Berbagi informasi dengan rekan kerja dan HR dalam satu perusahaan.',
+                            style: TextStyle(fontSize: 11.5, color: Colors.white70),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 6),
-              const Text(
-                'Berbagi informasi dengan rekan kerja dan HR dalam satu perusahaan.',
-                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               if (_isLoading)
                 const SectionCard(
                   child: Padding(
@@ -282,43 +309,92 @@ class _RoomCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String nama = room.isGroup
+        ? room.name
+        : (room.peerName.isEmpty ? room.name : room.peerName);
+    final String inisial = nama
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((String part) => part.isNotEmpty)
+        .take(2)
+        .map((String part) => part[0].toUpperCase())
+        .join();
+    final bool grup = room.isGroup;
     return SectionCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Row(
           children: <Widget>[
             Container(
-              width: 42,
-              height: 42,
+              width: 48,
+              height: 48,
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(13),
+                gradient: grup ? AppColors.primaryGradient : null,
+                color: grup ? null : AppColors.primary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(16),
               ),
-              child: Icon(
-                room.isGroup ? Icons.groups_rounded : Icons.person_outline_rounded,
-                color: AppColors.primary,
-                size: 21,
+              child: Center(
+                child: grup
+                    ? const Icon(Icons.groups_rounded,
+                        color: Colors.white, size: 23)
+                    : Text(
+                        inisial.isEmpty ? '?' : inisial,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
+                      ),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 13),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(
-                    room.isGroup ? room.name : (room.peerName.isEmpty ? room.name : room.peerName),
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
+                  Row(
+                    children: <Widget>[
+                      Flexible(
+                        child: Text(
+                          nama,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      if (!grup && room.peerRole.isNotEmpty) ...<Widget>[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.field,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            room.peerRole.toUpperCase(),
+                            style: const TextStyle(
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 4),
                   Text(
                     room.lastMessage.isEmpty
-                        ? (room.isGroup ? 'Grup karyawan & HR' : room.peerRole)
+                        ? (grup ? 'Grup karyawan & HR' : 'Mulai percakapan')
                         : room.lastMessage,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -330,8 +406,19 @@ class _RoomCard extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded,
-                color: AppColors.textSecondary),
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: AppColors.field,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: const Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 13,
+                color: AppColors.primary,
+              ),
+            ),
           ],
         ),
       ),
