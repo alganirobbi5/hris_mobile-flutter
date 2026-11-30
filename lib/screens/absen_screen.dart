@@ -11,9 +11,12 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
+import '../services/absen_error_message.dart';
+import '../services/absen_location_service.dart';
 import '../services/absen_status.dart';
 import '../services/app_session.dart';
 import '../services/employee_request.dart';
+import '../services/location_service.dart';
 import '../services/notification_service.dart';
 import '../services/selfie_storage.dart';
 import '../services/work_duration.dart';
@@ -31,9 +34,10 @@ import 'login_screen.dart';
 import '../widgets/app_refresh_indicator.dart';
 
 class AbsenScreen extends StatefulWidget {
-  const AbsenScreen({super.key, this.httpClient});
+  const AbsenScreen({super.key, this.httpClient, this.positionProvider});
 
   final http.Client? httpClient;
+  final AbsenPositionProvider? positionProvider;
 
   @override
   State<AbsenScreen> createState() => _AbsenScreenState();
@@ -48,8 +52,6 @@ class _AbsenScreenState extends State<AbsenScreen> {
   static const String _prefWaktuPulang = 'absen_waktu_pulang_lengkap';
   static const int _selfieDimensiMaksimal = 720;
   static const int _selfieKualitasJpeg = 70;
-  static const Duration _gpsUmurMaksimal = Duration(seconds: 45);
-  static const double _gpsAkurasiMaksimal = 50;
 
   final ImagePicker _imagePicker = ImagePicker();
   http.Client? _ownedClient;
@@ -81,8 +83,6 @@ class _AbsenScreenState extends State<AbsenScreen> {
   String? _token;
   String _koordinatAbsenTeks = '';
   String? _statusPulangApi;
-  Position? _posisiTerakhir;
-  DateTime? _waktuPosisiTerakhir;
 
   @override
   void initState() {
@@ -582,14 +582,12 @@ class _AbsenScreenState extends State<AbsenScreen> {
           permission == LocationPermission.always) {
         Position position = await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.high,
+            accuracy: LocationAccuracy.best,
             timeLimit: Duration(seconds: 10),
           ),
         );
 
         if (mounted) {
-          _posisiTerakhir = position;
-          _waktuPosisiTerakhir = DateTime.now();
           setState(() {
             _koordinatTeks =
                 '${position.latitude.toStringAsFixed(6)}, ${position.longitude.toStringAsFixed(6)}';
@@ -631,39 +629,29 @@ class _AbsenScreenState extends State<AbsenScreen> {
     }
   }
 
-  bool _posisiMasihSegar(Position position) {
-    final DateTime? waktu = _waktuPosisiTerakhir;
-    if (waktu == null) return false;
-    if (DateTime.now().difference(waktu) > _gpsUmurMaksimal) return false;
-    if (!position.latitude.isFinite ||
-        !position.longitude.isFinite ||
-        !position.accuracy.isFinite) {
-      return false;
-    }
-    return position.accuracy <= _gpsAkurasiMaksimal;
-  }
-
-  Future<Position?> _ambilPosisiAbsen() async {
-    final Position? tersimpan = _posisiTerakhir;
-    if (tersimpan != null && _posisiMasihSegar(tersimpan)) return tersimpan;
-
-    try {
-      final Position position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 5),
-        ),
+  Future<Position> _ambilPosisiAbsen() =>
+      AbsenLocationService.ambilPosisiTerbaru(
+        provider: widget.positionProvider,
       );
-      _posisiTerakhir = position;
-      _waktuPosisiTerakhir = DateTime.now();
-      return position;
-    } on LocationServiceDisabledException {
-      rethrow;
-    } on PermissionDeniedException {
-      rethrow;
-    } catch (_) {
-      return Geolocator.getLastKnownPosition();
-    }
+
+  Future<void> _tandaiLokasiTerdekat(Position position) async {
+    try {
+      final List<LocationItem> locations =
+          await AbsenLocationService.muatLokasiKantor(client: _httpClient);
+      final AbsenLocationInfo? info = AbsenLocationService.lokasiTerdekat(
+        latitude: position.latitude,
+        longitude: position.longitude,
+        accuracyMeter: position.accuracy,
+        locations: locations,
+      );
+      if (!mounted || info == null) return;
+      final String jarak = '${info.distanceMeter.round()} m';
+      setState(() {
+        _lokasiTeks = info.withinRadius
+            ? '${info.location.name} ($jarak)'
+            : 'Terdekat: ${info.location.name} ($jarak)';
+      });
+    } catch (_) {}
   }
 
   Future<String?> _selfieDataUrl(String path) async {
@@ -719,12 +707,7 @@ class _AbsenScreenState extends State<AbsenScreen> {
 
       late final Position position;
       try {
-        final Position? kandidat = await _ambilPosisiAbsen();
-        if (kandidat == null) {
-          _showMessage('Koordinat GPS belum tersedia. Coba lagi sebentar.');
-          return;
-        }
-        position = kandidat;
+        position = await _ambilPosisiAbsen();
       } on LocationServiceDisabledException {
         _showMessage(
           'Layanan lokasi tidak aktif. Aktifkan GPS terlebih dahulu.',
@@ -758,6 +741,7 @@ class _AbsenScreenState extends State<AbsenScreen> {
             '${position.longitude.toStringAsFixed(6)}';
         _lokasiTeks = 'Lokasi terverifikasi';
       });
+      unawaited(_tandaiLokasiTerdekat(position));
 
       final XFile? photo = await _imagePicker.pickImage(
         source: ImageSource.camera,
@@ -852,19 +836,9 @@ class _AbsenScreenState extends State<AbsenScreen> {
           ),
         );
       } else {
-        String message = 'Gagal menyimpan absen (${response.statusCode}).';
-        try {
-          final Object? decoded = jsonDecode(response.body);
-          if (decoded is Map<String, dynamic>) {
-            final Object? serverMessage = decoded['message'];
-            if (serverMessage != null && serverMessage.toString().isNotEmpty) {
-              message = serverMessage.toString();
-            }
-          }
-        } on FormatException {
-          message = 'Balasan server tidak valid (${response.statusCode}).';
-        }
-        _showMessage(message);
+        _showMessage(
+          pesanGagalAbsen(response.body, statusCode: response.statusCode),
+        );
       }
     } catch (e) {
       if (mounted) _showMessage('Terjadi kesalahan: $e');
@@ -893,12 +867,7 @@ class _AbsenScreenState extends State<AbsenScreen> {
 
       late final Position position;
       try {
-        final Position? kandidat = await _ambilPosisiAbsen();
-        if (kandidat == null) {
-          _showMessage('Koordinat GPS belum tersedia. Coba lagi sebentar.');
-          return;
-        }
-        position = kandidat;
+        position = await _ambilPosisiAbsen();
       } on LocationServiceDisabledException {
         _showMessage(
           'Layanan lokasi tidak aktif. Aktifkan GPS terlebih dahulu.',
@@ -932,6 +901,7 @@ class _AbsenScreenState extends State<AbsenScreen> {
             '${position.longitude.toStringAsFixed(6)}';
         _lokasiTeks = 'Lokasi terverifikasi';
       });
+      unawaited(_tandaiLokasiTerdekat(position));
 
       final XFile? photo = await _imagePicker.pickImage(
         source: ImageSource.camera,
@@ -1029,19 +999,9 @@ class _AbsenScreenState extends State<AbsenScreen> {
           ),
         );
       } else {
-        String message = 'Gagal menyimpan absen (${response.statusCode}).';
-        try {
-          final Object? decoded = jsonDecode(response.body);
-          if (decoded is Map<String, dynamic>) {
-            final Object? serverMessage = decoded['message'];
-            if (serverMessage != null && serverMessage.toString().isNotEmpty) {
-              message = serverMessage.toString();
-            }
-          }
-        } on FormatException {
-          message = 'Balasan server tidak valid (${response.statusCode}).';
-        }
-        _showMessage(message);
+        _showMessage(
+          pesanGagalAbsen(response.body, statusCode: response.statusCode),
+        );
       }
     } catch (e) {
       if (mounted) _showMessage('Terjadi kesalahan: $e');
