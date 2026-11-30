@@ -74,13 +74,11 @@ class EmployeeRequest {
       };
 
   static Map<String, dynamic> credentialUpdateBody({
-    required String username,
     required String oldPassword,
     required String newPassword,
     required String confirmPassword,
   }) =>
       <String, dynamic>{
-        'username': username.trim(),
         'old_password': oldPassword,
         'new_password': newPassword,
         'confirm_password': confirmPassword,

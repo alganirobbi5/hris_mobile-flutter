@@ -27,19 +27,17 @@ void main() {
     LeaveBalanceService.applyQuota(null);
   });
 
-  test('body update kredensial memuat username dan password', () {
+  test('body update kredensial hanya memuat password', () {
     expect(
       EmployeeRequest.credentialUpdate().path,
       endsWith('/update_username_password.php'),
     );
     final Map<String, dynamic> body = EmployeeRequest.credentialUpdateBody(
-      username: 'baru',
       oldPassword: 'lama123',
       newPassword: 'rahasia123',
       confirmPassword: 'rahasia123',
     );
     expect(body, <String, dynamic>{
-      'username': 'baru',
       'old_password': 'lama123',
       'new_password': 'rahasia123',
       'confirm_password': 'rahasia123',
@@ -310,7 +308,6 @@ void main() {
 
     expect(terkirim, hasLength(1));
     expect(terkirim.single, <String, dynamic>{
-      'username': 'lama',
       'old_password': 'lama123',
       'new_password': 'rahasia123',
       'confirm_password': 'rahasia123',
