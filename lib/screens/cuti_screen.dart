@@ -449,6 +449,7 @@ class _CutiScreenState extends State<CutiScreen>
           _fetchEmployees(),
         ]);
         CutiRefresh.notify();
+        LeaveBalanceService.refresh();
       } else {
         _showMessage(_apiErrorMessage(response));
       }

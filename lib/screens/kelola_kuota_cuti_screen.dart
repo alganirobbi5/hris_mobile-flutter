@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
 import '../services/app_session.dart';
 import '../services/kuota_cuti_log_service.dart';
+import '../services/leave_balance.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/kuota_cuti_log_card.dart';
@@ -247,6 +248,7 @@ class _KelolaKuotaCutiScreenState extends State<KelolaKuotaCutiScreen> {
           _fetchKaryawan(),
           _fetchLog(),
         ]);
+        LeaveBalanceService.refresh();
       }
     } catch (_) {
       if (!mounted) return;

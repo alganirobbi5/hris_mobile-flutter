@@ -7,6 +7,7 @@ import '../services/absen_polling_service.dart';
 import '../services/app_session.dart';
 import '../services/birthday_service.dart';
 import '../services/company_profile.dart';
+import '../services/leave_balance.dart';
 import '../services/notification_service.dart';
 import '../widgets/dashboard_identity_badges.dart';
 import '../widgets/glass_bottom_nav.dart';
@@ -121,6 +122,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   void _goToPage(int index) {
+    if (!AppSession.isSuperAdmin && index == 1) {
+      LeaveBalanceService.refresh();
+    }
     if (index == _currentIndex) return;
     setState(() => _currentIndex = index);
     _simpanTabIndex(index);

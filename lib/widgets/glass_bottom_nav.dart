@@ -116,7 +116,6 @@ class GlassBottomNav extends StatelessWidget {
                                 ringkas: ringkas,
                                 selected: i == currentIndex,
                                 onTap: () {
-                                  if (i == currentIndex) return;
                                   HapticFeedback.lightImpact();
                                   onTap(i);
                                 },
