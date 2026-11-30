@@ -12,13 +12,16 @@ import '../services/app_session.dart';
 import '../services/pengumuman_overlay.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
+import '../widgets/nomor_pengumuman_badge.dart';
 import '../widgets/section_card.dart';
 import 'detail_pengumuman_screen.dart';
 import 'tambah_pengumuman_screen.dart';
 import '../widgets/app_refresh_indicator.dart';
 
 class PengumumanScreen extends StatefulWidget {
-  const PengumumanScreen({super.key});
+  const PengumumanScreen({super.key, this.httpClient});
+
+  final http.Client? httpClient;
 
   @override
   State<PengumumanScreen> createState() => _PengumumanScreenState();
@@ -27,7 +30,12 @@ class PengumumanScreen extends StatefulWidget {
 class _PengumumanScreenState extends State<PengumumanScreen> {
   static const String _pengumumanUrl = '${ApiConfig.baseUrl}/pengumuman.php';
 
-  final http.Client _httpClient = http.Client();
+  http.Client? _ownedClient;
+
+  http.Client get _httpClient {
+    if (widget.httpClient != null) return widget.httpClient!;
+    return _ownedClient ??= http.Client();
+  }
 
   bool _isLoading = true;
   String? _error;
@@ -42,7 +50,7 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
 
   @override
   void dispose() {
-    _httpClient.close();
+    _ownedClient?.close();
     super.dispose();
   }
 
@@ -83,6 +91,7 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
           isi: item.isi,
           tanggal: item.tanggal,
           lampiran: item.lampiran,
+          nomorPengumuman: item.announcementNumber,
         ),
       ),
     );
@@ -97,6 +106,7 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
           judulAwal: item.judul,
           isiAwal: item.isi,
           lampiranAwal: item.lampiran,
+          nomorAwal: item.announcementNumber,
         ),
       ),
     );
@@ -499,6 +509,12 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
                           color: AppColors.textPrimary,
                         ),
                       ),
+                      if (NomorPengumumanBadge.label(
+                            item.announcementNumber,
+                          ).isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        NomorPengumumanBadge(nomor: item.announcementNumber),
+                      ],
                       const SizedBox(height: 4),
                       Row(
                         children: [
@@ -569,6 +585,7 @@ class _Pengumuman {
     required this.isi,
     required this.tanggal,
     this.lampiran,
+    this.announcementNumber = '',
   });
 
   final int? id;
@@ -576,6 +593,7 @@ class _Pengumuman {
   final String isi;
   final String tanggal;
   final String? lampiran;
+  final String announcementNumber;
 
   factory _Pengumuman.fromJson(Map<String, dynamic> json) {
     final dynamic idValue = json['id'] ?? json['pengumuman_id'];
@@ -594,15 +612,23 @@ class _Pengumuman {
             json['deskripsi'],
         'Tidak ada isi pengumuman.',
       ),
-      tanggal: _textOf(
-        json['tanggal'] ??
-            json['date'] ??
-            json['created_at'] ??
-            json['tanggal_post'],
-        '-',
-      ),
-      lampiran: _lampiranDari(json),
+        tanggal: _textOf(
+          json['tanggal'] ??
+              json['date'] ??
+              json['created_at'] ??
+              json['tanggal_post'],
+          '-',
+        ),
+        lampiran: _lampiranDari(json),
+        announcementNumber: _textOf(
+          json['announcement_number'] ??
+              json['nomor_pengumuman'] ??
+              json['no_pengumuman'] ??
+              json['nomor'],
+          '',
+        ),
     );
+
   }
 
   static String? _lampiranDari(Map<String, dynamic> json) {

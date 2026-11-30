@@ -4,9 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hris_mobile/screens/kelola_kuota_cuti_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
+import 'package:hris_mobile/services/kuota_cuti_log_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+Finder _field(String hint) => find.byWidgetPredicate(
+      (Widget widget) =>
+          widget is TextField && widget.decoration?.hintText == hint,
+    );
 
 void main() {
   setUp(() async {
@@ -15,11 +21,20 @@ void main() {
     AppSession.token = 'token-kuota';
   });
 
-  testWidgets('pencarian dan Select All memfilter karyawan yang tampil', (
+  testWidgets('alasan dikirim saat mengubah kuota dan pencarian memfilter', (
     WidgetTester tester,
   ) async {
     final List<Map<String, dynamic>> terkirim = <Map<String, dynamic>>[];
     final http.Client client = MockClient((http.Request request) async {
+      if (request.url.path.endsWith('/log_kuota_cuti.php')) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'data': <dynamic>[],
+          }),
+          200,
+        );
+      }
       if (request.method == 'GET') {
         return http.Response(
           jsonEncode(<String, dynamic>{
@@ -57,26 +72,27 @@ void main() {
     expect(find.text('Tambah'), findsOneWidget);
     expect(find.text('Kurangi'), findsOneWidget);
     expect(find.text('Select All'), findsOneWidget);
+    expect(find.text('Alasan Perubahan Kuota'), findsOneWidget);
     expect(find.text('Andi Pratama'), findsOneWidget);
     expect(find.text('Budi Santoso'), findsOneWidget);
 
-    final TextField pencarian = tester.widget<TextField>(
-      find.byType(TextField).at(1),
-    );
-    expect(pencarian.decoration!.hintText, contains('Cari nama atau username'));
     expect(
-      tester.getTopLeft(find.text('Tambah')).dy,
-      lessThan(tester.getTopLeft(find.byType(TextField).at(1)).dy),
+      tester.getTopLeft(_field('Contoh: Penyesuaian kuota tahunan')).dy,
+      lessThan(tester.getTopLeft(find.text('Tambah')).dy),
     );
 
-    await tester.enterText(find.byType(TextField).at(1), 'budi');
+    await tester.enterText(_field('Cari nama atau username karyawan...'), 'budi');
     await tester.pumpAndSettle();
     expect(find.text('Andi Pratama'), findsNothing);
     expect(find.text('Budi Santoso'), findsOneWidget);
 
     await tester.tap(find.text('Select All'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, '2');
+    await tester.enterText(_field('0'), '2');
+    await tester.enterText(
+      _field('Contoh: Penyesuaian kuota tahunan'),
+      'Penyesuaian kuota tahunan',
+    );
     await tester.tap(find.text('Tambah'));
     await tester.pump();
     await tester.pumpAndSettle();
@@ -84,6 +100,7 @@ void main() {
     expect(terkirim, hasLength(1));
     expect(terkirim.single['employee_ids'], <int>[2]);
     expect(terkirim.single['mode'], 'tambah');
+    expect(terkirim.single['reason'], 'Penyesuaian kuota tahunan');
 
     await tester.tap(find.byTooltip('Bersihkan pencarian'));
     await tester.pumpAndSettle();
@@ -93,5 +110,57 @@ void main() {
     await tester.tap(find.text('Select All'));
     await tester.pumpAndSettle();
     expect(find.text('Deselect All'), findsOneWidget);
+  });
+
+  testWidgets('log perubahan kuota menampilkan aksi, jumlah, dan alasan', (
+    WidgetTester tester,
+  ) async {
+    final http.Client client = MockClient((http.Request request) async {
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'success': true,
+          'data': <Map<String, dynamic>>[],
+        }),
+        200,
+      );
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: KelolaKuotaCutiScreen(
+          httpClient: client,
+          logLoader: () async => <KuotaCutiLogItem>[
+            const KuotaCutiLogItem(
+              tanggal: '2026-11-30T08:00:00Z',
+              employeeName: 'Andi Pratama',
+              mode: 'tambah',
+              days: '2',
+              sebelum: '10',
+              sesudah: '12',
+              reason: 'Penyesuaian kuota tahunan',
+            ),
+            const KuotaCutiLogItem(
+              tanggal: '2026-11-28T08:00:00Z',
+              employeeName: 'Budi Santoso',
+              mode: 'kurang',
+              days: '1',
+              sebelum: '8',
+              sesudah: '7',
+              reason: 'Kuota terpakai di luar sistem',
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Log Perubahan Kuota Cuti'), findsOneWidget);
+    expect(find.text('+Tambah 2 hari'), findsOneWidget);
+    expect(find.text('-Kurangi 1 hari'), findsOneWidget);
+    expect(find.text('Sisa kuota: 10 → 12 hari'), findsOneWidget);
+    expect(find.text('Sisa kuota: 8 → 7 hari'), findsOneWidget);
+    expect(find.text('Alasan: Penyesuaian kuota tahunan'), findsOneWidget);
+    expect(find.text('Alasan: Kuota terpakai di luar sistem'), findsOneWidget);
+    expect(find.text('30/11/2026'), findsOneWidget);
   });
 }

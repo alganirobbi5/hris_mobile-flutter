@@ -3,13 +3,17 @@ import 'package:http/http.dart' as http;
 
 import '../widgets/glass_app_bar.dart';
 
+import '../services/app_session.dart';
 import '../services/cuti_refresh.dart';
 import '../services/holidays_service.dart';
 import '../services/izin_keluar_service.dart';
+import '../services/kuota_cuti_log_service.dart';
 import '../services/leave_leader_service.dart';
 import '../services/riwayat_cuti_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/kuota_cuti_log_card.dart';
 import '../widgets/riwayat_cuti_izin_keluar.dart';
+import '../widgets/riwayat_cuti_paginated.dart';
 import '../widgets/section_card.dart';
 import 'cuti_screen.dart';
 import 'izin_keluar_screen.dart';
@@ -21,12 +25,16 @@ class LayananCutiScreen extends StatefulWidget {
     this.cutiLoader,
     this.izinLoader,
     this.holidayLoader,
+    this.logLoader,
+    this.pageLoader,
     this.httpClient,
   });
 
   final Future<List<RiwayatCutiItem>> Function()? cutiLoader;
   final Future<List<IzinKeluarItem>> Function()? izinLoader;
   final Future<List<HolidayItem>> Function()? holidayLoader;
+  final Future<List<KuotaCutiLogItem>> Function()? logLoader;
+  final RiwayatCutiPageLoader? pageLoader;
   final http.Client? httpClient;
 
   @override
@@ -39,12 +47,43 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   bool _isLoading = true;
   bool _isHolidayLoading = true;
   String? _error;
+  List<KuotaCutiLogItem> _log = const <KuotaCutiLogItem>[];
+  bool _isLogLoading = true;
+  String? _logError;
 
   @override
   void initState() {
     super.initState();
     _fetchLeaders();
     _fetchHolidays();
+    _fetchLog();
+  }
+
+  Future<void> _fetchLog() async {
+    if (!mounted) return;
+    setState(() {
+      _isLogLoading = true;
+      _logError = null;
+    });
+    try {
+      final List<KuotaCutiLogItem> items = widget.logLoader != null
+          ? await widget.logLoader!()
+          : await KuotaCutiLogService.fetch(
+              client: widget.httpClient,
+              employeeId: await AppSession.currentEmployeeId(),
+            );
+      if (!mounted) return;
+      setState(() {
+        _log = items;
+        _isLogLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _logError = 'Gagal memuat log perubahan kuota cuti';
+        _isLogLoading = false;
+      });
+    }
   }
 
   Future<void> _fetchLeaders() async {
@@ -147,6 +186,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
     await Future.wait<void>(<Future<void>>[
       _fetchLeaders(),
       _fetchHolidays(),
+      _fetchLog(),
     ]);
     CutiRefresh.notify();
     await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -397,6 +437,28 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
               RiwayatCutiIzinKeluar(
                 cutiLoader: widget.cutiLoader,
                 izinLoader: widget.izinLoader,
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Riwayat Cuti',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              RiwayatCutiPaginated(
+                pageLoader: widget.pageLoader,
+                httpClient: widget.httpClient,
+              ),
+              const SizedBox(height: 20),
+              KuotaCutiLogCard(
+                items: _log,
+                isLoading: _isLogLoading,
+                error: _logError,
+                onRefresh: _fetchLog,
+                showEmployeeName: false,
               ),
             ],
           ),

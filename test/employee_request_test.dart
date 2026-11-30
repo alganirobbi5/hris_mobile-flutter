@@ -22,6 +22,29 @@ void main() {
     expect(hr.path, endsWith('/riwayat_cuti.php'));
   });
 
+  test('riwayat cuti mengirim page, limit, search, date, dan category', () {
+    final Uri paged = EmployeeRequest.leaveHistory(
+      42,
+      page: 2,
+      limit: 10,
+      search: 'Andi',
+      date: '2026-11-30',
+      category: 'Cuti Sakit',
+    );
+
+    expect(paged.queryParameters['page'], '2');
+    expect(paged.queryParameters['limit'], '10');
+    expect(paged.queryParameters['search'], 'Andi');
+    expect(paged.queryParameters['date'], '2026-11-30');
+    expect(paged.queryParameters['category'], 'Cuti Sakit');
+
+    final Uri semua = EmployeeRequest.leaveHistory(
+      42,
+      category: 'Semua Tipe',
+    );
+    expect(semua.queryParameters, isEmpty);
+  });
+
   test('payload cuti memakai employee_id dan title yang diterima cuti.php', () {
     final Uri endpoint = EmployeeRequest.leaveCreate();
     final Map<String, dynamic> payload = EmployeeRequest.leaveCreatePayload(
@@ -76,6 +99,27 @@ void main() {
     );
 
     expect(payload['replacement_employee_id'], 7);
+  });
+
+  test('payload cuti setengah hari menyertakan kategori, jam, dan 0.5 hari', () {
+    final Map<String, dynamic> payload = EmployeeRequest.leaveCreatePayload(
+      employeeId: 42,
+      title: 'Cuti Setengah Hari',
+      reason: 'Urusan pribadi',
+      startDate: '2026-11-30',
+      endDate: '2026-11-30',
+      leaderUserId: 9,
+      days: 0.5,
+      category: 'Cuti Setengah Hari',
+      startTime: '08:00',
+      endTime: '12:00',
+    );
+
+    expect(payload['days'], 0.5);
+    expect(payload['category'], 'Cuti Setengah Hari');
+    expect(payload['start_time'], '08:00');
+    expect(payload['end_time'], '12:00');
+    expect(payload['start_date'], payload['end_date']);
   });
 
   test('employee_id kosong ditolak sebelum request dikirim', () {

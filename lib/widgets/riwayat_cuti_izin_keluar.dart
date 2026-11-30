@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/cuti_kategori.dart';
 import '../services/izin_keluar_service.dart';
 import '../services/riwayat_cuti_service.dart';
 import '../theme/app_theme.dart';
@@ -104,12 +105,19 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
     final String keputusan = item.approvedByName.isEmpty
         ? ''
         : '$status oleh ${item.approvedByName}';
+    final String jam = CutiKategori.isSetengahHari(item.category) &&
+            item.startTime.isNotEmpty &&
+            item.endTime.isNotEmpty
+        ? '${_formatJam(item.startTime)} - ${_formatJam(item.endTime)}'
+        : '';
     return _RiwayatItem(
       jenis: 'Cuti',
       judul: item.type,
       status: status,
       waktu: waktu,
       keterangan: '',
+      kategoriCuti: item.category,
+      jamCuti: jam,
       alasan: item.alasan,
       tujuan: item.targetLeaderName,
       keputusan: keputusan,
@@ -152,6 +160,12 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
     final DateTime? parsed = DateTime.tryParse(trimmed);
     if (parsed == null) return trimmed;
     return '${parsed.day} ${_bulan[parsed.month - 1]} ${parsed.year}';
+  }
+
+  static String _formatJam(String value) {
+    final List<String> parts = value.trim().split(':');
+    if (parts.length < 2) return value.trim();
+    return '${parts[0].padLeft(2, '0')}:${parts[1].padLeft(2, '0')}';
   }
 
   static String _statusLabel(String status) {
@@ -304,6 +318,25 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
               ),
             ],
           ),
+          if (item.kategoriCuti.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 8),
+            StatusBadge(
+              label: 'Kategori: ${item.kategoriCuti}',
+              color: AppColors.primary,
+              icon: Icons.category_outlined,
+            ),
+          ],
+          if (item.jamCuti.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(
+              'Jam: ${item.jamCuti}',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Text(
             item.judul,
@@ -403,6 +436,8 @@ class _RiwayatItem {
     required this.keputusan,
     required this.catatan,
     required this.urutan,
+    this.kategoriCuti = '',
+    this.jamCuti = '',
   });
 
   final String jenis;
@@ -415,4 +450,6 @@ class _RiwayatItem {
   final String keputusan;
   final String catatan;
   final DateTime urutan;
+  final String kategoriCuti;
+  final String jamCuti;
 }

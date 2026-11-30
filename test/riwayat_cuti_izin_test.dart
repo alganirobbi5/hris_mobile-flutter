@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hris_mobile/screens/layanan_cuti_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
+import 'package:hris_mobile/services/holidays_service.dart';
 import 'package:hris_mobile/services/izin_keluar_service.dart';
+import 'package:hris_mobile/services/kuota_cuti_log_service.dart';
 import 'package:hris_mobile/services/riwayat_cuti_service.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -163,6 +167,104 @@ void main() {
       find.text('Belum ada riwayat cuti & izin keluar'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('badge kategori dan jam tampil pada kartu riwayat cuti', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LayananCutiScreen(
+          cutiLoader: () async => <RiwayatCutiItem>[
+            const RiwayatCutiItem(
+              id: 13,
+              type: 'Cuti Setengah Hari',
+              leavFrom: '2026-11-30',
+              leavTo: '2026-11-30',
+              status: 'approved',
+              category: 'Cuti Setengah Hari',
+              startTime: '08:00',
+              endTime: '12:00',
+              createdAt: '2026-11-29T08:00:00Z',
+            ),
+          ],
+          izinLoader: () async => const <IzinKeluarItem>[],
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Kategori: Cuti Setengah Hari'), findsOneWidget);
+    expect(find.text('Jam: 08:00 - 12:00'), findsOneWidget);
+  });
+
+  testWidgets('filter dan pagination riwayat cuti mengirim parameter ke API', (
+    WidgetTester tester,
+  ) async {
+    final List<Map<String, dynamic>> params = <Map<String, dynamic>>[];
+    final http.Client client = MockClient(
+      (http.Request request) async => http.Response('', 404),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LayananCutiScreen(
+          httpClient: client,
+          cutiLoader: () async => const <RiwayatCutiItem>[],
+          izinLoader: () async => const <IzinKeluarItem>[],
+          holidayLoader: () async => const <HolidayItem>[],
+          logLoader: () async => const <KuotaCutiLogItem>[],
+          pageLoader: ({
+            required int page,
+            required int limit,
+            String? search,
+            String? date,
+            String? category,
+          }) async {
+            params.add(<String, dynamic>{
+              'page': page,
+              'limit': limit,
+              'search': search,
+              'date': date,
+              'category': category,
+            });
+            return RiwayatCutiPage(
+              items: <RiwayatCutiItem>[
+                RiwayatCutiItem(
+                  id: page,
+                  type: 'Cuti Sakit',
+                  leavFrom: '2026-11-30',
+                  leavTo: '2026-11-30',
+                  status: 'approved',
+                  category: 'Cuti Sakit',
+                ),
+              ],
+              page: page,
+              totalPages: 2,
+              total: 12,
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -1800));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cari Nama / Judul'), findsOneWidget);
+    expect(find.text('Filter Tanggal'), findsOneWidget);
+    expect(find.text('Semua Tipe'), findsOneWidget);
+    expect(find.text('Hal. 1 / 2'), findsOneWidget);
+    expect(params.first['page'], 1);
+    expect(params.first['limit'], 10);
+
+    await tester.ensureVisible(find.text('Berikutnya'));
+    await tester.tap(find.text('Berikutnya'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hal. 2 / 2'), findsOneWidget);
+    expect(params.last['page'], 2);
   });
 
   testWidgets('tombol Izin Keluar akun HR membuka form pengajuan', (

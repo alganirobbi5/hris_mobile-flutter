@@ -81,8 +81,29 @@ class EmployeeRequest {
   /// Backend `riwayat_cuti.php` sudah mengembalikan semua pengajuan untuk HR
   /// (employee_id null) dan hanya cuti sendiri untuk karyawan, dengan bentuk
   /// field yang sama — jadi tampilan tidak boleh bercabang.
-  static Uri leaveHistory(int? employeeId, {String? role}) {
-    return ApiConfig.uri('riwayat_cuti.php');
+  static Uri leaveHistory(
+    int? employeeId, {
+    String? role,
+    int? page,
+    int? limit,
+    String? search,
+    String? date,
+    String? category,
+  }) {
+    final Map<String, String> params = <String, String>{};
+    if (page != null) params['page'] = '$page';
+    if (limit != null) params['limit'] = '$limit';
+    final String? keyword = search?.trim();
+    if (keyword != null && keyword.isNotEmpty) params['search'] = keyword;
+    final String? tanggal = date?.trim();
+    if (tanggal != null && tanggal.isNotEmpty) params['date'] = tanggal;
+    final String? tipe = category?.trim();
+    if (tipe != null && tipe.isNotEmpty && tipe != 'Semua Tipe') {
+      params['category'] = tipe;
+    }
+    return ApiConfig.uri('riwayat_cuti.php').replace(
+      queryParameters: params.isEmpty ? null : params,
+    );
   }
 
   static Uri leaveCreate() => ApiConfig.uri('cuti.php');
@@ -106,7 +127,10 @@ class EmployeeRequest {
     required String endDate,
     required int leaderUserId,
     int? replacementEmployeeId,
-    int? days,
+    num? days,
+    String? category,
+    String? startTime,
+    String? endTime,
     String? employeeName,
     String? nik,
     String? department,
@@ -123,6 +147,9 @@ class EmployeeRequest {
       'leader_user_id': leaderUserId,
       'replacement_employee_id': ?replacementEmployeeId,
       'days': ?days,
+      'category': ?category,
+      'start_time': ?startTime,
+      'end_time': ?endTime,
       'employee_name': ?employeeName,
       'nik': ?nik,
       'department': ?department,

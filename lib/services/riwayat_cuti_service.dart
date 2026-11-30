@@ -28,6 +28,10 @@ class RiwayatCutiItem {
     this.approvedByName = '',
     this.catatanLeader = '',
     this.createdAt = '',
+    this.employeeName = '',
+    this.category = '',
+    this.startTime = '',
+    this.endTime = '',
   });
 
   final int id;
@@ -41,8 +45,15 @@ class RiwayatCutiItem {
   final String approvedByName;
   final String catatanLeader;
   final String createdAt;
+  final String employeeName;
+  final String category;
+  final String startTime;
+  final String endTime;
 
   factory RiwayatCutiItem.fromJson(Map<String, dynamic> json) {
+    final String firstName = _text(json['first_name'] ?? json['firstName'], '');
+    final String lastName = _text(json['last_name'] ?? json['lastName'], '');
+    final String namaLengkap = '$firstName $lastName'.trim();
     return RiwayatCutiItem(
       id: _int(json['id'] ?? json['leave_id']),
       type: _text(json['type'] ?? json['reason'] ?? json['keterangan'], '-'),
@@ -59,6 +70,25 @@ class RiwayatCutiItem {
       catatanLeader: _text(json['catatan_leader'], ''),
       createdAt: _text(
         json['created_at'] ?? json['tanggal_pengajuan'],
+        '',
+      ),
+      employeeName: _text(
+        json['employee_name'] ?? json['name'],
+        namaLengkap,
+      ),
+      category: _text(
+        json['category'] ??
+            json['kategori'] ??
+            json['jenis_cuti'] ??
+            json['leave_category'],
+        '',
+      ),
+      startTime: _text(
+        json['start_time'] ?? json['jam_mulai'] ?? json['time_from'],
+        '',
+      ),
+      endTime: _text(
+        json['end_time'] ?? json['jam_selesai'] ?? json['time_to'],
         '',
       ),
     );
@@ -122,4 +152,101 @@ class RiwayatCutiService {
         .map(RiwayatCutiItem.fromJson)
         .toList();
   }
+
+  static Future<RiwayatCutiPage> fetchPaged({
+    http.Client? client,
+    int page = 1,
+    int limit = 10,
+    String? search,
+    String? date,
+    String? category,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final String? token = await AppSession.resolveToken();
+      final int? employeeId = await AppSession.currentEmployeeId();
+      final String? role = await AppSession.resolveRole();
+      final http.Response response = await httpClient
+          .get(
+            EmployeeRequest.leaveHistory(
+              employeeId,
+              role: role,
+              page: page,
+              limit: limit,
+              search: search,
+              date: date,
+              category: category,
+            ),
+            headers: ApiConfig.authHeaders(token),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode != 200) {
+        throw RiwayatCutiException(
+          'Gagal memuat riwayat cuti (HTTP ${response.statusCode}).',
+        );
+      }
+      return parsePage(response.body, page: page, limit: limit);
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static RiwayatCutiPage parsePage(
+    String body, {
+    required int page,
+    required int limit,
+  }) {
+    final List<RiwayatCutiItem> items = parse(body);
+    Map<String, dynamic>? envelope;
+    if (body.trim().isNotEmpty) {
+      try {
+        final dynamic decoded = jsonDecode(body);
+        if (decoded is Map<String, dynamic>) envelope = decoded;
+      } on FormatException {
+        envelope = null;
+      }
+    }
+
+    final dynamic pagination =
+        envelope?['pagination'] ?? envelope?['meta'] ?? envelope;
+    int? totalPages;
+    int? total;
+    if (pagination is Map<String, dynamic>) {
+      totalPages = _intOf(pagination['total_pages'] ??
+          pagination['last_page'] ??
+          pagination['pages']);
+      total = _intOf(pagination['total'] ?? pagination['total_data']);
+    }
+    totalPages ??= total != null && limit > 0
+        ? (total / limit).ceil()
+        : (items.isEmpty ? 1 : ((page - 1) * limit + items.length + limit - 1) ~/ limit);
+    if (totalPages < 1) totalPages = 1;
+
+    return RiwayatCutiPage(
+      items: items,
+      page: page < 1 ? 1 : page,
+      totalPages: totalPages,
+      total: total ?? items.length,
+    );
+  }
+
+  static int? _intOf(dynamic value) {
+    if (value is int) return value;
+    return int.tryParse(value?.toString() ?? '');
+  }
+}
+
+class RiwayatCutiPage {
+  const RiwayatCutiPage({
+    required this.items,
+    required this.page,
+    required this.totalPages,
+    required this.total,
+  });
+
+  final List<RiwayatCutiItem> items;
+  final int page;
+  final int totalPages;
+  final int total;
 }

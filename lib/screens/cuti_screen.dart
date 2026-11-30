@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
+import '../services/cuti_kategori.dart';
 import '../services/cuti_refresh.dart';
 import '../services/employee_request.dart';
 import '../services/leave_balance.dart';
@@ -55,9 +56,14 @@ class _CutiScreenState extends State<CutiScreen>
   final TextEditingController _startDateController = TextEditingController();
   final TextEditingController _endDateController = TextEditingController();
   final TextEditingController _daysController = TextEditingController();
+  final TextEditingController _jamMulaiController = TextEditingController();
+  final TextEditingController _jamSelesaiController = TextEditingController();
 
   DateTime? _startDate;
   DateTime? _endDate;
+  String? _kategori;
+  TimeOfDay? _jamMulai;
+  TimeOfDay? _jamSelesai;
   int? _replacementId;
   List<_EmployeeOption> _employees = const [];
   List<LeaveLeader> _leaders = const <LeaveLeader>[];
@@ -196,6 +202,8 @@ class _CutiScreenState extends State<CutiScreen>
     _startDateController.dispose();
     _endDateController.dispose();
     _daysController.dispose();
+    _jamMulaiController.dispose();
+    _jamSelesaiController.dispose();
     super.dispose();
   }
 
@@ -212,7 +220,19 @@ class _CutiScreenState extends State<CutiScreen>
     return '${date.year}-$month-$day';
   }
 
+  static String _formatJamText(String value) {
+    final List<String> parts = value.trim().split(':');
+    if (parts.length < 2) return value.trim();
+    return '${parts[0].padLeft(2, '0')}:${parts[1].padLeft(2, '0')}';
+  }
+
+  bool get _isSetengahHari => CutiKategori.isSetengahHari(_kategori);
+
   void _updateDuration() {
+    if (_isSetengahHari) {
+      _daysController.text = '0.5';
+      return;
+    }
     final DateTime? start = _startDate;
     final DateTime? end = _endDate;
     if (start == null || end == null) return;
@@ -221,6 +241,41 @@ class _CutiScreenState extends State<CutiScreen>
     if (days > 0) {
       _daysController.text = days.toString();
     }
+  }
+
+  void _onKategoriChanged(String? value) {
+    setState(() {
+      _kategori = value;
+      if (_isSetengahHari && _startDate != null) {
+        _endDate = _startDate;
+        _endDateController.text = _formatDate(_startDate!);
+      }
+      _updateDuration();
+    });
+  }
+
+  String _formatJam(TimeOfDay time) =>
+      '${time.hour.toString().padLeft(2, '0')}:'
+      '${time.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _pickTime({required bool isStart}) async {
+    final TimeOfDay? picked = await showTimePicker(
+      context: context,
+      initialTime: isStart
+          ? (_jamMulai ?? const TimeOfDay(hour: 8, minute: 0))
+          : (_jamSelesai ?? const TimeOfDay(hour: 12, minute: 0)),
+      helpText: isStart ? 'Pilih jam mulai cuti' : 'Pilih jam selesai cuti',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (isStart) {
+        _jamMulai = picked;
+        _jamMulaiController.text = _formatJam(picked);
+      } else {
+        _jamSelesai = picked;
+        _jamSelesaiController.text = _formatJam(picked);
+      }
+    });
   }
 
   Future<void> _pickDate({required bool isStart}) async {
@@ -246,11 +301,14 @@ class _CutiScreenState extends State<CutiScreen>
       if (isStart) {
         _startDate = picked;
         _startDateController.text = _formatDate(picked);
-        if (_endDate != null && _endDate!.isBefore(picked)) {
+        if (_isSetengahHari) {
+          _endDate = picked;
+          _endDateController.text = _formatDate(picked);
+        } else if (_endDate != null && _endDate!.isBefore(picked)) {
           _endDate = null;
           _endDateController.clear();
         }
-      } else {
+      } else if (!_isSetengahHari) {
         _endDate = picked;
         _endDateController.text = _formatDate(picked);
       }
@@ -276,6 +334,18 @@ class _CutiScreenState extends State<CutiScreen>
     if (reason.isEmpty) {
       _formKey.currentState?.validate();
       _showMessage('Alasan cuti tidak boleh kosong');
+      return;
+    }
+
+    if (_kategori == null) {
+      _formKey.currentState?.validate();
+      _showMessage('Kategori cuti wajib dipilih');
+      return;
+    }
+
+    if (_isSetengahHari && (_jamMulai == null || _jamSelesai == null)) {
+      _formKey.currentState?.validate();
+      _showMessage('Jam mulai dan jam selesai cuti wajib diisi');
       return;
     }
 
@@ -309,6 +379,7 @@ class _CutiScreenState extends State<CutiScreen>
 
     try {
       final String? token = await AppSession.resolveToken();
+      final num? hari = num.tryParse(_daysController.text.trim());
       final String body = jsonEncode(
         EmployeeRequest.leaveCreatePayload(
           employeeId: employeeId,
@@ -318,7 +389,10 @@ class _CutiScreenState extends State<CutiScreen>
           endDate: _formatApiDate(endDate),
           leaderUserId: _selectedLeaderId!,
           replacementEmployeeId: _replacementId,
-          days: int.tryParse(_daysController.text.trim()),
+          days: hari,
+          category: _kategori,
+          startTime: _jamMulai != null ? _formatJam(_jamMulai!) : null,
+          endTime: _jamSelesai != null ? _formatJam(_jamSelesai!) : null,
           employeeName: AppSession.name?.trim(),
           nik: AppSession.username?.trim(),
           allowMissingEmployee: akunHr,
@@ -349,7 +423,12 @@ class _CutiScreenState extends State<CutiScreen>
                   'end_date': _formatApiDate(endDate),
                   'replacement_employee_id': _replacementId,
                   'leader_user_id': _selectedLeaderId,
-                  'days': int.tryParse(_daysController.text.trim()),
+                  'days': hari,
+                  'category': _kategori,
+                  'start_time':
+                      _jamMulai != null ? _formatJam(_jamMulai!) : null,
+                  'end_time':
+                      _jamSelesai != null ? _formatJam(_jamSelesai!) : null,
                 }),
               )
               .timeout(const Duration(seconds: 30));
@@ -386,10 +465,15 @@ class _CutiScreenState extends State<CutiScreen>
     _startDateController.clear();
     _endDateController.clear();
     _daysController.clear();
+    _jamMulaiController.clear();
+    _jamSelesaiController.clear();
 
     setState(() {
       _startDate = null;
       _endDate = null;
+      _kategori = null;
+      _jamMulai = null;
+      _jamSelesai = null;
       _replacementId = null;
       _selectedLeaderId = null;
       _formResetToken++;
@@ -665,7 +749,17 @@ class _CutiScreenState extends State<CutiScreen>
               if (_isHr && item.employeeName.isNotEmpty)
                 _detailRow('Karyawan', item.employeeName),
               _detailRow('Status', _statusLabel(item.status)),
+              if (item.category.isNotEmpty)
+                _detailRow('Kategori Cuti', item.category),
               _detailRow('Tanggal', '${item.leavFrom} s.d. ${item.leavTo}'),
+              if (CutiKategori.isSetengahHari(item.category) &&
+                  item.startTime.isNotEmpty &&
+                  item.endTime.isNotEmpty)
+                _detailRow(
+                  'Jam Cuti',
+                  '${_formatJamText(item.startTime)} - '
+                  '${_formatJamText(item.endTime)}',
+                ),
               if (item.alasan != null && item.alasan!.isNotEmpty)
                 _detailRow('Alasan', item.alasan!),
               if (item.komentar != null && item.komentar!.isNotEmpty)
@@ -820,6 +914,28 @@ class _CutiScreenState extends State<CutiScreen>
                             ),
                           ],
                         ),
+                        if (item.category.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          StatusBadge(
+                            label: 'Kategori: ${item.category}',
+                            color: AppColors.primary,
+                            icon: Icons.category_outlined,
+                          ),
+                        ],
+                        if (CutiKategori.isSetengahHari(item.category) &&
+                            item.startTime.isNotEmpty &&
+                            item.endTime.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            'Jam: ${_formatJamText(item.startTime)} - '
+                            '${_formatJamText(item.endTime)}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
                         if (_isHr && item.employeeName.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           Row(
@@ -1051,6 +1167,32 @@ class _CutiScreenState extends State<CutiScreen>
                         },
                       ),
                       const SizedBox(height: 18),
+                      DropdownButtonFormField<String>(
+                        key: ValueKey<String>('kategori_$_formResetToken'),
+                        initialValue: _kategori,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Kategori Cuti',
+                          prefixIcon: Icon(Icons.category_outlined),
+                        ),
+                        hint: const Text('Pilih kategori cuti'),
+                        items: CutiKategori.daftar
+                            .map(
+                              (String value) => DropdownMenuItem<String>(
+                                value: value,
+                                child: Text(
+                                  value,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        validator: (String? value) =>
+                            value == null ? 'Kategori cuti wajib dipilih' : null,
+                        onChanged: _onKategoriChanged,
+                      ),
+                      const SizedBox(height: 18),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1097,6 +1239,74 @@ class _CutiScreenState extends State<CutiScreen>
                           ),
                         ],
                       ),
+                      if (_isSetengahHari) ...[
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.07),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Text(
+                            'Cuti Setengah Hari: tanggal selesai sama dengan '
+                            'tanggal mulai (0.5 Hari). Jam wajib diisi.',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              height: 1.35,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: AppTextField(
+                                label: 'Jam Mulai Cuti',
+                                hint: 'HH:mm',
+                                controller: _jamMulaiController,
+                                readOnly: true,
+                                onTap: () => _pickTime(isStart: true),
+                                suffixIcon: const Icon(
+                                  Icons.access_time_rounded,
+                                  size: 18,
+                                  color: AppColors.textSecondary,
+                                ),
+                                validator: (value) {
+                                  if (!_isSetengahHari) return null;
+                                  return (value == null || value.isEmpty)
+                                      ? 'Jam mulai wajib diisi'
+                                      : null;
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: AppTextField(
+                                label: 'Jam Selesai Cuti',
+                                hint: 'HH:mm',
+                                controller: _jamSelesaiController,
+                                readOnly: true,
+                                onTap: () => _pickTime(isStart: false),
+                                suffixIcon: const Icon(
+                                  Icons.access_time_rounded,
+                                  size: 18,
+                                  color: AppColors.textSecondary,
+                                ),
+                                validator: (value) {
+                                  if (!_isSetengahHari) return null;
+                                  return (value == null || value.isEmpty)
+                                      ? 'Jam selesai wajib diisi'
+                                      : null;
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 18),
                       DropdownButtonFormField<int>(
                         key: ValueKey<String>('leader_$_formResetToken'),
@@ -1439,6 +1649,9 @@ class _RiwayatCuti {
     this.leaderUserId = 0,
     this.approvedByUserId = 0,
     this.createdAt = '',
+    this.category = '',
+    this.startTime = '',
+    this.endTime = '',
   });
 
   factory _RiwayatCuti.fromJson(Map<String, dynamic> json) {
@@ -1482,6 +1695,21 @@ class _RiwayatCuti {
         json['created_at'] ?? json['tanggal_pengajuan'],
         '',
       ),
+      category: _stringValue(
+        json['category'] ??
+            json['kategori'] ??
+            json['jenis_cuti'] ??
+            json['leave_category'],
+        '',
+      ),
+      startTime: _stringValue(
+        json['start_time'] ?? json['jam_mulai'] ?? json['time_from'],
+        '',
+      ),
+      endTime: _stringValue(
+        json['end_time'] ?? json['jam_selesai'] ?? json['time_to'],
+        '',
+      ),
     );
   }
 
@@ -1499,6 +1727,9 @@ class _RiwayatCuti {
   final int leaderUserId;
   final int approvedByUserId;
   final String createdAt;
+  final String category;
+  final String startTime;
+  final String endTime;
 
   static String _stringValue(dynamic value, String fallback) {
     if (value == null) return fallback;

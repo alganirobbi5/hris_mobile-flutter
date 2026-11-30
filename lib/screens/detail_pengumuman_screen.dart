@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../models/lampiran_pengumuman.dart';
 import '../theme/app_theme.dart';
+import '../widgets/nomor_pengumuman_badge.dart';
 import '../widgets/section_card.dart';
 
 class DetailPengumumanScreen extends StatelessWidget {
@@ -18,12 +19,14 @@ class DetailPengumumanScreen extends StatelessWidget {
     required this.isi,
     required this.tanggal,
     this.lampiran,
+    this.nomorPengumuman,
   });
 
   final String judul;
   final String isi;
   final String tanggal;
   final String? lampiran;
+  final String? nomorPengumuman;
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +71,12 @@ class DetailPengumumanScreen extends StatelessWidget {
                   ),
                 ],
               ),
+              if (NomorPengumumanBadge.label(
+                    nomorPengumuman,
+                  ).isNotEmpty) ...[
+                const SizedBox(height: 12),
+                NomorPengumumanBadge(nomor: nomorPengumuman),
+              ],
               const SizedBox(height: 14),
               Row(
                 children: [
