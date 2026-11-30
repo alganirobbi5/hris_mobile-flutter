@@ -1079,7 +1079,10 @@ class _AbsenScreenState extends State<AbsenScreen> {
     );
 
     return Scaffold(
-      appBar: GlassAppBar(title: const Text('Absen')),
+      appBar: GlassAppBar(
+        title: const Text('Absen'),
+        showBackButton: false,
+      ),
       body: SafeArea(
         top: false,
         child: AppRefreshIndicator(
@@ -1096,7 +1099,10 @@ class _AbsenScreenState extends State<AbsenScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                DashboardWelcome(tanggal: _tanggalHariIni()),
+                DashboardWelcome(
+                  usernameLoader: AppSession.resolveUsername,
+                  tanggal: _tanggalHariIni(),
+                ),
                 const SizedBox(height: 12),
                 SelfiePreviewCard(
                   sudahMasuk: _sudahAbsenMasuk,

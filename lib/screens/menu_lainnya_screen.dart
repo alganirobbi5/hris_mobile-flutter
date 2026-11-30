@@ -14,7 +14,10 @@ class MenuLainnyaScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: GlassAppBar(title: const Text('Menu Lainnya')),
+      appBar: const GlassAppBar(
+        title: Text('Menu Lainnya'),
+        showBackButton: false,
+      ),
       body: SafeArea(
         top: false,
         child: ListView(

@@ -221,7 +221,10 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: GlassAppBar(title: const Text('Pengumuman')),
+      appBar: const GlassAppBar(
+        title: Text('Pengumuman'),
+        showBackButton: false,
+      ),
       body: SafeArea(
         top: false,
         child: AppRefreshIndicator(

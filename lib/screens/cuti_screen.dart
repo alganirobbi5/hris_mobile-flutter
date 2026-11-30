@@ -375,6 +375,20 @@ class _CutiScreenState extends State<CutiScreen>
       return;
     }
 
+    if (!akunHr) {
+      final MyLeaveQuota? kuota = LeaveBalanceService.lastQuota ??
+          await LeaveBalanceService.fetchMine();
+      final double? sisa = kuota?.remainingDays;
+      final num? diajukan = num.tryParse(_daysController.text.trim());
+      if (sisa != null && diajukan != null && diajukan > sisa) {
+        _showMessage(
+          'Pengajuan ${MyLeaveQuota.formatHari(diajukan)} melebihi '
+          'sisa kuota ${MyLeaveQuota.formatHari(sisa)}',
+        );
+        return;
+      }
+    }
+
     setState(() => _isSubmitting = true);
 
     try {

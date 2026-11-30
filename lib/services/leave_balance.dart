@@ -11,6 +11,7 @@ class MyLeaveQuota {
   const MyLeaveQuota({
     required this.remainingDays,
     this.username = '',
+    this.namaLengkap = '',
     this.employeeId = 0,
     this.entitlementYear = 0,
     this.entitledDays = 0,
@@ -18,6 +19,7 @@ class MyLeaveQuota {
 
   final double remainingDays;
   final String username;
+  final String namaLengkap;
   final int employeeId;
   final int entitlementYear;
   final double entitledDays;
@@ -47,6 +49,12 @@ class MyLeaveQuota {
       remainingDays: remaining,
       username: _text(
         json['username'] ?? json['user_name'] ?? json['nama_username'],
+      ),
+      namaLengkap: _text(
+        json['full_name'] ??
+            json['nama_lengkap'] ??
+            json['display_name'] ??
+            json['nama'],
       ),
       employeeId: _int(json['employee_id'] ?? json['id'] ?? json['id_employee']) ??
           fallbackEmployeeId ??

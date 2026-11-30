@@ -95,9 +95,11 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
     }
   }
 
-  String get _akunUsername {
-    final String dariApi = (_quota?.username ?? '').trim();
+  String get _namaKaryawan {
+    final String dariApi = (_quota?.namaLengkap ?? '').trim();
     if (dariApi.isNotEmpty) return dariApi;
+    final String dariSesi = (AppSession.name ?? '').trim();
+    if (dariSesi.isNotEmpty) return dariSesi;
     return (AppSession.username ?? '').trim();
   }
 
@@ -401,10 +403,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   }
 
   Widget _buildAccountQuotaCard() {
-    final String rawUsername = _akunUsername;
-    final String username = rawUsername.isEmpty
-        ? '@-'
-        : (rawUsername.startsWith('@') ? rawUsername : '@$rawUsername');
+    final String nama = _namaKaryawan.isEmpty ? '-' : _namaKaryawan;
     return SectionCard(
       padding: const EdgeInsets.all(16),
       child: Row(
@@ -428,7 +427,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 const Text(
-                  'Username Akun',
+                  'Nama Karyawan',
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
@@ -438,7 +437,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  username,
+                  nama,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -533,7 +532,10 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: GlassAppBar(title: const Text('Cuti & Izin Keluar')),
+      appBar: const GlassAppBar(
+        title: Text('Cuti & Izin Keluar'),
+        showBackButton: false,
+      ),
       body: SafeArea(
         child: AppRefreshIndicator(
           onRefresh: _onRefresh,

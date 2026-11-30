@@ -187,7 +187,10 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: GlassAppBar(title: const Text('Room Chat')),
+      appBar: const GlassAppBar(
+        title: Text('Room Chat'),
+        showBackButton: false,
+      ),
       body: SafeArea(
         top: false,
         child: AppRefreshIndicator(

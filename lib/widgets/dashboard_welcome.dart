@@ -3,21 +3,31 @@ import 'package:flutter/material.dart';
 import '../services/app_session.dart';
 import '../theme/app_theme.dart';
 
-typedef DashboardUsernameLoader = Future<String?> Function();
+typedef DashboardNameLoader = Future<String?> Function();
+typedef DashboardUsernameLoader = DashboardNameLoader;
 
 class DashboardWelcome extends StatelessWidget {
-  const DashboardWelcome({super.key, this.usernameLoader, this.tanggal});
+  const DashboardWelcome({
+    super.key,
+    this.nameLoader,
+    this.usernameLoader,
+    this.tanggal,
+  });
 
+  final DashboardNameLoader? nameLoader;
   final DashboardUsernameLoader? usernameLoader;
   final String? tanggal;
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<String?>(
-      future: usernameLoader?.call() ?? AppSession.resolveUsername(),
+      future: nameLoader?.call() ??
+          usernameLoader?.call() ??
+          AppSession.resolveUsername(),
       builder: (BuildContext context, AsyncSnapshot<String?> snapshot) {
         final String username = snapshot.data?.trim() ?? '';
-        final String greeting = username.isEmpty ? 'Hi, Karyawan' : 'Hi, $username';
+        final String greeting =
+            username.isEmpty ? 'Hi, Karyawan' : 'Hi, $username';
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,

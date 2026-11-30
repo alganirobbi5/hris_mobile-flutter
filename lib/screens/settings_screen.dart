@@ -44,7 +44,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: GlassAppBar(title: const Text('Settings')),
+      appBar: const GlassAppBar(
+        title: Text('Settings'),
+        showBackButton: false,
+      ),
       body: SafeArea(
         top: false,
         child: ListView(
