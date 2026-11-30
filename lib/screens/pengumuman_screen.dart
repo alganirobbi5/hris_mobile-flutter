@@ -220,8 +220,6 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bool adaLebihDariBatas =
-        _daftarPengumuman.length > PengumumanItem.batasTampilUtama;
     return Scaffold(
       appBar: GlassAppBar(title: const Text('Pengumuman')),
       body: SafeArea(
@@ -264,8 +262,7 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
                         ),
                       ),
                     ),
-                    if (adaLebihDariBatas && !_isLoading && _error == null)
-                      Padding(
+                    Padding(
                         padding: const EdgeInsets.only(right: 10),
                         child: InkWell(
                           onTap: _bukaRiwayat,
