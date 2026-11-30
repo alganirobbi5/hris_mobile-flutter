@@ -1,19 +1,28 @@
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../services/app_session.dart';
+import '../services/hr_ticket_service.dart';
 import '../services/room_chat_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
+import '../widgets/ticket_attachment_preview.dart';
 
 typedef ChatMessageLoader = Future<List<ChatMessage>> Function(String roomId);
 typedef ChatMessageSender = Future<ChatMessage> Function(
   String roomId,
   String message,
+);
+typedef ChatAttachmentSender = Future<ChatMessage> Function(
+  String roomId,
+  String message,
+  List<HrTicketUpload> attachments,
 );
 
 class ChatDetailScreen extends StatefulWidget {
@@ -23,6 +32,7 @@ class ChatDetailScreen extends StatefulWidget {
     this.httpClient,
     this.messageLoader,
     this.messageSender,
+    this.attachmentSender,
     this.pollInterval = const Duration(seconds: 5),
   });
 
@@ -30,6 +40,7 @@ class ChatDetailScreen extends StatefulWidget {
   final http.Client? httpClient;
   final ChatMessageLoader? messageLoader;
   final ChatMessageSender? messageSender;
+  final ChatAttachmentSender? attachmentSender;
   final Duration? pollInterval;
 
   @override
@@ -39,6 +50,7 @@ class ChatDetailScreen extends StatefulWidget {
 class _ChatDetailScreenState extends State<ChatDetailScreen> {
   final TextEditingController _controller = TextEditingController();
   List<ChatMessage> _messages = const <ChatMessage>[];
+  List<PlatformFile> _attachments = const <PlatformFile>[];
   bool _isLoading = true;
   bool _isSending = false;
   Timer? _pollingTimer;
@@ -84,22 +96,64 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     }
   }
 
+  Future<void> _pickAttachments() async {
+    final List<PlatformFile> picked = await pickTicketFiles();
+    if (!mounted || picked.isEmpty) return;
+    setState(() {
+      _attachments = <PlatformFile>[..._attachments, ...picked];
+    });
+  }
+
   Future<void> _send() async {
     final String text = _controller.text.trim();
-    if (text.isEmpty || _isSending) return;
+    final bool adaLampiran = _attachments.isNotEmpty;
+    if ((text.isEmpty && !adaLampiran) || _isSending) return;
     setState(() => _isSending = true);
     try {
-      final ChatMessage message = widget.messageSender != null
-          ? await widget.messageSender!(widget.room.id, text)
-          : await RoomChatService.sendMessage(
-              widget.room.id,
-              text,
-              client: widget.httpClient,
-            );
+      late ChatMessage message;
+      if (!adaLampiran) {
+        message = widget.messageSender != null
+            ? await widget.messageSender!(widget.room.id, text)
+            : await RoomChatService.sendMessage(
+                widget.room.id,
+                text,
+                client: widget.httpClient,
+              );
+      } else {
+        final List<HrTicketUpload> uploads = <HrTicketUpload>[];
+        for (final PlatformFile file in _attachments) {
+          uploads.add(await toTicketUpload(file));
+        }
+        message = widget.attachmentSender != null
+            ? await widget.attachmentSender!(widget.room.id, text, uploads)
+            : await RoomChatService.sendMessageWithAttachments(
+                widget.room.id,
+                text,
+                uploads,
+                client: widget.httpClient,
+              );
+        if (message.attachment == null && uploads.isNotEmpty) {
+          message = ChatMessage(
+            id: message.id,
+            message: message.message,
+            senderName: message.senderName.isEmpty
+                ? AppSession.username ?? ''
+                : message.senderName,
+            senderRole: message.senderRole,
+            createdAt: message.createdAt,
+            attachment: ChatAttachment(
+              fileName: uploads.first.name,
+              url: '',
+              mime: uploads.first.mime,
+            ),
+          );
+        }
+      }
       if (!mounted) return;
       setState(() {
         _messages = <ChatMessage>[..._messages, message];
         _controller.clear();
+        _attachments = const <PlatformFile>[];
         _isSending = false;
       });
     } catch (_) {
@@ -186,24 +240,55 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   top: BorderSide(color: AppColors.border),
                 ),
               ),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Expanded(
-                    child: TextField(
-                      controller: _controller,
-                      minLines: 1,
-                      maxLines: 4,
-                      decoration: const InputDecoration(
-                        hintText: 'Ketik pesan...',
-                        prefixIcon: Icon(Icons.chat_bubble_outline_rounded),
+                  if (_attachments.isNotEmpty) ...<Widget>[
+                    for (int i = 0; i < _attachments.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: TicketAttachmentPreview(
+                          file: _attachments[i],
+                          onRemove: () => setState(
+                            () => _attachments = _attachments
+                                .asMap()
+                                .entries
+                                .where(
+                                  (MapEntry<int, PlatformFile> e) => e.key != i,
+                                )
+                                .map((MapEntry<int, PlatformFile> e) => e.value)
+                                .toList(),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    tooltip: 'Kirim pesan',
-                    onPressed: _isSending ? null : _send,
-                    icon: const Icon(Icons.send_rounded),
+                    const SizedBox(height: 6),
+                  ],
+                  Row(
+                    children: <Widget>[
+                      IconButton(
+                        tooltip: 'Lampirkan File / Foto / Video',
+                        onPressed: _pickAttachments,
+                        icon: const Icon(Icons.attach_file),
+                        color: AppColors.primary,
+                      ),
+                      Expanded(
+                        child: TextField(
+                          controller: _controller,
+                          minLines: 1,
+                          maxLines: 4,
+                          decoration: const InputDecoration(
+                            hintText: 'Ketik pesan...',
+                            prefixIcon: Icon(Icons.chat_bubble_outline_rounded),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton.filled(
+                        tooltip: 'Kirim pesan',
+                        onPressed: _isSending ? null : _send,
+                        icon: const Icon(Icons.send_rounded),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -256,19 +341,120 @@ class _ChatBubble extends StatelessWidget {
                       color: AppColors.textSecondary,
                     ),
                   ),
-                const SizedBox(height: 3),
-                Text(
-                  message.message,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: mine ? Colors.white : AppColors.textPrimary,
+                if (message.message.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 3),
+                  Text(
+                    message.message,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: mine ? Colors.white : AppColors.textPrimary,
+                    ),
                   ),
-                ),
+                ],
+                if (message.attachment != null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  _attachmentCard(message.attachment!),
+                ],
               ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  Widget _attachmentCard(ChatAttachment attachment) {
+    final String mime = attachment.mime.isNotEmpty
+        ? attachment.mime
+        : HrTicketService.mimeFromExtension(
+            attachment.fileName.split('.').last.toLowerCase(),
+          );
+    final bool isImage = mime.startsWith('image/');
+    final bool isVideo = mime.startsWith('video/');
+    final bool bisaDibuka = attachment.url.startsWith('http');
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: mine ? Colors.white.withValues(alpha: 0.15) : AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: isImage && bisaDibuka
+                  ? Image.network(
+                      attachment.url,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) =>
+                          const Icon(Icons.image_outlined),
+                    )
+                  : Icon(
+                      isVideo
+                          ? Icons.video_file_rounded
+                          : isImage
+                              ? Icons.image_outlined
+                              : Icons.description_outlined,
+                      color: mine ? Colors.white : AppColors.primary,
+                    ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 170),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  attachment.fileName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: mine ? Colors.white : AppColors.textPrimary,
+                  ),
+                ),
+                Text(
+                  isVideo ? 'Video' : isImage ? 'Foto' : 'Dokumen',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: mine ? Colors.white70 : AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (bisaDibuka)
+            InkWell(
+              onTap: () => _openAttachment(attachment),
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Icon(
+                  Icons.open_in_new_rounded,
+                  size: 16,
+                  color: mine ? Colors.white : AppColors.primary,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openAttachment(ChatAttachment attachment) async {
+    final Uri uri = Uri.parse(attachment.url);
+    try {
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        AppToast.error('Tidak dapat membuka lampiran.');
+      }
+    } catch (_) {
+      AppToast.error('Tautan lampiran tidak valid.');
+    }
   }
 }

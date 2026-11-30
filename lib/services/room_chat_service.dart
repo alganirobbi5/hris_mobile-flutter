@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import 'app_session.dart';
+import 'hr_ticket_service.dart';
 
 class RoomChatException implements Exception {
   const RoomChatException(this.message);
@@ -95,6 +96,35 @@ class ChatContact {
       );
 }
 
+class ChatAttachment {
+  const ChatAttachment({
+    required this.fileName,
+    required this.url,
+    this.mime = '',
+  });
+
+  final String fileName;
+  final String url;
+  final String mime;
+
+  bool get isImage => mime.startsWith('image/');
+  bool get isVideo => mime.startsWith('video/');
+
+  factory ChatAttachment.fromJson(Map<String, dynamic> json) {
+    return ChatAttachment(
+      fileName: _text(
+        json['file_name'] ?? json['attachment_name'] ?? json['nama_file'],
+        'lampiran',
+      ),
+      url: _text(
+        json['url'] ?? json['attachment_url'] ?? json['file_url'] ?? json['path'],
+        '',
+      ),
+      mime: _text(json['mime'] ?? json['attachment_mime'] ?? json['mime_type'], ''),
+    );
+  }
+}
+
 class ChatMessage {
   const ChatMessage({
     required this.id,
@@ -102,6 +132,7 @@ class ChatMessage {
     this.senderName = '',
     this.senderRole = '',
     this.createdAt = '',
+    this.attachment,
   });
 
   final int id;
@@ -109,8 +140,17 @@ class ChatMessage {
   final String senderName;
   final String senderRole;
   final String createdAt;
+  final ChatAttachment? attachment;
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
+    final dynamic raw = json['attachment'] ?? json['lampiran'];
+    ChatAttachment? attachment;
+    if (raw is Map<String, dynamic>) {
+      attachment = ChatAttachment.fromJson(raw);
+    } else if (_text(json['attachment_name'], '').isNotEmpty ||
+        _text(json['attachment_url'], '').isNotEmpty) {
+      attachment = ChatAttachment.fromJson(json);
+    }
     return ChatMessage(
       id: _intOrNull(json['id'] ?? json['message_id']) ?? 0,
       message: _text(json['message'] ?? json['pesan'] ?? json['chat'], ''),
@@ -120,6 +160,7 @@ class ChatMessage {
       ),
       senderRole: _text(json['sender_role'] ?? json['role'], ''),
       createdAt: _text(json['created_at'], ''),
+      attachment: attachment,
     );
   }
 }
@@ -130,7 +171,7 @@ class RoomChatService {
   static const String roomsEndpoint = 'chat_rooms.php';
   static const String contactsEndpoint = 'chat_contacts.php';
   static const String messagesEndpoint = 'chat_messages.php';
-  static const String sendEndpoint = 'chat_send.php';
+  static const String sendEndpoint = 'room_chat.php';
   static const String groupRoomId = 'company';
 
   static Future<List<ChatRoom>> fetchRooms({http.Client? client}) async {
@@ -218,6 +259,7 @@ class RoomChatService {
             ApiConfig.uri(sendEndpoint),
             headers: await _headers(),
             body: jsonEncode(<String, dynamic>{
+              'action': 'send',
               'room_id': roomId,
               'message': message.trim(),
             }),
@@ -243,6 +285,83 @@ class RoomChatService {
     } finally {
       if (ownsClient) httpClient.close();
     }
+  }
+
+  static Future<ChatMessage> sendMessageWithAttachments(
+    String roomId,
+    String message,
+    List<HrTicketUpload> attachments, {
+    http.Client? client,
+  }) async {
+    final http.Response response = await _sendMultipart(
+      fields: <String, String>{
+        'action': 'send',
+        'room_id': roomId,
+        'message': message.trim(),
+      },
+      attachments: attachments,
+      client: client,
+    );
+    final dynamic payload = _payload(response.body);
+    if (payload is Map<String, dynamic>) return ChatMessage.fromJson(payload);
+    return ChatMessage(
+      id: 0,
+      message: message.trim(),
+      senderName: AppSession.username ?? '',
+      senderRole: AppSession.role ?? '',
+    );
+  }
+
+  static Future<http.Response> _sendMultipart({
+    required Map<String, String> fields,
+    required List<HrTicketUpload> attachments,
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final Map<String, String> headers = <String, String>{};
+      final String? token = await AppSession.resolveToken();
+      if (token != null && token.trim().isNotEmpty) {
+        final String bearer = 'Bearer ${token.trim()}';
+        headers['Authorization'] = bearer;
+        headers['X-Authorization'] = bearer;
+      }
+      final http.MultipartRequest request = http.MultipartRequest(
+        'POST',
+        ApiConfig.uri(sendEndpoint),
+      )
+        ..headers.addAll(headers)
+        ..fields.addAll(fields);
+      for (final HrTicketUpload attachment in attachments) {
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'attachments[]',
+            attachment.bytes,
+            filename: attachment.name,
+            contentType: _mediaType(attachment.mime),
+          ),
+        );
+      }
+      final http.StreamedResponse streamed = await httpClient
+          .send(request)
+          .timeout(const Duration(seconds: 30));
+      final http.Response response = await http.Response.fromStream(streamed);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw RoomChatException(
+          'Gagal mengirim lampiran chat (HTTP ${response.statusCode}).',
+        );
+      }
+      return response;
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static http.MediaType? _mediaType(String mime) {
+    final List<String> parts = mime.split('/');
+    if (parts.length != 2) return null;
+    return http.MediaType(parts[0], parts[1]);
   }
 
   static Future<Map<String, String>> _headers() async =>
