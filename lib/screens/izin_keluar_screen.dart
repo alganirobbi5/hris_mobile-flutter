@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/app_session.dart';
+import '../services/company_option_service.dart';
 import '../services/cuti_kategori.dart';
 import '../services/izin_keluar_service.dart';
 import '../services/pengajuan_kategori_service.dart';
@@ -50,10 +51,13 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
   @override
   void initState() {
     super.initState();
+    CompanyOptionService.revision.addListener(_onOptionsChanged);
     _fetchLeaders();
     _fetchData();
     _muatKategori();
   }
+
+  void _onOptionsChanged() => _muatKategori();
 
   Future<void> _muatKategori() async {
     final List<String> daftar = await PengajuanKategoriService.izin();
@@ -84,6 +88,7 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
 
   @override
   void dispose() {
+    CompanyOptionService.revision.removeListener(_onOptionsChanged);
     _alasanController.dispose();
     super.dispose();
   }

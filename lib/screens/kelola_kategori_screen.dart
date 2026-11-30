@@ -62,20 +62,6 @@ class _KelolaKategoriScreenState extends State<KelolaKategoriScreen> {
         _ => _izin,
       };
 
-  Future<void> _simpan(List<String> values) async {
-    switch (_tab) {
-      case 0:
-        await PengajuanKategoriService.simpanRequestTypes(values);
-        _requestTypes = values;
-      case 1:
-        await PengajuanKategoriService.simpanCuti(values);
-        _cuti = values;
-      default:
-        await PengajuanKategoriService.simpanIzin(values);
-        _izin = values;
-    }
-  }
-
   Future<void> _tambah() async {
     final String teks = _controller.text.trim();
     if (teks.isEmpty) {
@@ -86,11 +72,24 @@ class _KelolaKategoriScreenState extends State<KelolaKategoriScreen> {
       AppToast.warning('Kategori sudah ada.');
       return;
     }
-    final List<String> values = <String>[..._aktif, teks];
-    await _simpan(values);
-    if (!mounted) return;
-    setState(() => _controller.clear());
-    AppToast.success('Kategori ditambahkan.');
+    try {
+      switch (_tab) {
+        case 0:
+          await PengajuanKategoriService.tambahRequestType(teks);
+        case 1:
+          await PengajuanKategoriService.tambahCuti(teks);
+        default:
+          await PengajuanKategoriService.tambahIzin(teks);
+      }
+      if (!mounted) return;
+      _controller.clear();
+      await _muat();
+      if (!mounted) return;
+      AppToast.success('Kategori ditambahkan.');
+    } catch (_) {
+      if (!mounted) return;
+      AppToast.error('Gagal menambah kategori.');
+    }
   }
 
   Future<void> _hapus(int index) async {
@@ -98,11 +97,23 @@ class _KelolaKategoriScreenState extends State<KelolaKategoriScreen> {
       AppToast.warning('Minimal satu kategori harus tersisa.');
       return;
     }
-    final List<String> values = List<String>.from(_aktif)..removeAt(index);
-    await _simpan(values);
-    if (!mounted) return;
-    setState(() {});
-    AppToast.success('Kategori dihapus.');
+    final String teks = _aktif[index];
+    try {
+      switch (_tab) {
+        case 0:
+          await PengajuanKategoriService.hapusRequestType(teks);
+        case 1:
+          await PengajuanKategoriService.hapusCuti(teks);
+        default:
+          await PengajuanKategoriService.hapusIzin(teks);
+      }
+      await _muat();
+      if (!mounted) return;
+      AppToast.success('Kategori dihapus.');
+    } catch (_) {
+      if (!mounted) return;
+      AppToast.error('Gagal menghapus kategori.');
+    }
   }
 
   @override

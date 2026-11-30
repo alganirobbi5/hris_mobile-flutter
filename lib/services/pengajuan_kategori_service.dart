@@ -1,13 +1,8 @@
-import 'package:shared_preferences/shared_preferences.dart';
-
+import 'company_option_service.dart';
 import 'cuti_kategori.dart';
 
 class PengajuanKategoriService {
   const PengajuanKategoriService._();
-
-  static const String _requestTypesKey = 'pengajuan_request_types_v1';
-  static const String _cutiKey = 'pengajuan_cuti_categories_v1';
-  static const String _izinKey = 'pengajuan_izin_categories_v1';
 
   static const List<String> defaultRequestTypes = <String>[
     'Slip Gaji',
@@ -20,12 +15,14 @@ class PengajuanKategoriService {
   static const List<String> defaultCuti = CutiKategori.daftar;
   static const List<String> defaultIzin = IzinKeluarKategori.daftar;
 
-  static Future<List<String>> requestTypes() =>
-      _baca(_requestTypesKey, defaultRequestTypes);
+  static Future<List<String>> requestTypes() async =>
+      (await CompanyOptionService.fetch()).requestTypes;
 
-  static Future<List<String>> cuti() => _baca(_cutiKey, defaultCuti);
+  static Future<List<String>> cuti() async =>
+      (await CompanyOptionService.fetch()).leaveCategories;
 
-  static Future<List<String>> izin() => _baca(_izinKey, defaultIzin);
+  static Future<List<String>> izin() async =>
+      (await CompanyOptionService.fetch()).izinKeluarCategories;
 
   static Future<List<String>> cutiDenganSemua() async =>
       <String>['Semua Tipe Cuti', ...await cuti()];
@@ -33,39 +30,35 @@ class PengajuanKategoriService {
   static Future<List<String>> izinDenganSemua() async =>
       <String>['Semua Tipe Izin', ...await izin()];
 
-  static Future<void> simpanRequestTypes(List<String> values) =>
-      _simpan(_requestTypesKey, defaultRequestTypes, values);
+  static Future<void> tambahRequestType(String value) =>
+      CompanyOptionService.add(
+        group: CompanyOptionService.requestTypesGroup,
+        value: value,
+      );
 
-  static Future<void> simpanCuti(List<String> values) =>
-      _simpan(_cutiKey, defaultCuti, values);
+  static Future<void> hapusRequestType(String value) =>
+      CompanyOptionService.delete(
+        group: CompanyOptionService.requestTypesGroup,
+        value: value,
+      );
 
-  static Future<void> simpanIzin(List<String> values) =>
-      _simpan(_izinKey, defaultIzin, values);
+  static Future<void> tambahCuti(String value) => CompanyOptionService.add(
+        group: CompanyOptionService.leaveCategoriesGroup,
+        value: value,
+      );
 
-  static Future<List<String>> _baca(String key, List<String> fallback) async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final List<String>? tersimpan = prefs.getStringList(key);
-    return _bersihkan(tersimpan ?? fallback, fallback);
-  }
+  static Future<void> hapusCuti(String value) => CompanyOptionService.delete(
+        group: CompanyOptionService.leaveCategoriesGroup,
+        value: value,
+      );
 
-  static Future<void> _simpan(
-    String key,
-    List<String> fallback,
-    List<String> values,
-  ) async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(key, _bersihkan(values, fallback));
-  }
+  static Future<void> tambahIzin(String value) => CompanyOptionService.add(
+        group: CompanyOptionService.izinKeluarCategoriesGroup,
+        value: value,
+      );
 
-  static List<String> _bersihkan(List<String> values, List<String> fallback) {
-    final Set<String> dilihat = <String>{};
-    final List<String> hasil = <String>[];
-    for (final String value in values) {
-      final String teks = value.trim();
-      if (teks.isEmpty) continue;
-      if (dilihat.add(teks.toLowerCase())) hasil.add(teks);
-    }
-    if (hasil.isEmpty) return List<String>.from(fallback);
-    return hasil;
-  }
+  static Future<void> hapusIzin(String value) => CompanyOptionService.delete(
+        group: CompanyOptionService.izinKeluarCategoriesGroup,
+        value: value,
+      );
 }

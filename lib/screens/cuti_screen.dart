@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
+import '../services/company_option_service.dart';
 import '../services/cuti_kategori.dart';
 import '../services/pengajuan_kategori_service.dart';
 import '../services/cuti_refresh.dart';
@@ -85,10 +86,13 @@ class _CutiScreenState extends State<CutiScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     CutiRefresh.revision.addListener(_onCutiChanged);
+    CompanyOptionService.revision.addListener(_onOptionsChanged);
     _loadRole();
     _muatKategori();
     if (!widget.onlyHistory) _fetchLeaders();
   }
+
+  void _onOptionsChanged() => _muatKategori();
 
   Future<void> _muatKategori() async {
     final List<String> daftar = await PengajuanKategoriService.cuti();
@@ -206,6 +210,7 @@ class _CutiScreenState extends State<CutiScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     CutiRefresh.revision.removeListener(_onCutiChanged);
+    CompanyOptionService.revision.removeListener(_onOptionsChanged);
     _titleController.dispose();
     _reasonController.dispose();
     _startDateController.dispose();

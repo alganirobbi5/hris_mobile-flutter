@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/company_option_service.dart';
 import '../services/izin_keluar_service.dart';
 import '../services/pengajuan_kategori_service.dart';
 import '../services/riwayat_cuti_service.dart';
@@ -41,15 +42,19 @@ class _RiwayatCutiIzinSemuaScreenState
   @override
   void initState() {
     super.initState();
+    CompanyOptionService.revision.addListener(_onOptionsChanged);
     _fetch();
     _muatKategori();
   }
 
   @override
   void dispose() {
+    CompanyOptionService.revision.removeListener(_onOptionsChanged);
     _searchController.dispose();
     super.dispose();
   }
+
+  void _onOptionsChanged() => _muatKategori();
 
   Future<void> _muatKategori() async {
     final List<List<String>> hasil = await Future.wait<List<String>>(
