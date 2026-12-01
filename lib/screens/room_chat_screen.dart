@@ -1,16 +1,14 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:intl/intl.dart';
 
-import '../services/app_session.dart';
+import '../models/chat_conversation.dart';
+import '../models/chat_room.dart';
 import '../services/room_chat_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
-import '../widgets/section_card.dart';
 import 'chat_detail_screen.dart';
 
 typedef ChatRoomLoader = Future<List<ChatRoom>> Function();
@@ -40,9 +38,11 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
   );
 
   List<ChatRoom> _rooms = const <ChatRoom>[_groupRoom];
-  List<ChatRoom> _recentRooms = const <ChatRoom>[];
+  List<ChatConversation> _conversations = const <ChatConversation>[];
   bool _isLoading = true;
   String? _error;
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
 
   @override
   void initState() {
@@ -51,105 +51,18 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
     _load();
   }
 
-  Future<String> _recentKey() async {
-    final int? uid = await AppSession.resolveUserId();
-    final String role = (await AppSession.resolveRole()) ?? 'user';
-    return 'room_chat_recent_${uid ?? role}';
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadRecent() async {
     try {
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
-      final String raw = prefs.getString(await _recentKey()) ?? '[]';
-      final dynamic decoded = jsonDecode(raw);
-      if (decoded is! List) return;
-      final List<ChatRoom> rooms = <ChatRoom>[];
-      for (final dynamic item in decoded) {
-        if (item is! Map) continue;
-        final Map<String, dynamic> m = Map<String, dynamic>.from(item);
-        final String id = (m['id'] ?? '').toString();
-        if (id.isEmpty || id == _groupRoom.id) continue;
-        rooms.add(
-          ChatRoom(
-            id: id,
-            name: (m['name'] ?? '').toString(),
-            peerName: (m['peerName'] ?? '').toString(),
-            peerRole: (m['peerRole'] ?? '').toString(),
-            peerEmployeeId: int.tryParse((m['peerEmployeeId'] ?? '').toString()),
-            lastMessage: (m['lastMessage'] ?? '').toString(),
-          ),
-        );
-      }
+      final conversations = await RoomChatService.getConversations();
       if (!mounted) return;
-      setState(() => _recentRooms = rooms);
+      setState(() => _conversations = conversations);
     } catch (_) {}
-  }
-
-  Future<void> _saveRecent() async {
-    try {
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
-      final List<Map<String, dynamic>> data = _recentRooms
-          .take(30)
-          .map(
-            (ChatRoom r) => <String, dynamic>{
-              'id': r.id,
-              'name': r.name,
-              'peerName': r.peerName,
-              'peerRole': r.peerRole,
-              'peerEmployeeId': r.peerEmployeeId,
-              'lastMessage': r.lastMessage,
-            },
-          )
-          .toList();
-      await prefs.setString(await _recentKey(), jsonEncode(data));
-    } catch (_) {}
-  }
-
-  Future<void> _addRecent(ChatRoom room) async {
-    if (room.isGroup || room.id == _groupRoom.id) return;
-    final List<ChatRoom> next = <ChatRoom>[
-      room,
-      ..._recentRooms.where((ChatRoom r) => r.id != room.id),
-    ];
-    if (!mounted) return;
-    setState(() => _recentRooms = next);
-    await _saveRecent();
-  }
-
-  List<ChatRoom> get _privateRooms {
-    final List<ChatRoom> all = <ChatRoom>[
-      ..._rooms.where((ChatRoom r) => !r.isGroup),
-      ..._recentRooms,
-    ];
-    final Map<String, ChatRoom> byId = <String, ChatRoom>{};
-    for (final ChatRoom r in all) {
-      final ChatRoom? prev = byId[r.id];
-      if (prev == null) {
-        byId[r.id] = r;
-      } else if (r.lastMessage.isNotEmpty && prev.lastMessage.isEmpty) {
-        byId[r.id] = r;
-      }
-    }
-    final List<ChatRoom> list = byId.values.toList();
-    final List<ChatRoom> ordered = <ChatRoom>[];
-    for (final ChatRoom r in _recentRooms) {
-      final ChatRoom? v = byId.remove(r.id);
-      if (v != null) ordered.add(v);
-    }
-    ordered.addAll(byId.values.where((ChatRoom r) => r.lastMessage.isNotEmpty));
-    ordered.addAll(
-      byId.values.where((ChatRoom r) => r.lastMessage.isEmpty),
-    );
-    final Set<String> seen = <String>{};
-    return list.where((ChatRoom r) => seen.add(r.id)).toList()
-      ..sort((ChatRoom a, ChatRoom b) {
-        final int ai = _recentRooms.indexWhere((ChatRoom r) => r.id == a.id);
-        final int bi = _recentRooms.indexWhere((ChatRoom r) => r.id == b.id);
-        if (ai >= 0 && bi >= 0) return ai.compareTo(bi);
-        if (ai >= 0) return -1;
-        if (bi >= 0) return 1;
-        return 0;
-      });
   }
 
   Future<void> _load() async {
@@ -163,9 +76,6 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
           ? await widget.roomLoader!()
           : await RoomChatService.fetchRooms(client: widget.httpClient);
       if (!mounted) return;
-      final List<ChatRoom> privateRooms = rooms
-          .where((ChatRoom room) => !room.isGroup && room.id != _groupRoom.id)
-          .toList();
       final bool hasGroup = rooms.any(
         (ChatRoom room) => room.isGroup || room.id == _groupRoom.id,
       );
@@ -175,21 +85,26 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
           ...rooms.where(
             (ChatRoom room) => room.isGroup || room.id == _groupRoom.id,
           ),
-          ...privateRooms,
         ];
         _isLoading = false;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
+      // Jika API gagal tapi masih ada riwayat cache, tampilkan cache tanpa error.
+      if (_conversations.isNotEmpty) {
+        setState(() => _isLoading = false);
+        return;
+      }
       setState(() {
-        _error = 'Gagal memuat ruang obrolan';
+        _error = _formatErrorMessage(error);
         _isLoading = false;
       });
     }
   }
 
   Future<void> _bukaRoom(ChatRoom room) async {
-    await _addRecent(room);
+    await RoomChatService.markAsRead(room.id);
+    if (!mounted) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => ChatDetailScreen(
@@ -214,26 +129,34 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
         isScrollControlled: true,
         backgroundColor: AppColors.surface,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
         builder: (BuildContext context) => SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 const Text(
-                  'Chat Rekan Kerja',
+                  'Mulai Obrolan Baru',
                   style: TextStyle(
-                    fontSize: 17,
+                    fontSize: 18,
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 6),
+                const Text(
+                  'Pilih rekan kerja yang ingin dihubungi.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 16),
                 if (contacts.isEmpty)
                   const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 20),
+                    padding: EdgeInsets.symmetric(vertical: 24),
                     child: Text(
                       'Tidak ada rekan kerja yang tersedia.',
                       style: TextStyle(
@@ -249,31 +172,8 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
                       itemCount: contacts.length,
                       itemBuilder: (BuildContext context, int index) {
                         final ChatContact contact = contacts[index];
-                        return ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor:
-                                AppColors.primary.withValues(alpha: 0.12),
-                            child: Text(
-                              contact.name.isEmpty
-                                  ? '?'
-                                  : contact.name.substring(0, 1).toUpperCase(),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
-                          title: Text(
-                            contact.name.isEmpty ? contact.username : contact.name,
-                          ),
-                          subtitle: Text(
-                            <String>[
-                              if (contact.role.isNotEmpty) contact.role,
-                              if (contact.department.isNotEmpty)
-                                contact.department,
-                            ].join(' • '),
-                          ),
+                        return _ContactListTile(
+                          contact: contact,
                           onTap: () async {
                             Navigator.of(context).pop();
                             await _bukaRoom(contact.toRoom());
@@ -293,260 +193,516 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
     }
   }
 
+  List<ChatConversation> get _filteredConversations {
+    if (_query.isEmpty) return _conversations;
+    final String q = _query.toLowerCase();
+    return _conversations.where((ChatConversation c) {
+      return c.displayName.toLowerCase().contains(q) ||
+          c.displayRole.toLowerCase().contains(q) ||
+          c.displayLastMessage.toLowerCase().contains(q);
+    }).toList();
+  }
+
+  List<ChatRoom> get _groupRooms {
+    return _rooms.where((ChatRoom r) => r.isGroup).toList();
+  }
+
+  String _formatErrorMessage(dynamic error) {
+    final String message = error.toString();
+    if (message.startsWith('Gagal memuat ruang obrolan')) {
+      return message;
+    }
+    if (message.contains('HTTP')) {
+      return message;
+    }
+    if (message.contains('SocketException') ||
+        message.contains('Connection failed') ||
+        message.contains('timeout')) {
+      return 'Tidak dapat terhubung ke server. Periksa koneksi internet.';
+    }
+    return message.isNotEmpty ? message : 'Gagal memuat ruang obrolan';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: const GlassAppBar(
-        title: Text('Room Chat'),
+        title: Text('Obrolan'),
         showBackButton: false,
       ),
       body: SafeArea(
         top: false,
-          child: AppRefreshIndicator(
-          onRefresh: () async {
-            await _loadRecent();
-            await _load();
-          },
-
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 116),
-            children: <Widget>[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  gradient: AppColors.primaryGradient,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.18),
-                      blurRadius: 18,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: const Row(
-                  children: <Widget>[
-                    Icon(Icons.forum_rounded, size: 30, color: Colors.white),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            'Room Chat Karyawan',
-                            style: TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Berbagi informasi dengan rekan kerja dan HR dalam satu perusahaan.',
-                            style: TextStyle(fontSize: 11.5, color: Colors.white70),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+        child: Column(
+          children: <Widget>[
+            _buildSearchBar(),
+            Expanded(
+              child: AppRefreshIndicator(
+                onRefresh: () async {
+                  await _loadRecent();
+                  await _load();
+                },
+                child: _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _error != null
+                        ? _buildErrorState()
+                        : _buildConversationList(),
               ),
-              const SizedBox(height: 18),
-              if (_isLoading)
-                const SectionCard(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 28),
-                    child: Center(child: CircularProgressIndicator()),
+            ),
+          ],
+        ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _pilihRekan,
+        icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+        label: const Text('Obrolan Baru'),
+      ),
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (String value) {
+          setState(() => _query = value);
+        },
+        decoration: InputDecoration(
+          hintText: 'Cari obrolan...',
+          hintStyle: const TextStyle(
+            fontSize: 14,
+            color: AppColors.textSecondary,
+          ),
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            size: 20,
+            color: AppColors.textSecondary,
+          ),
+          suffixIcon: _query.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(
+                    Icons.clear_rounded,
+                    size: 20,
+                    color: AppColors.textSecondary,
                   ),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() => _query = '');
+                  },
                 )
-              else ...<Widget>[
-                for (final ChatRoom room
-                    in _rooms.where((ChatRoom r) => r.isGroup))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _RoomCard(room: room, onTap: () => _bukaRoom(room)),
-                  ),
-                const SizedBox(height: 6),
-                Row(
-                  children: <Widget>[
-                    const Expanded(
-                      child: Text(
-                        'Obrolan Pribadi Rekan Kerja',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    FilledButton.tonalIcon(
-                      onPressed: _pilihRekan,
-                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
-                      label: const Text('Chat Rekan Kerja'),
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Riwayat obrolan terakhir ditampilkan di sini.',
-                  style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
-                ),
-                const SizedBox(height: 8),
-                if (_error != null)
-                  SectionCard(
-                    child: Text(
-                      _error!,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                for (final ChatRoom room in _privateRooms)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _RoomCard(room: room, onTap: () => _bukaRoom(room)),
-                  ),
-              ],
-            ],
+              : null,
+          filled: true,
+          fillColor: AppColors.field,
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none,
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: AppColors.primary, width: 1.4),
           ),
         ),
       ),
     );
   }
+
+  Widget _buildErrorState() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          const Icon(
+            Icons.error_outline_rounded,
+            size: 48,
+            color: AppColors.textSecondary,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            _error!,
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 16),
+          FilledButton.tonalIcon(
+            onPressed: () {
+              setState(() => _error = null);
+              _load();
+            },
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Coba Lagi'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConversationList() {
+    final List<ChatConversation> conversations = _filteredConversations;
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+      children: <Widget>[
+        if (_groupRooms.isNotEmpty) ...<Widget>[
+          _buildSectionHeader('Ruang Grup'),
+          const SizedBox(height: 10),
+          for (final ChatRoom room in _groupRooms)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _ConversationCard(
+                room: room,
+                conversation: null,
+                onTap: () => _bukaRoom(room),
+              ),
+            ),
+        ],
+        const SizedBox(height: 16),
+        _buildSectionHeader('Obrolan Pribadi'),
+        const SizedBox(height: 10),
+        if (conversations.isEmpty) ...<Widget>[
+          _buildEmptyState(),
+        ] else
+          for (final ChatConversation conversation in conversations)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _ConversationCard(
+                room: conversation.room,
+                conversation: conversation,
+                onTap: () => _bukaRoom(conversation.room),
+              ),
+            ),
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+
+  Widget _buildSectionHeader(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w800,
+          color: AppColors.textSecondary,
+          letterSpacing: 0.4,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 60),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: const Icon(
+              Icons.chat_bubble_outline_rounded,
+              size: 40,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Belum ada riwayat obrolan',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Mulai obrolan dengan rekan kerja Anda.',
+            style: TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondary,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _RoomCard extends StatelessWidget {
-  const _RoomCard({required this.room, required this.onTap});
+class _ContactListTile extends StatelessWidget {
+  const _ContactListTile({
+    required this.contact,
+    required this.onTap,
+  });
 
-  final ChatRoom room;
+  final ChatContact contact;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final String nama = room.isGroup
-        ? room.name
-        : (room.peerName.isEmpty ? room.name : room.peerName);
-    final String inisial = nama
-        .trim()
+    final String nama = contact.name.isEmpty ? contact.username : contact.name;
+    final String inisial = nama.isNotEmpty ? nama[0].toUpperCase() : '?';
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Center(
+          child: Text(
+            inisial,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppColors.primary,
+            ),
+          ),
+        ),
+      ),
+      title: Text(
+        nama,
+        style: const TextStyle(
+          fontSize: 14.5,
+          fontWeight: FontWeight.w800,
+          color: AppColors.textPrimary,
+        ),
+      ),
+      subtitle: <String>[
+        if (contact.role.isNotEmpty) contact.role,
+        if (contact.department.isNotEmpty) contact.department,
+      ].join(' • ').isNotEmpty
+          ? Text(
+              <String>[
+                if (contact.role.isNotEmpty) contact.role,
+                if (contact.department.isNotEmpty) contact.department,
+              ].join(' • '),
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            )
+          : null,
+      trailing: const Icon(
+        Icons.chat_rounded,
+        size: 20,
+        color: AppColors.primary,
+      ),
+      onTap: onTap,
+    );
+  }
+}
+
+class _ConversationCard extends StatelessWidget {
+  const _ConversationCard({
+    required this.room,
+    this.conversation,
+    required this.onTap,
+  });
+
+  final ChatRoom room;
+  final ChatConversation? conversation;
+  final VoidCallback onTap;
+
+  String get _displayName {
+    if (room.isGroup) return room.name;
+    return room.peerName.isNotEmpty ? room.peerName : room.name;
+  }
+
+  String get _initials {
+    final String nama = _displayName.trim();
+    if (nama.isEmpty) return '?';
+    return nama
         .split(RegExp(r'\s+'))
         .where((String part) => part.isNotEmpty)
         .take(2)
         .map((String part) => part[0].toUpperCase())
         .join();
-    final bool grup = room.isGroup;
-    return SectionCard(
-      padding: const EdgeInsets.all(12),
+  }
+
+  String get _lastMessage {
+    if (room.lastMessage.isNotEmpty) return room.lastMessage;
+    return room.isGroup ? 'Grup karyawan & HR' : 'Mulai percakapan';
+  }
+
+  String? get _timeLabel {
+    if (conversation?.lastMessageAt == null) return null;
+    return DateFormat('HH:mm', 'id_ID').format(conversation!.lastMessageAt!);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isGroup = room.isGroup;
+    final int unread = conversation?.unreadCount ?? 0;
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: AppColors.textPrimary.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
-        child: Row(
-          children: <Widget>[
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                gradient: grup ? AppColors.primaryGradient : null,
-                color: grup ? null : AppColors.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Center(
-                child: grup
-                    ? const Icon(Icons.groups_rounded,
-                        color: Colors.white, size: 23)
-                    : Text(
-                        inisial.isEmpty ? '?' : inisial,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primary,
-                        ),
-                      ),
-              ),
-            ),
-            const SizedBox(width: 13),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      Flexible(
-                        child: Text(
-                          nama,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  gradient: isGroup ? AppColors.primaryGradient : null,
+                  color: isGroup ? null : AppColors.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Center(
+                  child: isGroup
+                      ? const Icon(
+                          Icons.groups_rounded,
+                          color: Colors.white,
+                          size: 24,
+                        )
+                      : Text(
+                          _initials,
                           style: const TextStyle(
-                            fontSize: 13.5,
+                            fontSize: 18,
                             fontWeight: FontWeight.w800,
-                            color: AppColors.textPrimary,
+                            color: AppColors.primary,
                           ),
                         ),
-                      ),
-                      if (!grup && room.peerRole.isNotEmpty) ...<Widget>[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.field,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
                           child: Text(
-                            room.peerRole.toUpperCase(),
+                            _displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 8.5,
+                              fontSize: 15,
                               fontWeight: FontWeight.w800,
-                              color: AppColors.textSecondary,
+                              color: AppColors.textPrimary,
                             ),
                           ),
                         ),
+                        if (_timeLabel != null) ...<Widget>[
+                          const SizedBox(width: 8),
+                          Text(
+                            _timeLabel!,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: unread > 0
+                                  ? AppColors.primary
+                                  : AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    room.lastMessage.isEmpty
-                        ? (grup ? 'Grup karyawan & HR' : 'Mulai percakapan')
-                        : room.lastMessage,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: AppColors.textSecondary,
                     ),
-                  ),
-                ],
+                    if (!isGroup && room.peerRole.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.field,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          room.peerRole.toUpperCase(),
+                          style: const TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 6),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            _lastMessage,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: unread > 0
+                                  ? FontWeight.w800
+                                  : FontWeight.w500,
+                              color: unread > 0
+                                  ? AppColors.textPrimary
+                                  : AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                        if (unread > 0) ...<Widget>[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              unread.toString(),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: AppColors.field,
-                borderRadius: BorderRadius.circular(9),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: AppColors.textSecondary,
               ),
-              child: const Icon(
-                Icons.arrow_forward_ios_rounded,
-                size: 13,
-                color: AppColors.primary,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

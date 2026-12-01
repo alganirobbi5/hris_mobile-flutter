@@ -1,0 +1,55 @@
+class ChatRoom {
+  const ChatRoom({
+    required this.id,
+    required this.name,
+    this.peerName = '',
+    this.peerRole = '',
+    this.peerEmployeeId,
+    this.lastMessage = '',
+    this.isGroup = false,
+  });
+
+  final String id;
+  final String name;
+  final String peerName;
+  final String peerRole;
+  final int? peerEmployeeId;
+  final String lastMessage;
+  final bool isGroup;
+
+  factory ChatRoom.fromJson(Map<String, dynamic> json) {
+    final String id = textOrFallback(json['room_id'] ?? json['id'], '');
+    final bool group = json['is_group'] == true ||
+        json['tipe'] == 'group' ||
+        json['room_type'] == 'company_general' ||
+        id == 'company';
+    return ChatRoom(
+      id: id,
+      name: textOrFallback(json['room_name'] ?? json['name'] ?? json['nama'], ''),
+      peerName: textOrFallback(
+        json['peer_name'] ?? json['nama_lawan_bicara'] ?? json['name'],
+        '',
+      ),
+      peerRole: textOrFallback(json['peer_role'] ?? json['role'], ''),
+      peerEmployeeId: intOrNull(
+        json['peer_employee_id'] ?? json['employee_id'],
+      ),
+      lastMessage: textOrFallback(json['last_message'] ?? json['pesan_terakhir'], ''),
+      isGroup: group,
+    );
+  }
+}
+
+String textOrFallback(dynamic value, String fallback) {
+  if (value == null) return fallback;
+  final String text = value.toString().trim();
+  if (text.isEmpty || text.toLowerCase() == 'null') return fallback;
+  return text;
+}
+
+int? intOrNull(dynamic value) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value.trim());
+  return null;
+}

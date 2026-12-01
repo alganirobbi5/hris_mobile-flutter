@@ -1,8 +1,11 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
+import '../models/chat_conversation.dart';
+import '../models/chat_room.dart';
 import 'app_session.dart';
 import 'hr_ticket_service.dart';
 
@@ -13,47 +16,6 @@ class RoomChatException implements Exception {
 
   @override
   String toString() => message;
-}
-
-class ChatRoom {
-  const ChatRoom({
-    required this.id,
-    required this.name,
-    this.peerName = '',
-    this.peerRole = '',
-    this.peerEmployeeId,
-    this.lastMessage = '',
-    this.isGroup = false,
-  });
-
-  final String id;
-  final String name;
-  final String peerName;
-  final String peerRole;
-  final int? peerEmployeeId;
-  final String lastMessage;
-  final bool isGroup;
-
-  factory ChatRoom.fromJson(Map<String, dynamic> json) {
-    final String id = _text(json['room_id'] ?? json['id'], '');
-    final bool group = json['is_group'] == true ||
-        json['tipe'] == 'group' ||
-        id == 'company';
-    return ChatRoom(
-      id: id,
-      name: _text(json['room_name'] ?? json['name'] ?? json['nama'], ''),
-      peerName: _text(
-        json['peer_name'] ?? json['nama_lawan_bicara'] ?? json['name'],
-        '',
-      ),
-      peerRole: _text(json['peer_role'] ?? json['role'], ''),
-      peerEmployeeId: _intOrNull(
-        json['peer_employee_id'] ?? json['employee_id'],
-      ),
-      lastMessage: _text(json['last_message'] ?? json['pesan_terakhir'], ''),
-      isGroup: group,
-    );
-  }
 }
 
 class ChatContact {
@@ -73,17 +35,17 @@ class ChatContact {
 
   factory ChatContact.fromJson(Map<String, dynamic> json) {
     return ChatContact(
-      employeeId: _intOrNull(
+      employeeId: intOrNull(
             json['employee_id'] ?? json['id'] ?? json['karyawan_id'],
           ) ??
           0,
-      name: _text(
+      name: textOrFallback(
         json['name'] ?? json['nama'] ?? json['nama_lengkap'],
         '',
       ),
-      username: _text(json['username'], ''),
-      role: _text(json['role'] ?? json['jabatan'], ''),
-      department: _text(json['department'] ?? json['departemen'], ''),
+      username: textOrFallback(json['username'], ''),
+      role: textOrFallback(json['role'] ?? json['jabatan'], ''),
+      department: textOrFallback(json['department'] ?? json['departemen'], ''),
     );
   }
 
@@ -112,15 +74,15 @@ class ChatAttachment {
 
   factory ChatAttachment.fromJson(Map<String, dynamic> json) {
     return ChatAttachment(
-      fileName: _text(
+      fileName: textOrFallback(
         json['file_name'] ?? json['attachment_name'] ?? json['nama_file'],
         'lampiran',
       ),
-      url: _text(
+      url: textOrFallback(
         json['url'] ?? json['attachment_url'] ?? json['file_url'] ?? json['path'],
         '',
       ),
-      mime: _text(json['mime'] ?? json['attachment_mime'] ?? json['mime_type'], ''),
+      mime: textOrFallback(json['mime'] ?? json['attachment_mime'] ?? json['mime_type'], ''),
     );
   }
 }
@@ -147,19 +109,19 @@ class ChatMessage {
     ChatAttachment? attachment;
     if (raw is Map<String, dynamic>) {
       attachment = ChatAttachment.fromJson(raw);
-    } else if (_text(json['attachment_name'], '').isNotEmpty ||
-        _text(json['attachment_url'], '').isNotEmpty) {
+    } else if (textOrFallback(json['attachment_name'], '').isNotEmpty ||
+        textOrFallback(json['attachment_url'], '').isNotEmpty) {
       attachment = ChatAttachment.fromJson(json);
     }
     return ChatMessage(
-      id: _intOrNull(json['id'] ?? json['message_id']) ?? 0,
-      message: _text(json['message'] ?? json['pesan'] ?? json['chat'], ''),
-      senderName: _text(
+      id: intOrNull(json['id'] ?? json['message_id']) ?? 0,
+      message: textOrFallback(json['message'] ?? json['pesan'] ?? json['chat'], ''),
+      senderName: textOrFallback(
         json['sender_name'] ?? json['nama'] ?? json['employee_name'],
         '',
       ),
-      senderRole: _text(json['sender_role'] ?? json['role'], ''),
-      createdAt: _text(json['created_at'], ''),
+      senderRole: textOrFallback(json['sender_role'] ?? json['role'], ''),
+      createdAt: textOrFallback(json['created_at'], ''),
       attachment: attachment,
     );
   }
@@ -170,7 +132,7 @@ class RoomChatService {
 
   static const String roomsEndpoint = 'chat_rooms.php';
   static const String contactsEndpoint = 'chat_contacts.php';
-  static const String messagesEndpoint = 'chat_messages.php';
+  static const String messagesEndpoint = 'room_chat.php';
   static const String sendEndpoint = 'room_chat.php';
   static const String groupRoomId = 'company';
 
@@ -189,9 +151,22 @@ class RoomChatService {
           'Gagal memuat ruang obrolan (HTTP ${response.statusCode}).',
         );
       }
-      return _listOf(_payload(response.body))
-          .map(ChatRoom.fromJson)
-          .toList();
+      final dynamic payload = _payload(response.body);
+      final List<Map<String, dynamic>> roomsList = <Map<String, dynamic>>[];
+      if (payload is Map<String, dynamic>) {
+        // Backend mengembalikan { data: { company_room, rooms, direct_rooms, peers } }
+        final dynamic rooms = payload['rooms'];
+        if (rooms is List) {
+          roomsList.addAll(rooms.whereType<Map<String, dynamic>>());
+        }
+        final dynamic companyRoom = payload['company_room'];
+        if (companyRoom is Map<String, dynamic>) {
+          roomsList.add(Map<String, dynamic>.from(companyRoom));
+        }
+      } else if (payload is List) {
+        roomsList.addAll(payload.whereType<Map<String, dynamic>>());
+      }
+      return roomsList.map(ChatRoom.fromJson).toList();
     } finally {
       if (ownsClient) httpClient.close();
     }
@@ -251,7 +226,20 @@ class RoomChatService {
           'Gagal memuat pesan (HTTP ${response.statusCode}).',
         );
       }
-      return _listOf(_payload(response.body))
+      dynamic payload = _payload(response.body);
+
+      // room_chat.php mengirim format:
+      // { data: { data: [ ...pesan... ], room: { ... } } }
+      if (payload is Map<String, dynamic> && payload['data'] != null) {
+        payload = payload['data'];
+      }
+
+      if (payload is! List) {
+        return const <ChatMessage>[];
+      }
+
+      return payload
+          .whereType<Map<String, dynamic>>()
           .map(ChatMessage.fromJson)
           .toList();
     } finally {
@@ -283,9 +271,19 @@ class RoomChatService {
           'Gagal mengirim pesan (HTTP ${response.statusCode}).',
         );
       }
-      final dynamic payload = _payload(response.body);
-      final List<Map<String, dynamic>> items = _listOf(payload);
-      if (items.isNotEmpty) return ChatMessage.fromJson(items.first);
+      dynamic payload = _payload(response.body);
+
+      // room_chat.php mengembalikan { data: { id: ..., message: ... } }
+      if (payload is Map<String, dynamic> && payload['data'] != null) {
+        payload = payload['data'];
+      }
+
+      if (payload is List) {
+        final List<Map<String, dynamic>> items =
+            payload.whereType<Map<String, dynamic>>().toList();
+        if (items.isNotEmpty) return ChatMessage.fromJson(items.first);
+      }
+
       if (payload is Map<String, dynamic>) {
         return ChatMessage.fromJson(payload);
       }
@@ -315,7 +313,10 @@ class RoomChatService {
       attachments: attachments,
       client: client,
     );
-    final dynamic payload = _payload(response.body);
+    dynamic payload = _payload(response.body);
+    if (payload is Map<String, dynamic> && payload['data'] != null) {
+      payload = payload['data'];
+    }
     if (payload is Map<String, dynamic>) return ChatMessage.fromJson(payload);
     return ChatMessage(
       id: 0,
@@ -407,18 +408,108 @@ class RoomChatService {
     return raw.whereType<Map<String, dynamic>>().toList();
   }
 
-}
+  static const String _conversationsPrefKey = 'room_chat_conversations';
 
-String _text(dynamic value, String fallback) {
-  if (value == null) return fallback;
-  final String text = value.toString().trim();
-  if (text.isEmpty || text.toLowerCase() == 'null') return fallback;
-  return text;
-}
+  static Future<String> _conversationsKey() async {
+    final int? uid = await AppSession.resolveUserId();
+    final String role = (await AppSession.resolveRole()) ?? 'user';
+    return '${_conversationsPrefKey}_${uid ?? role}';
+  }
 
-int? _intOrNull(dynamic value) {
-  if (value is int) return value;
-  if (value is num) return value.toInt();
-  if (value is String) return int.tryParse(value.trim());
-  return null;
+  static Future<List<ChatConversation>> getConversations() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String raw = prefs.getString(await _conversationsKey()) ?? '[]';
+      final dynamic decoded = jsonDecode(raw);
+      if (decoded is! List) return const <ChatConversation>[];
+      final List<ChatConversation> conversations = <ChatConversation>[];
+      for (final dynamic item in decoded) {
+        if (item is! Map) continue;
+        try {
+          conversations.add(ChatConversation.fromJson(
+              Map<String, dynamic>.from(item)));
+        } catch (_) {}
+      }
+      conversations.sort((ChatConversation a, ChatConversation b) {
+        final DateTime? aTime = a.lastMessageAt;
+        final DateTime? bTime = b.lastMessageAt;
+        if (aTime == null && bTime == null) return 0;
+        if (aTime == null) return 1;
+        if (bTime == null) return -1;
+        return bTime.compareTo(aTime);
+      });
+      return conversations;
+    } catch (_) {
+      return const <ChatConversation>[];
+    }
+  }
+
+  static Future<void> saveConversation(ChatConversation conversation) async {
+    try {
+      final List<ChatConversation> existing = await getConversations();
+      final int index = existing.indexWhere(
+          (ChatConversation c) => c.roomId == conversation.roomId);
+      final List<ChatConversation> next = <ChatConversation>[];
+      if (index >= 0) {
+        next.addAll(existing.take(index));
+        next.add(conversation);
+        next.addAll(existing.skip(index + 1));
+      } else {
+        next.add(conversation);
+        next.addAll(existing);
+      }
+      await _saveConversations(next.take(30).toList());
+    } catch (_) {}
+  }
+
+  static Future<void> markAsRead(String roomId) async {
+    try {
+      final List<ChatConversation> existing = await getConversations();
+      final int index = existing.indexWhere((ChatConversation c) => c.roomId == roomId);
+      if (index < 0) return;
+      final ChatConversation updated = existing[index].copyWith(unreadCount: 0);
+      final List<ChatConversation> next = <ChatConversation>[];
+      next.addAll(existing.take(index));
+      next.add(updated);
+      next.addAll(existing.skip(index + 1));
+      await _saveConversations(next);
+    } catch (_) {}
+  }
+
+  static Future<void> incrementUnread(String roomId) async {
+    try {
+      final List<ChatConversation> existing = await getConversations();
+      final int index = existing.indexWhere((ChatConversation c) => c.roomId == roomId);
+      if (index < 0) return;
+      final ChatConversation updated = existing[index].copyWith(
+        unreadCount: existing[index].unreadCount + 1,
+      );
+      final List<ChatConversation> next = <ChatConversation>[];
+      next.addAll(existing.take(index));
+      next.add(updated);
+      next.addAll(existing.skip(index + 1));
+      await _saveConversations(next);
+    } catch (_) {}
+  }
+
+  static Future<void> removeConversation(String roomId) async {
+    try {
+      final List<ChatConversation> existing = await getConversations();
+      final List<ChatConversation> next = existing
+          .where((ChatConversation c) => c.roomId != roomId)
+          .toList();
+      await _saveConversations(next);
+    } catch (_) {}
+  }
+
+  static Future<void> _saveConversations(List<ChatConversation> conversations) async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final List<Map<String, dynamic>> data = conversations
+          .map((ChatConversation c) => c.toJson())
+          .toList();
+      await prefs.setString(await _conversationsKey(), jsonEncode(data));
+    } catch (_) {}
+  }
+
 }
