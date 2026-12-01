@@ -165,6 +165,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 _buildMenuCard(
                   context: context,
+                  icon: Icons.access_time_rounded,
+                  label: 'Atur Jam Kerja',
+                  subtitle: 'Atur jam masuk dan pulang kerja',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AturJamScreen(),
+                    ),
+                  ),
+                ),
+                _buildMenuCard(
+                  context: context,
                   icon: Icons.manage_accounts_rounded,
                   label: 'Update Karyawan',
                   subtitle: 'Tambah, edit, atau hapus data karyawan',
@@ -188,22 +199,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildMenuCard(
                   context: context,
                   icon: Icons.schedule_rounded,
-                  label: 'Atur Jam Kerja',
-                  subtitle: 'Atur jam masuk dan pulang kerja',
-                  onTap: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const AturJamScreen(),
-                    ),
-                  ),
-                ),
-                _buildMenuCard(
-                  context: context,
-                  icon: Icons.groups_outlined,
                   label: 'Kelola Kuota Cuti',
                   subtitle: 'Tambah kuota cuti karyawan',
                   onTap: () => Navigator.of(context).push<void>(
                     MaterialPageRoute<void>(
                       builder: (_) => const KelolaKuotaCutiScreen(),
+                    ),
+                  ),
+                ),
+                _buildMenuCard(
+                  context: context,
+                  icon: Icons.history_rounded,
+                  label: 'Riwayat Cuti & Izin Keluar',
+                  subtitle: 'Pantau seluruh pengajuan karyawan',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const RiwayatCutiIzinSemuaScreen(),
                     ),
                   ),
                 ),

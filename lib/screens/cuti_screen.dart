@@ -71,19 +71,13 @@ class _CutiScreenState extends State<CutiScreen>
   List<LeaveLeader> _leaders = const <LeaveLeader>[];
   int? _selectedLeaderId;
   bool _isLoadingLeaders = true;
+  bool _isHr = false;
   bool _isLoadingEmployees = true;
   bool _isSubmitting = false;
   int _formResetToken = 0;
   bool _isLoadingRiwayat = true;
   String? _riwayatError;
   List<_RiwayatCuti> _riwayat = const [];
-  Map<String, int> _ringkasanHistori = const <String, int>{
-    'cuti': 0,
-    'izin': 0,
-    'sakit': 0,
-    'alpa': 0,
-  };
-  bool _isHr = false;
   List<String> _daftarKategori = CutiKategori.daftar;
   final Set<int> _deletingIds = <int>{};
 
@@ -163,7 +157,6 @@ class _CutiScreenState extends State<CutiScreen>
     await Future.wait<void>(<Future<void>>[
       _fetchRiwayatCuti(),
       _fetchEmployees(),
-      _fetchLeaveSummary(),
     ]);
   }
 
@@ -482,7 +475,6 @@ class _CutiScreenState extends State<CutiScreen>
         await Future.wait<void>(<Future<void>>[
           _fetchRiwayatCuti(),
           _fetchEmployees(),
-          _fetchLeaveSummary(),
         ]);
         CutiRefresh.notify();
         LeaveBalanceService.refresh();
@@ -542,44 +534,6 @@ class _CutiScreenState extends State<CutiScreen>
 
   void _showMessage(String message) {
     AppToast.show(message, type: AppToast.typeFromMessage(message));
-  }
-
-  Future<void> _fetchLeaveSummary() async {
-    try {
-      final String? token = await AppSession.resolveToken();
-      final http.Response response = await http
-          .get(
-            ApiConfig.uri('my_leave_summary.php'),
-            headers: ApiConfig.authHeaders(token),
-          )
-          .timeout(const Duration(seconds: 20));
-      if (!mounted || response.statusCode != 200) return;
-      final dynamic decoded = jsonDecode(response.body);
-      Map<String, dynamic> data = <String, dynamic>{};
-      if (decoded is Map<String, dynamic>) {
-        final dynamic nested = decoded['data'];
-        if (nested is Map<String, dynamic>) {
-          data = nested;
-        } else {
-          data = decoded;
-        }
-      }
-      int read(List<String> keys) {
-        for (final String k in keys) {
-          final dynamic v = data[k];
-          if (v != null) return int.tryParse(v.toString()) ?? 0;
-        }
-        return 0;
-      }
-      setState(() {
-        _ringkasanHistori = <String, int>{
-          'cuti': read(const <String>['cuti', 'leave', 'total_cuti']),
-          'izin': read(const <String>['izin', 'izin_keluar', 'total_izin']),
-          'sakit': read(const <String>['sakit', 'sick', 'total_sakit']),
-          'alpa': read(const <String>['alpa', 'alpha', 'total_alpa']),
-        };
-      });
-    } catch (_) {}
   }
 
   Future<void> _fetchRiwayatCuti() async {
@@ -1198,13 +1152,6 @@ class _CutiScreenState extends State<CutiScreen>
                     color: AppColors.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 20),
-                _LeaveSummaryCard(
-                  cuti: _ringkasanHistori['cuti'] ?? 0,
-                  izin: _ringkasanHistori['izin'] ?? 0,
-                  sakit: _ringkasanHistori['sakit'] ?? 0,
-                  alpa: _ringkasanHistori['alpa'] ?? 0,
-                ),
                 const SizedBox(height: 16),
                 _StatusSummary(
                   menunggu: ringkasan['menunggu'] ?? 0,
@@ -1574,89 +1521,6 @@ class _CutiScreenState extends State<CutiScreen>
             child: content,
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _LeaveSummaryCard extends StatelessWidget {
-  const _LeaveSummaryCard({
-    required this.cuti,
-    required this.izin,
-    required this.sakit,
-    required this.alpa,
-  });
-
-  final int cuti;
-  final int izin;
-  final int sakit;
-  final int alpa;
-
-  @override
-  Widget build(BuildContext context) {
-    final List<Map<String, dynamic>> items = <Map<String, dynamic>>[
-      <String, dynamic>{'label': 'Cuti', 'value': cuti, 'color': AppColors.primary},
-      <String, dynamic>{'label': 'Izin', 'value': izin, 'color': AppColors.blue},
-      <String, dynamic>{'label': 'Sakit', 'value': sakit, 'color': AppColors.warning},
-      <String, dynamic>{'label': 'Alpa', 'value': alpa, 'color': AppColors.danger},
-    ];
-    return SectionCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const Text(
-            'Ringkasan Histori',
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: items
-                .map(
-                  (Map<String, dynamic> item) => Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: (item['color'] as Color).withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Column(
-                          children: <Widget>[
-                            Text(
-                              '${item['value']} kali',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: item['color'] as Color,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              item['label'] as String,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                )
-                .toList(),
-          ),
-        ],
       ),
     );
   }
