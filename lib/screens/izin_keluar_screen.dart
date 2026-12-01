@@ -226,7 +226,10 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
   @override
   Widget build(BuildContext context) {
     final Map<String, int> ringkasan = _ringkasanStatus();
-    final int totalPengajuan = _items.length;
+    final int totalPengajuan =
+        (ringkasan['menunggu'] ?? 0) +
+        (ringkasan['disetujui'] ?? 0) +
+        (ringkasan['ditolak'] ?? 0);
     final Widget content = AppRefreshIndicator(
       onRefresh: _fetchData,
       child: ListView(

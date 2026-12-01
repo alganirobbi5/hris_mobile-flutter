@@ -187,13 +187,11 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
   }
 
   Future<void> _fetchPengumuman() async {
-    final bool punyaDataLama = _daftarPengumuman.isNotEmpty;
-    if (!punyaDataLama) {
-      setState(() {
-        _isLoading = true;
-        _error = null;
-      });
-    }
+    setState(() {
+      _isLoading = true;
+      _error = null;
+      _daftarPengumuman = const <PengumumanItem>[];
+    });
 
     try {
       final List<PengumumanItem> dariServer =
@@ -209,13 +207,13 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        if (!punyaDataLama) _error = e.message;
+        _error = e.message;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        if (!punyaDataLama) _error = 'Gagal terhubung ke server';
+        _error = 'Gagal terhubung ke server';
       });
     }
   }

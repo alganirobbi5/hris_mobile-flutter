@@ -1129,7 +1129,10 @@ class _CutiScreenState extends State<CutiScreen>
   @override
   Widget build(BuildContext context) {
     final Map<String, int> ringkasan = _ringkasanStatusBulanIni();
-    final int totalPengajuan = _riwayat.length;
+    final int totalPengajuan =
+        (ringkasan['menunggu'] ?? 0) +
+        (ringkasan['disetujui'] ?? 0) +
+        (ringkasan['ditolak'] ?? 0);
     final Widget formSection = Form(
       key: _formKey,
       child: Column(

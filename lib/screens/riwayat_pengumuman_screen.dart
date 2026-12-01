@@ -94,6 +94,7 @@ class _RiwayatPengumumanScreenState extends State<RiwayatPengumumanScreen> {
     setState(() {
       _isLoading = true;
       _error = null;
+      _daftar = const <PengumumanItem>[];
     });
     try {
       final List<PengumumanItem> hasil =

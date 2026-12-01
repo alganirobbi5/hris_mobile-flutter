@@ -188,11 +188,16 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
     final String endpoint = widget.isEdit
         ? '${ApiConfig.baseUrl}/edit_pengumuman.php'
         : '${ApiConfig.baseUrl}/tambah_pengumuman.php';
+    final List<int> selectedIds =
+        _targetSemua ? const <int>[] : _selectedKaryawan.toList();
+    final String targetType = _targetSemua ? 'all' : 'selected';
     final Map<String, dynamic> body = <String, dynamic>{
       'title': title,
       'message': message,
-      'target_mode': _targetSemua ? 'all' : 'selected',
-      'target_employee_ids': _targetSemua ? const <int>[] : _selectedKaryawan.toList(),
+      'target_mode': targetType,
+      'target_type': targetType,
+      'target_employee_ids': selectedIds,
+      'recipient_employee_ids': jsonEncode(selectedIds),
     };
     if (_lampiran != null) body['attachment'] = _lampiran!.toJsonValue();
     if (widget.isEdit) body['id'] = widget.id;
