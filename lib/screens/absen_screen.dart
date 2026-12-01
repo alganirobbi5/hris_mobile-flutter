@@ -69,8 +69,8 @@ class _AbsenScreenState extends State<AbsenScreen> {
   String _koordinatTeks = 'Mengambil koordinat...';
   String _jamAbsenTeks = '--:--';
   String _jamPulangTeks = '--:--';
-  String _jamMasukKerja = '--:--';
-  String _jamKeluarKerja = '--:--';
+  String _jamMasukKerja = '00:00';
+  String _jamKeluarKerja = '00:00';
   String _waktuMasukLengkap = '';
   String _waktuPulangLengkap = '';
   String _waktuKerjaTeks = WorkDuration.kosong;
@@ -340,6 +340,23 @@ class _AbsenScreenState extends State<AbsenScreen> {
     return jamTeks;
   }
 
+  String? _formatJamDenganDetik(dynamic nilai) {
+    if (nilai == null) return null;
+    final String teks = nilai.toString().trim();
+    if (teks.isEmpty) return null;
+    final RegExpMatch? match = RegExp(
+      r'(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,6}))?)?',
+    ).firstMatch(teks);
+    if (match == null) return null;
+    final int jam = int.tryParse(match.group(1) ?? '') ?? -1;
+    final int menit = int.tryParse(match.group(2) ?? '') ?? -1;
+    final int detik = int.tryParse(match.group(3) ?? '0') ?? 0;
+    if (jam < 0 || jam > 23 || menit < 0 || menit > 59 || detik < 0 || detik > 59) {
+      return null;
+    }
+    return '${jam.toString().padLeft(2, '0')}:${menit.toString().padLeft(2, '0')}:${detik.toString().padLeft(2, '0')}';
+  }
+
   Future<void> _fetchJamKerja() async {
     try {
       final String? token = await AppSession.resolveToken();
@@ -458,9 +475,9 @@ class _AbsenScreenState extends State<AbsenScreen> {
             _sudahAbsenMasuk = data['sudah_masuk'] == true;
             _sudahAbsenPulang = data['sudah_pulang'] == true;
 
-            final String? jamMasuk = _formatJamKerja(data['jam_masuk']);
+            final String? jamMasuk = _formatJamDenganDetik(data['jam_masuk']);
             _jamAbsenTeks = jamMasuk == null ? '--:--' : '$jamMasuk WIB';
-            final String? jamPulang = _formatJamKerja(data['jam_pulang']);
+            final String? jamPulang = _formatJamDenganDetik(data['jam_pulang']);
             _jamPulangTeks = jamPulang == null ? '--:--' : '$jamPulang WIB';
             _statusPulangApi = _teksDari(
               data['status_pulang'] ??
