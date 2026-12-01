@@ -25,6 +25,8 @@ class KaryawanItem {
     this.role = '',
     this.isLeader = false,
     this.userId = 0,
+    this.avatar = '',
+    this.jabatan = '',
   });
 
   final int id;
@@ -36,6 +38,8 @@ class KaryawanItem {
   final String role;
   final bool isLeader;
   final int userId;
+  final String avatar;
+  final String jabatan;
 
   KaryawanItem copyWith({bool? statusAktif}) {
     return KaryawanItem(
@@ -48,8 +52,13 @@ class KaryawanItem {
       role: role,
       isLeader: isLeader,
       userId: userId,
+      avatar: avatar,
+      jabatan: jabatan,
     );
   }
+
+  String get jabatanTampil =>
+      jabatan.trim().isEmpty ? role.trim() : jabatan.trim();
 
   String get roleLabel {
     final String value = role.trim().toLowerCase();
@@ -92,6 +101,21 @@ class KaryawanItem {
             json['jabatan'] ??
             json['designation_name'] ??
             json['position'],
+      ),
+      jabatan: _text(
+        json['designation_name'] ??
+            json['jabatan'] ??
+            json['position'] ??
+            json['department'] ??
+            json['divisi'],
+      ),
+      avatar: _text(
+        json['avatar'] ??
+            json['avatar_url'] ??
+            json['profile_photo'] ??
+            json['photo'] ??
+            json['foto'] ??
+            json['image'],
       ),
       isLeader: _bool(
         json['is_leader'] ??

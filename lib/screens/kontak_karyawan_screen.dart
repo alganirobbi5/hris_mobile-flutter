@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../config/avatar_catalog.dart';
 import '../config/company_config.dart';
 import '../services/company_profile.dart';
 import '../services/karyawan_service.dart';
@@ -99,6 +102,64 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
     if (bagian.length == 1) return bagian.first.substring(0, 1).toUpperCase();
     return '${bagian.first.substring(0, 1)}${bagian.last.substring(0, 1)}'
         .toUpperCase();
+  }
+
+  ProfileAvatarEntry _avatarCatalog(KaryawanItem item) {
+    final String nama = item.namaLengkap.trim().toLowerCase();
+    for (final ProfileAvatarEntry entry in ProfileAvatarCatalog.all) {
+      final String depan = entry.name.toLowerCase();
+      if (nama.startsWith(depan) || nama.contains(' $depan')) return entry;
+    }
+    final int index = item.id > 0
+        ? item.id % ProfileAvatarCatalog.all.length
+        : item.username.hashCode.abs() % ProfileAvatarCatalog.all.length;
+    return ProfileAvatarCatalog.all[index];
+  }
+
+  ImageProvider? _avatarProvider(KaryawanItem item) {
+    final String value = item.avatar.trim();
+    if (value.isEmpty) return null;
+    if (value.startsWith('data:image/')) {
+      final int comma = value.indexOf(',');
+      if (comma < 0) return null;
+      try {
+        return MemoryImage(base64Decode(value.substring(comma + 1)));
+      } catch (_) {
+        return null;
+      }
+    }
+    if (value.startsWith('http://') || value.startsWith('https://')) {
+      return NetworkImage(value);
+    }
+    if (value.startsWith('assets/')) return AssetImage(value);
+    final String fileName = value.split('/').last;
+    return NetworkImage('http://31.97.199.58/hris/uploads/$fileName');
+  }
+
+  Widget _buildAvatar(KaryawanItem item) {
+    final Widget fallback = Image.asset(
+      _avatarCatalog(item).assetPath,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) => Center(
+        child: Text(
+          _initials(item.namaLengkap),
+          style: const TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    );
+    final ImageProvider? provider = _avatarProvider(item);
+    if (provider == null) return fallback;
+    return Image(
+      image: provider,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) => fallback,
+    );
   }
 
   Widget _buildClip() {
@@ -335,14 +396,7 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
                               ),
                               clipBehavior: Clip.antiAlias,
                               alignment: Alignment.center,
-                              child: Text(
-                                _initials(item.namaLengkap),
-                                style: const TextStyle(
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
-                              ),
+                              child: _buildAvatar(item),
                             ),
                             const SizedBox(width: 14),
                             Expanded(
@@ -433,6 +487,18 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
                                 item.username.isEmpty
                                     ? '-'
                                     : '@${item.username}',
+                              ),
+                              const SizedBox(height: 10),
+                              _infoRow(
+                                Icons.work_outline_rounded,
+                                'Jabatan',
+                                item.jabatanTampil,
+                              ),
+                              const SizedBox(height: 10),
+                              _infoRow(
+                                Icons.badge_outlined,
+                                'ID Karyawan',
+                                item.id > 0 ? '#${item.id}' : '',
                               ),
                               const SizedBox(height: 10),
                               _infoRow(
