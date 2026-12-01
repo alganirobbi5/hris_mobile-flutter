@@ -171,7 +171,7 @@ class RoomChatService {
   static const String roomsEndpoint = 'chat_rooms.php';
   static const String contactsEndpoint = 'chat_contacts.php';
   static const String messagesEndpoint = 'chat_messages.php';
-  static const String sendEndpoint = 'chat_messages.php';
+  static const String sendEndpoint = 'room_chat.php';
   static const String groupRoomId = 'company';
 
   static Future<List<ChatRoom>> fetchRooms({http.Client? client}) async {
