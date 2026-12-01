@@ -53,16 +53,20 @@ class PengumumanNewsCard extends StatelessWidget {
           ),
         Row(
           children: <Widget>[
-            Text(
-              (item.nomor ?? 'PENGUMUMAN').toUpperCase(),
-              style: const TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1,
-                color: AppColors.textPrimary,
+            Expanded(
+              child: Text(
+                (item.nomor ?? 'PENGUMUMAN').toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ),
-            const Spacer(),
+            const SizedBox(width: 8),
             Text(
               PengumumanItem.formatTanggal(item.tanggal).toUpperCase(),
               style: const TextStyle(
@@ -75,20 +79,30 @@ class PengumumanNewsCard extends StatelessWidget {
             if (isHr && (onEdit != null || onDelete != null)) ...<Widget>[
               const SizedBox(width: 4),
               if (onEdit != null)
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'Edit',
-                  icon: const Icon(Icons.edit_outlined, size: 17),
-                  color: AppColors.textSecondary,
-                  onPressed: onEdit,
+                SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Edit',
+                    icon: const Icon(Icons.edit_outlined, size: 17),
+                    color: AppColors.textSecondary,
+                    onPressed: onEdit,
+                  ),
                 ),
               if (onDelete != null)
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'Hapus',
-                  icon: const Icon(Icons.delete_outline, size: 17),
-                  color: AppColors.textSecondary,
-                  onPressed: onDelete,
+                SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Hapus',
+                    icon: const Icon(Icons.delete_outline, size: 17),
+                    color: AppColors.textSecondary,
+                    onPressed: onDelete,
+                  ),
                 ),
             ],
           ],
@@ -198,7 +212,7 @@ class PengumumanNewsCard extends StatelessWidget {
                     children: <Widget>[
                       Container(
                         width: 2,
-                        height: 116,
+                        constraints: const BoxConstraints(minHeight: 96),
                         color: AppColors.textPrimary,
                       ),
                       const SizedBox(width: 14),

@@ -26,6 +26,8 @@ class TambahPengumumanScreen extends StatefulWidget {
     this.lampiranAwal,
     this.namaLampiranAwal,
     this.nomorAwal,
+    this.targetModeAwal,
+    this.targetEmployeeIdsAwal,
   });
 
   final int? id;
@@ -34,6 +36,8 @@ class TambahPengumumanScreen extends StatefulWidget {
   final String? lampiranAwal;
   final String? namaLampiranAwal;
   final String? nomorAwal;
+  final String? targetModeAwal;
+  final List<int>? targetEmployeeIdsAwal;
 
   bool get isEdit => id != null;
 
@@ -64,6 +68,8 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
       widget.lampiranAwal,
       namaFileFallback: widget.namaLampiranAwal,
     );
+    _targetSemua = (widget.targetModeAwal ?? 'all') != 'selected';
+    _selectedKaryawan.addAll(widget.targetEmployeeIdsAwal ?? const <int>[]);
     _fetchKaryawan();
   }
 
@@ -319,9 +325,10 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
 
   void _pilihSemuaHasilFilter() {
     setState(() {
-      for (final KaryawanItem item in _filteredKaryawan) {
-        _selectedKaryawan.add(item.id);
-      }
+      final Set<int> idsHasil =
+          _filteredKaryawan.map((KaryawanItem e) => e.id).toSet();
+      _selectedKaryawan.removeWhere((int id) => !idsHasil.contains(id));
+      _selectedKaryawan.addAll(idsHasil);
     });
   }
 

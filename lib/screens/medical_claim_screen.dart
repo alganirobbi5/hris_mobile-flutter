@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
@@ -35,20 +36,34 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
   ];
 
   // File picker state
-  List<PlatformFile> _selectedFiles = [];
-  bool _isPickingFile = false;
+
 
   @override
   void initState() {
     super.initState();
-    _loadRole();
-    _fetch();
+    _init();
   }
 
-  Future<void> _loadRole() async {
+  Future<void> _init() async {
     final String? role = await AppSession.resolveRole();
-    if (!mounted) return;
-    setState(() => _isHr = AppSession.isHrRole(role));
+    if (mounted) {
+      final String r = (role ?? '').trim().toLowerCase();
+      setState(() => _isHr = r == 'hr' || r == 'admin' || r == 'super_admin');
+    }
+    await _fetch();
+  }
+
+  String _statusApi(String label) {
+    switch (label) {
+      case 'Menunggu':
+        return 'pending';
+      case 'Disetujui':
+        return 'approved';
+      case 'Ditolak':
+        return 'rejected';
+      default:
+        return '';
+    }
   }
 
   Future<void> _fetch() async {
@@ -60,7 +75,8 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
     try {
       final String? token = await AppSession.resolveToken();
       final Map<String, String> params = <String, String>{};
-      if (_statusFilter != 'Semua') params['status'] = _statusFilter;
+      final String statusApi = _statusApi(_statusFilter);
+      if (statusApi.isNotEmpty) params['status'] = statusApi;
       final http.Response response = await http
           .get(
             ApiConfig.uri('medical_claims.php').replace(
@@ -71,8 +87,16 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
           .timeout(const Duration(seconds: 20));
       if (!mounted) return;
       if (response.statusCode != 200) {
+        String msg = 'Gagal memuat medical claim (HTTP ${response.statusCode})';
+        try {
+          final dynamic d = jsonDecode(response.body);
+          if (d is Map<String, dynamic>) {
+            final String m = (d['message'] ?? d['error'] ?? '').toString().trim();
+            if (m.isNotEmpty) msg = m;
+          }
+        } catch (_) {}
         setState(() {
-          _error = 'Gagal memuat medical claim';
+          _error = msg;
           _isLoading = false;
         });
         return;
@@ -117,29 +141,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
     return lower.startsWith('image/') || lower == 'png' || lower == 'jpg' || lower == 'jpeg' || lower == 'webp';
   }
 
-  Future<void> _pickFiles() async {
-    if (_isPickingFile) return;
-    setState(() => _isPickingFile = true);
-    try {
-      final FilePickerResult? result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: <String>['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx'],
-        allowMultiple: true,
-      );
-      if (result != null) {
-        setState(() => _selectedFiles = result.files.where((f) => f.name.isNotEmpty).toList());
-      }
-    } catch (_) {
-      if (!mounted) return;
-      AppToast.show('Gagal memilih file', type: AppToast.typeFromMessage('Gagal memilih file'));
-    } finally {
-      if (mounted) setState(() => _isPickingFile = false);
-    }
-  }
 
-  void _removeFile(PlatformFile file) {
-    setState(() => _selectedFiles.remove(file));
-  }
 
   Future<void> _ajukan() async {
     final TextEditingController tanggal = TextEditingController(
@@ -150,231 +152,312 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
     final TextEditingController rs = TextEditingController();
     final TextEditingController diagnosa = TextEditingController();
     final TextEditingController nominal = TextEditingController();
+    List<PlatformFile> selectedFiles = <PlatformFile>[];
+    bool isSending = false;
 
-    void showError(String message) {
-      if (!mounted) return;
-      AppToast.show(message, type: AppToast.typeFromMessage(message));
-    }
-
-    final bool? ok = await showDialog<bool>(
+    final bool? ok = await showModalBottomSheet<bool>(
       context: context,
-      barrierDismissible: true,
-      builder: (BuildContext context) => AlertDialog(
-        title: Text('+ Ajukan Medical Claim'),
-        content: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              SizedBox(height: 8),
-              TextField(
-                controller: tanggal,
-                decoration: InputDecoration(
-                  labelText: 'Tanggal Berobat',
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (BuildContext ctx) {
+        return StatefulBuilder(
+          builder: (BuildContext ctx, StateSetter setModalState) {
+            Future<void> pickFiles() async {
+              try {
+                final FilePickerResult? result =
+                    await FilePicker.platform.pickFiles(
+                  type: FileType.custom,
+                  allowedExtensions: const <String>[
+                    'jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx'
+                  ],
+                  allowMultiple: true,
+                );
+                if (result != null) {
+                  setModalState(() {
+                    selectedFiles = result.files
+                        .where((PlatformFile f) => f.name.isNotEmpty)
+                        .toList();
+                  });
+                }
+              } catch (_) {
+                AppToast.error('Gagal memilih file');
+              }
+            }
+
+            InputDecoration dec(String label) => InputDecoration(
+                  labelText: label,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Color(0xFFB0B0B0), width: 1),
                   ),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                ),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                );
+
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 16,
+                right: 16,
+                top: 16,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
               ),
-              SizedBox(height: 14),
-              TextField(
-                controller: pasien,
-                decoration: InputDecoration(
-                  labelText: 'Nama Pasien',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Color(0xFFB0B0B0), width: 1),
-                  ),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                ),
-              ),
-              SizedBox(height: 14),
-              TextField(
-                controller: hubungan,
-                decoration: InputDecoration(
-                  labelText: 'Hubungan Pasien',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Color(0xFFB0B0B0), width: 1),
-                  ),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                ),
-              ),
-              SizedBox(height: 14),
-              TextField(
-                controller: rs,
-                decoration: InputDecoration(
-                  labelText: 'Nama RS/Klinik',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Color(0xFFB0B0B0), width: 1),
-                  ),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                ),
-              ),
-              SizedBox(height: 14),
-              TextField(
-                controller: diagnosa,
-                decoration: InputDecoration(
-                  labelText: 'Diagnosa',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Color(0xFFB0B0B0), width: 1),
-                  ),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                ),
-              ),
-              SizedBox(height: 14),
-              TextField(
-                controller: nominal,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Nominal Klaim',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Color(0xFFB0B0B0), width: 1),
-                  ),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                ),
-              ),
-              SizedBox(height: 24),
-              Text(
-                'Lampirkan Bukti Kwitansi / Dokumen',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              SizedBox(height: 8),
-              if (_selectedFiles.isNotEmpty)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _selectedFiles.map((PlatformFile file) {
-                    return Container(
-                      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: AppColors.field,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.border),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: AppColors.border,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Icon(
-                            _isImageFile(file.extension) ? Icons.image_outlined : Icons.description_outlined,
-                            size: 18,
-                            color: AppColors.primary,
-                          ),
-                          SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              file.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 11, color: AppColors.textPrimary),
-                            ),
-                          ),
-                          IconButton(
-                            icon: Icon(Icons.close, size: 16, color: AppColors.danger),
-                            onPressed: () => _removeFile(file),
-                            padding: EdgeInsets.zero,
-                            constraints: BoxConstraints(minWidth: 24, minHeight: 24),
-                          ),
-                        ],
-                      ),
-                    );
-                  }).toList(),
-                )
-              else
-                InkWell(
-                  onTap: _pickFiles,
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-                    decoration: BoxDecoration(
-                      color: AppColors.field,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.border),
                     ),
-                    child: Row(
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Ajukan Medical Claim',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(controller: tanggal, decoration: dec('Tanggal Berobat (YYYY-MM-DD)')),
+                    const SizedBox(height: 12),
+                    TextField(controller: pasien, decoration: dec('Nama Pasien')),
+                    const SizedBox(height: 12),
+                    TextField(controller: hubungan, decoration: dec('Hubungan Pasien')),
+                    const SizedBox(height: 12),
+                    TextField(controller: rs, decoration: dec('Nama RS/Klinik')),
+                    const SizedBox(height: 12),
+                    TextField(controller: diagnosa, decoration: dec('Diagnosa')),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: nominal,
+                      keyboardType: TextInputType.number,
+                      decoration: dec('Nominal Klaim'),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Lampirkan Bukti Kwitansi / Dokumen',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (selectedFiles.isNotEmpty)
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: selectedFiles.map((PlatformFile file) {
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: AppColors.field,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Icon(
+                                  _isImageFile(file.extension)
+                                      ? Icons.image_outlined
+                                      : Icons.description_outlined,
+                                  size: 18,
+                                  color: AppColors.primary,
+                                ),
+                                const SizedBox(width: 8),
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 160),
+                                  child: Text(
+                                    file.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 11),
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.close,
+                                      size: 16, color: AppColors.danger),
+                                  onPressed: () => setModalState(
+                                      () => selectedFiles.remove(file)),
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(
+                                      minWidth: 24, minHeight: 24),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      )
+                    else
+                      InkWell(
+                        onTap: pickFiles,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 16),
+                          decoration: BoxDecoration(
+                            color: AppColors.field,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: const Row(
+                            children: <Widget>[
+                              Icon(Icons.attach_file,
+                                  size: 20, color: AppColors.textSecondary),
+                              SizedBox(width: 8),
+                              Text('Lampirkan File',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textSecondary)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (selectedFiles.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 8),
+                      TextButton.icon(
+                        onPressed: pickFiles,
+                        icon: const Icon(Icons.add),
+                        label: const Text('Tambah File'),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    Row(
                       children: <Widget>[
-                        Icon(Icons.attach_file, size: 20, color: AppColors.textSecondary),
-                        SizedBox(width: 8),
-                        Text(
-                          'Lampirkan File',
-                          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: isSending
+                                ? null
+                                : () => Navigator.pop(ctx, false),
+                            child: const Text('Batal'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: isSending
+                                ? null
+                                : () async {
+                                    final String nominalText =
+                                        nominal.text.trim().replaceAll(',', '');
+                                    if (nominalText.isEmpty ||
+                                        double.tryParse(nominalText) == null) {
+                                      AppToast.warning(
+                                          'Nominal klaim wajib diisi dengan benar');
+                                      return;
+                                    }
+                                    if (selectedFiles.isEmpty) {
+                                      AppToast.warning(
+                                          'Silakan lampirkan setidaknya satu file bukti');
+                                      return;
+                                    }
+                                    setModalState(() => isSending = true);
+                                    try {
+                                      final String? token =
+                                          await AppSession.resolveToken();
+                                      final Uri uri = ApiConfig.uri('medical_claims.php');
+                                      final request =
+                                          http.MultipartRequest('POST', uri)
+                                            ..headers.addAll(
+                                                ApiConfig.authHeaders(token))
+                                            ..fields['action'] = 'create'
+                                            ..fields['claim_date'] =
+                                                tanggal.text.trim()
+                                            ..fields['patient_name'] =
+                                                pasien.text.trim()
+                                            ..fields['patient_relation'] =
+                                                hubungan.text.trim().isEmpty
+                                                    ? 'Karyawan Sendiri'
+                                                    : hubungan.text.trim()
+                                            ..fields['hospital_name'] =
+                                                rs.text.trim()
+                                            ..fields['diagnosis'] =
+                                                diagnosa.text.trim()
+                                            ..fields['amount'] = nominalText;
+
+                                      for (final PlatformFile file
+                                          in selectedFiles) {
+                                        final List<int> bytes = file.bytes ??
+                                            await File(file.path!)
+                                                .readAsBytes();
+                                        request.files.add(
+                                            http.MultipartFile.fromBytes(
+                                          'receipt',
+                                          bytes,
+                                          filename: file.name,
+                                        ));
+                                      }
+
+                                      final http.StreamedResponse response =
+                                          await request.send();
+                                      final String body = await response.stream
+                                          .bytesToString();
+                                      if (response.statusCode == 200 ||
+                                          response.statusCode == 201) {
+                                        if (ctx.mounted) {
+                                          Navigator.pop(ctx, true);
+                                        }
+                                      } else {
+                                        String msg =
+                                            'Gagal mengirim pengajuan (HTTP ${response.statusCode})';
+                                        try {
+                                          final dynamic d = jsonDecode(body);
+                                          if (d is Map<String, dynamic>) {
+                                            final String m = (d['message'] ??
+                                                    d['error'] ??
+                                                    '')
+                                                .toString()
+                                                .trim();
+                                            if (m.isNotEmpty) msg = m;
+                                          }
+                                        } catch (_) {}
+                                        AppToast.error(msg);
+                                      }
+                                    } catch (e) {
+                                      AppToast.error(
+                                          'Gagal terhubung ke server');
+                                    } finally {
+                                      if (ctx.mounted) {
+                                        setModalState(() => isSending = false);
+                                      }
+                                    }
+                                  },
+                            child: isSending
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : const Text('Kirim'),
+                          ),
                         ),
                       ],
                     ),
-                  ),
+                  ],
                 ),
-              SizedBox(height: 24),
-            ],
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (nominal.text.trim().isEmpty) {
-                showError('Nominal klaim wajib diisi');
-                return;
-              }
-              if (_selectedFiles.isEmpty) {
-                showError('Silakan lampirkan setidaknya satu file bukti');
-                return;
-              }
-              try {
-                final String? token = await AppSession.resolveToken();
-                final Uri uri = Uri.parse(ApiConfig.uri('medical_claims.php').toString());
-                final request = http.MultipartRequest('POST', uri)
-                  ..headers.addAll(ApiConfig.authHeaders(token))
-                  ..fields['action'] = 'create'
-                  ..fields['tanggal_berobat'] = tanggal.text.trim()
-                  ..fields['nama_pasien'] = pasien.text.trim()
-                  ..fields['hubungan_pasien'] = hubungan.text.trim()
-                  ..fields['nama_rs'] = rs.text.trim()
-                  ..fields['diagnosa'] = diagnosa.text.trim()
-                  ..fields['nominal'] = nominal.text.trim();
-
-                for (final PlatformFile file in _selectedFiles) {
-                  final List<int> bytes = file.bytes ?? await File(file.path!).readAsBytes();
-                  request.files.add(http.MultipartFile.fromBytes(
-                    'receipt',
-                    bytes,
-                    filename: file.name,
-                  ));
-                }
-
-                final http.StreamedResponse response = await request.send();
-                final String responseBody = await response.stream.bytesToString();
-
-                if (response.statusCode == 200 || response.statusCode == 201) {
-                  if (context.mounted) Navigator.pop(context, true);
-                } else {
-                  showError('Gagal mengirim pengajuan: $responseBody');
-                }
-              } catch (e) {
-                if (!mounted) return;
-                showError('Gagal terhubung ke server: $e');
-              }
-            },
-            child: Text('Kirim'),
-          ),
-        ],
-      ),
+              ),
+            );
+          },
+        );
+      },
     );
     if (ok != true) return;
     await _fetch();
-    AppToast.show('Pengajuan klaim berhasil dikirim', type: AppToast.typeFromMessage('Pengajuan klaim berhasil dikirim'));
+    AppToast.success('Pengajuan klaim berhasil dikirim');
   }
 
   Future<void> _proses(Map<String, dynamic> claim) async {
@@ -426,21 +509,38 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
     if (aksi == null) return;
     try {
       final String? token = await AppSession.resolveToken();
-      await http
+      final String approved = nominalDisetujui.text.trim().replaceAll(',', '');
+      final Map<String, dynamic> body = <String, dynamic>{
+        'action': 'review',
+        'id': id,
+        'status': aksi == 'approve' ? 'approved' : 'rejected',
+        'hr_notes': catatan.text.trim(),
+      };
+      if (approved.isNotEmpty) body['approved_amount'] = approved;
+      final http.Response res = await http
           .post(
             ApiConfig.uri('medical_claims.php'),
             headers: ApiConfig.authHeaders(token),
-            body: jsonEncode(<String, dynamic>{
-              'action': aksi == 'approve' ? 'approve' : 'reject',
-              'id': id,
-              'nominal_disetujui': nominalDisetujui.text.trim(),
-              'catatan_hr': catatan.text.trim(),
-              'alasan': catatan.text.trim(),
-            }),
+            body: jsonEncode(body),
           )
           .timeout(const Duration(seconds: 20));
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        AppToast.success(aksi == 'approve' ? 'Klaim disetujui.' : 'Klaim ditolak.');
+      } else {
+        String msg = 'Gagal memproses klaim (HTTP ${res.statusCode})';
+        try {
+          final dynamic d = jsonDecode(res.body);
+          if (d is Map<String, dynamic>) {
+            final String m = (d['message'] ?? d['error'] ?? '').toString().trim();
+            if (m.isNotEmpty) msg = m;
+          }
+        } catch (_) {}
+        AppToast.error(msg);
+      }
       await _fetch();
-    } catch (_) {}
+    } catch (_) {
+      AppToast.error('Gagal terhubung ke server.');
+    }
   }
 
   @override
@@ -448,12 +548,20 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
     final double totalDiajukan = _claims.fold<double>(
       0,
       (double s, Map<String, dynamic> c) =>
-          s + (double.tryParse((c['nominal'] ?? c['nominal_klaim'] ?? '0').toString()) ?? 0),
+          s +
+          (double.tryParse(
+                  (c['amount'] ?? c['nominal'] ?? c['nominal_klaim'] ?? '0')
+                      .toString()) ??
+              0),
     );
     final double totalDisetujui = _claims.fold<double>(
       0,
       (double s, Map<String, dynamic> c) =>
-          s + (double.tryParse((c['nominal_disetujui'] ?? '0').toString()) ?? 0),
+          s +
+          (double.tryParse(
+                  (c['approved_amount'] ?? c['nominal_disetujui'] ?? '0')
+                      .toString()) ??
+              0),
     );
 
     return Scaffold(
@@ -533,7 +641,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: <Widget>[
                                       Text(
-                                        (claim['nama_pasien'] ?? claim['patient_name'] ?? '').toString(),
+                                        (claim['patient_name'] ?? claim['nama_pasien'] ?? '').toString(),
                                         style: const TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w800,
@@ -542,16 +650,38 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                       ),
                                       const SizedBox(height: 4),
                                       Text('Status: $status'),
-                                      Text('Diajukan: ${(claim['nominal'] ?? claim['nominal_klaim'] ?? 0).toString()}'),
-                                      Text('Disetujui: ${(claim['nominal_disetujui'] ?? 0).toString()}'),
-                                      if ((claim['catatan_hr'] ?? claim['catatan'] ?? '').toString().isNotEmpty)
-                                        Text('Catatan HR: ${(claim['catatan_hr'] ?? claim['catatan']).toString()}'),
-                                      if ((claim['receipt'] ?? claim['attachment'] ?? claim['bukti'] ?? '').toString().isNotEmpty) ...<Widget>[
+                                      Text(
+                                        'Diajukan: ${(claim['amount'] ?? claim['nominal'] ?? claim['nominal_klaim'] ?? 0).toString()}',
+                                      ),
+                                      Text(
+                                        'Disetujui: ${(claim['approved_amount'] ?? claim['nominal_disetujui'] ?? 0).toString()}',
+                                      ),
+                                      if ((claim['hr_notes'] ?? claim['catatan_hr'] ?? claim['catatan'] ?? '')
+                                          .toString()
+                                          .isNotEmpty)
+                                        Text(
+                                          'Catatan HR: ${(claim['hr_notes'] ?? claim['catatan_hr'] ?? claim['catatan']).toString()}',
+                                        ),
+                                      if ((claim['receipt_path'] ?? claim['receipt'] ?? claim['attachment'] ?? claim['bukti'] ?? '')
+                                          .toString()
+                                          .isNotEmpty) ...<Widget>[
                                         const SizedBox(height: 8),
                                         OutlinedButton.icon(
-                                          onPressed: () {
-                                            final String filePath = (claim['receipt'] ?? claim['attachment'] ?? claim['bukti'] ?? '').toString();
-                                            AppToast.show('Lampiran: $filePath', type: AppToast.typeFromMessage('Lampiran'));
+                                          onPressed: () async {
+                                            final String raw = (claim['receipt_path'] ??
+                                                    claim['receipt'] ??
+                                                    claim['attachment'] ??
+                                                    claim['bukti'] ??
+                                                    '')
+                                                .toString()
+                                                .trim();
+                                            if (raw.isEmpty) return;
+                                            final Uri uri = raw.startsWith('http')
+                                                ? Uri.parse(raw)
+                                                : ApiConfig.uri(raw.startsWith('/') ? raw.substring(1) : raw);
+                                            if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+                                              AppToast.error('Gagal membuka bukti.');
+                                            }
                                           },
                                           icon: const Icon(Icons.attach_file, size: 16),
                                           label: const Text('Lihat Bukti'),

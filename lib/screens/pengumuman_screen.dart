@@ -42,6 +42,9 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
   String _roleUser = '';
   List<PengumumanItem> _daftarPengumuman = const <PengumumanItem>[];
 
+  bool get _isHr =>
+      _roleUser == 'hr' || _roleUser == 'admin' || _roleUser == 'super_admin';
+
   @override
   void initState() {
     super.initState();
@@ -129,6 +132,8 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
           lampiranAwal: item.lampiran,
           namaLampiranAwal: item.namaLampiran,
           nomorAwal: item.nomor,
+          targetModeAwal: item.targetPenerima,
+          targetEmployeeIdsAwal: item.targetEmployeeIds,
         ),
       ),
     );
@@ -327,9 +332,9 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
           ),
         ),
       ),
-      floatingActionButton: _roleUser == 'hr'
+      floatingActionButton: _isHr
           ? Padding(
-              padding: const EdgeInsets.only(bottom: 88),
+              padding: const EdgeInsets.only(bottom: 84),
               child: FloatingActionButton(
                 onPressed: _bukaTambahPengumuman,
                 tooltip: 'Buat pengumuman',
@@ -449,7 +454,7 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
           child: PengumumanNewsCard(
             item: item,
             featured: index == 0,
-            isHr: _roleUser == 'hr',
+            isHr: _isHr,
             onTap: () => _bukaDetail(item),
             onEdit: item.id != null ? () => _editPengumuman(item) : null,
             onDelete: item.id != null ? () => _hapusPengumuman(item) : null,

@@ -207,8 +207,9 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                       if (!mounted) return;
                       AppToast.success('Tiket berhasil dibuat.');
                       navigator.pop(true);
-                    } catch (_) {
-                      AppToast.error('Gagal membuat tiket. Coba lagi.');
+                    } catch (e) {
+                      final String msg = e.toString().replaceFirst('Exception: ', '').trim();
+                      AppToast.error(msg.isEmpty ? 'Gagal membuat tiket. Coba lagi.' : msg);
                     }
                   },
                 ),
@@ -387,8 +388,9 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                       if (!mounted) return;
                       AppToast.success('Surat berhasil diterbitkan.');
                       navigator.pop(true);
-                    } catch (_) {
-                      AppToast.error('Gagal menerbitkan surat. Coba lagi.');
+                    } catch (e) {
+                      final String msg = e.toString().replaceFirst('Exception: ', '').trim();
+                      AppToast.error(msg.isEmpty ? 'Gagal menerbitkan surat. Coba lagi.' : msg);
                     }
                   },
                 ),

@@ -20,6 +20,7 @@ class PengumumanItem {
     this.lampiran,
     this.namaLampiran,
     this.targetPenerima,
+    this.targetEmployeeIds = const <int>[],
   });
 
   final int? id;
@@ -33,6 +34,7 @@ class PengumumanItem {
   final String? lampiran;
   final String? namaLampiran;
   final String? targetPenerima;
+  final List<int> targetEmployeeIds;
 
   String? get pembuatTampil {
     final String? nama = pembuatNama?.trim();
@@ -133,7 +135,28 @@ class PengumumanItem {
               json['target_penerima'] ?? json['target_mode'] ?? json['target'],
               '',
             ),
+      targetEmployeeIds: _idListDari(json['target_employee_ids']),
     );
+  }
+
+  static List<int> _idListDari(dynamic value) {
+    dynamic raw = value;
+    if (raw is String) {
+      final String t = raw.trim();
+      if (t.isEmpty) return const <int>[];
+      try {
+        raw = jsonDecode(t);
+      } catch (_) {
+        return const <int>[];
+      }
+    }
+    if (raw is! List) return const <int>[];
+    final List<int> ids = <int>[];
+    for (final dynamic item in raw) {
+      final int? id = item is int ? item : int.tryParse(item?.toString() ?? '');
+      if (id != null && !ids.contains(id)) ids.add(id);
+    }
+    return ids;
   }
 
   static String? _nomorDari(Map<String, dynamic> json, dynamic idValue) {

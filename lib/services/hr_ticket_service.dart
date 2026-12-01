@@ -332,9 +332,17 @@ class HrTicketService {
           )
           .timeout(ApiConfig.requestTimeout);
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw HrTicketException(
-          'Gagal membuat tiket (HTTP ${response.statusCode}).',
-        );
+        String msg = 'Gagal membuat tiket (HTTP ${response.statusCode}).';
+        try {
+          final dynamic decoded = jsonDecode(response.body);
+          if (decoded is Map<String, dynamic>) {
+            final String m = (decoded['message'] ?? decoded['error'] ?? '')
+                .toString()
+                .trim();
+            if (m.isNotEmpty) msg = m;
+          }
+        } catch (_) {}
+        throw HrTicketException(msg);
       }
       final dynamic payload = _payload(response.body);
       if (payload is Map<String, dynamic>) return HrTicket.fromJson(payload);

@@ -3,6 +3,9 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
+
+import '../widgets/app_toast.dart';
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
@@ -49,14 +52,16 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
   @override
   void initState() {
     super.initState();
-    _loadRole();
-    _fetch();
+    _init();
   }
 
-  Future<void> _loadRole() async {
+  Future<void> _init() async {
     final String? role = await AppSession.resolveRole();
-    if (!mounted) return;
-    setState(() => _isHr = AppSession.isHrRole(role));
+    if (mounted) {
+      final String r = (role ?? '').trim().toLowerCase();
+      setState(() => _isHr = r == 'hr' || r == 'admin' || r == 'super_admin');
+    }
+    await _fetch();
   }
 
   Future<void> _fetch() async {
@@ -416,13 +421,18 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
     if (yakin != true) return;
     try {
       final String? token = await AppSession.resolveToken();
-      await http
+      final http.Response res = await http
           .post(
             ApiConfig.uri('company_regulations.php'),
             headers: ApiConfig.authHeaders(token),
             body: jsonEncode(<String, dynamic>{'action': 'delete', 'id': id}),
           )
           .timeout(const Duration(seconds: 20));
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        AppToast.success('Dokumen berhasil dihapus.');
+      } else {
+        AppToast.error('Gagal menghapus dokumen (HTTP ${res.statusCode}).');
+      }
       await _fetch();
     } catch (_) {
       if (!mounted) return;
@@ -556,7 +566,33 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                                   Row(
                                     children: <Widget>[
                                       OutlinedButton.icon(
-                                        onPressed: () {},
+                                        onPressed: () async {
+                                          final String raw = (doc['file_url'] ??
+                                                  doc['file'] ??
+                                                  doc['lampiran'] ??
+                                                  doc['url'] ??
+                                                  '')
+                                              .toString()
+                                              .trim();
+                                          if (raw.isEmpty) {
+                                            AppToast.info(
+                                                'File dokumen belum tersedia.');
+                                            return;
+                                          }
+                                          final Uri uri = raw.startsWith('http')
+                                              ? Uri.parse(raw)
+                                              : ApiConfig.uri(
+                                                  raw.startsWith('/')
+                                                      ? raw.substring(1)
+                                                      : raw);
+                                          if (!await launchUrl(
+                                            uri,
+                                            mode: LaunchMode.externalApplication,
+                                          )) {
+                                            AppToast.error(
+                                                'Gagal membuka dokumen.');
+                                          }
+                                        },
                                         icon: const Icon(
                                           Icons.open_in_new_rounded,
                                           size: 16,
