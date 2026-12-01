@@ -38,7 +38,8 @@ class HrTicketScreen extends StatefulWidget {
 class _HrTicketScreenState extends State<HrTicketScreen> {
   final TextEditingController _reasonController = TextEditingController();
   List<HrTicket> _tickets = const <HrTicket>[];
-  bool _isHr = false;
+  bool _isHr = AppSession.isHr;
+  bool _roleDiketahui = AppSession.getRole() != null;
   bool _isLoading = true;
   String? _error;
 
@@ -74,6 +75,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
       if (!mounted) return;
       setState(() {
         _isHr = isHr;
+        _roleDiketahui = true;
         _tickets = tickets;
         _isLoading = false;
       });
@@ -268,7 +270,11 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
-                            _isHr ? 'Tiket Karyawan' : 'Open Tiket HR',
+                            !_roleDiketahui
+                                ? 'Tiket HR'
+                                : _isHr
+                                    ? 'Tiket Karyawan'
+                                    : 'Open Tiket HR',
                             style: const TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.w800,
@@ -290,7 +296,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                 ),
               ),
               const SizedBox(height: 18),
-              if (!_isHr)
+              if (_roleDiketahui && !_isHr)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 14),
                   child: PrimaryButton(
