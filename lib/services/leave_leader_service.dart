@@ -24,18 +24,32 @@ class LeaveLeader {
   final String keterangan;
   final String jabatan;
 
-  String get displayName =>
-      namaLengkap.isNotEmpty ? namaLengkap : (username.isNotEmpty ? username : '-');
+  String get displayName {
+    final String name = namaLengkap.isNotEmpty
+        ? namaLengkap
+        : (username.isNotEmpty ? username : '-');
+    final String detail = jabatan.isNotEmpty ? jabatan : keterangan;
+    if (detail.isEmpty || detail.toLowerCase() == name.toLowerCase()) return name;
+    return '$name - $detail';
+  }
 
   factory LeaveLeader.fromJson(Map<String, dynamic> json) {
+    final int? userId =
+        _int(json['user_id'] ?? json['leader_user_id'] ?? json['slt_id'] ?? json['leader_id']);
+    final int? employeeId = _int(json['employee_id'] ?? json['id']);
+    final int resolvedUserId = userId ?? employeeId ?? 0;
     return LeaveLeader(
-      id: _int(json['id']) ?? 0,
-      userId: _int(json['user_id']) ?? 0,
-      employeeId: _int(json['employee_id']),
-      username: _text(json['username']),
-      namaLengkap: _text(json['nama_lengkap']),
-      keterangan: _text(json['keterangan']),
-      jabatan: _text(json['jabatan'] ?? json['keterangan']),
+      id: _int(json['id']) ?? resolvedUserId,
+      userId: resolvedUserId,
+      employeeId: employeeId,
+      username: _text(json['username'] ?? json['user_name']),
+      namaLengkap: _text(
+        json['nama_lengkap'] ?? json['full_name'] ?? json['name'] ?? json['nama'],
+      ),
+      keterangan: _text(json['keterangan'] ?? json['divisi'] ?? json['division'] ?? json['posisi'] ?? json['position']),
+      jabatan: _text(
+        json['jabatan'] ?? json['position'] ?? json['posisi'] ?? json['keterangan'] ?? json['divisi'],
+      ),
     );
   }
 
@@ -130,22 +144,37 @@ class LeaveLeaderService {
       if (ownsClient) httpClient.close();
     }
     final Map<String, dynamic> envelope = _decode(response.body);
-    if (response.statusCode != 200 || envelope['success'] != true) {
+    if (response.statusCode != 200) {
+      throw LeaveLeaderException(_message(envelope, 'Gagal memuat daftar SLT.'));
+    }
+    if (envelope['success'] == false) {
       throw LeaveLeaderException(_message(envelope, 'Gagal memuat daftar SLT.'));
     }
 
-    final List<LeaveLeader> leaders = (envelope['leaders'] is List)
-        ? (envelope['leaders'] as List)
-            .whereType<Map<String, dynamic>>()
-            .map(LeaveLeader.fromJson)
-            .toList()
-        : const <LeaveLeader>[];
-    final List<EligibleLeaveUser> eligible = (envelope['eligible_users'] is List)
-        ? (envelope['eligible_users'] as List)
-            .whereType<Map<String, dynamic>>()
-            .map(EligibleLeaveUser.fromJson)
-            .toList()
-        : const <EligibleLeaveUser>[];
+    final List<dynamic> rawLeaders = _extractList(envelope, const <String>[
+      'leaders',
+      'data',
+      'slt',
+      'items',
+      'result',
+    ]);
+    final Set<int> seenUserIds = <int>{};
+    final List<LeaveLeader> leaders = <LeaveLeader>[];
+    for (final dynamic item in rawLeaders) {
+      if (item is! Map) continue;
+      final LeaveLeader leader =
+          LeaveLeader.fromJson(Map<String, dynamic>.from(item));
+      if (leader.userId <= 0) continue;
+      if (!seenUserIds.add(leader.userId)) continue;
+      leaders.add(leader);
+    }
+    final List<dynamic> rawEligible =
+        _extractList(envelope, const <String>['eligible_users', 'eligible']);
+    final List<EligibleLeaveUser> eligible = rawEligible
+        .whereType<Map>()
+        .map((Map<dynamic, dynamic> e) =>
+            EligibleLeaveUser.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
     return LeaveLeadersResult(leaders: leaders, eligibleUsers: eligible);
   }
 
@@ -207,10 +236,34 @@ class LeaveLeaderService {
     }
   }
 
+  static List<dynamic> _extractList(
+    Map<String, dynamic> envelope,
+    List<String> keys,
+  ) {
+    for (final String key in keys) {
+      final dynamic value = envelope[key];
+      if (value is List) return value;
+      if (value is Map<String, dynamic>) {
+        for (final String nested in keys) {
+          final dynamic nestedValue = value[nested];
+          if (nestedValue is List) return nestedValue;
+        }
+        if (value['rows'] is List) return value['rows'] as List<dynamic>;
+      }
+    }
+    final dynamic decoded = envelope['data'];
+    if (decoded is List) return decoded;
+    return const <dynamic>[];
+  }
+
   static Map<String, dynamic> _decode(String body) {
     try {
       final dynamic decoded = jsonDecode(body);
-      return decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+      if (decoded is Map<String, dynamic>) return decoded;
+      if (decoded is List) {
+        return <String, dynamic>{'data': decoded};
+      }
+      return <String, dynamic>{};
     } on FormatException {
       return <String, dynamic>{};
     }

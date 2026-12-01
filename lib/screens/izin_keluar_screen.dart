@@ -47,6 +47,7 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
   String _kategori = IzinKeluarKategori.daftar.first;
   List<LeaveLeader> _leaders = const <LeaveLeader>[];
   int? _selectedLeaderId;
+  int _leaderFieldToken = 0;
 
   @override
   void initState() {
@@ -68,21 +69,52 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
     });
   }
 
+  bool _isLoadingLeaders = false;
+  String? _leaderError;
+
   Future<void> _fetchLeaders() async {
+    if (!mounted) return;
+    setState(() {
+      _isLoadingLeaders = true;
+      _leaderError = null;
+    });
     try {
       final int? currentUserId = await AppSession.resolveUserId();
       final LeaveLeadersResult result = widget.leaderLoader != null
           ? await widget.leaderLoader!()
           : await LeaveLeaderService.fetch();
       if (!mounted) return;
+      final List<LeaveLeader> leaders = LeaveLeaderService.tanpaDiriSendiri(
+        result.leaders,
+        currentUserId,
+      );
       setState(() {
-        _leaders = LeaveLeaderService.tanpaDiriSendiri(
-          result.leaders,
-          currentUserId,
-        );
+        _leaders = leaders;
+        _isLoadingLeaders = false;
+        if (_selectedLeaderId != null &&
+            !leaders.any((LeaveLeader l) => l.userId == _selectedLeaderId)) {
+          _selectedLeaderId = null;
+          _leaderFieldToken++;
+        }
+      });
+    } on LeaveLeaderException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _leaders = const <LeaveLeader>[];
+        _isLoadingLeaders = false;
+        _selectedLeaderId = null;
+        _leaderError = e.message;
+        _leaderFieldToken++;
       });
     } catch (_) {
       if (!mounted) return;
+      setState(() {
+        _leaders = const <LeaveLeader>[];
+        _isLoadingLeaders = false;
+        _selectedLeaderId = null;
+        _leaderError = 'Gagal memuat daftar SLT.';
+        _leaderFieldToken++;
+      });
     }
   }
 
@@ -290,11 +322,15 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<int>(
+            key: ValueKey<int>(_leaderFieldToken),
             initialValue: _selectedLeaderId,
             isExpanded: true,
             decoration: const InputDecoration(
               labelText: 'Pilih SLT Pemberi Persetujuan',
             ),
+            hint: _isLoadingLeaders
+                ? const Text('Memuat SLT...')
+                : const Text('Pilih SLT'),
             items: _leaders
                 .map(
                   (LeaveLeader leader) => DropdownMenuItem<int>(
@@ -313,6 +349,33 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
               setState(() => _selectedLeaderId = value);
             },
           ),
+          if (!_isLoadingLeaders && _leaders.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      _leaderError ?? 'Daftar SLT belum tersedia atau gagal dimuat.',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.danger,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: _fetchLeaders,
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: const Text('Muat Ulang'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           const SizedBox(height: 12),
           _buildPicker(
             label: 'Tanggal',

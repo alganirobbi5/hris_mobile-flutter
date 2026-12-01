@@ -71,6 +71,7 @@ class _CutiScreenState extends State<CutiScreen>
   List<LeaveLeader> _leaders = const <LeaveLeader>[];
   int? _selectedLeaderId;
   bool _isLoadingLeaders = true;
+  int _leaderFieldToken = 0;
   bool _isHr = false;
   bool _isLoadingEmployees = true;
   bool _isSubmitting = false;
@@ -108,18 +109,26 @@ class _CutiScreenState extends State<CutiScreen>
       final LeaveLeadersResult result =
           await LeaveLeaderService.fetch(includeEligible: false);
       if (!mounted) return;
+      final List<LeaveLeader> leaders = LeaveLeaderService.tanpaDiriSendiri(
+        result.leaders,
+        currentUserId,
+      );
       setState(() {
-        _leaders = LeaveLeaderService.tanpaDiriSendiri(
-          result.leaders,
-          currentUserId,
-        );
+        _leaders = leaders;
         _isLoadingLeaders = false;
+        if (_selectedLeaderId != null &&
+            !leaders.any((LeaveLeader l) => l.userId == _selectedLeaderId)) {
+          _selectedLeaderId = null;
+          _leaderFieldToken++;
+        }
       });
     } on LeaveLeaderException catch (e) {
       if (!mounted) return;
       setState(() {
         _leaders = const <LeaveLeader>[];
         _isLoadingLeaders = false;
+        _selectedLeaderId = null;
+        _leaderFieldToken++;
       });
       _showMessage(e.message);
     } catch (_) {
@@ -127,6 +136,8 @@ class _CutiScreenState extends State<CutiScreen>
       setState(() {
         _leaders = const <LeaveLeader>[];
         _isLoadingLeaders = false;
+        _selectedLeaderId = null;
+        _leaderFieldToken++;
       });
     }
   }
@@ -451,6 +462,8 @@ class _CutiScreenState extends State<CutiScreen>
                   'end_date': _formatApiDate(endDate),
                   'replacement_employee_id': _replacementId,
                   'leader_user_id': _selectedLeaderId,
+                  'leader_id': _selectedLeaderId,
+                  'slt_id': _selectedLeaderId,
                   'days': hari,
                   'category': _kategori,
                   'start_time':
@@ -1343,7 +1356,7 @@ class _CutiScreenState extends State<CutiScreen>
                       ],
                       const SizedBox(height: 18),
                       DropdownButtonFormField<int>(
-                        key: ValueKey<String>('leader_$_formResetToken'),
+                        key: ValueKey<String>('leader_$_formResetToken-$_leaderFieldToken'),
                         initialValue: _selectedLeaderId,
                         isExpanded: true,
                         decoration: const InputDecoration(
@@ -1371,6 +1384,33 @@ class _CutiScreenState extends State<CutiScreen>
                           setState(() => _selectedLeaderId = value);
                         },
                       ),
+                      if (!_isLoadingLeaders && _leaders.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Row(
+                            children: <Widget>[
+                              const Expanded(
+                                child: Text(
+                                  'Daftar SLT belum tersedia atau gagal dimuat.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.danger,
+                                  ),
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: _fetchLeaders,
+                                icon: const Icon(Icons.refresh_rounded, size: 16),
+                                label: const Text('Muat Ulang'),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  minimumSize: const Size(0, 32),
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       const SizedBox(height: 18),
                       AppTextField(
                         label: 'Jumlah Hari',

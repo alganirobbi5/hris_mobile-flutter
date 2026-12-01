@@ -164,6 +164,8 @@ class EmployeeRequest {
       'end_date': endDate,
       'reason': reason,
       'leader_user_id': leaderUserId,
+      'leader_id': leaderUserId,
+      'slt_id': leaderUserId,
       'replacement_employee_id': ?replacementEmployeeId,
       'days': ?days,
       'category': ?category,
@@ -317,6 +319,8 @@ class EmployeeRequest {
       'kategori': kategori,
       'alasan': alasan,
       'leader_user_id': leaderUserId,
+      'leader_id': leaderUserId,
+      'slt_id': leaderUserId,
     };
   }
 
