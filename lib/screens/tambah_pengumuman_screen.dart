@@ -203,7 +203,7 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
       'target_mode': targetType,
       'target_type': targetType,
       'target_employee_ids': selectedIds,
-      'recipient_employee_ids': jsonEncode(selectedIds),
+      'recipient_employee_ids': selectedIds,
     };
     if (_lampiran != null) body['attachment'] = _lampiran!.toJsonValue();
     if (widget.isEdit) body['id'] = widget.id;

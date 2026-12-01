@@ -44,7 +44,7 @@ class MenuLainnyaScreen extends StatelessWidget {
             _buildMenuCard(
               context: context,
               icon: Icons.support_agent_outlined,
-              label: 'Open Tiket HR',
+              label: 'Ticket HR',
               subtitle: 'Ajukan request dan pantau prosesnya',
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(

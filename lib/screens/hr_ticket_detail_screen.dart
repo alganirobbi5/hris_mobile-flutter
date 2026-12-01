@@ -305,10 +305,11 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
         _chatAttachments = const <PlatformFile>[];
         _isSending = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _isSending = false);
-      AppToast.error('Gagal mengirim pesan.');
+      final String msg = e.toString().replaceFirst('Exception: ', '').trim();
+      AppToast.error(msg.isEmpty ? 'Gagal mengirim pesan.' : msg);
     }
   }
 

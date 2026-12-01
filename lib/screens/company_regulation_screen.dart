@@ -102,11 +102,16 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
           if (item is Map) {
             final Map<String, dynamic> doc = Map<String, dynamic>.from(item);
             docs.add(doc);
-            final String d = (doc['divisi'] ?? doc['division'] ?? '').toString();
+            final String d = (doc['division_name'] ??
+                    doc['divisi'] ??
+                    doc['division'] ??
+                    '')
+                .toString();
             if (d.trim().isNotEmpty) divisiSet.add(d.trim());
           }
         }
       }
+      await _mergeDivisionsFromApi(divisiSet, token);
       setState(() {
         _documents = docs;
         _divisiList = divisiSet.toList();
@@ -119,6 +124,32 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
         _isLoading = false;
       });
     }
+  }
+
+  Future<void> _mergeDivisionsFromApi(Set<String> divisiSet, String? token) async {
+    try {
+      final http.Response res = await http
+          .get(
+            ApiConfig.uri('divisions.php'),
+            headers: ApiConfig.authHeaders(token),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200) return;
+      final dynamic decoded = jsonDecode(res.body);
+      dynamic raw = decoded;
+      if (decoded is Map<String, dynamic>) {
+        raw = decoded['data'] ?? decoded['divisions'] ?? decoded['result'];
+      }
+      if (raw is! List) return;
+      for (final dynamic item in raw) {
+        if (item is Map) {
+          final String name = (item['name'] ?? item['division_name'] ?? '')
+              .toString()
+              .trim();
+          if (name.isNotEmpty) divisiSet.add(name);
+        }
+      }
+    } catch (_) {}
   }
 
   InputDecoration _fieldDecoration(String label, {String? hint}) {
@@ -167,7 +198,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
       ApiConfig.uri('company_regulations.php'),
     );
     request.headers.addAll(ApiConfig.authHeaders(token));
-    request.fields['action'] = action;
+    request.fields['action'] = action == 'add' ? 'create' : action;
     if (id != null) request.fields['id'] = id.toString();
     request.fields['nomor'] = nomor;
     request.fields['document_number'] = nomor;
@@ -175,6 +206,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
     request.fields['title'] = judul;
     request.fields['divisi'] = divisi;
     request.fields['division'] = divisi;
+    request.fields['division_id'] = divisi;
     request.fields['kategori'] = kategori;
     request.fields['category'] = kategori;
     request.fields['deskripsi'] = deskripsi;
@@ -548,7 +580,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    'Divisi: ${(doc['divisi'] ?? doc['division'] ?? 'Semua Divisi').toString()}',
+                                    'Divisi: ${(doc['division_name'] ?? doc['divisi'] ?? doc['division'] ?? 'Semua Divisi').toString()}',
                                     style: const TextStyle(
                                       fontSize: 12,
                                       color: AppColors.textSecondary,
