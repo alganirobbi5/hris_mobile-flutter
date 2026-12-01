@@ -191,7 +191,10 @@ class HrTicketService {
 
   static const List<String> requestTypes = <String>[
     'Slip Gaji',
+    'Surat Teguran',
+    'Surat Peringatan',
     'Surat Keterangan Kerja',
+    'Surat Keterangan Aktif Kerja',
     'Perubahan Data Pribadi',
     'BPJS & Asuransi',
     'Reimbursement / Klaim',
@@ -515,6 +518,9 @@ class HrTicketService {
     required String reason,
     required List<HrTicketUpload> attachments,
     http.Client? client,
+    int? employeeId,
+    String? nomorSurat,
+    String? tanggalEfektif,
   }) async {
     final Map<String, String> fields = <String, String>{
       'action': 'create',
@@ -523,8 +529,14 @@ class HrTicketService {
       'reason': reason.trim(),
       'alasan': reason.trim(),
     };
-    final int? employeeId = AppSession.getEmployeeId();
-    if (employeeId != null) fields['employee_id'] = '$employeeId';
+    final int? targetEmployeeId = employeeId ?? AppSession.getEmployeeId();
+    if (targetEmployeeId != null) fields['employee_id'] = '$targetEmployeeId';
+    if (nomorSurat != null && nomorSurat.trim().isNotEmpty) {
+      fields['nomor_surat'] = nomorSurat.trim();
+    }
+    if (tanggalEfektif != null && tanggalEfektif.trim().isNotEmpty) {
+      fields['tanggal_efektif'] = tanggalEfektif.trim();
+    }
     final http.Response response = await _sendMultipart(
       endpoint: listEndpoint,
       fields: fields,

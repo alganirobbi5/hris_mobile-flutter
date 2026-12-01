@@ -19,6 +19,7 @@ class PengumumanItem {
     this.pembuatNama,
     this.lampiran,
     this.namaLampiran,
+    this.targetPenerima,
   });
 
   final int? id;
@@ -31,6 +32,7 @@ class PengumumanItem {
   final String? pembuatNama;
   final String? lampiran;
   final String? namaLampiran;
+  final String? targetPenerima;
 
   String? get pembuatTampil {
     final String? nama = pembuatNama?.trim();
@@ -120,6 +122,15 @@ class PengumumanItem {
                   json['attachment_name'] ??
                   json['file_name'] ??
                   json['filename'],
+              '',
+            ),
+      targetPenerima: _textOf(
+        json['target_penerima'] ?? json['target_mode'] ?? json['target'],
+        '',
+      ).isEmpty
+          ? null
+          : _textOf(
+              json['target_penerima'] ?? json['target_mode'] ?? json['target'],
               '',
             ),
     );

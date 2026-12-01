@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
+import '../services/karyawan_service.dart';
 import '../models/lampiran_pengumuman.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
@@ -45,6 +46,14 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
   late final TextEditingController _messageController;
   LampiranPengumuman? _lampiran;
   bool _isLoading = false;
+  bool _targetSemua = true;
+  List<KaryawanItem> _karyawan = const <KaryawanItem>[];
+  final Set<int> _selectedKaryawan = <int>{};
+  final TextEditingController _filterDivisiController = TextEditingController();
+  final TextEditingController _filterDepartemenController = TextEditingController();
+  final TextEditingController _filterPosisiController = TextEditingController();
+  final TextEditingController _filterJabatanController = TextEditingController();
+  final TextEditingController _filterNamaController = TextEditingController();
 
   @override
   void initState() {
@@ -55,12 +64,26 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
       widget.lampiranAwal,
       namaFileFallback: widget.namaLampiranAwal,
     );
+    _fetchKaryawan();
+  }
+
+  Future<void> _fetchKaryawan() async {
+    try {
+      final List<KaryawanItem> hasil = await KaryawanService.fetchAll();
+      if (!mounted) return;
+      setState(() => _karyawan = hasil);
+    } catch (_) {}
   }
 
   @override
   void dispose() {
     _titleController.dispose();
     _messageController.dispose();
+    _filterDivisiController.dispose();
+    _filterDepartemenController.dispose();
+    _filterPosisiController.dispose();
+    _filterJabatanController.dispose();
+    _filterNamaController.dispose();
     super.dispose();
   }
 
@@ -155,6 +178,10 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
       AppToast.warning('Judul dan isi pengumuman wajib diisi!');
       return;
     }
+    if (!_targetSemua && _selectedKaryawan.isEmpty) {
+      AppToast.warning('Pilih minimal 1 karyawan penerima pengumuman.');
+      return;
+    }
 
     setState(() => _isLoading = true);
 
@@ -164,6 +191,8 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
     final Map<String, dynamic> body = <String, dynamic>{
       'title': title,
       'message': message,
+      'target_mode': _targetSemua ? 'all' : 'selected',
+      'target_employee_ids': _targetSemua ? const <int>[] : _selectedKaryawan.toList(),
     };
     if (_lampiran != null) body['attachment'] = _lampiran!.toJsonValue();
     if (widget.isEdit) body['id'] = widget.id;
@@ -262,6 +291,113 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
     );
   }
 
+
+  List<KaryawanItem> get _filteredKaryawan {
+    final String divisi = _filterDivisiController.text.trim().toLowerCase();
+    final String departemen = _filterDepartemenController.text.trim().toLowerCase();
+    final String posisi = _filterPosisiController.text.trim().toLowerCase();
+    final String jabatan = _filterJabatanController.text.trim().toLowerCase();
+    final String nama = _filterNamaController.text.trim().toLowerCase();
+    return _karyawan.where((KaryawanItem item) {
+      if (divisi.isNotEmpty && !item.divisi.toLowerCase().contains(divisi)) return false;
+      if (departemen.isNotEmpty && !item.departemen.toLowerCase().contains(departemen)) return false;
+      if (posisi.isNotEmpty && !item.posisi.toLowerCase().contains(posisi)) return false;
+      if (jabatan.isNotEmpty && !item.jabatan.toLowerCase().contains(jabatan)) return false;
+      if (nama.isNotEmpty &&
+          !item.namaLengkap.toLowerCase().contains(nama) &&
+          !item.username.toLowerCase().contains(nama)) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  void _pilihSemuaHasilFilter() {
+    setState(() {
+      for (final KaryawanItem item in _filteredKaryawan) {
+        _selectedKaryawan.add(item.id);
+      }
+    });
+  }
+
+  Widget _buildTargetPenerima() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const Text(
+          'Penerima Pengumuman (wajib)',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        SegmentedButton<bool>(
+          segments: const <ButtonSegment<bool>>[
+            ButtonSegment<bool>(value: true, label: Text('Semua Karyawan')),
+            ButtonSegment<bool>(value: false, label: Text('Pilih Karyawan Tertentu')),
+          ],
+          selected: <bool>{_targetSemua},
+          onSelectionChanged: (Set<bool> value) {
+            setState(() => _targetSemua = value.first);
+          },
+        ),
+        if (!_targetSemua) ...<Widget>[
+          const SizedBox(height: 12),
+          TextField(
+            controller: _filterDivisiController,
+            decoration: const InputDecoration(labelText: 'Filter Divisi'),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _filterDepartemenController,
+            decoration: const InputDecoration(labelText: 'Filter Departemen'),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _filterPosisiController,
+            decoration: const InputDecoration(labelText: 'Filter Nama Posisi'),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _filterJabatanController,
+            decoration: const InputDecoration(labelText: 'Filter Jabatan'),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _filterNamaController,
+            decoration: const InputDecoration(labelText: 'Cari Nama'),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _pilihSemuaHasilFilter,
+            icon: const Icon(Icons.select_all_rounded, size: 18),
+            label: const Text('Pilih Semua Hasil Filter'),
+          ),
+          const SizedBox(height: 8),
+          ..._filteredKaryawan.map((KaryawanItem item) {
+            return CheckboxListTile(
+              value: _selectedKaryawan.contains(item.id),
+              title: Text(item.namaLengkap.isEmpty ? item.username : item.namaLengkap),
+              subtitle: Text(item.jabatanTampil),
+              onChanged: (bool? v) {
+                setState(() {
+                  if (v == true) {
+                    _selectedKaryawan.add(item.id);
+                  } else {
+                    _selectedKaryawan.remove(item.id);
+                  }
+                });
+              },
+            );
+          }),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -315,6 +451,8 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
               controller: _messageController,
               maxLines: 5,
             ),
+            const SizedBox(height: 16),
+            _buildTargetPenerima(),
             const SizedBox(height: 16),
             _buildLampiran(),
             const SizedBox(height: 32),

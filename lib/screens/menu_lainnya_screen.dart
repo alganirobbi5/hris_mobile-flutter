@@ -5,6 +5,8 @@ import '../theme/app_theme.dart';
 import '../widgets/glass_app_bar.dart';
 import 'approval_cuti_screen.dart';
 import 'hr_ticket_screen.dart';
+import 'company_regulation_screen.dart';
+import 'medical_claim_screen.dart';
 import 'riwayat_cuti_izin_semua_screen.dart';
 
 class MenuLainnyaScreen extends StatelessWidget {
@@ -62,6 +64,28 @@ class MenuLainnyaScreen extends StatelessWidget {
                   ),
                 ),
               ),
+            _buildMenuCard(
+              context: context,
+              icon: Icons.gavel_rounded,
+              label: 'Company Regulation',
+              subtitle: 'Dokumen regulasi perusahaan',
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const CompanyRegulationScreen(),
+                ),
+              ),
+            ),
+            _buildMenuCard(
+              context: context,
+              icon: Icons.medical_services_outlined,
+              label: 'Medical Claim',
+              subtitle: 'Ajukan dan pantau klaim medis',
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const MedicalClaimScreen(),
+                ),
+              ),
+            ),
             if (isLeader || AppSession.isLeader)
               _buildMenuCard(
                 context: context,

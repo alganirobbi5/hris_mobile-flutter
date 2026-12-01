@@ -259,6 +259,24 @@ class _ProfilScreenState extends State<ProfilScreen> {
   String get _email => _profileValue('email');
   String get _username => _profileValue('username');
 
+  String _profileValueAny(List<String> keys) {
+    final Map<String, dynamic>? data = _profil;
+    if (data == null) return 'Belum tersedia';
+    for (final String key in keys) {
+      final dynamic value = data[key];
+      if (value != null) {
+        final String text = value.toString().trim();
+        if (text.isNotEmpty && text.toLowerCase() != 'null') return text;
+      }
+    }
+    return 'Belum tersedia';
+  }
+
+  String get _divisi => _profileValueAny(const <String>['divisi', 'division']);
+  String get _departemen => _profileValueAny(const <String>['departemen', 'department', 'dept']);
+  String get _posisi => _profileValueAny(const <String>['posisi', 'position', 'nama_posisi']);
+  String get _jabatanProfil => _profileValueAny(const <String>['jabatan', 'designation', 'designation_name']);
+
   String get _tanggalLahir {
     final Map<String, dynamic>? data = _profil;
     if (data == null) return 'Belum tersedia';
@@ -1750,6 +1768,30 @@ class _ProfilScreenState extends State<ProfilScreen> {
                       icon: Icons.cake_outlined,
                       label: 'Tanggal Lahir',
                       value: _tanggalLahir,
+                    ),
+                  if (_divisi != 'Belum tersedia')
+                    InfoRow(
+                      icon: Icons.apartment_rounded,
+                      label: 'Divisi',
+                      value: _divisi,
+                    ),
+                  if (_departemen != 'Belum tersedia')
+                    InfoRow(
+                      icon: Icons.business_outlined,
+                      label: 'Departemen',
+                      value: _departemen,
+                    ),
+                  if (_posisi != 'Belum tersedia')
+                    InfoRow(
+                      icon: Icons.work_outline_rounded,
+                      label: 'Posisi',
+                      value: _posisi,
+                    ),
+                  if (_jabatanProfil != 'Belum tersedia')
+                    InfoRow(
+                      icon: Icons.badge_outlined,
+                      label: 'Jabatan',
+                      value: _jabatanProfil,
                       isLast: AppSession.isSuperAdmin,
                     ),
                   if (!AppSession.isSuperAdmin)

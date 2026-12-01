@@ -102,6 +102,7 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
           pembuat: item.pembuatTampil,
           lampiran: item.lampiran,
           namaLampiran: item.namaLampiran,
+          targetPenerima: item.targetPenerima,
         ),
       ),
     );

@@ -27,6 +27,9 @@ class KaryawanItem {
     this.userId = 0,
     this.avatar = '',
     this.jabatan = '',
+    this.divisi = '',
+    this.departemen = '',
+    this.posisi = '',
   });
 
   final int id;
@@ -40,6 +43,9 @@ class KaryawanItem {
   final int userId;
   final String avatar;
   final String jabatan;
+  final String divisi;
+  final String departemen;
+  final String posisi;
 
   KaryawanItem copyWith({bool? statusAktif}) {
     return KaryawanItem(
@@ -54,6 +60,9 @@ class KaryawanItem {
       userId: userId,
       avatar: avatar,
       jabatan: jabatan,
+      divisi: divisi,
+      departemen: departemen,
+      posisi: posisi,
     );
   }
 
@@ -109,6 +118,9 @@ class KaryawanItem {
             json['department'] ??
             json['divisi'],
       ),
+      divisi: _text(json['divisi'] ?? json['division']),
+      departemen: _text(json['departemen'] ?? json['department'] ?? json['dept']),
+      posisi: _text(json['posisi'] ?? json['position'] ?? json['nama_posisi']),
       avatar: _text(
         json['avatar'] ??
             json['avatar_url'] ??

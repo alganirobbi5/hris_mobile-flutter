@@ -28,6 +28,25 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
   final _emailController = TextEditingController();
   final _mobileController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _posisiController = TextEditingController();
+  final _nikController = TextEditingController();
+  final _tempatLahirController = TextEditingController();
+  final _tanggalLahirController = TextEditingController();
+  final _alamatController = TextEditingController();
+  final _tanggalBergabungController = TextEditingController();
+  final _noKtpController = TextEditingController();
+  final _npwpController = TextEditingController();
+  final _bpjsKesController = TextEditingController();
+  final _bpjsTkController = TextEditingController();
+  final _bankController = TextEditingController();
+  final _noRekController = TextEditingController();
+  final _kontakDaruratNamaController = TextEditingController();
+  final _kontakDaruratHpController = TextEditingController();
+
+  String? _divisi;
+  String? _departemen;
+  String? _jabatan;
+  String? _statusKaryawan;
 
   http.Client? _ownedClient;
 
@@ -57,6 +76,20 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
     _emailController.dispose();
     _mobileController.dispose();
     _passwordController.dispose();
+    _posisiController.dispose();
+    _nikController.dispose();
+    _tempatLahirController.dispose();
+    _tanggalLahirController.dispose();
+    _alamatController.dispose();
+    _tanggalBergabungController.dispose();
+    _noKtpController.dispose();
+    _npwpController.dispose();
+    _bpjsKesController.dispose();
+    _bpjsTkController.dispose();
+    _bankController.dispose();
+    _noRekController.dispose();
+    _kontakDaruratNamaController.dispose();
+    _kontakDaruratHpController.dispose();
     super.dispose();
   }
 
@@ -308,6 +341,92 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
                         return null;
                       },
                     ),
+                    const SizedBox(height: 16),
+                    AppFormDropdown<String>(
+                      label: 'Divisi',
+                      value: _divisi,
+                      hint: 'Pilih divisi',
+                      prefixIcon: Icons.apartment_outlined,
+                      items: const <DropdownMenuItem<String>>[
+                        DropdownMenuItem(value: 'Umum', child: Text('Umum')),
+                        DropdownMenuItem(value: 'HR', child: Text('HR')),
+                        DropdownMenuItem(value: 'Finance', child: Text('Finance')),
+                        DropdownMenuItem(value: 'Operasional', child: Text('Operasional')),
+                        DropdownMenuItem(value: 'IT', child: Text('IT')),
+                      ],
+                      onChanged: (String? v) => setState(() => _divisi = v),
+                    ),
+                    const SizedBox(height: 16),
+                    AppFormDropdown<String>(
+                      label: 'Departemen',
+                      value: _departemen,
+                      hint: 'Pilih departemen',
+                      prefixIcon: Icons.business_outlined,
+                      items: const <DropdownMenuItem<String>>[
+                        DropdownMenuItem(value: 'Umum', child: Text('Umum')),
+                        DropdownMenuItem(value: 'HRD', child: Text('HRD')),
+                        DropdownMenuItem(value: 'Keuangan', child: Text('Keuangan')),
+                        DropdownMenuItem(value: 'Operasional', child: Text('Operasional')),
+                        DropdownMenuItem(value: 'IT', child: Text('IT')),
+                      ],
+                      onChanged: (String? v) => setState(() => _departemen = v),
+                    ),
+                    const SizedBox(height: 16),
+                    AppFormDropdown<String>(
+                      label: 'Jabatan',
+                      value: _jabatan,
+                      hint: 'Pilih jabatan',
+                      prefixIcon: Icons.badge_outlined,
+                      items: const <DropdownMenuItem<String>>[
+                        DropdownMenuItem(value: 'Staff', child: Text('Staff')),
+                        DropdownMenuItem(value: 'Supervisor', child: Text('Supervisor')),
+                        DropdownMenuItem(value: 'Manager', child: Text('Manager')),
+                        DropdownMenuItem(value: 'Leader', child: Text('Leader')),
+                      ],
+                      onChanged: (String? v) => setState(() => _jabatan = v),
+                    ),
+                    const SizedBox(height: 16),
+                    AppTextField(label: 'Nama Posisi', hint: 'Masukkan nama posisi', controller: _posisiController, prefixIcon: Icons.work_outline_rounded),
+                    const SizedBox(height: 16),
+                    AppTextField(label: 'NIK', hint: 'Masukkan NIK', controller: _nikController, prefixIcon: Icons.numbers_rounded),
+                    const SizedBox(height: 16),
+                    AppTextField(label: 'Tempat Lahir', hint: 'Masukkan tempat lahir', controller: _tempatLahirController, prefixIcon: Icons.location_city_outlined),
+                    const SizedBox(height: 16),
+                    AppTextField(label: 'Tanggal Lahir', hint: 'YYYY-MM-DD', controller: _tanggalLahirController, prefixIcon: Icons.cake_outlined),
+                    const SizedBox(height: 16),
+                    AppTextField(label: 'Alamat Lengkap', hint: 'Masukkan alamat lengkap', controller: _alamatController, maxLines: 3, prefixIcon: Icons.home_outlined),
+                    const SizedBox(height: 16),
+                    AppFormDropdown<String>(
+                      label: 'Status Karyawan',
+                      value: _statusKaryawan,
+                      hint: 'Pilih status karyawan',
+                      prefixIcon: Icons.verified_user_outlined,
+                      items: const <DropdownMenuItem<String>>[
+                        DropdownMenuItem(value: 'PKWTT / Tetap', child: Text('PKWTT / Tetap')),
+                        DropdownMenuItem(value: 'PKWT / Kontrak', child: Text('PKWT / Kontrak')),
+                        DropdownMenuItem(value: 'Probation', child: Text('Probation')),
+                        DropdownMenuItem(value: 'Magang', child: Text('Magang')),
+                      ],
+                      onChanged: (String? v) => setState(() => _statusKaryawan = v),
+                    ),
+                    const SizedBox(height: 16),
+                    AppTextField(label: 'Tanggal Bergabung', hint: 'YYYY-MM-DD', controller: _tanggalBergabungController, prefixIcon: Icons.event_available_outlined),
+                    const SizedBox(height: 16),
+                    AppTextField(label: 'No. KTP', hint: 'Masukkan No. KTP', controller: _noKtpController, prefixIcon: Icons.credit_card_outlined),
+                    const SizedBox(height: 16),
+                    AppTextField(label: 'NPWP', hint: 'Masukkan NPWP', controller: _npwpController, prefixIcon: Icons.receipt_long_outlined),
+                    const SizedBox(height: 16),
+                    AppTextField(label: 'BPJS Kesehatan', hint: 'Masukkan BPJS Kesehatan', controller: _bpjsKesController, prefixIcon: Icons.health_and_safety_outlined),
+                    const SizedBox(height: 16),
+                    AppTextField(label: 'BPJS Ketenagakerjaan', hint: 'Masukkan BPJS Ketenagakerjaan', controller: _bpjsTkController, prefixIcon: Icons.work_history_outlined),
+                    const SizedBox(height: 16),
+                    AppTextField(label: 'Nama Bank', hint: 'Masukkan nama bank', controller: _bankController, prefixIcon: Icons.account_balance_outlined),
+                    const SizedBox(height: 16),
+                    AppTextField(label: 'No. Rekening', hint: 'Masukkan no. rekening', controller: _noRekController, prefixIcon: Icons.account_balance_wallet_outlined),
+                    const SizedBox(height: 16),
+                    AppTextField(label: 'Nama Kontak Darurat', hint: 'Masukkan nama kontak darurat', controller: _kontakDaruratNamaController, prefixIcon: Icons.contact_emergency_outlined),
+                    const SizedBox(height: 16),
+                    AppTextField(label: 'No. HP Kontak Darurat', hint: 'Masukkan no. HP kontak darurat', controller: _kontakDaruratHpController, prefixIcon: Icons.phone_in_talk_outlined),
                     const SizedBox(height: 16),
                     AppFormDropdown<String>(
                       label: 'Status Aktif',

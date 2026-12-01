@@ -16,6 +16,7 @@ class DetailPengumumanScreen extends StatelessWidget {
     this.pembuat,
     this.lampiran,
     this.namaLampiran,
+    this.targetPenerima,
   });
 
   final String judul;
@@ -25,6 +26,7 @@ class DetailPengumumanScreen extends StatelessWidget {
   final String? pembuat;
   final String? lampiran;
   final String? namaLampiran;
+  final String? targetPenerima;
 
   @override
   Widget build(BuildContext context) {
@@ -82,6 +84,26 @@ class DetailPengumumanScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
+              if ((targetPenerima ?? '').trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                    ),
+                    child: Text(
+                      'Target: ${targetPenerima!.trim()}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ),
               Row(
                 children: <Widget>[
                   Container(

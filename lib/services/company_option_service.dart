@@ -24,7 +24,10 @@ class CompanyOptionService {
 
   static const List<String> _defaultRequestTypes = <String>[
     'Slip Gaji',
+    'Surat Teguran',
+    'Surat Peringatan',
     'Surat Keterangan Kerja',
+    'Surat Keterangan Aktif Kerja',
     'Perubahan Data Pribadi',
     'BPJS & Asuransi',
     'Reimbursement / Klaim',

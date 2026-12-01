@@ -11,6 +11,9 @@ import 'hr_ticket_screen.dart';
 import 'kelola_hr_admin_screen.dart';
 import 'kelola_kategori_screen.dart';
 import 'kelola_kuota_cuti_screen.dart';
+import 'kelola_divisi_departemen_screen.dart';
+import 'company_regulation_screen.dart';
+import 'medical_claim_screen.dart';
 import 'kontak_karyawan_screen.dart';
 import 'kelola_perusahaan_screen.dart';
 import 'laporan_screen.dart';
@@ -213,6 +216,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: () => Navigator.of(context).push<void>(
                     MaterialPageRoute<void>(
                       builder: (_) => const KelolaKuotaCutiScreen(),
+                    ),
+                  ),
+                ),
+                _buildMenuCard(
+                  context: context,
+                  icon: Icons.account_tree_outlined,
+                  label: 'Kelola Divisi & Departemen',
+                  subtitle: 'Tambah atau edit divisi dan departemen',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const KelolaDivisiDepartemenScreen(),
+                    ),
+                  ),
+                ),
+                _buildMenuCard(
+                  context: context,
+                  icon: Icons.gavel_rounded,
+                  label: 'Company Regulation',
+                  subtitle: 'Dokumen regulasi perusahaan',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const CompanyRegulationScreen(),
+                    ),
+                  ),
+                ),
+                _buildMenuCard(
+                  context: context,
+                  icon: Icons.medical_services_outlined,
+                  label: 'Medical Claim',
+                  subtitle: 'Kelola klaim medis karyawan',
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const MedicalClaimScreen(),
                     ),
                   ),
                 ),

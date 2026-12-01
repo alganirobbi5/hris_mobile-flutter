@@ -496,6 +496,18 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
                               ),
                               const SizedBox(height: 10),
                               _infoRow(
+                                Icons.apartment_rounded,
+                                'Divisi',
+                                item.divisi.isEmpty ? '-' : item.divisi,
+                              ),
+                              const SizedBox(height: 10),
+                              _infoRow(
+                                Icons.business_outlined,
+                                'Departemen',
+                                item.departemen.isEmpty ? '-' : item.departemen,
+                              ),
+                              const SizedBox(height: 10),
+                              _infoRow(
                                 Icons.badge_outlined,
                                 'ID Karyawan',
                                 item.id > 0 ? '#${item.id}' : '',
