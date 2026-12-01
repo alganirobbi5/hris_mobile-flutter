@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import '../services/location_service.dart';
+import 'ubah_lokasi_screen.dart';
 import '../services/super_admin_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_form_field.dart';
@@ -241,6 +242,21 @@ class _KelolaPerusahaanScreenState extends State<KelolaPerusahaanScreen> {
                                   : AppColors.danger,
                             ),
                             const SizedBox(width: 4),
+                            IconButton(
+                              tooltip: 'Ubah Lokasi',
+                              icon: const Icon(
+                                Icons.location_on_outlined,
+                                color: AppColors.primary,
+                              ),
+                              onPressed: () => Navigator.of(context).push<void>(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => UbahLokasiScreen(
+                                    companyId: item.id,
+                                    companyName: item.name,
+                                  ),
+                                ),
+                              ),
+                            ),
                             IconButton(
                               tooltip: 'Edit perusahaan',
                               icon: const Icon(

@@ -19,7 +19,7 @@ import 'kelola_perusahaan_screen.dart';
 import 'laporan_screen.dart';
 import 'riwayat_cuti_izin_semua_screen.dart';
 import 'tambah_karyawan_screen.dart';
-import 'tambah_lokasi_screen.dart';
+import 'ubah_lokasi_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -156,11 +156,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildMenuCard(
                   context: context,
                   icon: Icons.add_location_alt_rounded,
-                  label: 'Tambah Lokasi',
-                  subtitle: 'Atur lokasi absensi kantor',
+                  label: 'Ubah Lokasi',
+                  subtitle: 'Kelola, tambah, edit, dan hapus lokasi absensi',
                   onTap: () => Navigator.of(context).push<void>(
                     MaterialPageRoute<void>(
-                      builder: (_) => const TambahLokasiScreen(),
+                      builder: (_) => const UbahLokasiScreen(),
                     ),
                   ),
                 ),
