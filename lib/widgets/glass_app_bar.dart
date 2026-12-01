@@ -13,12 +13,14 @@ class GlassAppBar extends StatefulWidget implements PreferredSizeWidget {
     this.actions = const <Widget>[],
     this.leading,
     this.showBackButton = true,
+    this.subtitle,
   });
 
   final Widget title;
   final List<Widget> actions;
   final Widget? leading;
   final bool showBackButton;
+  final Widget? subtitle;
 
   static const double _height = 88;
 
@@ -188,7 +190,24 @@ class _GlassAppBarState extends State<GlassAppBar>
                               letterSpacing: -0.4,
                               color: AppColors.textPrimary,
                             ),
-                            child: widget.title,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                widget.title,
+                                if (widget.subtitle != null) ...<Widget>[
+                                  const SizedBox(height: 3),
+                                  DefaultTextStyle(
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                    child: widget.subtitle!,
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
                         ),
                         ...widget.actions,
