@@ -11,6 +11,7 @@ import 'package:hris_mobile/services/hr_ticket_service.dart';
 import 'package:hris_mobile/services/karyawan_option_service.dart';
 import 'package:hris_mobile/services/riwayat_cuti_service.dart';
 import 'package:hris_mobile/services/room_chat_service.dart';
+import 'package:hris_mobile/models/chat_room.dart';
 import 'package:hris_mobile/widgets/dashboard_welcome.dart';
 import 'package:hris_mobile/widgets/riwayat_cuti_paginated.dart';
 import 'package:http/http.dart' as http;
