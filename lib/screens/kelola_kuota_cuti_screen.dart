@@ -417,9 +417,7 @@ class _KelolaKuotaCutiScreenState extends State<KelolaKuotaCutiScreen> {
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             minimumSize: const Size(0, 48),
                           ),
-                          child: Text(
-                            _semuaTerpilih ? 'Deselect All' : 'Select All',
-                          ),
+                          child: const Text('All'),
                         ),
                       ],
                     ),

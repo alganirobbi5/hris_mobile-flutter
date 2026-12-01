@@ -226,6 +226,7 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
   @override
   Widget build(BuildContext context) {
     final Map<String, int> ringkasan = _ringkasanStatus();
+    final int totalPengajuan = _items.length;
     final Widget content = AppRefreshIndicator(
       onRefresh: _fetchData,
       child: ListView(
@@ -254,6 +255,7 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
             menunggu: ringkasan['menunggu'] ?? 0,
             disetujui: ringkasan['disetujui'] ?? 0,
             ditolak: ringkasan['ditolak'] ?? 0,
+            totalPengajuan: totalPengajuan,
           ),
           const SizedBox(height: 16),
           _buildForm(),
@@ -419,11 +421,13 @@ class _StatusSummary extends StatelessWidget {
     required this.menunggu,
     required this.disetujui,
     required this.ditolak,
+    required this.totalPengajuan,
   });
 
   final int menunggu;
   final int disetujui;
   final int ditolak;
+  final int totalPengajuan;
 
   @override
   Widget build(BuildContext context) {
@@ -432,13 +436,36 @@ class _StatusSummary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Status pengajuan',
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              const Text(
+                'Status Pengajuan',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.pending.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: AppColors.pending.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Text(
+                  'Total: $totalPengajuan',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           Row(
