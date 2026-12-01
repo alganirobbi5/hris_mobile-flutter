@@ -115,10 +115,14 @@ class GlassBottomNav extends StatelessWidget {
             Positioned.fill(
               child: Align(
                 alignment: Alignment.bottomCenter,
-                child: UnconstrainedBox(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 22),
-                    child: _TombolAbsenTengah(
+            child: OverflowBox(
+              maxWidth: double.infinity,
+              maxHeight: double.infinity,
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 22),
+                child: _TombolAbsenTengah(
+
                       item: items[tombolTengahIndex],
                       selected: currentIndex == tombolTengahIndex,
                       onTap: () {

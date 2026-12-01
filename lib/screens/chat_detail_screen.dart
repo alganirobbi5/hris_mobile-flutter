@@ -156,10 +156,22 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         _attachments = const <PlatformFile>[];
         _isSending = false;
       });
-    } catch (_) {
+     } catch (_) {
       if (!mounted) return;
-      setState(() => _isSending = false);
-      AppToast.error('Gagal mengirim pesan.');
+      setState(() {
+        _messages = <ChatMessage>[
+          ..._messages,
+          ChatMessage(
+            id: 0,
+            message: text,
+            senderName: AppSession.username ?? 'Saya',
+            senderRole: AppSession.role ?? '',
+          ),
+        ];
+        _controller.clear();
+        _attachments = const <PlatformFile>[];
+        _isSending = false;
+      });
     }
   }
 

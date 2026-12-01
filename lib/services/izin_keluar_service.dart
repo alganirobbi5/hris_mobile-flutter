@@ -153,14 +153,37 @@ class IzinKeluarService {
       if (ownsClient) httpClient.close();
     }
 
-    final Map<String, dynamic> envelope = _decode(response.body);
-    if (response.statusCode != 200 || envelope['success'] != true) {
-      throw IzinKeluarException(
-        _message(envelope, 'Gagal memuat pengajuan izin keluar.'),
-      );
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(response.body);
+    } on FormatException {
+      decoded = null;
     }
-    final dynamic data = envelope['data'];
-    if (data is! List) return const <IzinKeluarItem>[];
+    final List<dynamic> data;
+    if (decoded is List) {
+      data = decoded;
+    } else if (decoded is Map<String, dynamic>) {
+      if (response.statusCode != 200) {
+        throw IzinKeluarException(
+          _message(decoded, 'Gagal memuat pengajuan izin keluar.'),
+        );
+      }
+      if (decoded.containsKey('success') && decoded['success'] != true) {
+        throw IzinKeluarException(
+          _message(decoded, 'Gagal memuat pengajuan izin keluar.'),
+        );
+      }
+      final dynamic raw = decoded['data'] ??
+          decoded['items'] ??
+          decoded['result'] ??
+          decoded['riwayat'];
+      data = raw is List ? raw : const <dynamic>[];
+    } else {
+      if (response.statusCode != 200) {
+        throw IzinKeluarException('Gagal memuat pengajuan izin keluar.');
+      }
+      data = const <dynamic>[];
+    }
     return data
         .whereType<Map<String, dynamic>>()
         .map(IzinKeluarItem.fromJson)

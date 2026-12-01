@@ -197,14 +197,11 @@ class _AbsenScreenState extends State<AbsenScreen> {
     if (_sudahAbsenPulang &&
         _workingSecondsApi != null &&
         _workingSecondsApi! > 0) {
-      final int pecahan = selisihLokal?.inMilliseconds.remainder(1000) ?? 0;
-      return WorkDuration.formatPresisi(
-        Duration(milliseconds: _workingSecondsApi! * 1000 + pecahan),
-      );
+      return WorkDuration.format(Duration(seconds: _workingSecondsApi!));
     }
 
     if (selisihLokal != null) {
-      return WorkDuration.formatPresisi(selisihLokal);
+      return WorkDuration.format(selisihLokal);
     }
 
     final String jamMasuk = _jamAbsenTeks.replaceAll(' WIB', '').trim();
@@ -219,12 +216,12 @@ class _AbsenScreenState extends State<AbsenScreen> {
         Duration selisih = pulangJam.difference(masukJam);
         if (selisih.isNegative) selisih += const Duration(days: 1);
         if (!selisih.isNegative && selisih.inMilliseconds > 0) {
-          return WorkDuration.formatPresisi(selisih);
+          return WorkDuration.format(selisih);
         }
       }
     }
 
-    return WorkDuration.formatPresisi(Duration.zero);
+    return WorkDuration.format(Duration.zero);
   }
 
   void _terapkanWaktuPulangDariRespons(String body) {
@@ -262,8 +259,7 @@ class _AbsenScreenState extends State<AbsenScreen> {
         '${waktu.day.toString().padLeft(2, '0')} '
         '${waktu.hour.toString().padLeft(2, '0')}:'
         '${waktu.minute.toString().padLeft(2, '0')}:'
-        '${waktu.second.toString().padLeft(2, '0')}.'
-        '${waktu.millisecond.toString().padLeft(3, '0')}';
+        '${waktu.second.toString().padLeft(2, '0')}';
     await prefs.setString(
       jenis == 'masuk' ? _prefWaktuMasuk : _prefWaktuPulang,
       timestamp,
@@ -336,14 +332,12 @@ class _AbsenScreenState extends State<AbsenScreen> {
     final int jam = int.tryParse(match.group(1) ?? '') ?? -1;
     final int menit = int.tryParse(match.group(2) ?? '') ?? -1;
     final int detik = int.tryParse(match.group(3) ?? '0') ?? 0;
-    if (jam < 0 || jam > 23 || menit < 0 || menit > 59) return null;
-    final String dasar =
-        '${jam.toString().padLeft(2, '0')}:'
-        '${menit.toString().padLeft(2, '0')}:'
-        '${detik.toString().padLeft(2, '0')}';
-    final String? pecahan = match.group(4);
-    if (pecahan == null || pecahan.isEmpty) return dasar;
-    return '$dasar.${pecahan.padRight(3, '0').substring(0, 3)}';
+    if (jam < 0 || jam > 23 || menit < 0 || menit > 59 || detik < 0 || detik > 59) {
+      return null;
+    }
+    final String jamTeks =
+        '${jam.toString().padLeft(2, '0')}:${menit.toString().padLeft(2, '0')}';
+    return jamTeks;
   }
 
   Future<void> _fetchJamKerja() async {
@@ -1103,6 +1097,7 @@ class _AbsenScreenState extends State<AbsenScreen> {
     return Scaffold(
       appBar: GlassAppBar(
         title: const Text('Absen'),
+        subtitle: Text(_tanggalHariIni()),
         showBackButton: false,
       ),
       body: SafeArea(
@@ -1123,7 +1118,6 @@ class _AbsenScreenState extends State<AbsenScreen> {
               children: [
                 DashboardWelcome(
                   usernameLoader: AppSession.resolveUsername,
-                  tanggal: _tanggalHariIni(),
                 ),
                 const SizedBox(height: 12),
                 SelfiePreviewCard(
@@ -1279,12 +1273,19 @@ class _AbsenScreenState extends State<AbsenScreen> {
                               ),
                             ),
                             const SizedBox(height: 3),
-                            Text(
-                              '$_jamMasukKerja - $_jamKeluarKerja',
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.center,
+                              child: Text(
+                                '$_jamMasukKerja - $_jamKeluarKerja',
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                softWrap: false,
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                ),
                               ),
                             ),
                           ],
@@ -1314,16 +1315,23 @@ class _AbsenScreenState extends State<AbsenScreen> {
                               ),
                             ),
                             const SizedBox(height: 3),
-                            Text(
-                              _jamAbsenTeks == '--:--'
-                                  ? 'Belum melakukan absen'
-                                  : _jamAbsenTeks,
-                              style: TextStyle(
-                                fontSize: _jamAbsenTeks == '--:--' ? 14 : 18,
-                                fontWeight: FontWeight.w800,
-                                color: _jamAbsenTeks == '--:--'
-                                    ? AppColors.textSecondary
-                                    : AppColors.textPrimary,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.center,
+                              child: Text(
+                                _jamAbsenTeks == '--:--'
+                                    ? 'Belum melakukan absen'
+                                    : _jamAbsenTeks,
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(
+                                  fontSize: _jamAbsenTeks == '--:--' ? 14 : 18,
+                                  fontWeight: FontWeight.w800,
+                                  color: _jamAbsenTeks == '--:--'
+                                      ? AppColors.textSecondary
+                                      : AppColors.textPrimary,
+                                ),
                               ),
                             ),
                           ],
@@ -1360,16 +1368,23 @@ class _AbsenScreenState extends State<AbsenScreen> {
                               ),
                             ),
                             const SizedBox(height: 3),
-                            Text(
-                              _jamPulangTeks == '--:--'
-                                  ? 'Belum melakukan absen pulang'
-                                  : _jamPulangTeks,
-                              style: TextStyle(
-                                fontSize: _jamPulangTeks == '--:--' ? 14 : 18,
-                                fontWeight: FontWeight.w800,
-                                color: _jamPulangTeks == '--:--'
-                                    ? AppColors.textSecondary
-                                    : AppColors.textPrimary,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.center,
+                              child: Text(
+                                _jamPulangTeks == '--:--'
+                                    ? 'Belum melakukan absen pulang'
+                                    : _jamPulangTeks,
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(
+                                  fontSize: _jamPulangTeks == '--:--' ? 14 : 18,
+                                  fontWeight: FontWeight.w800,
+                                  color: _jamPulangTeks == '--:--'
+                                      ? AppColors.textSecondary
+                                      : AppColors.textPrimary,
+                                ),
                               ),
                             ),
                           ],
@@ -1406,12 +1421,19 @@ class _AbsenScreenState extends State<AbsenScreen> {
                                 ),
                               ),
                               const SizedBox(height: 3),
-                              Text(
-                                'Waktu Kerja: $_waktuKerjaTeks',
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.textPrimary,
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.center,
+                                child: Text(
+                                  'Waktu Kerja: $_waktuKerjaTeks',
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.textPrimary,
+                                  ),
                                 ),
                               ),
                             ],

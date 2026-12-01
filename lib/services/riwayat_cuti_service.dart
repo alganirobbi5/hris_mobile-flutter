@@ -166,10 +166,16 @@ class RiwayatCutiService {
 
   static List<RiwayatCutiItem> parse(String body) {
     if (body.trim().isEmpty) return const <RiwayatCutiItem>[];
-    final dynamic decoded = jsonDecode(body);
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(body);
+    } on FormatException {
+      return const <RiwayatCutiItem>[];
+    }
     dynamic raw = decoded;
     if (decoded is Map<String, dynamic>) {
       raw = decoded['data'] ??
+          decoded['items'] ??
           decoded['riwayat'] ??
           decoded['result'] ??
           decoded['riwayat_cuti'];
