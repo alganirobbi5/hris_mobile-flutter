@@ -1634,35 +1634,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
       );
     }
 
-    if (_isLanyard) {
-      return AppRefreshIndicator(
-        onRefresh: _fetchProfil,
-        child: SingleChildScrollView(
-          physics: const NeverScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
-          child: Column(
-            children: <Widget>[
-              LanyardCard(
-                avatar: _buildAvatar(readOnly: true),
-                nama: _name,
-                role: _displayJabatan,
-                companyName: _companyName,
-                companyCode: _companyCode,
-                email: _email,
-                username: _username,
-                kuota: AppSession.isSuperAdmin ? null : _leaveQuota,
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Mode tampilan — untuk mengubah data, tekan Hide.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+    if (_isLanyard) return _buildLanyardView();
 
     return AppRefreshIndicator(
       onRefresh: _fetchProfil,
@@ -1844,6 +1816,81 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 'HRIS Dignity V2.7',
                 style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLanyardView() {
+    final Map<String, dynamic>? data = _profil;
+    String idKaryawan = '';
+    final String? employeeId = data?['employee_id']?.toString().trim();
+    if (employeeId != null &&
+        employeeId.isNotEmpty &&
+        employeeId.toLowerCase() != 'null') {
+      idKaryawan = '#$employeeId';
+    } else {
+      final int? fallback = AppSession.getEmployeeId();
+      if (fallback != null && fallback > 0) idKaryawan = '#$fallback';
+    }
+
+    bool statusAktif = true;
+    if (data != null) {
+      final dynamic value =
+          data['status_aktif'] ?? data['is_active'] ?? data['active'];
+      if (value is bool) {
+        statusAktif = value;
+      } else if (value is num) {
+        statusAktif = value == 1;
+      } else {
+        final String text = value?.toString().trim().toLowerCase() ?? '';
+        if (text.isNotEmpty) {
+          statusAktif = text == '1' ||
+              text == 'true' ||
+              text == 'aktif' ||
+              text == 'active' ||
+              text == 'yes';
+        }
+      }
+    }
+
+    final ProfileAvatarEntry? avatarEntry = ProfileAvatarCatalog.byId(
+      _selectedAvatarId,
+    );
+    final ImageProvider? avatarProvider =
+        _avatarProvider ??
+        (avatarEntry == null ? null : AssetImage(avatarEntry.assetPath));
+    String bersih(String value) => value == 'Belum tersedia' ? '' : value;
+
+    return AppRefreshIndicator(
+      onRefresh: _fetchProfil,
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+        child: Column(
+          children: <Widget>[
+            LanyardCard(
+              nama: _name == 'Belum tersedia' ? 'Pengguna' : _name,
+              role: _displayJabatan,
+              companyName: _companyName,
+              companyCode: _companyCode,
+              email: bersih(_email),
+              username: bersih(_username),
+              divisi: bersih(_divisi),
+              departemen: bersih(_departemen),
+              idKaryawan: idKaryawan,
+              mobileNo: bersih(_phone),
+              statusAktif: statusAktif,
+              initials: _initials,
+              avatarProvider: avatarProvider,
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Mode tampilan — untuk mengubah data, tekan Hide.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
           ],
         ),

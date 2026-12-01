@@ -7,24 +7,34 @@ import '../theme/app_theme.dart';
 class LanyardCard extends StatefulWidget {
   const LanyardCard({
     super.key,
-    required this.avatar,
     required this.nama,
     required this.role,
     required this.companyName,
     required this.companyCode,
     required this.email,
     required this.username,
-    this.kuota,
+    required this.divisi,
+    required this.departemen,
+    required this.idKaryawan,
+    required this.mobileNo,
+    required this.statusAktif,
+    required this.initials,
+    this.avatarProvider,
   });
 
-  final Widget avatar;
   final String nama;
   final String role;
   final String companyName;
   final String companyCode;
   final String email;
   final String username;
-  final String? kuota;
+  final String divisi;
+  final String departemen;
+  final String idKaryawan;
+  final String mobileNo;
+  final bool statusAktif;
+  final String initials;
+  final ImageProvider? avatarProvider;
 
   @override
   State<LanyardCard> createState() => _LanyardCardState();
@@ -199,6 +209,7 @@ class _LanyardCardState extends State<LanyardCard>
   }
 
   Widget _buildFrontCard() {
+    final bool punyaNoHp = widget.mobileNo.trim().isNotEmpty;
     return Container(
       width: double.infinity,
       decoration: _cardDecoration(),
@@ -262,12 +273,17 @@ class _LanyardCardState extends State<LanyardCard>
                           ),
                         ),
                       ),
-                      Text(
-                        widget.companyCode,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white.withValues(alpha: 0.75),
+                      Flexible(
+                        child: Text(
+                          widget.companyCode,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white.withValues(alpha: 0.75),
+                          ),
                         ),
                       ),
                     ],
@@ -280,7 +296,7 @@ class _LanyardCardState extends State<LanyardCard>
                         width: 78,
                         height: 92,
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: Colors.white.withValues(alpha: 0.8),
                             width: 2,
@@ -295,10 +311,7 @@ class _LanyardCardState extends State<LanyardCard>
                         ),
                         clipBehavior: Clip.antiAlias,
                         alignment: Alignment.center,
-                        child: FittedBox(
-                          fit: BoxFit.contain,
-                          child: widget.avatar,
-                        ),
+                        child: _avatarContent(),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -306,35 +319,45 @@ class _LanyardCardState extends State<LanyardCard>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              widget.nama,
+                              widget.nama.trim().isEmpty
+                                  ? 'Tanpa Nama'
+                                  : widget.nama,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 18,
+                                fontSize: 17,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -0.3,
                                 color: Colors.white,
                               ),
                             ),
                             const SizedBox(height: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                widget.role.toUpperCase(),
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.7,
-                                  color: Colors.white,
+                            Row(
+                              children: <Widget>[
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    widget.role.trim().isEmpty
+                                        ? 'Employee'
+                                        : widget.role.trim(),
+                                    style: const TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.7,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(width: 6),
+                                Flexible(child: _statusBadge()),
+                              ],
                             ),
                             const SizedBox(height: 8),
                             Text(
@@ -353,53 +376,160 @@ class _LanyardCardState extends State<LanyardCard>
                   ),
                   const SizedBox(height: 16),
                   Container(
+                    width: double.infinity,
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.13),
                       borderRadius: BorderRadius.circular(16),
-                      border:
-                          Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.2),
+                      ),
                     ),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        _row(Icons.mail_outline_rounded, 'Email', widget.email),
+                        _infoRow(
+                          Icons.mail_outline_rounded,
+                          'Email',
+                          widget.email,
+                        ),
                         const SizedBox(height: 10),
-                        _row(Icons.person_outline_rounded, 'Username',
-                            widget.username),
-                        if (widget.kuota != null &&
-                            widget.kuota!.trim().isNotEmpty) ...<Widget>[
-                          const SizedBox(height: 10),
-                          _row(Icons.beach_access_outlined, 'Sisa Kuota',
-                              widget.kuota!),
-                        ],
+                        _infoRow(
+                          Icons.person_outline_rounded,
+                          'Username',
+                          widget.username.trim().isEmpty
+                              ? '-'
+                              : '@${widget.username}',
+                        ),
+                        const SizedBox(height: 10),
+                        _infoRow(
+                          Icons.work_outline_rounded,
+                          'Jabatan',
+                          widget.role,
+                        ),
+                        const SizedBox(height: 10),
+                        _infoRow(
+                          Icons.apartment_rounded,
+                          'Divisi',
+                          widget.divisi.trim().isEmpty ? '-' : widget.divisi,
+                        ),
+                        const SizedBox(height: 10),
+                        _infoRow(
+                          Icons.business_outlined,
+                          'Departemen',
+                          widget.departemen.trim().isEmpty
+                              ? '-'
+                              : widget.departemen,
+                        ),
+                        const SizedBox(height: 10),
+                        _infoRow(
+                          Icons.badge_outlined,
+                          'ID Karyawan',
+                          widget.idKaryawan,
+                        ),
+                        const SizedBox(height: 10),
+                        _infoRow(
+                          Icons.phone_outlined,
+                          'No. HP',
+                          punyaNoHp ? widget.mobileNo : 'No. HP belum diisi',
+                        ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          'HRIS DIGNITY  •  TAP UNTUK BALIK',
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.4,
-                            color: Colors.white.withValues(alpha: 0.68),
-                          ),
-                        ),
-                      ),
-                      SizedBox(
-                        height: 22,
-                        child: CustomPaint(painter: const _BarcodePainter()),
-                      ),
-                    ],
                   ),
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _avatarContent() {
+    final Widget fallback = Center(
+      child: Text(
+        widget.initials.trim().isEmpty ? 'K' : widget.initials.trim(),
+        style: const TextStyle(
+          fontSize: 26,
+          fontWeight: FontWeight.w800,
+          color: Colors.white,
+        ),
+      ),
+    );
+    final ImageProvider? provider = widget.avatarProvider;
+    if (provider == null) return fallback;
+    return Image(
+      image: provider,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) => fallback,
+    );
+  }
+
+  Widget _statusBadge() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: widget.statusAktif
+                  ? const Color(0xFF7BE0AD)
+                  : const Color(0xFFFF9B9B),
+            ),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            widget.statusAktif ? 'Aktif' : 'Nonaktif',
+            style: const TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _infoRow(IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: <Widget>[
+          Icon(icon, size: 15, color: Colors.white.withValues(alpha: 0.85)),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 64,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 10.5,
+                color: Colors.white.withValues(alpha: 0.72),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value.isEmpty ? '-' : value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -488,37 +618,6 @@ class _LanyardCardState extends State<LanyardCard>
     );
   }
 
-  Widget _row(IconData icon, String label, String value) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Icon(icon, size: 15, color: Colors.white.withValues(alpha: 0.85)),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 64,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 10.5,
-              color: Colors.white.withValues(alpha: 0.72),
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 class _StrapPainter extends CustomPainter {
@@ -544,26 +643,6 @@ class _StrapPainter extends CustomPainter {
       ..strokeWidth = 3
       ..style = PaintingStyle.stroke;
     canvas.drawPath(path, highlight);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _BarcodePainter extends CustomPainter {
-  const _BarcodePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final Paint paint = Paint()..color = Colors.white.withValues(alpha: 0.55);
-    final List<int> widths = <int>[2, 1, 3, 1, 2, 4, 1, 2, 1, 3, 2, 1];
-    double x = 0;
-    for (int i = 0; i < widths.length; i++) {
-      if (x >= size.width) break;
-      final double w = widths[i].toDouble();
-      canvas.drawRect(Rect.fromLTWH(x, 0, w, size.height), paint);
-      x += w + 2;
-    }
   }
 
   @override
