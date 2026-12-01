@@ -5,7 +5,6 @@ import '../widgets/glass_app_bar.dart';
 import '../theme/app_theme.dart';
 import 'approval_cuti_screen.dart';
 import 'atur_jam_screen.dart';
-import 'edit_karyawan_screen.dart';
 import 'edit_perusahaan_screen.dart';
 import 'hr_ticket_screen.dart';
 import 'kelola_hr_admin_screen.dart';
@@ -18,8 +17,8 @@ import 'kontak_karyawan_screen.dart';
 import 'kelola_perusahaan_screen.dart';
 import 'laporan_screen.dart';
 import 'riwayat_cuti_izin_semua_screen.dart';
-import 'tambah_karyawan_screen.dart';
 import 'ubah_lokasi_screen.dart';
+import 'update_karyawan_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -166,23 +165,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 _buildMenuCard(
                   context: context,
-                  icon: Icons.person_add_alt_1_rounded,
-                  label: 'Tambah Karyawan',
-                  subtitle: 'Daftarkan karyawan baru',
+                  icon: Icons.manage_accounts_rounded,
+                  label: 'Update Karyawan',
+                  subtitle: 'Tambah, edit, atau hapus data karyawan',
                   onTap: () => Navigator.of(context).push<void>(
                     MaterialPageRoute<void>(
-                      builder: (_) => const TambahKaryawanScreen(),
-                    ),
-                  ),
-                ),
-                _buildMenuCard(
-                  context: context,
-                  icon: Icons.person_outline_rounded,
-                  label: 'Edit Karyawan',
-                  subtitle: 'Ubah data karyawan perusahaan',
-                  onTap: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const EditKaryawanScreen(),
+                      builder: (_) => const UpdateKaryawanScreen(),
                     ),
                   ),
                 ),
