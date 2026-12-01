@@ -101,7 +101,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildMenuCard(
                   context: context,
                   icon: Icons.support_agent_outlined,
-                  label: 'Open Tiket HR',
+                  label: 'Ticket HR',
                   subtitle: 'Pantau tiket masuk dan lampirkan file balasan',
                   onTap: () => Navigator.of(context).push<void>(
                     MaterialPageRoute<void>(

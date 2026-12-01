@@ -102,11 +102,16 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
           if (item is Map) {
             final Map<String, dynamic> doc = Map<String, dynamic>.from(item);
             docs.add(doc);
-            final String d = (doc['divisi'] ?? doc['division'] ?? '').toString();
+            final String d = (doc['division_name'] ??
+                    doc['divisi'] ??
+                    doc['division'] ??
+                    '')
+                .toString();
             if (d.trim().isNotEmpty) divisiSet.add(d.trim());
           }
         }
       }
+      await _mergeDivisionsFromApi(divisiSet, token);
       setState(() {
         _documents = docs;
         _divisiList = divisiSet.toList();
@@ -119,6 +124,32 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
         _isLoading = false;
       });
     }
+  }
+
+  Future<void> _mergeDivisionsFromApi(Set<String> divisiSet, String? token) async {
+    try {
+      final http.Response res = await http
+          .get(
+            ApiConfig.uri('divisions.php'),
+            headers: ApiConfig.authHeaders(token),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200) return;
+      final dynamic decoded = jsonDecode(res.body);
+      dynamic raw = decoded;
+      if (decoded is Map<String, dynamic>) {
+        raw = decoded['data'] ?? decoded['divisions'] ?? decoded['result'];
+      }
+      if (raw is! List) return;
+      for (final dynamic item in raw) {
+        if (item is Map) {
+          final String name = (item['name'] ?? item['division_name'] ?? '')
+              .toString()
+              .trim();
+          if (name.isNotEmpty) divisiSet.add(name);
+        }
+      }
+    } catch (_) {}
   }
 
   InputDecoration _fieldDecoration(String label, {String? hint}) {
@@ -167,7 +198,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
       ApiConfig.uri('company_regulations.php'),
     );
     request.headers.addAll(ApiConfig.authHeaders(token));
-    request.fields['action'] = action;
+    request.fields['action'] = action == 'add' ? 'create' : action;
     if (id != null) request.fields['id'] = id.toString();
     request.fields['nomor'] = nomor;
     request.fields['document_number'] = nomor;
@@ -175,6 +206,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
     request.fields['title'] = judul;
     request.fields['divisi'] = divisi;
     request.fields['division'] = divisi;
+    request.fields['division_id'] = divisi;
     request.fields['kategori'] = kategori;
     request.fields['category'] = kategori;
     request.fields['deskripsi'] = deskripsi;
@@ -203,7 +235,15 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
         await request.send().timeout(const Duration(seconds: 30));
     final http.Response response = await http.Response.fromStream(streamed);
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('Gagal menyimpan dokumen');
+      String msg = 'Gagal menyimpan dokumen (HTTP ${response.statusCode})';
+      try {
+        final dynamic d = jsonDecode(response.body);
+        if (d is Map<String, dynamic>) {
+          final String m = (d['message'] ?? d['error'] ?? '').toString().trim();
+          if (m.isNotEmpty) msg = m;
+        }
+      } catch (_) {}
+      throw Exception(msg);
     }
   }
 
@@ -269,21 +309,34 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                         decoration: _fieldDecoration('Judul'),
                       ),
                       const SizedBox(height: 14),
-                      DropdownButtonFormField<String>(
-                        initialValue: selectedDivisi,
-                        isExpanded: true,
-                        decoration: _fieldDecoration('Divisi'),
-                        items: divisiOptions
-                            .map(
-                              (String d) => DropdownMenuItem<String>(
-                                value: d,
-                                child: Text(d),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (String? v) =>
-                            setDialogState(() => selectedDivisi = v),
-                      ),
+                      if (divisiOptions.isEmpty)
+                        TextField(
+                          decoration: _fieldDecoration(
+                            'Divisi',
+                            hint: 'Ketik nama divisi',
+                          ),
+                          onChanged: (String v) =>
+                              setDialogState(() => selectedDivisi = v.trim()),
+                        )
+                      else
+                        DropdownButtonFormField<String>(
+                          initialValue: divisiOptions.contains(selectedDivisi)
+                              ? selectedDivisi
+                              : null,
+                          isExpanded: true,
+                          decoration: _fieldDecoration('Divisi'),
+                          hint: const Text('Pilih divisi'),
+                          items: divisiOptions
+                              .map(
+                                (String d) => DropdownMenuItem<String>(
+                                  value: d,
+                                  child: Text(d),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (String? v) =>
+                              setDialogState(() => selectedDivisi = v),
+                        ),
                       const SizedBox(height: 14),
                       DropdownButtonFormField<String>(
                         initialValue: selectedKategori,
@@ -389,11 +442,10 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
         lampiran: selectedFile,
       );
       await _fetch();
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Gagal menyimpan dokumen regulasi.')),
-      );
+      final String msg = e.toString().replaceFirst('Exception: ', '').trim();
+      AppToast.error(msg.isEmpty ? 'Gagal menyimpan dokumen regulasi.' : msg);
     }
   }
 
@@ -548,7 +600,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    'Divisi: ${(doc['divisi'] ?? doc['division'] ?? 'Semua Divisi').toString()}',
+                                    'Divisi: ${(doc['division_name'] ?? doc['divisi'] ?? doc['division'] ?? 'Semua Divisi').toString()}',
                                     style: const TextStyle(
                                       fontSize: 12,
                                       color: AppColors.textSecondary,
@@ -563,7 +615,10 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                                     style: const TextStyle(fontSize: 12),
                                   ),
                                   const SizedBox(height: 8),
-                                  Row(
+                                  Wrap(
+                                    spacing: 4,
+                                    runSpacing: 4,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
                                     children: <Widget>[
                                       OutlinedButton.icon(
                                         onPressed: () async {
@@ -600,7 +655,6 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                                         label: const Text('Buka/Unduh'),
                                       ),
                                       if (_isHr) ...<Widget>[
-                                        const SizedBox(width: 4),
                                         IconButton(
                                           tooltip: 'Edit',
                                           icon: const Icon(

@@ -457,7 +457,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                                 ? 'Tiket HR'
                                 : _isHr
                                     ? 'Tiket Karyawan'
-                                    : 'Open Tiket HR',
+                                    : 'Ticket HR',
                             style: const TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.w800,
