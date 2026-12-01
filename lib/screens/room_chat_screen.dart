@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/app_session.dart';
 import '../services/room_chat_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_refresh_indicator.dart';
@@ -36,13 +40,116 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
   );
 
   List<ChatRoom> _rooms = const <ChatRoom>[_groupRoom];
+  List<ChatRoom> _recentRooms = const <ChatRoom>[];
   bool _isLoading = true;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    _loadRecent();
     _load();
+  }
+
+  Future<String> _recentKey() async {
+    final int? uid = await AppSession.resolveUserId();
+    final String role = (await AppSession.resolveRole()) ?? 'user';
+    return 'room_chat_recent_${uid ?? role}';
+  }
+
+  Future<void> _loadRecent() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String raw = prefs.getString(await _recentKey()) ?? '[]';
+      final dynamic decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      final List<ChatRoom> rooms = <ChatRoom>[];
+      for (final dynamic item in decoded) {
+        if (item is! Map) continue;
+        final Map<String, dynamic> m = Map<String, dynamic>.from(item);
+        final String id = (m['id'] ?? '').toString();
+        if (id.isEmpty || id == _groupRoom.id) continue;
+        rooms.add(
+          ChatRoom(
+            id: id,
+            name: (m['name'] ?? '').toString(),
+            peerName: (m['peerName'] ?? '').toString(),
+            peerRole: (m['peerRole'] ?? '').toString(),
+            peerEmployeeId: int.tryParse((m['peerEmployeeId'] ?? '').toString()),
+            lastMessage: (m['lastMessage'] ?? '').toString(),
+          ),
+        );
+      }
+      if (!mounted) return;
+      setState(() => _recentRooms = rooms);
+    } catch (_) {}
+  }
+
+  Future<void> _saveRecent() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final List<Map<String, dynamic>> data = _recentRooms
+          .take(30)
+          .map(
+            (ChatRoom r) => <String, dynamic>{
+              'id': r.id,
+              'name': r.name,
+              'peerName': r.peerName,
+              'peerRole': r.peerRole,
+              'peerEmployeeId': r.peerEmployeeId,
+              'lastMessage': r.lastMessage,
+            },
+          )
+          .toList();
+      await prefs.setString(await _recentKey(), jsonEncode(data));
+    } catch (_) {}
+  }
+
+  Future<void> _addRecent(ChatRoom room) async {
+    if (room.isGroup || room.id == _groupRoom.id) return;
+    final List<ChatRoom> next = <ChatRoom>[
+      room,
+      ..._recentRooms.where((ChatRoom r) => r.id != room.id),
+    ];
+    if (!mounted) return;
+    setState(() => _recentRooms = next);
+    await _saveRecent();
+  }
+
+  List<ChatRoom> get _privateRooms {
+    final List<ChatRoom> all = <ChatRoom>[
+      ..._rooms.where((ChatRoom r) => !r.isGroup),
+      ..._recentRooms,
+    ];
+    final Map<String, ChatRoom> byId = <String, ChatRoom>{};
+    for (final ChatRoom r in all) {
+      final ChatRoom? prev = byId[r.id];
+      if (prev == null) {
+        byId[r.id] = r;
+      } else if (r.lastMessage.isNotEmpty && prev.lastMessage.isEmpty) {
+        byId[r.id] = r;
+      }
+    }
+    final List<ChatRoom> list = byId.values.toList();
+    final List<ChatRoom> ordered = <ChatRoom>[];
+    for (final ChatRoom r in _recentRooms) {
+      final ChatRoom? v = byId.remove(r.id);
+      if (v != null) ordered.add(v);
+    }
+    ordered.addAll(byId.values.where((ChatRoom r) => r.lastMessage.isNotEmpty));
+    ordered.addAll(
+      byId.values.where((ChatRoom r) => r.lastMessage.isEmpty),
+    );
+    final Set<String> seen = <String>{};
+    return list.where((ChatRoom r) => seen.add(r.id)).toList()
+      ..sort((ChatRoom a, ChatRoom b) {
+        final int ai = _recentRooms.indexWhere((ChatRoom r) => r.id == a.id);
+        final int bi = _recentRooms.indexWhere((ChatRoom r) => r.id == b.id);
+        if (ai >= 0 && bi >= 0) return ai.compareTo(bi);
+        if (ai >= 0) return -1;
+        if (bi >= 0) return 1;
+        return 0;
+      });
   }
 
   Future<void> _load() async {
@@ -82,6 +189,7 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
   }
 
   Future<void> _bukaRoom(ChatRoom room) async {
+    await _addRecent(room);
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => ChatDetailScreen(
@@ -91,6 +199,7 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
       ),
     );
     if (!mounted) return;
+    await _loadRecent();
     await _load();
   }
 
@@ -165,9 +274,9 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
                                 contact.department,
                             ].join(' • '),
                           ),
-                          onTap: () {
+                          onTap: () async {
                             Navigator.of(context).pop();
-                            _bukaRoom(contact.toRoom());
+                            await _bukaRoom(contact.toRoom());
                           },
                         );
                       },
@@ -193,8 +302,12 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
       ),
       body: SafeArea(
         top: false,
-        child: AppRefreshIndicator(
-          onRefresh: _load,
+          child: AppRefreshIndicator(
+          onRefresh: () async {
+            await _loadRecent();
+            await _load();
+          },
+
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 116),
@@ -285,7 +398,12 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
+                const Text(
+                  'Riwayat obrolan terakhir ditampilkan di sini.',
+                  style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 8),
                 if (_error != null)
                   SectionCard(
                     child: Text(
@@ -296,8 +414,7 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
                       ),
                     ),
                   ),
-                for (final ChatRoom room
-                    in _rooms.where((ChatRoom r) => !r.isGroup))
+                for (final ChatRoom room in _privateRooms)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: _RoomCard(room: room, onTap: () => _bukaRoom(room)),
