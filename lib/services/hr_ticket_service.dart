@@ -202,11 +202,11 @@ class HrTicketService {
   ];
 
   static const String listEndpoint = 'hr_tickets.php';
-  static const String detailEndpoint = 'hr_ticket_detail.php';
-  static const String createEndpoint = 'hr_ticket_create.php';
-  static const String statusEndpoint = 'hr_ticket_status.php';
-  static const String chatEndpoint = 'hr_ticket_chat.php';
-  static const String attachEndpoint = 'hr_ticket_attach.php';
+  static const String detailEndpoint = 'hr_tickets.php';
+  static const String createEndpoint = 'hr_tickets.php';
+  static const String statusEndpoint = 'hr_tickets.php';
+  static const String chatEndpoint = 'hr_tickets.php';
+  static const String attachEndpoint = 'hr_tickets.php';
 
   static const List<String> attachmentExtensions = <String>[
     'jpg',
@@ -370,15 +370,22 @@ class HrTicketService {
             ApiConfig.uri(statusEndpoint),
             headers: await _headers(),
             body: jsonEncode(<String, dynamic>{
+              'action': 'update_status',
               'ticket_id': ticketId,
               'status': status,
             }),
           )
           .timeout(ApiConfig.requestTimeout);
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw HrTicketException(
-          'Gagal mengubah pipeline tiket (HTTP ${response.statusCode}).',
-        );
+        String msg = 'Gagal mengubah pipeline tiket (HTTP ${response.statusCode}).';
+        try {
+          final dynamic d = jsonDecode(response.body);
+          if (d is Map<String, dynamic>) {
+            final String m = (d['message'] ?? d['error'] ?? '').toString().trim();
+            if (m.isNotEmpty) msg = m;
+          }
+        } catch (_) {}
+        throw HrTicketException(msg);
       }
     } finally {
       if (ownsClient) httpClient.close();
@@ -428,6 +435,7 @@ class HrTicketService {
             ApiConfig.uri(chatEndpoint),
             headers: await _headers(),
             body: jsonEncode(<String, dynamic>{
+              'action': 'send_message',
               'ticket_id': ticketId,
               'message': message.trim(),
             }),
@@ -474,6 +482,7 @@ class HrTicketService {
             ApiConfig.uri(attachEndpoint),
             headers: await _headers(),
             body: jsonEncode(<String, dynamic>{
+              'action': 'attach',
               'ticket_id': ticketId,
               'file_name': fileName,
               'mime': mime,
@@ -483,9 +492,15 @@ class HrTicketService {
           )
           .timeout(const Duration(seconds: 30));
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw HrTicketException(
-          'Gagal mengunggah lampiran (HTTP ${response.statusCode}).',
-        );
+        String msg = 'Gagal mengunggah lampiran (HTTP ${response.statusCode}).';
+        try {
+          final dynamic d = jsonDecode(response.body);
+          if (d is Map<String, dynamic>) {
+            final String m = (d['message'] ?? d['error'] ?? '').toString().trim();
+            if (m.isNotEmpty) msg = m;
+          }
+        } catch (_) {}
+        throw HrTicketException(msg);
       }
       final dynamic payload = _payload(response.body);
       if (payload is Map<String, dynamic>) {
