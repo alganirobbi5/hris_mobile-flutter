@@ -112,15 +112,22 @@ class GlassBottomNav extends StatelessWidget {
             ),
           ),
           if (_tampilTombolTengah)
-            Positioned(
-              bottom: 22,
-              child: _TombolAbsenTengah(
-                item: items[tombolTengahIndex],
-                selected: currentIndex == tombolTengahIndex,
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  onTap(tombolTengahIndex);
-                },
+            Positioned.fill(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: UnconstrainedBox(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 22),
+                    child: _TombolAbsenTengah(
+                      item: items[tombolTengahIndex],
+                      selected: currentIndex == tombolTengahIndex,
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        onTap(tombolTengahIndex);
+                      },
+                    ),
+                  ),
+                ),
               ),
             ),
         ],
