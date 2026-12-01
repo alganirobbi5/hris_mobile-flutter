@@ -176,8 +176,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           label: 'Pengumuman',
         ),
         AppNavItem(
-          icon: Icons.apps_outlined,
-          activeIcon: Icons.apps_rounded,
+          icon: Icons.settings_outlined,
+          activeIcon: Icons.settings_rounded,
           label: 'Settings',
         ),
       ];
@@ -205,8 +205,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       ),
       if (akses.isHr)
         const AppNavItem(
-          icon: Icons.apps_outlined,
-          activeIcon: Icons.apps_rounded,
+          icon: Icons.settings_outlined,
+          activeIcon: Icons.settings_rounded,
           label: 'Settings',
         )
       else
