@@ -119,7 +119,6 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
   bool _isHr = false;
   bool _canReview = false;
   int? _employeeId;
-  int _filterIndex = 0;
   int _tab = 0;
   List<Map<String, dynamic>> _myList = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _reviewList = <Map<String, dynamic>>[];
@@ -142,9 +141,6 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
     await _fetch();
   }
 
-  String get _filterApi =>
-      _filterIndex <= 0 ? '' : _perfStatusApis[_filterIndex - 1];
-
   Future<void> _fetch() async {
     if (!mounted) return;
     setState(() {
@@ -153,11 +149,9 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
     });
     try {
       final String? token = await AppSession.resolveToken();
-      final String statusApi = _filterApi;
       final int? emp = _isHr ? null : _employeeId;
       final Uri myUri = EmployeeRequest.performanceManagementUri(
         employeeId: emp,
-        status: statusApi.isEmpty ? null : statusApi,
       );
       final http.Response myRes = await http
           .get(myUri, headers: ApiConfig.authHeaders(token))
@@ -174,7 +168,6 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
       if (_canReview) {
         final Uri revUri = EmployeeRequest.performanceManagementUri(
           employeeId: emp,
-          status: statusApi.isEmpty ? null : statusApi,
           reviewScope: true,
         );
         final http.Response revRes = await http
@@ -404,7 +397,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
         top: false,
         child: Column(
           children: <Widget>[
-            _buildFilter(),
+            _buildStatusSummary(),
             if (_canReview) _buildTabs(),
             Expanded(child: _buildBody()),
           ],
@@ -413,23 +406,77 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
     );
   }
 
-  Widget _buildFilter() {
+  Widget _buildStatusSummary() {
+    final List<Map<String, dynamic>> list = _tab == 0 ? _myList : _reviewList;
+    final Map<String, int> counts = <String, int>{
+      for (final String api in _perfStatusApis) api: 0,
+    };
+    for (final Map<String, dynamic> item in list) {
+      final String raw = (item['status'] ?? '').toString().toLowerCase().trim();
+      if (counts.containsKey(raw)) counts[raw] = counts[raw]! + 1;
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-      child: DropdownButtonFormField<int>(
-        initialValue: _filterIndex,
-        isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Filter Status'),
-        items: <DropdownMenuItem<int>>[
-          const DropdownMenuItem<int>(value: 0, child: Text('Semua Status')),
-          for (int i = 0; i < _perfStatusApis.length; i++)
-            DropdownMenuItem<int>(value: i + 1, child: Text(_perfStatusLabels[i])),
-        ],
-        onChanged: (int? v) {
-          if (v == null) return;
-          setState(() => _filterIndex = v);
-          _fetch();
-        },
+      child: SectionCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[
+                const Text(
+                  'Status Pengajuan',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.pending.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: AppColors.pending.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Text(
+                    'Total: ${list.length}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                const double spacing = 8;
+                final double width = (constraints.maxWidth - spacing) / 2;
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: <Widget>[
+                    for (int i = 0; i < _perfStatusApis.length; i++)
+                      SizedBox(
+                        width: width,
+                        child: _StatusCount(
+                          label: _perfStatusLabels[i],
+                          count: counts[_perfStatusApis[i]] ?? 0,
+                          color: _perfColor(_perfStatusApis[i]),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -485,6 +532,51 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
             onReview: () => _openReview(item),
           );
         },
+      ),
+    );
+  }
+}
+
+class _StatusCount extends StatelessWidget {
+  const _StatusCount({
+    required this.label,
+    required this.count,
+    required this.color,
+  });
+
+  final String label;
+  final int count;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            count.toString(),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -645,7 +737,7 @@ class _PerformanceCard extends StatelessWidget {
       buttons.add(FilledButton.icon(
         onPressed: onResubmit,
         icon: const Icon(Icons.upload_file, size: 16),
-        label: const Text('Upload Ulang / Revisi'),
+        label: const Text('Upload Ulang / Revisi File'),
       ));
     }
     if (canReview) {
@@ -657,7 +749,7 @@ class _PerformanceCard extends StatelessWidget {
       buttons.add(FilledButton.icon(
         onPressed: onReview,
         icon: const Icon(Icons.rate_review_outlined, size: 16),
-        label: const Text('Ubah Status'),
+        label: const Text('Review / Ubah Status'),
       ));
     }
     if (buttons.isEmpty) return const SizedBox.shrink();
@@ -895,7 +987,7 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
     return DropdownButtonFormField<int>(
       initialValue: _atasanId,
       isExpanded: true,
-      decoration: _dec('Atasan Tujuan (SLT)'),
+      decoration: _dec('SLT Pemberi Persetujuan'),
       items: widget.leaders
           .map((LeaveLeader l) => DropdownMenuItem<int>(
                 value: l.userId,

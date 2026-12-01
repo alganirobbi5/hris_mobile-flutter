@@ -545,24 +545,15 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final double totalDiajukan = _claims.fold<double>(
-      0,
-      (double s, Map<String, dynamic> c) =>
-          s +
-          (double.tryParse(
-                  (c['amount'] ?? c['nominal'] ?? c['nominal_klaim'] ?? '0')
-                      .toString()) ??
-              0),
-    );
-    final double totalDisetujui = _claims.fold<double>(
-      0,
-      (double s, Map<String, dynamic> c) =>
-          s +
-          (double.tryParse(
-                  (c['approved_amount'] ?? c['nominal_disetujui'] ?? '0')
-                      .toString()) ??
-              0),
-    );
+    final int menunggu = _claims
+        .where((Map<String, dynamic> c) => _statusLabel(c) == 'Menunggu')
+        .length;
+    final int disetujui = _claims
+        .where((Map<String, dynamic> c) => _statusLabel(c) == 'Disetujui')
+        .length;
+    final int ditolak = _claims
+        .where((Map<String, dynamic> c) => _statusLabel(c) == 'Ditolak')
+        .length;
 
     return Scaffold(
       appBar: const GlassAppBar(title: Text('Medical Claim')),
@@ -570,7 +561,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
           ? FloatingActionButton.extended(
               onPressed: _ajukan,
               icon: const Icon(Icons.add),
-              label: const Text('+ Ajukan Medical Claim'),
+              label: const Text('Ajukan Medical Claim'),
             )
           : null,
       body: SafeArea(
@@ -579,30 +570,11 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.all(12),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: SectionCard(
-                      child: Column(
-                        children: <Widget>[
-                          const Text('Total Diajukan', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-                          Text(totalDiajukan.toStringAsFixed(0), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: SectionCard(
-                      child: Column(
-                        children: <Widget>[
-                          const Text('Total Disetujui', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-                          Text(totalDisetujui.toStringAsFixed(0), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+              child: _StatusSummary(
+                menunggu: menunggu,
+                disetujui: disetujui,
+                ditolak: ditolak,
+                totalPengajuan: _claims.length,
               ),
             ),
             if (_isHr)
@@ -701,9 +673,141 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                             },
                           ),
                         ),
+             ),
+           ],
+         ),
+       ),
+     );
+   }
+ }
+
+class _StatusSummary extends StatelessWidget {
+  const _StatusSummary({
+    required this.menunggu,
+    required this.disetujui,
+    required this.ditolak,
+    required this.totalPengajuan,
+  });
+
+  final int menunggu;
+  final int disetujui;
+  final int ditolak;
+  final int totalPengajuan;
+
+  @override
+  Widget build(BuildContext context) {
+    return SectionCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              const Text(
+                'Status Pengajuan',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.pending.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: AppColors.pending.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Text(
+                  'Total: $totalPengajuan',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _StatusCount(
+                  label: 'Menunggu',
+                  count: menunggu,
+                  color: AppColors.pending,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _StatusCount(
+                  label: 'Disetujui',
+                  count: disetujui,
+                  color: AppColors.success,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _StatusCount(
+                  label: 'Ditolak',
+                  count: ditolak,
+                  color: AppColors.danger,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusCount extends StatelessWidget {
+  const _StatusCount({
+    required this.label,
+    required this.count,
+    required this.color,
+  });
+
+  final String label;
+  final int count;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            count.toString(),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: color,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
       ),
     );
   }
