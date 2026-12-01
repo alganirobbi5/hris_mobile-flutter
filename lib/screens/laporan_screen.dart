@@ -526,7 +526,6 @@ class _LaporanScreenState extends State<LaporanScreen>
                           'Tanggal acuan: ${DateFormat('dd/MM/yyyy').format(_tanggalAcuan)}',
                         ),
                       ),
-                    ),
                     if (_periode == LaporanPeriode.rentang) ...[
                       const SizedBox(height: 8),
                       Row(
