@@ -43,7 +43,7 @@ class AbsenScreen extends StatefulWidget {
   State<AbsenScreen> createState() => _AbsenScreenState();
 }
 
-class _AbsenScreenState extends State<AbsenScreen> {
+class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   static const String _prefSelfieTanggal = 'absen_selfie_tanggal';
   static const String _prefSelfieMasuk = 'absen_selfie_masuk_path';
   static const String _prefSelfiePulang = 'absen_selfie_pulang_path';
@@ -83,12 +83,46 @@ class _AbsenScreenState extends State<AbsenScreen> {
   String? _token;
   String _koordinatAbsenTeks = '';
   String? _statusPulangApi;
+  bool _isGpsEnabled = true;
+  StreamSubscription<ServiceStatus>? _gpsStatusSubscription;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _initGpsStatus();
     _muatDataAwal();
     _dapatkanLokasi();
+  }
+
+  Future<void> _initGpsStatus() async {
+    final bool enabled = await Geolocator.isLocationServiceEnabled();
+    if (!mounted) return;
+    setState(() => _isGpsEnabled = enabled);
+    if (!enabled) {
+      _showGpsWarning();
+    }
+    _gpsStatusSubscription = Geolocator.getServiceStatusStream().listen(
+      (ServiceStatus status) {
+        if (!mounted) return;
+        if (status == ServiceStatus.disabled) {
+          setState(() => _isGpsEnabled = false);
+          _showGpsWarning();
+        } else if (status == ServiceStatus.enabled) {
+          setState(() => _isGpsEnabled = true);
+          _dapatkanLokasi();
+        }
+      },
+    );
+  }
+
+  void _showGpsWarning() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('Nyalakan lokasi GPS untuk menggunakan aplikasi')),
+      );
   }
 
   Future<void> _muatDataAwal() async {
@@ -101,8 +135,33 @@ class _AbsenScreenState extends State<AbsenScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _gpsStatusSubscription?.cancel();
     _ownedClient?.close();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshGpsStatus();
+    }
+  }
+
+  Future<void> _refreshGpsStatus() async {
+    final bool enabled = await Geolocator.isLocationServiceEnabled();
+    if (!mounted) return;
+    if (!enabled) {
+      if (_isGpsEnabled) {
+        setState(() => _isGpsEnabled = false);
+        _showGpsWarning();
+      }
+    } else {
+      if (!_isGpsEnabled) {
+        setState(() => _isGpsEnabled = true);
+        _dapatkanLokasi();
+      }
+    }
   }
 
   Future<void> _jadwalkanPengingatAbsen({
@@ -600,10 +659,14 @@ class _AbsenScreenState extends State<AbsenScreen> {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
         setState(() {
+          _isGpsEnabled = false;
           _lokasiTeks = 'GPS Tidak Aktif';
           _koordinatTeks = 'Aktifkan GPS di HP Anda';
         });
         return;
+      }
+      if (!_isGpsEnabled) {
+        setState(() => _isGpsEnabled = true);
       }
 
       LocationPermission permission = await Geolocator.checkPermission();
@@ -722,6 +785,14 @@ class _AbsenScreenState extends State<AbsenScreen> {
 
   Future<void> _handleAbsenMasuk() async {
     if (_isProcessing) return;
+    final bool gpsEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!gpsEnabled) {
+      if (mounted) {
+        setState(() => _isGpsEnabled = false);
+        _showGpsWarning();
+      }
+      return;
+    }
     setState(() => _isProcessing = true);
 
     try {
@@ -882,6 +953,14 @@ class _AbsenScreenState extends State<AbsenScreen> {
 
   Future<void> _handleAbsenPulang() async {
     if (_isProcessing) return;
+    final bool gpsEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!gpsEnabled) {
+      if (mounted) {
+        setState(() => _isGpsEnabled = false);
+        _showGpsWarning();
+      }
+      return;
+    }
     setState(() => _isProcessing = true);
 
     try {
@@ -1242,7 +1321,7 @@ class _AbsenScreenState extends State<AbsenScreen> {
                             ),
                             const SizedBox(height: 5),
                             Text(
-                              _lokasiTeks,
+                              _isGpsEnabled ? _lokasiTeks : 'Lokasi GPS dimatikan',
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
@@ -1252,7 +1331,7 @@ class _AbsenScreenState extends State<AbsenScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              _koordinatTeks,
+                              _isGpsEnabled ? _koordinatTeks : '',
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: AppColors.textSecondary,
@@ -1262,10 +1341,43 @@ class _AbsenScreenState extends State<AbsenScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      const StatusBadge(
-                        label: 'GPS aktif',
-                        color: AppColors.success,
-                      ),
+                      _isGpsEnabled
+                          ? const StatusBadge(
+                              label: 'GPS aktif',
+                              color: AppColors.success,
+                            )
+                          : Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.red.shade50,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      color: Colors.red.shade700,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    'GPS nonaktif',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.red.shade700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                     ],
                   ),
                 ),
