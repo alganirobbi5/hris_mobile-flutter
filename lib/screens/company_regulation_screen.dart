@@ -1,5 +1,6 @@
 ﻿import 'dart:convert';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
@@ -13,7 +14,8 @@ class CompanyRegulationScreen extends StatefulWidget {
   const CompanyRegulationScreen({super.key});
 
   @override
-  State<CompanyRegulationScreen> createState() => _CompanyRegulationScreenState();
+  State<CompanyRegulationScreen> createState() =>
+      _CompanyRegulationScreenState();
 }
 
 class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
@@ -27,6 +29,15 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
 
   final List<String> _kategoriList = const <String>[
     'Semua',
+    'SOP',
+    'Kebijakan',
+    'Memo Internal',
+    'Form',
+    'IK',
+    'Bisnis Proses',
+  ];
+
+  final List<String> _kategoriFormList = const <String>[
     'SOP',
     'Kebijakan',
     'Memo Internal',
@@ -61,9 +72,8 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
       if (_kategoriFilter != 'Semua') params['kategori'] = _kategoriFilter;
       final http.Response response = await http
           .get(
-            ApiConfig.uri('company_regulations.php').replace(
-              queryParameters: params.isEmpty ? null : params,
-            ),
+            ApiConfig.uri('company_regulations.php')
+                .replace(queryParameters: params.isEmpty ? null : params),
             headers: ApiConfig.authHeaders(token),
           )
           .timeout(const Duration(seconds: 20));
@@ -84,9 +94,10 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
       final Set<String> divisiSet = <String>{'Semua Divisi'};
       if (raw is List) {
         for (final dynamic item in raw) {
-          if (item is Map<String, dynamic>) {
-            docs.add(item);
-            final String d = (item['divisi'] ?? item['division'] ?? '').toString();
+          if (item is Map) {
+            final Map<String, dynamic> doc = Map<String, dynamic>.from(item);
+            docs.add(doc);
+            final String d = (doc['divisi'] ?? doc['division'] ?? '').toString();
             if (d.trim().isNotEmpty) divisiSet.add(d.trim());
           }
         }
@@ -105,9 +116,304 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
     }
   }
 
+  InputDecoration _fieldDecoration(String label, {String? hint}) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.4),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      isDense: true,
+    );
+  }
+
+  Future<PlatformFile?> _pickAttachment() async {
+    final FilePickerResult? result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const <String>[
+        'pdf', 'doc', 'docx', 'xls', 'xlsx', 'png', 'jpg', 'jpeg', 'webp',
+      ],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return null;
+    return result.files.single;
+  }
+
+  Future<void> _submitRegulation({
+    required String action,
+    int? id,
+    required String nomor,
+    required String judul,
+    required String divisi,
+    required String kategori,
+    required String deskripsi,
+    PlatformFile? lampiran,
+  }) async {
+    final String? token = await AppSession.resolveToken();
+    final http.MultipartRequest request = http.MultipartRequest(
+      'POST',
+      ApiConfig.uri('company_regulations.php'),
+    );
+    request.headers.addAll(ApiConfig.authHeaders(token));
+    request.fields['action'] = action;
+    if (id != null) request.fields['id'] = id.toString();
+    request.fields['nomor'] = nomor;
+    request.fields['document_number'] = nomor;
+    request.fields['judul'] = judul;
+    request.fields['title'] = judul;
+    request.fields['divisi'] = divisi;
+    request.fields['division'] = divisi;
+    request.fields['kategori'] = kategori;
+    request.fields['category'] = kategori;
+    request.fields['deskripsi'] = deskripsi;
+    request.fields['description'] = deskripsi;
+    if (lampiran != null) {
+      if (lampiran.bytes != null) {
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'attachment',
+            lampiran.bytes!,
+            filename: lampiran.name,
+          ),
+        );
+      } else if (lampiran.path != null && lampiran.path!.isNotEmpty) {
+        request.files.add(
+          await http.MultipartFile.fromPath(
+            'attachment',
+            lampiran.path!,
+            filename: lampiran.name,
+          ),
+        );
+      }
+      request.fields['attachment_name'] = lampiran.name;
+    }
+    final http.StreamedResponse streamed =
+        await request.send().timeout(const Duration(seconds: 30));
+    final http.Response response = await http.Response.fromStream(streamed);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('Gagal menyimpan dokumen');
+    }
+  }
+
+  Future<void> _showRegulationDialog({Map<String, dynamic>? doc}) async {
+    final bool isEdit = doc != null;
+    final TextEditingController nomorController = TextEditingController(
+      text: (doc?['nomor'] ?? doc?['document_number'] ?? '').toString(),
+    );
+    final TextEditingController judulController = TextEditingController(
+      text: (doc?['judul'] ?? doc?['title'] ?? '').toString(),
+    );
+    final TextEditingController deskripsiController = TextEditingController(
+      text: (doc?['deskripsi'] ?? doc?['description'] ?? '').toString(),
+    );
+    final String existingDivisi =
+        (doc?['divisi'] ?? doc?['division'] ?? '').toString().trim();
+    final String existingKategori =
+        (doc?['kategori'] ?? doc?['category'] ?? 'SOP').toString().trim();
+    String? selectedDivisi =
+        _divisiList.where((String d) => d != 'Semua Divisi').contains(existingDivisi)
+            ? existingDivisi
+            : null;
+    String selectedKategori =
+        _kategoriFormList.contains(existingKategori) ? existingKategori : 'SOP';
+    PlatformFile? selectedFile;
+    final String existingLampiran = (doc?['attachment'] ??
+            doc?['lampiran'] ??
+            doc?['file'] ??
+            doc?['attachment_name'] ??
+            '')
+        .toString()
+        .trim();
+
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setDialogState) {
+            final List<String> divisiOptions = _divisiList
+                .where((String d) => d != 'Semua Divisi')
+                .toList();
+            if (selectedDivisi != null && !divisiOptions.contains(selectedDivisi)) {
+              divisiOptions.add(selectedDivisi!);
+            }
+            return AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              title: Text(isEdit ? 'Edit Dokumen Regulasi' : 'Tambah Dokumen Regulasi'),
+              content: SizedBox(
+                width: MediaQuery.of(context).size.width,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      TextField(
+                        controller: nomorController,
+                        decoration: _fieldDecoration('Nomor Dokumen'),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: judulController,
+                        decoration: _fieldDecoration('Judul'),
+                      ),
+                      const SizedBox(height: 14),
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedDivisi,
+                        isExpanded: true,
+                        decoration: _fieldDecoration('Divisi'),
+                        items: divisiOptions
+                            .map(
+                              (String d) => DropdownMenuItem<String>(
+                                value: d,
+                                child: Text(d),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (String? v) =>
+                            setDialogState(() => selectedDivisi = v),
+                      ),
+                      const SizedBox(height: 14),
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedKategori,
+                        isExpanded: true,
+                        decoration: _fieldDecoration('Kategori'),
+                        items: _kategoriFormList
+                            .map(
+                              (String k) => DropdownMenuItem<String>(
+                                value: k,
+                                child: Text(k),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (String? v) {
+                          if (v == null) return;
+                          setDialogState(() => selectedKategori = v);
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: deskripsiController,
+                        maxLines: 3,
+                        decoration: _fieldDecoration('Deskripsi'),
+                      ),
+                      const SizedBox(height: 14),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final PlatformFile? file = await _pickAttachment();
+                          if (file == null) return;
+                          setDialogState(() => selectedFile = file);
+                        },
+                        icon: const Icon(Icons.attach_file_rounded),
+                        label: const Text('Lampirkan Dokumen (PDF / Word / Excel / Gambar)'),
+                      ),
+                      const SizedBox(height: 8),
+                      if (selectedFile != null)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.06),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              const Icon(Icons.description_outlined,
+                                  size: 18, color: AppColors.primary),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  selectedFile!.name,
+                                  style: const TextStyle(fontSize: 12),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: () =>
+                                    setDialogState(() => selectedFile = null),
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            ],
+                          ),
+                        )
+                      else if (existingLampiran.isNotEmpty)
+                        Text(
+                          'Lampiran saat ini: $existingLampiran',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Batal'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: const Text('Simpan'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    if (ok != true) return;
+    try {
+      await _submitRegulation(
+        action: isEdit ? 'update' : 'add',
+        id: isEdit ? int.tryParse((doc['id'] ?? '').toString()) : null,
+        nomor: nomorController.text.trim(),
+        judul: judulController.text.trim(),
+        divisi: (selectedDivisi ?? '').trim(),
+        kategori: selectedKategori.trim(),
+        deskripsi: deskripsiController.text.trim(),
+        lampiran: selectedFile,
+      );
+      await _fetch();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal menyimpan dokumen regulasi.')),
+      );
+    }
+  }
+
   Future<void> _hapus(Map<String, dynamic> doc) async {
     final int id = int.tryParse((doc['id'] ?? '').toString()) ?? 0;
     if (id <= 0) return;
+    final bool? yakin = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('Hapus Dokumen?'),
+        content: const Text('Dokumen regulasi ini akan dihapus.'),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true) return;
     try {
       final String? token = await AppSession.resolveToken();
       await http
@@ -118,57 +424,17 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
           )
           .timeout(const Duration(seconds: 20));
       await _fetch();
-    } catch (_) {}
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal menghapus dokumen regulasi.')),
+      );
+    }
   }
 
-  Future<void> _tambah() async {
-    final TextEditingController nomor = TextEditingController();
-    final TextEditingController judul = TextEditingController();
-    final TextEditingController divisi = TextEditingController();
-    final TextEditingController kategori = TextEditingController(text: 'SOP');
-    final TextEditingController deskripsi = TextEditingController();
-    final bool? ok = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: const Text('Tambah Dokumen Regulasi'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              TextField(controller: nomor, decoration: const InputDecoration(labelText: 'Nomor Dokumen')),
-              TextField(controller: judul, decoration: const InputDecoration(labelText: 'Judul')),
-              TextField(controller: divisi, decoration: const InputDecoration(labelText: 'Divisi')),
-              TextField(controller: kategori, decoration: const InputDecoration(labelText: 'Kategori')),
-              TextField(controller: deskripsi, decoration: const InputDecoration(labelText: 'Deskripsi')),
-            ],
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Simpan')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    try {
-      final String? token = await AppSession.resolveToken();
-      await http
-          .post(
-            ApiConfig.uri('company_regulations.php'),
-            headers: ApiConfig.authHeaders(token),
-            body: jsonEncode(<String, dynamic>{
-              'action': 'add',
-              'nomor': nomor.text.trim(),
-              'judul': judul.text.trim(),
-              'divisi': divisi.text.trim(),
-              'kategori': kategori.text.trim(),
-              'deskripsi': deskripsi.text.trim(),
-            }),
-          )
-          .timeout(const Duration(seconds: 20));
-      await _fetch();
-    } catch (_) {}
-  }
+  Future<void> _tambah() => _showRegulationDialog();
+  Future<void> _edit(Map<String, dynamic> doc) =>
+      _showRegulationDialog(doc: doc);
 
   @override
   Widget build(BuildContext context) {
@@ -178,7 +444,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
           ? FloatingActionButton.extended(
               onPressed: _tambah,
               icon: const Icon(Icons.add),
-              label: const Text('+ Tambah Dokumen Regulasi'),
+              label: const Text('Tambah Dokumen Regulasi'),
             )
           : null,
       body: SafeArea(
@@ -193,8 +459,12 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                     child: DropdownButtonFormField<String>(
                       initialValue: _divisiFilter,
                       items: _divisiList
-                          .map((String v) =>
-                              DropdownMenuItem<String>(value: v, child: Text(v)))
+                          .map(
+                            (String v) => DropdownMenuItem<String>(
+                              value: v,
+                              child: Text(v),
+                            ),
+                          )
                           .toList(),
                       onChanged: (String? v) {
                         if (v == null) return;
@@ -209,8 +479,12 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                     child: DropdownButtonFormField<String>(
                       initialValue: _kategoriFilter,
                       items: _kategoriList
-                          .map((String v) =>
-                              DropdownMenuItem<String>(value: v, child: Text(v)))
+                          .map(
+                            (String v) => DropdownMenuItem<String>(
+                              value: v,
+                              child: Text(v),
+                            ),
+                          )
                           .toList(),
                       onChanged: (String? v) {
                         if (v == null) return;
@@ -227,78 +501,96 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
-                      ? Center(child: Text(_error!))
-                      : RefreshIndicator(
-                          onRefresh: _fetch,
-                          child: ListView.builder(
-                            itemCount: _documents.length,
-                            itemBuilder: (BuildContext context, int index) {
-                              final Map<String, dynamic> doc = _documents[index];
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                                child: SectionCard(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                  ? Center(child: Text(_error!))
+                  : RefreshIndicator(
+                      onRefresh: _fetch,
+                      child: ListView.builder(
+                        itemCount: _documents.length,
+                        itemBuilder: (BuildContext context, int index) {
+                          final Map<String, dynamic> doc = _documents[index];
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            child: SectionCard(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    (doc['nomor'] ?? doc['nomor_dokumen'] ?? '')
+                                        .toString(),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    (doc['judul'] ?? doc['title'] ?? '')
+                                        .toString(),
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Divisi: ${(doc['divisi'] ?? doc['division'] ?? 'Semua Divisi').toString()}',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    (doc['deskripsi'] ??
+                                            doc['description'] ??
+                                            '')
+                                        .toString(),
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
                                     children: <Widget>[
-                                      Text(
-                                        (doc['nomor'] ?? doc['nomor_dokumen'] ?? '').toString(),
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.textSecondary,
+                                      OutlinedButton.icon(
+                                        onPressed: () {},
+                                        icon: const Icon(
+                                          Icons.open_in_new_rounded,
+                                          size: 16,
                                         ),
+                                        label: const Text('Buka/Unduh'),
                                       ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        (doc['judul'] ?? doc['title'] ?? '').toString(),
-                                        style: const TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w800,
-                                          color: AppColors.textPrimary,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        'Divisi: ${(doc['divisi'] ?? doc['division'] ?? 'Semua Divisi').toString()}',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        (doc['deskripsi'] ?? doc['description'] ?? '').toString(),
-                                        style: const TextStyle(fontSize: 12),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Row(
-                                        children: <Widget>[
-                                          OutlinedButton.icon(
-                                            onPressed: () {},
-                                            icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                                            label: const Text('Buka/Unduh'),
+                                      if (_isHr) ...<Widget>[
+                                        const SizedBox(width: 4),
+                                        IconButton(
+                                          tooltip: 'Edit',
+                                          icon: const Icon(
+                                            Icons.edit_outlined,
+                                            color: AppColors.primary,
                                           ),
-                                          if (_isHr) ...<Widget>[
-                                            const SizedBox(width: 8),
-                                            IconButton(
-                                              icon: const Icon(Icons.delete_outline_rounded,
-                                                  color: AppColors.danger),
-                                              onPressed: () => _hapus(doc),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
+                                          onPressed: () => _edit(doc),
+                                        ),
+                                        IconButton(
+                                          tooltip: 'Hapus',
+                                          icon: const Icon(
+                                            Icons.delete_outline,
+                                            color: AppColors.danger,
+                                          ),
+                                          onPressed: () => _hapus(doc),
+                                        ),
+                                      ],
                                     ],
                                   ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
             ),
           ],
         ),
