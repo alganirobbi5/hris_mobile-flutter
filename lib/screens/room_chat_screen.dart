@@ -296,6 +296,7 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF6F5FF),
       appBar: const GlassAppBar(
         title: Text('Room Chat'),
         showBackButton: false,
@@ -314,30 +315,42 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
             children: <Widget>[
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  gradient: AppColors.primaryGradient,
-                  borderRadius: BorderRadius.circular(20),
+                  gradient: const LinearGradient(
+                    colors: <Color>[Color(0xFF5B4BDB), Color(0xFF8A7BFF)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(24),
                   boxShadow: <BoxShadow>[
                     BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.18),
-                      blurRadius: 18,
-                      offset: const Offset(0, 8),
+                      color: AppColors.primary.withValues(alpha: 0.28),
+                      blurRadius: 22,
+                      offset: const Offset(0, 10),
                     ),
                   ],
                 ),
-                child: const Row(
+                child: Row(
                   children: <Widget>[
-                    Icon(Icons.forum_rounded, size: 30, color: Colors.white),
-                    SizedBox(width: 12),
-                    Expanded(
+                    Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(Icons.forum_rounded, size: 30, color: Colors.white),
+                    ),
+                    const SizedBox(width: 14),
+                    const Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
                             'Room Chat Karyawan',
                             style: TextStyle(
-                              fontSize: 19,
+                              fontSize: 20,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
                             ),
@@ -447,21 +460,34 @@ class _RoomCard extends StatelessWidget {
         .map((String part) => part[0].toUpperCase())
         .join();
     final bool grup = room.isGroup;
-    return SectionCard(
-      padding: const EdgeInsets.all(12),
+    return Container(
+      margin: EdgeInsets.zero,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Row(
-          children: <Widget>[
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                gradient: grup ? AppColors.primaryGradient : null,
-                color: grup ? null : AppColors.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(16),
-              ),
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  gradient: grup ? AppColors.primaryGradient : null,
+                  color: grup ? null : AppColors.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(16),
+                ),
               child: Center(
                 child: grup
                     ? const Icon(Icons.groups_rounded,
@@ -549,6 +575,7 @@ class _RoomCard extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ),
+  );
   }
 }
