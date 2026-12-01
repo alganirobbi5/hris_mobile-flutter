@@ -295,9 +295,10 @@ class _TambahKaryawanScreenState extends State<TambahKaryawanScreen> {
                     AppFormDropdown<String>(
                       label: 'Jabatan',
                       value: _jabatan,
-                      hint: 'Pilih jabatan',
+                      hint: 'Pilih jabatan (default: Employee)',
                       prefixIcon: Icons.badge_outlined,
                       items: const <DropdownMenuItem<String>>[
+                        DropdownMenuItem(value: 'Employee', child: Text('Employee')),
                         DropdownMenuItem(value: 'Staff', child: Text('Staff')),
                         DropdownMenuItem(value: 'Supervisor', child: Text('Supervisor')),
                         DropdownMenuItem(value: 'Manager', child: Text('Manager')),
@@ -306,7 +307,7 @@ class _TambahKaryawanScreenState extends State<TambahKaryawanScreen> {
                       onChanged: (String? v) => setState(() => _jabatan = v),
                     ),
                     const SizedBox(height: 16),
-                    AppTextField(label: 'Nama Posisi', hint: 'Masukkan nama posisi', controller: _posisiController, prefixIcon: Icons.work_outline_rounded),
+                    AppTextField(label: 'Nama Posisi', hint: 'Kosongkan untuk otomatis terisi Employee', controller: _posisiController, prefixIcon: Icons.work_outline_rounded),
                     const SizedBox(height: 16),
                     AppTextField(label: 'NIK', hint: 'Masukkan NIK', controller: _nikController, prefixIcon: Icons.numbers_rounded),
                     const SizedBox(height: 16),

@@ -277,6 +277,31 @@ class _ProfilScreenState extends State<ProfilScreen> {
   String get _posisi => _profileValueAny(const <String>['posisi', 'position', 'nama_posisi']);
   String get _jabatanProfil => _profileValueAny(const <String>['jabatan', 'designation', 'designation_name']);
 
+  bool get _isLeaderProfile {
+    final Map<String, dynamic>? data = _profil;
+    if (data == null) return AppSession.isLeaveLeader;
+    final dynamic leaderVal =
+        data['is_leader'] ?? data['is_leave_leader'] ?? data['leader'] ?? data['isLeader'];
+    if (leaderVal is bool) return leaderVal;
+    if (leaderVal is num) return leaderVal == 1;
+    final String text = leaderVal?.toString().trim().toLowerCase() ?? '';
+    if (text == '1' || text == 'true' || text == 'yes') return true;
+    return AppSession.isLeaveLeader;
+  }
+
+  String get _displayJabatan {
+    final String posisiText = _posisi == 'Belum tersedia' ? '' : _posisi.trim();
+    final String jabatanText = _jabatanProfil == 'Belum tersedia' ? '' : _jabatanProfil.trim();
+    final String roleText = _role == 'Belum tersedia' ? '' : _role.trim().toLowerCase();
+    final bool leader = _isLeaderProfile || roleText == 'leader';
+    if (leader && (posisiText.isEmpty || posisiText.toLowerCase() == 'employee')) {
+      return 'Leader';
+    }
+    if (posisiText.isNotEmpty) return posisiText;
+    if (jabatanText.isNotEmpty) return jabatanText;
+    return 'Employee';
+  }
+
   String get _tanggalLahir {
     final Map<String, dynamic>? data = _profil;
     if (data == null) return 'Belum tersedia';
@@ -1620,7 +1645,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
               LanyardCard(
                 avatar: _buildAvatar(readOnly: true),
                 nama: _name,
-                role: _role,
+                role: _displayJabatan,
                 companyName: _companyName,
                 companyCode: _companyCode,
                 email: _email,
@@ -1723,7 +1748,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                       ),
                     ),
                     child: Text(
-                      _role,
+                      _displayJabatan,
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,

@@ -135,6 +135,11 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
       _mobileController.text = hasil.mobileNo;
       _status = hasil.statusAktif ? '1' : '0';
       _passwordController.clear();
+      _divisi = hasil.divisi.isNotEmpty ? hasil.divisi : null;
+      _departemen = hasil.departemen.isNotEmpty ? hasil.departemen : null;
+      final String jabatanVal = hasil.jabatan.isNotEmpty ? hasil.jabatan : hasil.displayJabatan;
+      _jabatan = jabatanVal.isNotEmpty ? jabatanVal : 'Employee';
+      _posisiController.text = hasil.posisi;
     });
   }
 
@@ -163,6 +168,10 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
         mobileNo: _mobileController.text.trim(),
         statusAktif: _status == '1',
         password: _passwordController.text,
+        jabatan: _jabatan ?? 'Employee',
+        posisi: _posisiController.text.trim(),
+        divisi: _divisi ?? '',
+        departemen: _departemen ?? '',
         client: _httpClient,
       );
       if (!mounted) return;
@@ -347,12 +356,16 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
                       value: _divisi,
                       hint: 'Pilih divisi',
                       prefixIcon: Icons.apartment_outlined,
-                      items: const <DropdownMenuItem<String>>[
-                        DropdownMenuItem(value: 'Umum', child: Text('Umum')),
-                        DropdownMenuItem(value: 'HR', child: Text('HR')),
-                        DropdownMenuItem(value: 'Finance', child: Text('Finance')),
-                        DropdownMenuItem(value: 'Operasional', child: Text('Operasional')),
-                        DropdownMenuItem(value: 'IT', child: Text('IT')),
+                      items: <DropdownMenuItem<String>>[
+                        const DropdownMenuItem(value: 'Umum', child: Text('Umum')),
+                        const DropdownMenuItem(value: 'HR', child: Text('HR')),
+                        const DropdownMenuItem(value: 'Finance', child: Text('Finance')),
+                        const DropdownMenuItem(value: 'Operasional', child: Text('Operasional')),
+                        const DropdownMenuItem(value: 'IT', child: Text('IT')),
+                        if (_divisi != null &&
+                            !const <String>['Umum', 'HR', 'Finance', 'Operasional', 'IT']
+                                .contains(_divisi))
+                          DropdownMenuItem(value: _divisi, child: Text(_divisi!)),
                       ],
                       onChanged: (String? v) => setState(() => _divisi = v),
                     ),
@@ -362,12 +375,16 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
                       value: _departemen,
                       hint: 'Pilih departemen',
                       prefixIcon: Icons.business_outlined,
-                      items: const <DropdownMenuItem<String>>[
-                        DropdownMenuItem(value: 'Umum', child: Text('Umum')),
-                        DropdownMenuItem(value: 'HRD', child: Text('HRD')),
-                        DropdownMenuItem(value: 'Keuangan', child: Text('Keuangan')),
-                        DropdownMenuItem(value: 'Operasional', child: Text('Operasional')),
-                        DropdownMenuItem(value: 'IT', child: Text('IT')),
+                      items: <DropdownMenuItem<String>>[
+                        const DropdownMenuItem(value: 'Umum', child: Text('Umum')),
+                        const DropdownMenuItem(value: 'HRD', child: Text('HRD')),
+                        const DropdownMenuItem(value: 'Keuangan', child: Text('Keuangan')),
+                        const DropdownMenuItem(value: 'Operasional', child: Text('Operasional')),
+                        const DropdownMenuItem(value: 'IT', child: Text('IT')),
+                        if (_departemen != null &&
+                            !const <String>['Umum', 'HRD', 'Keuangan', 'Operasional', 'IT']
+                                .contains(_departemen))
+                          DropdownMenuItem(value: _departemen, child: Text(_departemen!)),
                       ],
                       onChanged: (String? v) => setState(() => _departemen = v),
                     ),
@@ -375,18 +392,23 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
                     AppFormDropdown<String>(
                       label: 'Jabatan',
                       value: _jabatan,
-                      hint: 'Pilih jabatan',
+                      hint: 'Pilih jabatan (default: Employee)',
                       prefixIcon: Icons.badge_outlined,
-                      items: const <DropdownMenuItem<String>>[
-                        DropdownMenuItem(value: 'Staff', child: Text('Staff')),
-                        DropdownMenuItem(value: 'Supervisor', child: Text('Supervisor')),
-                        DropdownMenuItem(value: 'Manager', child: Text('Manager')),
-                        DropdownMenuItem(value: 'Leader', child: Text('Leader')),
+                      items: <DropdownMenuItem<String>>[
+                        const DropdownMenuItem(value: 'Employee', child: Text('Employee')),
+                        const DropdownMenuItem(value: 'Staff', child: Text('Staff')),
+                        const DropdownMenuItem(value: 'Supervisor', child: Text('Supervisor')),
+                        const DropdownMenuItem(value: 'Manager', child: Text('Manager')),
+                        const DropdownMenuItem(value: 'Leader', child: Text('Leader')),
+                        if (_jabatan != null &&
+                            !const <String>['Employee', 'Staff', 'Supervisor', 'Manager', 'Leader']
+                                .contains(_jabatan))
+                          DropdownMenuItem(value: _jabatan, child: Text(_jabatan!)),
                       ],
                       onChanged: (String? v) => setState(() => _jabatan = v),
                     ),
                     const SizedBox(height: 16),
-                    AppTextField(label: 'Nama Posisi', hint: 'Masukkan nama posisi', controller: _posisiController, prefixIcon: Icons.work_outline_rounded),
+                    AppTextField(label: 'Nama Posisi', hint: 'Kosongkan untuk otomatis terisi Employee', controller: _posisiController, prefixIcon: Icons.work_outline_rounded),
                     const SizedBox(height: 16),
                     AppTextField(label: 'NIK', hint: 'Masukkan NIK', controller: _nikController, prefixIcon: Icons.numbers_rounded),
                     const SizedBox(height: 16),

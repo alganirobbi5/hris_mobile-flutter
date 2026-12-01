@@ -431,7 +431,7 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
                                           borderRadius: BorderRadius.circular(999),
                                         ),
                                         child: Text(
-                                          item.roleLabel,
+                                          item.displayJabatan,
                                           style: const TextStyle(
                                             fontSize: 9.5,
                                             fontWeight: FontWeight.w800,

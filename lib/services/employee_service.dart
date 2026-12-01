@@ -27,6 +27,10 @@ class EmployeeService {
     required String mobileNo,
     required bool statusAktif,
     String password = '',
+    String? jabatan,
+    String? posisi,
+    String? divisi,
+    String? departemen,
     http.Client? client,
   }) async {
     final http.Client httpClient = client ?? http.Client();
@@ -42,6 +46,10 @@ class EmployeeService {
       'mobile_no': mobileNo.trim(),
       'status': statusAktif ? '1' : '0',
       if (password.trim().isNotEmpty) 'password': password,
+      if (jabatan != null) 'jabatan': jabatan.trim(),
+      if (posisi != null) 'posisi': posisi.trim(),
+      if (divisi != null) 'divisi': divisi.trim(),
+      if (departemen != null) 'departemen': departemen.trim(),
     };
     try {
       final String? token = await AppSession.resolveToken();
