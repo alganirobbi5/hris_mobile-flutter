@@ -46,6 +46,30 @@ class LaporanAbsensiAdminService {
     return parse(response.body);
   }
 
+  static Future<List<LaporanAbsensiRow>> fetchTanggal({
+    required String tanggal,
+    http.Client? client,
+  }) async {
+    final http.Client httpClient = client ?? http.Client();
+    final String? token = await AppSession.resolveToken();
+    final Uri uri = ApiConfig.uri(endpoint).replace(
+      queryParameters: <String, String>{'date': tanggal},
+    );
+    final http.Response response = await httpClient
+        .get(uri, headers: ApiConfig.authHeaders(token))
+        .timeout(const Duration(seconds: 20));
+
+    if (response.statusCode == 404 || response.statusCode == 405) {
+      return const <LaporanAbsensiRow>[];
+    }
+    if (response.statusCode != 200) {
+      throw LaporanAbsensiAdminException(
+        'Gagal memuat absensi admin (HTTP ${response.statusCode}).',
+      );
+    }
+    return parse(response.body);
+  }
+
   static Future<List<LaporanAbsensiRow>> fetchRentang({
     required String? startDate,
     required String? endDate,

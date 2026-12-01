@@ -300,14 +300,39 @@ class LaporanExcelService {
     }).toList();
   }
 
+  /// Samakan berbagai format tanggal dari backend menjadi `yyyy-MM-dd`
+  /// supaya filter tanggal bekerja terlepas dari bentuk field `date`.
+  static String tanggalNormal(String value) {
+    final String text = value.trim();
+    if (text.isEmpty) return '';
+
+    final DateTime? parsed = DateTime.tryParse(text);
+    if (parsed != null) return _formatTanggal(parsed);
+
+    final RegExpMatch? iso = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(text);
+    if (iso != null) {
+      return '${iso.group(1)}-${iso.group(2)}-${iso.group(3)}';
+    }
+
+    final RegExpMatch? lokal =
+        RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{4})$').firstMatch(text);
+    if (lokal != null) {
+      return '${lokal.group(3)}-'
+          '${lokal.group(2)!.padLeft(2, '0')}-'
+          '${lokal.group(1)!.padLeft(2, '0')}';
+    }
+    return text;
+  }
+
+  static String _formatTanggal(DateTime value) =>
+      '${value.year.toString().padLeft(4, '0')}-'
+      '${value.month.toString().padLeft(2, '0')}-'
+      '${value.day.toString().padLeft(2, '0')}';
+
   /// Tanggal hari ini mengikuti timezone perusahaan (Asia/Jakarta),
   /// sama seperti Config::companyToday() di backend.
-  static String tanggalHariIni() {
-    final DateTime now = DateTime.now().toUtc().add(const Duration(hours: 7));
-    return '${now.year.toString().padLeft(4, '0')}-'
-        '${now.month.toString().padLeft(2, '0')}-'
-        '${now.day.toString().padLeft(2, '0')}';
-  }
+  static String tanggalHariIni() =>
+      _formatTanggal(DateTime.now().toUtc().add(const Duration(hours: 7)));
 
   /// Ambil absensi hari ini langsung dari database (filter server-side).
   /// Fallback filter client-side tetap ada agar tetap benar jika server
@@ -315,14 +340,11 @@ class LaporanExcelService {
   Future<List<LaporanAbsensiRow>> fetchHariIni() async {
     final String hariIni = tanggalHariIni();
     final List<LaporanAbsensiRow> semua = await fetchRows(tanggal: hariIni);
-    return semua.where((LaporanAbsensiRow row) {
-      final DateTime? tanggal = row.tanggalDate;
-      if (tanggal == null) return row.tanggal == hariIni;
-      return '${tanggal.year.toString().padLeft(4, '0')}-'
-              '${tanggal.month.toString().padLeft(2, '0')}-'
-              '${tanggal.day.toString().padLeft(2, '0')}' ==
-          hariIni;
-    }).toList();
+    return semua
+        .where(
+          (LaporanAbsensiRow row) => tanggalNormal(row.tanggal) == hariIni,
+        )
+        .toList();
   }
 
   /// Membuat file Excel lalu membuka share sheet agar user bisa
@@ -366,7 +388,7 @@ class LaporanExcelService {
         endDate != null &&
         endDate.isNotEmpty) {
       rows = rows.where((LaporanAbsensiRow row) {
-        final String tanggal = row.tanggal;
+        final String tanggal = tanggalNormal(row.tanggal);
         if (tanggal.isEmpty) return false;
         return tanggal.compareTo(startDate) >= 0 &&
             tanggal.compareTo(endDate) <= 0;

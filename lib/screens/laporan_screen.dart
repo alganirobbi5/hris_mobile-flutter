@@ -32,6 +32,7 @@ class _LaporanScreenState extends State<LaporanScreen>
   List<LaporanAbsensiRow> _rows = const <LaporanAbsensiRow>[];
   String? _rowsError;
   String _tanggalAktif = LaporanExcelService.tanggalHariIni();
+  String _labelFilter = '';
 
   LaporanPeriode _periode = LaporanPeriode.harian;
   DateTime _tanggalAcuan = DateTime.now();
@@ -65,18 +66,34 @@ class _LaporanScreenState extends State<LaporanScreen>
   }
 
   Future<void> _muatRows() async {
+    final ({DateTime mulai, DateTime akhir}) rentang = _rentangTerpilih();
+    final String tanggalMulai = _formatTanggalApi(rentang.mulai);
+    final String tanggalAkhir = _formatTanggalApi(rentang.akhir);
+    final bool satuHari = tanggalMulai == tanggalAkhir;
     setState(() {
       _isLoadingRows = true;
       _rowsError = null;
       _tanggalAktif = LaporanExcelService.tanggalHariIni();
+      _labelFilter = _labelPeriode(rentang.mulai, rentang.akhir);
     });
 
     try {
-      final List<LaporanAbsensiRow> rows =
-          await _excelService.fetchHariIni();
+      final List<LaporanAbsensiRow> rows = satuHari
+          ? await _excelService.fetchRows(tanggal: tanggalMulai)
+          : await _excelService.fetchRows(
+              startDate: tanggalMulai,
+              endDate: tanggalAkhir,
+            );
       List<LaporanAbsensiRow> adminRows = const <LaporanAbsensiRow>[];
       try {
-        adminRows = await LaporanAbsensiAdminService.fetchHariIni();
+        adminRows = satuHari
+            ? await LaporanAbsensiAdminService.fetchTanggal(
+                tanggal: tanggalMulai,
+              )
+            : await LaporanAbsensiAdminService.fetchRentang(
+                startDate: tanggalMulai,
+                endDate: tanggalAkhir,
+              );
       } on LaporanAbsensiAdminException catch (e) {
         debugPrint('Laporan absensi admin tidak tersedia: ${e.message}');
       } catch (e) {
@@ -85,7 +102,10 @@ class _LaporanScreenState extends State<LaporanScreen>
       if (!mounted) return;
       setState(
         () => _rows = _gabungkanTanpaDuplikat(rows, adminRows)
-            .where((LaporanAbsensiRow row) => !row.isLibur)
+            .where(
+              (LaporanAbsensiRow row) =>
+                  !row.isLibur && _dalamRentang(row, tanggalMulai, tanggalAkhir),
+            )
             .toList(),
       );
     } on LaporanExcelException catch (e) {
@@ -97,6 +117,17 @@ class _LaporanScreenState extends State<LaporanScreen>
     } finally {
       if (mounted) setState(() => _isLoadingRows = false);
     }
+  }
+
+  bool _dalamRentang(
+    LaporanAbsensiRow row,
+    String tanggalMulai,
+    String tanggalAkhir,
+  ) {
+    final String tanggal = LaporanExcelService.tanggalNormal(row.tanggal);
+    if (tanggal.isEmpty) return false;
+    return tanggal.compareTo(tanggalMulai) >= 0 &&
+        tanggal.compareTo(tanggalAkhir) <= 0;
   }
 
   List<LaporanAbsensiRow> _gabungkanTanpaDuplikat(
@@ -176,11 +207,8 @@ class _LaporanScreenState extends State<LaporanScreen>
       helpText: 'Pilih tanggal acuan',
     );
     if (picked == null || !mounted) return;
-    setState(() {
-      _tanggalAcuan = picked;
-      _rentangMulai = picked;
-      _rentangAkhir = picked;
-    });
+    setState(() => _tanggalAcuan = picked);
+    await _muatRows();
   }
 
   Future<void> _pilihTanggalRentang({required bool mulai}) async {
@@ -198,27 +226,25 @@ class _LaporanScreenState extends State<LaporanScreen>
     setState(() {
       if (mulai) {
         _rentangMulai = picked;
-        if (_rentangAkhir != null && _rentangAkhir!.isBefore(picked)) {
+        if (_rentangAkhir == null || _rentangAkhir!.isBefore(picked)) {
           _rentangAkhir = picked;
         }
       } else {
         final DateTime awal = _rentangMulai ?? _tanggalAcuan;
         _rentangAkhir = picked.isBefore(awal) ? awal : picked;
       }
+      _tanggalAcuan = _rentangMulai ?? picked;
     });
+    await _muatRows();
   }
 
   Future<void> _downloadExcel() async {
     setState(() => _isLoading = true);
 
     try {
-      final DateTime acuan = _tanggalAcuan;
-      final DateTime mulai = _periode == LaporanPeriode.rentang
-          ? (_rentangMulai ?? acuan)
-          : _rentangTerpilih().mulai;
-      final DateTime akhir = _periode == LaporanPeriode.rentang
-          ? (_rentangAkhir ?? _rentangMulai ?? acuan)
-          : _rentangTerpilih().akhir;
+      final ({DateTime mulai, DateTime akhir}) rentang = _rentangTerpilih();
+      final DateTime mulai = rentang.mulai;
+      final DateTime akhir = rentang.akhir;
       if (mulai.isAfter(akhir)) {
         throw const LaporanExcelException(
           'Tanggal akhir tidak boleh sebelum tanggal mulai.',
@@ -282,7 +308,7 @@ class _LaporanScreenState extends State<LaporanScreen>
         padding: EdgeInsets.symmetric(vertical: 24),
         child: Center(
           child: Text(
-            'Belum ada data absensi hari ini.',
+            'Belum ada data absensi untuk periode ini.',
             style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
           ),
         ),
@@ -337,7 +363,7 @@ class _LaporanScreenState extends State<LaporanScreen>
         ),
         const SizedBox(height: 8),
         Text(
-          'Total ${_rows.length} karyawan absen hari ini',
+          'Total ${_rows.length} data absensi ($_labelFilter)',
           style: const TextStyle(
             fontSize: 12,
             color: AppColors.textSecondary,
@@ -483,21 +509,22 @@ class _LaporanScreenState extends State<LaporanScreen>
                           selected: _periode == p,
                           onSelected: _isLoading
                               ? null
-                              : (bool selected) {
+                              : (bool selected) async {
                                   if (!selected) return;
                                   setState(() => _periode = p);
+                                  await _muatRows();
                                 },
                         );
                       }).toList(),
                     ),
                     const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: _isLoading ? null : _pilihTanggalAcuan,
-                      icon: const Icon(Icons.calendar_month_outlined, size: 18),
-                      label: Text(
-                        _periode == LaporanPeriode.rentang
-                            ? 'Mulai: ${DateFormat('dd/MM/yyyy').format(_rentangMulai ?? _tanggalAcuan)}  �  Akhir: ${DateFormat('dd/MM/yyyy').format(_rentangAkhir ?? _rentangMulai ?? _tanggalAcuan)}'
-                            : 'Tanggal acuan: ${DateFormat('dd/MM/yyyy').format(_tanggalAcuan)}',
+                    if (_periode != LaporanPeriode.rentang)
+                      OutlinedButton.icon(
+                        onPressed: _isLoading ? null : _pilihTanggalAcuan,
+                        icon: const Icon(Icons.calendar_month_outlined, size: 18),
+                        label: Text(
+                          'Tanggal acuan: ${DateFormat('dd/MM/yyyy').format(_tanggalAcuan)}',
+                        ),
                       ),
                     ),
                     if (_periode == LaporanPeriode.rentang) ...[
@@ -569,7 +596,7 @@ class _LaporanScreenState extends State<LaporanScreen>
                       children: [
                         Expanded(
                           child: Text(
-                            'Absensi hari ini ($_tanggalAktif)',
+                            'Absensi $_labelFilter',
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
