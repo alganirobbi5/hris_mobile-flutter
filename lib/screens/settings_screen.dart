@@ -256,7 +256,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         icon: Icons.support_agent_outlined,
         label: 'Open Tiket HR',
         subtitle: 'Pantau tiket masuk dan lampirkan file balasan',
-        onTap: () => _push(const HrTicketScreen()),
+        onTap: () => _push(const HrTicketScreen(isHrMode: true)),
       ),
       _MenuEntry(
         icon: Icons.gavel_rounded,

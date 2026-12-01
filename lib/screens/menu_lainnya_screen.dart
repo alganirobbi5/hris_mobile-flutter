@@ -50,7 +50,7 @@ class MenuLainnyaScreen extends StatelessWidget {
               subtitle: 'Ajukan request dan pantau prosesnya',
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
-                  builder: (_) => const HrTicketScreen(),
+                  builder: (_) => const HrTicketScreen(isHrMode: false),
                 ),
               ),
             ),

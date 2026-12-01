@@ -1,11 +1,13 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../config/api_config.dart';
 import '../services/app_session.dart';
 import '../services/hr_ticket_service.dart';
 import '../services/karyawan_service.dart';
-import '../services/pengajuan_kategori_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/app_toast.dart';
@@ -14,7 +16,6 @@ import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/ticket_attachment_preview.dart';
-import 'hr_ticket_detail_screen.dart';
 
 typedef HrTicketLoader = Future<List<HrTicket>> Function({
   required bool allScope,
@@ -26,35 +27,58 @@ class HrTicketScreen extends StatefulWidget {
     this.httpClient,
     this.ticketLoader,
     this.roleLoader,
+    this.isHrMode,
   });
 
   final http.Client? httpClient;
   final HrTicketLoader? ticketLoader;
   final Future<String?> Function()? roleLoader;
+  final bool? isHrMode;
 
   @override
   State<HrTicketScreen> createState() => _HrTicketScreenState();
 }
 
 class _HrTicketScreenState extends State<HrTicketScreen> {
-  final TextEditingController _reasonController = TextEditingController();
+  static const List<String> _adminTypes = <String>[
+    'Surat Keterangan Kerja',
+    'Surat Keterangan Penghasilan / Referensi Bank',
+    'Surat Pengantar Administrasi (BPJS / KPR / Visa)',
+    'Surat Tugas / Rekomendasi Resmi',
+    'Kebutuhan Administrasi Lainnya',
+  ];
+
+  final TextEditingController _judulController = TextEditingController();
+  final TextEditingController _deskripsiController = TextEditingController();
+
   List<HrTicket> _tickets = const <HrTicket>[];
+  String _adminType = _adminTypes.first;
+  DateTime? _neededDate;
+  PlatformFile? _attachment;
   bool _isHr = AppSession.isHr;
   bool _roleDiketahui = AppSession.getRole() != null;
   bool _isLoading = true;
+  bool _sending = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    if (widget.isHrMode != null) {
+      _isHr = widget.isHrMode!;
+      _roleDiketahui = true;
+    }
     _load();
   }
 
   @override
   void dispose() {
-    _reasonController.dispose();
+    _judulController.dispose();
+    _deskripsiController.dispose();
     super.dispose();
   }
+
+  bool get _hrMode => widget.isHrMode ?? _isHr;
 
   Future<void> _load() async {
     if (!mounted) return;
@@ -66,7 +90,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
       final String? role = widget.roleLoader != null
           ? await widget.roleLoader!()
           : await AppSession.resolveRole();
-      final bool isHr = AppSession.isHrRole(role);
+      final bool isHr = widget.isHrMode ?? AppSession.isHrRole(role);
       final List<HrTicket> tickets = widget.ticketLoader != null
           ? await widget.ticketLoader!(allScope: isHr)
           : await HrTicketService.fetchTickets(
@@ -89,137 +113,105 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
     }
   }
 
-  Future<void> _showCreateForm() async {
-    _reasonController.clear();
-    final List<String> tipeRequest = await PengajuanKategoriService.requestTypes();
-    if (!mounted) return;
-    String type = tipeRequest.first;
-    List<PlatformFile> lampiran = const <PlatformFile>[];
-    final bool? dibuat = await showModalBottomSheet<bool>(
+  Future<void> _pickAttachment() async {
+    final List<PlatformFile> picked = await pickTicketFiles();
+    if (picked.isEmpty || !mounted) return;
+    setState(() => _attachment = picked.first);
+  }
+
+  Future<void> _pickNeededDate() async {
+    final DateTime? picked = await showDatePicker(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (BuildContext context) => Padding(
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 20,
-          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-        ),
-        child: StatefulBuilder(
-          builder: (BuildContext context, StateSetter setModalState) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                const Text(
-                  'Buat Tiket Baru',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  initialValue: type,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Tipe Request',
-                    prefixIcon: Icon(Icons.category_outlined),
-                  ),
-                  items: tipeRequest
-                      .map(
-                        (String value) => DropdownMenuItem<String>(
-                          value: value,
-                          child: Text(value, overflow: TextOverflow.ellipsis),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (String? value) {
-                    if (value != null) setModalState(() => type = value);
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _reasonController,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'Alasan / Keterangan Pengajuan',
-                    alignLabelWithHint: true,
-                    prefixIcon: Icon(Icons.notes_rounded),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final List<PlatformFile> picked = await pickTicketFiles();
-                    if (picked.isEmpty || !context.mounted) return;
-                    setModalState(() {
-                      lampiran = <PlatformFile>[...lampiran, ...picked];
-                    });
-                  },
-                  icon: const Icon(Icons.attach_file, size: 18),
-                  label: const Text('Lampirkan File / Foto / Video'),
-                ),
-                if (lampiran.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 8),
-                  for (int i = 0; i < lampiran.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: TicketAttachmentPreview(
-                        file: lampiran[i],
-                        onRemove: () => setModalState(
-                          () => lampiran = lampiran
-                              .asMap()
-                              .entries
-                              .where((MapEntry<int, PlatformFile> e) => e.key != i)
-                              .map((MapEntry<int, PlatformFile> e) => e.value)
-                              .toList(),
-                        ),
-                      ),
-                    ),
-                ],
-                const SizedBox(height: 16),
-                PrimaryButton(
-                  label: 'Kirim Tiket',
-                  icon: Icons.send_rounded,
-                  onPressed: () async {
-                    if (_reasonController.text.trim().isEmpty) {
-                      AppToast.warning('Alasan pengajuan wajib diisi.');
-                      return;
-                    }
-                    final NavigatorState navigator = Navigator.of(context);
-                    try {
-                      final List<HrTicketUpload> uploads = <HrTicketUpload>[];
-                      for (final PlatformFile file in lampiran) {
-                        uploads.add(await toTicketUpload(file));
-                      }
-                      await HrTicketService.createTicketWithAttachments(
-                        type: type,
-                        reason: _reasonController.text,
-                        attachments: uploads,
-                        client: widget.httpClient,
-                      );
-                      if (!mounted) return;
-                      AppToast.success('Tiket berhasil dibuat.');
-                      navigator.pop(true);
-                    } catch (e) {
-                      final String msg = e.toString().replaceFirst('Exception: ', '').trim();
-                      AppToast.error(msg.isEmpty ? 'Gagal membuat tiket. Coba lagi.' : msg);
-                    }
-                  },
-                ),
-              ],
-            );
-          },
-        ),
-      ),
+      initialDate: _neededDate ?? DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
     );
-    if (dibuat == true) await _load();
+    if (picked != null && mounted) setState(() => _neededDate = picked);
+  }
+
+  Future<void> _submit() async {
+    if (_judulController.text.trim().isEmpty) {
+      AppToast.warning('Judul kebutuhan wajib diisi.');
+      return;
+    }
+    if (_deskripsiController.text.trim().isEmpty) {
+      AppToast.warning('Keterangan / detail permintaan wajib diisi.');
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      final HrTicketUpload? upload =
+          _attachment == null ? null : await toTicketUpload(_attachment!);
+      await HrTicketService.createAdminTicket(
+        adminType: _adminType,
+        title: _judulController.text,
+        description: _deskripsiController.text,
+        neededDate:
+            _neededDate == null ? null : DateFormat('yyyy-MM-dd').format(_neededDate!),
+        attachment: upload,
+        client: widget.httpClient,
+      );
+      if (!mounted) return;
+      AppToast.success('Pengajuan administrasi terkirim.');
+      _judulController.clear();
+      _deskripsiController.clear();
+      setState(() {
+        _neededDate = null;
+        _attachment = null;
+      });
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      final String msg = e.toString().replaceFirst('Exception: ', '').trim();
+      AppToast.error(msg.isEmpty ? 'Gagal mengirim pengajuan.' : msg);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _openFile(String raw) async {
+    final String url = raw.trim();
+    if (url.isEmpty) {
+      AppToast.warning('File tidak tersedia.');
+      return;
+    }
+    final Uri uri = url.startsWith('http')
+        ? Uri.parse(url)
+        : ApiConfig.uri(url.startsWith('/') ? url.substring(1) : url);
+    try {
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        AppToast.error('Gagal membuka file.');
+      }
+    } catch (_) {
+      AppToast.error('Gagal membuka file.');
+    }
+  }
+
+  Future<void> _openReply(HrTicket ticket) async {
+    final Map<String, dynamic>? result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (BuildContext ctx) => const _ReplyDialog(),
+    );
+    if (result == null) return;
+    try {
+      final PlatformFile? file = result['file'] as PlatformFile?;
+      final HrTicketUpload? replyFile =
+          file == null ? null : await toTicketUpload(file);
+      await HrTicketService.replyAdminTicket(
+        id: ticket.id,
+        status: result['status'] as String,
+        hrReplyNote: result['note'] as String,
+        replyFile: replyFile,
+        client: widget.httpClient,
+      );
+      if (!mounted) return;
+      AppToast.success('Balasan HR terkirim.');
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      final String msg = e.toString().replaceFirst('Exception: ', '').trim();
+      AppToast.error(msg.isEmpty ? 'Gagal mengirim balasan HR.' : msg);
+    }
   }
 
   Future<void> _showIssueSuratForm() async {
@@ -247,154 +239,162 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (BuildContext context) => Padding(
+      builder: (BuildContext ctx) => Padding(
         padding: EdgeInsets.only(
           left: 20,
           right: 20,
           top: 20,
-          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
         ),
         child: StatefulBuilder(
-          builder: (BuildContext context, StateSetter setModalState) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                const Text(
-                  'Terbitkan Surat',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+          builder: (BuildContext ctx, StateSetter setModalState) {
+            return SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const Text(
+                    'Terbitkan Surat',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<KaryawanItem>(
-                  initialValue: selected,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Karyawan',
-                    prefixIcon: Icon(Icons.person_outline_rounded),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<KaryawanItem>(
+                    initialValue: selected,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Karyawan'),
+                    items: karyawan
+                        .map(
+                          (KaryawanItem e) => DropdownMenuItem<KaryawanItem>(
+                            value: e,
+                            child: Text(
+                              e.namaLengkap.isEmpty ? e.username : e.namaLengkap,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (KaryawanItem? v) =>
+                        setModalState(() => selected = v),
                   ),
-                  items: karyawan
-                      .map(
-                        (KaryawanItem e) => DropdownMenuItem<KaryawanItem>(
-                          value: e,
-                          child: Text(e.namaLengkap.isEmpty ? e.username : e.namaLengkap),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (KaryawanItem? v) => setModalState(() => selected = v),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: type,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Tipe Surat',
-                    prefixIcon: Icon(Icons.category_outlined),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: type,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Tipe Surat'),
+                    items: suratTypes
+                        .map(
+                          (String v) => DropdownMenuItem<String>(
+                            value: v,
+                            child: Text(v),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (String? v) {
+                      if (v != null) setModalState(() => type = v);
+                    },
                   ),
-                  items: suratTypes
-                      .map((String v) => DropdownMenuItem<String>(value: v, child: Text(v)))
-                      .toList(),
-                  onChanged: (String? v) {
-                    if (v != null) setModalState(() => type = v);
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: nomorController,
-                  decoration: const InputDecoration(
-                    labelText: 'Nomor Surat',
-                    prefixIcon: Icon(Icons.tag_rounded),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: nomorController,
+                    decoration: const InputDecoration(labelText: 'Nomor Surat'),
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: tanggalController,
-                  decoration: const InputDecoration(
-                    labelText: 'Tanggal Efektif',
-                    hintText: 'YYYY-MM-DD',
-                    prefixIcon: Icon(Icons.event_rounded),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: tanggalController,
+                    decoration: const InputDecoration(
+                      labelText: 'Tanggal Efektif',
+                      hintText: 'YYYY-MM-DD',
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: alasanController,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'Keterangan / Alasan',
-                    alignLabelWithHint: true,
-                    prefixIcon: Icon(Icons.notes_rounded),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: alasanController,
+                    maxLines: 4,
+                    decoration: const InputDecoration(
+                      labelText: 'Keterangan / Alasan',
+                      alignLabelWithHint: true,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final List<PlatformFile> picked = await pickTicketFiles();
-                    if (picked.isEmpty || !context.mounted) return;
-                    setModalState(() {
-                      lampiran = <PlatformFile>[...lampiran, ...picked];
-                    });
-                  },
-                  icon: const Icon(Icons.attach_file, size: 18),
-                  label: const Text('Lampiran File PDF/Dokumen'),
-                ),
-                if (lampiran.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 8),
-                  for (int i = 0; i < lampiran.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: TicketAttachmentPreview(
-                        file: lampiran[i],
-                        onRemove: () => setModalState(
-                          () => lampiran = lampiran
-                              .asMap()
-                              .entries
-                              .where((MapEntry<int, PlatformFile> e) => e.key != i)
-                              .map((MapEntry<int, PlatformFile> e) => e.value)
-                              .toList(),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final List<PlatformFile> picked = await pickTicketFiles();
+                      if (picked.isEmpty || !ctx.mounted) return;
+                      setModalState(() {
+                        lampiran = <PlatformFile>[...lampiran, ...picked];
+                      });
+                    },
+                    icon: const Icon(Icons.attach_file, size: 18),
+                    label: const Text('Lampiran File PDF/Dokumen'),
+                  ),
+                  if (lampiran.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 8),
+                    for (int i = 0; i < lampiran.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: TicketAttachmentPreview(
+                          file: lampiran[i],
+                          onRemove: () => setModalState(
+                            () => lampiran = lampiran
+                                .asMap()
+                                .entries
+                                .where(
+                                  (MapEntry<int, PlatformFile> e) => e.key != i,
+                                )
+                                .map((MapEntry<int, PlatformFile> e) => e.value)
+                                .toList(),
+                          ),
                         ),
                       ),
-                    ),
-                ],
-                const SizedBox(height: 16),
-                PrimaryButton(
-                  label: 'Terbitkan',
-                  icon: Icons.send_rounded,
-                  onPressed: () async {
-                    if (selected == null) {
-                      AppToast.warning('Pilih karyawan terlebih dahulu.');
-                      return;
-                    }
-                    if (alasanController.text.trim().isEmpty) {
-                      AppToast.warning('Keterangan wajib diisi.');
-                      return;
-                    }
-                    final NavigatorState navigator = Navigator.of(context);
-                    try {
-                      final List<HrTicketUpload> uploads = <HrTicketUpload>[];
-                      for (final PlatformFile file in lampiran) {
-                        uploads.add(await toTicketUpload(file));
+                  ],
+                  const SizedBox(height: 16),
+                  PrimaryButton(
+                    label: 'Terbitkan',
+                    icon: Icons.send_rounded,
+                    onPressed: () async {
+                      if (selected == null) {
+                        AppToast.warning('Pilih karyawan terlebih dahulu.');
+                        return;
                       }
-                      await HrTicketService.createTicketWithAttachments(
-                        type: type,
-                        reason: alasanController.text,
-                        attachments: uploads,
-                        employeeId: selected!.id,
-                        nomorSurat: nomorController.text,
-                        tanggalEfektif: tanggalController.text,
-                      );
-                      if (!mounted) return;
-                      AppToast.success('Surat berhasil diterbitkan.');
-                      navigator.pop(true);
-                    } catch (e) {
-                      final String msg = e.toString().replaceFirst('Exception: ', '').trim();
-                      AppToast.error(msg.isEmpty ? 'Gagal menerbitkan surat. Coba lagi.' : msg);
-                    }
-                  },
-                ),
-              ],
+                      if (alasanController.text.trim().isEmpty) {
+                        AppToast.warning('Keterangan wajib diisi.');
+                        return;
+                      }
+                      final NavigatorState navigator = Navigator.of(ctx);
+                      try {
+                        final List<HrTicketUpload> uploads =
+                            <HrTicketUpload>[];
+                        for (final PlatformFile file in lampiran) {
+                          uploads.add(await toTicketUpload(file));
+                        }
+                        await HrTicketService.createTicketWithAttachments(
+                          type: type,
+                          reason: alasanController.text,
+                          attachments: uploads,
+                          employeeId: selected!.id,
+                          nomorSurat: nomorController.text,
+                          tanggalEfektif: tanggalController.text,
+                          client: widget.httpClient,
+                        );
+                        if (!mounted) return;
+                        AppToast.success('Surat berhasil diterbitkan.');
+                        navigator.pop(true);
+                      } catch (e) {
+                        final String msg = e
+                            .toString()
+                            .replaceFirst('Exception: ', '')
+                            .trim();
+                        AppToast.error(msg.isEmpty
+                            ? 'Gagal menerbitkan surat. Coba lagi.'
+                            : msg);
+                      }
+                    },
+                  ),
+                ],
+              ),
             );
           },
         ),
@@ -403,24 +403,28 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
     if (dibuat == true) await _load();
   }
 
-  Future<void> _bukaDetail(HrTicket ticket) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => HrTicketDetailScreen(
-          ticket: ticket,
-          isHr: _isHr,
-          httpClient: widget.httpClient,
-        ),
-      ),
-    );
-    if (!mounted) return;
-    await _load();
-  }
+  InputDecoration _dec(String label) => InputDecoration(
+        labelText: label,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      );
 
   @override
   Widget build(BuildContext context) {
+    final int menunggu = _tickets
+        .where((HrTicket t) => hrTicketStatusGroup(t.status) == 'pending')
+        .length;
+    final int disetujui = _tickets
+        .where((HrTicket t) => hrTicketStatusGroup(t.status) == 'approved')
+        .length;
+    final int ditolak = _tickets
+        .where((HrTicket t) => hrTicketStatusGroup(t.status) == 'rejected')
+        .length;
+
     return Scaffold(
-      appBar: GlassAppBar(title: const Text('Tiket HR')),
+      appBar: GlassAppBar(
+        title: Text(_hrMode ? 'Open Tiket HR' : 'Pengajuan Administrasi'),
+      ),
       body: SafeArea(
         top: false,
         child: AppRefreshIndicator(
@@ -429,73 +433,37 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 110),
             children: <Widget>[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  gradient: AppColors.primaryGradient,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.18),
-                      blurRadius: 18,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: <Widget>[
-                    const Icon(Icons.confirmation_number_rounded,
-                        size: 30, color: Colors.white),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            !_roleDiketahui
-                                ? 'Tiket HR'
-                                : _isHr
-                                    ? 'Tiket Karyawan'
-                                    : 'Ticket HR',
-                            style: const TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Ajukan kebutuhan administrasi dan pantau prosesnya bersama HR.',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: Colors.white70,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+              _buildHeader(),
+              const SizedBox(height: 14),
+              _StatusSummary(
+                menunggu: menunggu,
+                disetujui: disetujui,
+                ditolak: ditolak,
+                totalPengajuan: _tickets.length,
               ),
-              const SizedBox(height: 18),
-              if (_roleDiketahui && !_isHr)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: PrimaryButton(
-                    label: 'Buat Tiket Baru',
-                    icon: Icons.add_rounded,
-                    onPressed: _showCreateForm,
+              const SizedBox(height: 16),
+              if (!_hrMode) ...<Widget>[
+                _buildFormCard(),
+                const SizedBox(height: 18),
+                const Text(
+                  'Riwayat Pengajuan Administrasi',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
                   ),
                 ),
-              if (_roleDiketahui && _isHr)
+                const SizedBox(height: 8),
+              ] else
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: PrimaryButton(
-                    label: 'Terbitkan Surat',
-                    icon: Icons.description_rounded,
-                    onPressed: _showIssueSuratForm,
-                  ),
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: _roleDiketahui
+                      ? PrimaryButton(
+                          label: 'Terbitkan Surat',
+                          icon: Icons.description_rounded,
+                          onPressed: _showIssueSuratForm,
+                        )
+                      : const SizedBox.shrink(),
                 ),
               if (_isLoading)
                 const SectionCard(
@@ -529,7 +497,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                   child: Padding(
                     padding: EdgeInsets.symmetric(vertical: 28),
                     child: Text(
-                      'Belum ada tiket HR',
+                      'Belum ada pengajuan administrasi',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13,
@@ -542,9 +510,11 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                 for (final HrTicket ticket in _tickets)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: _TicketCard(
+                    child: _AdminTicketCard(
                       ticket: ticket,
-                      onTap: () => _bukaDetail(ticket),
+                      isHr: _hrMode,
+                      onOpenFile: _openFile,
+                      onReply: () => _openReply(ticket),
                     ),
                   ),
             ],
@@ -553,87 +523,593 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
       ),
     );
   }
+
+  Widget _buildHeader() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: AppColors.primaryGradient,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.18),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        children: <Widget>[
+          const Icon(Icons.confirmation_number_rounded,
+              size: 30, color: Colors.white),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                if (!_hrMode && _roleDiketahui)
+                  const Text(
+                    'Open Tiket HR',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white70,
+                    ),
+                  ),
+                Text(
+                  _hrMode ? 'Open Tiket HR' : 'Pengajuan Administrasi',
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _hrMode
+                      ? 'Pantau pengajuan administrasi karyawan dan lampirkan surat balasan.'
+                      : 'Ajukan kebutuhan surat & administrasi ke HR serta pantau statusnya.',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: Colors.white70,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFormCard() {
+    return SectionCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            'Detail Pengajuan Administrasi',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            initialValue: _adminType,
+            isExpanded: true,
+            decoration: _dec('Jenis Kebutuhan Administrasi'),
+            items: _adminTypes
+                .map(
+                  (String value) => DropdownMenuItem<String>(
+                    value: value,
+                    child: Text(value, overflow: TextOverflow.ellipsis),
+                  ),
+                )
+                .toList(),
+            onChanged: (String? value) {
+              if (value != null) setState(() => _adminType = value);
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _judulController,
+            decoration: _dec('Judul Kebutuhan'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _deskripsiController,
+            maxLines: 3,
+            decoration: _dec('Keterangan / Detail Permintaan'),
+          ),
+          const SizedBox(height: 12),
+          InkWell(
+            onTap: _pickNeededDate,
+            borderRadius: BorderRadius.circular(12),
+            child: InputDecorator(
+              decoration: _dec('Tanggal Dibutuhkan (Opsional)'),
+              child: Row(
+                children: <Widget>[
+                  const Icon(Icons.event_outlined,
+                      size: 18, color: AppColors.primary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _neededDate == null
+                          ? '-'
+                          : DateFormat('yyyy-MM-dd').format(_neededDate!),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: _neededDate == null
+                            ? AppColors.textSecondary
+                            : AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  if (_neededDate != null)
+                    IconButton(
+                      tooltip: 'Hapus tanggal',
+                      icon: const Icon(Icons.close_rounded,
+                          size: 16, color: AppColors.danger),
+                      onPressed: () => setState(() => _neededDate = null),
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints(minWidth: 24, minHeight: 24),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            'Lampirkan Dokumen Pendukung (Opsional)',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (_attachment != null)
+            TicketAttachmentPreview(
+              file: _attachment!,
+              onRemove: () => setState(() => _attachment = null),
+            )
+          else
+            InkWell(
+              onTap: _pickAttachment,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                decoration: BoxDecoration(
+                  color: AppColors.field,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: const Row(
+                  children: <Widget>[
+                    Icon(Icons.attach_file,
+                        size: 20, color: AppColors.textSecondary),
+                    SizedBox(width: 8),
+                    Text(
+                      'Pilih file pendukung',
+                      style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          const SizedBox(height: 20),
+          PrimaryButton(
+            label: 'Ajukan Kebutuhan Administrasi',
+            icon: Icons.send_rounded,
+            isLoading: _sending,
+            onPressed: _sending ? null : _submit,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _TicketCard extends StatelessWidget {
-  const _TicketCard({required this.ticket, required this.onTap});
+class _AdminTicketCard extends StatelessWidget {
+  const _AdminTicketCard({
+    required this.ticket,
+    required this.isHr,
+    required this.onOpenFile,
+    required this.onReply,
+  });
 
   final HrTicket ticket;
-  final VoidCallback onTap;
+  final bool isHr;
+  final Future<void> Function(String) onOpenFile;
+  final VoidCallback onReply;
 
   @override
   Widget build(BuildContext context) {
-    final Color color = _statusColor(ticket.status);
+    final String group = hrTicketStatusGroup(ticket.status);
+    final Color color = _statusColor(group);
+    final String badgeLabel = hrTicketPipelineLabels[group] ?? ticket.statusLabel;
+    final String jenis =
+        ticket.adminType.isNotEmpty ? ticket.adminType : ticket.type;
+    final String judul =
+        ticket.title.isNotEmpty ? ticket.title : ticket.reason;
     return SectionCard(
-      padding: const EdgeInsets.all(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    ticket.number,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary,
-                    ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  ticket.number,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textSecondary,
                   ),
                 ),
-                StatusBadge(label: ticket.statusLabel, color: color),
-              ],
+              ),
+              StatusBadge(label: badgeLabel, color: color),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            jenis,
+            style: const TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
             ),
-            const SizedBox(height: 8),
+          ),
+          if (judul.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 4),
             Text(
-              ticket.type,
+              judul,
+              style: const TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
+            ),
+          ],
+          if (isHr && ticket.employeeName.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              'Pemohon: ${ticket.employeeName}',
               style: const TextStyle(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
+                fontSize: 12,
+                color: AppColors.textSecondary,
               ),
             ),
-            if (ticket.employeeName.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 4),
-              Text(
-                ticket.employeeName,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-            if (ticket.reason.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 6),
-              Text(
-                ticket.reason,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
           ],
-        ),
+          if (ticket.neededDate.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              'Tanggal dibutuhkan: ${ticket.neededDate}',
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+          if (ticket.description.isNotEmpty && ticket.description != judul) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(
+              ticket.description,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+          if (ticket.attachmentUrl.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => onOpenFile(ticket.attachmentUrl),
+              icon: const Icon(Icons.attach_file, size: 16),
+              label: const Text('Buka Lampiran Pemohon'),
+            ),
+          ],
+          if (ticket.hrReplyNote.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.field,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const Text(
+                    'Catatan Balasan HR',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    ticket.hrReplyNote,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (ticket.replyFileUrl.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => onOpenFile(ticket.replyFileUrl),
+              icon: const Icon(Icons.download_outlined, size: 16),
+              label: const Text('Buka / Unduh Surat Balasan HR'),
+            ),
+          ],
+          if (isHr) ...<Widget>[
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: onReply,
+              icon: const Icon(Icons.rate_review_outlined, size: 16),
+              label: const Text('Proses / Balas Tiket'),
+            ),
+          ],
+        ],
       ),
     );
   }
 
   static Color _statusColor(String status) {
-    switch (status) {
+    switch (status.trim().toLowerCase()) {
+      case 'approved':
       case 'completed':
         return AppColors.success;
-      case 'attached':
-        return AppColors.blue;
+      case 'rejected':
+        return AppColors.danger;
       case 'in_progress':
         return AppColors.warning;
+      case 'attached':
+        return AppColors.blue;
       default:
         return AppColors.pending;
     }
+  }
+}
+
+class _ReplyDialog extends StatefulWidget {
+  const _ReplyDialog();
+
+  @override
+  State<_ReplyDialog> createState() => _ReplyDialogState();
+}
+
+class _ReplyDialogState extends State<_ReplyDialog> {
+  final TextEditingController _note = TextEditingController();
+  String _status = 'approved';
+  PlatformFile? _file;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickFile() async {
+    final List<PlatformFile> picked = await pickTicketFiles();
+    if (picked.isEmpty || !mounted) return;
+    setState(() => _file = picked.first);
+  }
+
+  void _submit() {
+    final String note = _note.text.trim();
+    if (_status == 'rejected' && note.isEmpty) {
+      AppToast.warning('Catatan balasan wajib diisi untuk status Ditolak.');
+      return;
+    }
+    Navigator.pop(
+      context,
+      <String, dynamic>{'status': _status, 'note': note, 'file': _file},
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Proses / Balas Tiket'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            DropdownButtonFormField<String>(
+              initialValue: _status,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Status'),
+              items: const <DropdownMenuItem<String>>[
+                DropdownMenuItem<String>(value: 'approved', child: Text('Disetujui')),
+                DropdownMenuItem<String>(value: 'rejected', child: Text('Ditolak')),
+              ],
+              onChanged: (String? value) {
+                if (value != null) setState(() => _status = value);
+              },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _note,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Catatan Balasan HR',
+                alignLabelWithHint: true,
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Lampirkan File Surat Balasan (PDF / Gambar / Dokumen)',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (_file != null)
+              TicketAttachmentPreview(
+                file: _file!,
+                onRemove: () => setState(() => _file = null),
+              )
+            else
+              OutlinedButton.icon(
+                onPressed: _pickFile,
+                icon: const Icon(Icons.attach_file, size: 18),
+                label: const Text('Pilih File Surat Balasan'),
+              ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Kirim Balasan')),
+      ],
+    );
+  }
+}
+
+class _StatusSummary extends StatelessWidget {
+  const _StatusSummary({
+    required this.menunggu,
+    required this.disetujui,
+    required this.ditolak,
+    required this.totalPengajuan,
+  });
+
+  final int menunggu;
+  final int disetujui;
+  final int ditolak;
+  final int totalPengajuan;
+
+  @override
+  Widget build(BuildContext context) {
+    return SectionCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              const Text(
+                'Status Pengajuan',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.pending.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: AppColors.pending.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Text(
+                  'Total: $totalPengajuan',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _StatusCount(
+                  label: 'Menunggu',
+                  count: menunggu,
+                  color: AppColors.pending,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _StatusCount(
+                  label: 'Disetujui',
+                  count: disetujui,
+                  color: AppColors.success,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _StatusCount(
+                  label: 'Ditolak',
+                  count: ditolak,
+                  color: AppColors.danger,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusCount extends StatelessWidget {
+  const _StatusCount({
+    required this.label,
+    required this.count,
+    required this.color,
+  });
+
+  final String label;
+  final int count;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            count.toString(),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import 'app_session.dart';
+import 'employee_request.dart';
 
 class HrTicketUpload {
   const HrTicketUpload({
@@ -41,7 +42,22 @@ const Map<String, String> hrTicketPipelineLabels = <String, String>{
   'in_progress': 'Diproses HR',
   'attached': 'File Dilampirkan',
   'completed': 'Selesai',
+  'pending': 'Menunggu',
+  'approved': 'Disetujui',
+  'rejected': 'Ditolak',
 };
+
+String hrTicketStatusGroup(String status) {
+  switch (status.trim().toLowerCase()) {
+    case 'approved':
+    case 'completed':
+      return 'approved';
+    case 'rejected':
+      return 'rejected';
+    default:
+      return 'pending';
+  }
+}
 
 class HrTicketAttachment {
   const HrTicketAttachment({
@@ -124,6 +140,13 @@ class HrTicket {
     this.employeeId,
     this.createdAt = '',
     this.attachments = const <HrTicketAttachment>[],
+    this.adminType = '',
+    this.title = '',
+    this.description = '',
+    this.neededDate = '',
+    this.attachmentUrl = '',
+    this.hrReplyNote = '',
+    this.replyFileUrl = '',
   });
 
   final int id;
@@ -135,6 +158,13 @@ class HrTicket {
   final int? employeeId;
   final String createdAt;
   final List<HrTicketAttachment> attachments;
+  final String adminType;
+  final String title;
+  final String description;
+  final String neededDate;
+  final String attachmentUrl;
+  final String hrReplyNote;
+  final String replyFileUrl;
 
   String get statusLabel => hrTicketPipelineLabels[status] ?? status;
 
@@ -170,6 +200,31 @@ class HrTicket {
       employeeId: _intOrNull(json['employee_id']),
       createdAt: _textOf(json['created_at'], ''),
       attachments: attachments,
+      adminType: _textOf(
+        json['admin_type'] ?? json['jenis_administrasi'] ?? json['type'],
+        '',
+      ),
+      title: _textOf(json['title'] ?? json['judul'], ''),
+      description: _textOf(
+        json['description'] ?? json['deskripsi'] ?? json['keterangan'],
+        '',
+      ),
+      neededDate: _textOf(
+        json['needed_date'] ?? json['tanggal_dibutuhkan'],
+        '',
+      ),
+      attachmentUrl: _textOf(
+        json['attachment_url'] ?? json['lampiran_url'] ?? json['file_url'],
+        '',
+      ),
+      hrReplyNote: _textOf(
+        json['hr_reply_note'] ?? json['catatan_balasan_hr'] ?? json['catatan_hr'],
+        '',
+      ),
+      replyFileUrl: _textOf(
+        json['reply_file_url'] ?? json['file_balasan_url'] ?? json['reply_url'],
+        '',
+      ),
     );
   }
 }
@@ -230,9 +285,7 @@ class HrTicketService {
     final bool ownsClient = client == null;
     final http.Client httpClient = client ?? http.Client();
     try {
-      final Uri uri = ApiConfig.uri(listEndpoint).replace(
-        queryParameters: allScope ? <String, String>{'scope': 'all'} : null,
-      );
+      final Uri uri = EmployeeRequest.hrTicketsUri(allScope: allScope);
       final http.Response response = await httpClient
           .get(uri, headers: await _headers())
           .timeout(ApiConfig.requestTimeout);
@@ -605,9 +658,71 @@ class HrTicketService {
     );
   }
 
+  /// Pengajuan administrasi: POST multipart ke hr_tickets.php dengan
+  /// admin_type, title, description, needed_date, dan attachment opsional.
+  static Future<void> createAdminTicket({
+    required String adminType,
+    required String title,
+    required String description,
+    String? neededDate,
+    HrTicketUpload? attachment,
+    http.Client? client,
+  }) async {
+    await _sendMultipartTo(
+      uri: EmployeeRequest.hrTicketsUri(),
+      fields: EmployeeRequest.hrTicketCreateFields(
+        adminType: adminType,
+        title: title,
+        description: description,
+        neededDate: neededDate,
+      ),
+      fileField: EmployeeRequest.hrTicketCreateFileField,
+      attachments: <HrTicketUpload>[?attachment],
+      client: client,
+    );
+  }
+
+  /// Balasan HR: POST multipart ke hr_tickets.php dengan id, status
+  /// (approved/rejected), hr_reply_note, dan reply_file opsional.
+  static Future<void> replyAdminTicket({
+    required int id,
+    required String status,
+    required String hrReplyNote,
+    HrTicketUpload? replyFile,
+    http.Client? client,
+  }) async {
+    await _sendMultipartTo(
+      uri: EmployeeRequest.hrTicketsUri(),
+      fields: EmployeeRequest.hrTicketReplyFields(
+        id: id,
+        status: status,
+        hrReplyNote: hrReplyNote,
+      ),
+      fileField: EmployeeRequest.hrTicketReplyFileField,
+      attachments: <HrTicketUpload>[?replyFile],
+      client: client,
+    );
+  }
+
   static Future<http.Response> _sendMultipart({
     required String endpoint,
     required Map<String, String> fields,
+    required List<HrTicketUpload> attachments,
+    http.Client? client,
+  }) {
+    return _sendMultipartTo(
+      uri: ApiConfig.uri(endpoint),
+      fields: fields,
+      fileField: 'attachments[]',
+      attachments: attachments,
+      client: client,
+    );
+  }
+
+  static Future<http.Response> _sendMultipartTo({
+    required Uri uri,
+    required Map<String, String> fields,
+    required String fileField,
     required List<HrTicketUpload> attachments,
     http.Client? client,
   }) async {
@@ -621,16 +736,13 @@ class HrTicketService {
         headers['Authorization'] = bearer;
         headers['X-Authorization'] = bearer;
       }
-      final http.MultipartRequest request = http.MultipartRequest(
-        'POST',
-        ApiConfig.uri(endpoint),
-      )
+      final http.MultipartRequest request = http.MultipartRequest('POST', uri)
         ..headers.addAll(headers)
         ..fields.addAll(fields);
       for (final HrTicketUpload attachment in attachments) {
         request.files.add(
           http.MultipartFile.fromBytes(
-            'attachments[]',
+            fileField,
             attachment.bytes,
             filename: attachment.name,
             contentType: _mediaType(attachment.mime),
@@ -642,9 +754,15 @@ class HrTicketService {
           .timeout(const Duration(seconds: 30));
       final http.Response response = await http.Response.fromStream(streamed);
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw HrTicketException(
-          'Gagal mengirim lampiran tiket (HTTP ${response.statusCode}).',
-        );
+        String msg = 'Gagal mengirim tiket (HTTP ${response.statusCode}).';
+        try {
+          final dynamic d = jsonDecode(response.body);
+          if (d is Map<String, dynamic>) {
+            final String m = (d['message'] ?? d['error'] ?? '').toString().trim();
+            if (m.isNotEmpty) msg = m;
+          }
+        } catch (_) {}
+        throw HrTicketException(msg);
       }
       return response;
     } finally {

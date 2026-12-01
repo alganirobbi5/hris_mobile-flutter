@@ -486,4 +486,50 @@ class EmployeeRequest {
       'komentar': komentar,
     };
   }
+
+  // ──────────────────────────────────────────────────────────────────────
+  // HR Tickets / Pengajuan Administrasi API
+  // ──────────────────────────────────────────────────────────────────────
+  /// GET daftar tiket administrasi. Tanpa allScope hanya tiket milik sendiri.
+  static Uri hrTicketsUri({bool allScope = false}) {
+    final Map<String, String> params = <String, String>{};
+    if (allScope) params['scope'] = 'all';
+    return ApiConfig.uri('hr_tickets.php')
+        .replace(queryParameters: params.isEmpty ? null : params);
+  }
+
+  /// POST multipart pengajuan administrasi karyawan/SLT.
+  static Map<String, String> hrTicketCreateFields({
+    required String adminType,
+    required String title,
+    required String description,
+    String? neededDate,
+  }) {
+    return <String, String>{
+      'action': 'create',
+      'admin_type': adminType.trim(),
+      'title': title.trim(),
+      'description': description.trim(),
+      if (neededDate != null && neededDate.trim().isNotEmpty)
+        'needed_date': neededDate.trim(),
+    };
+  }
+
+  /// POST multipart balasan HR (status approved/rejected + catatan + file).
+  static Map<String, String> hrTicketReplyFields({
+    required int id,
+    required String status,
+    required String hrReplyNote,
+  }) {
+    return <String, String>{
+      'action': 'reply',
+      'id': '$id',
+      'ticket_id': '$id',
+      'status': status,
+      'hr_reply_note': hrReplyNote.trim(),
+    };
+  }
+
+  static const String hrTicketCreateFileField = 'attachment';
+  static const String hrTicketReplyFileField = 'reply_file';
 }
