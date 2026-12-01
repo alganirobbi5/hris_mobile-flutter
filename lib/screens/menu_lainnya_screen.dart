@@ -7,6 +7,8 @@ import 'approval_cuti_screen.dart';
 import 'hr_ticket_screen.dart';
 import 'company_regulation_screen.dart';
 import 'medical_claim_screen.dart';
+import 'pay_slip_screen.dart';
+import 'performance_management_screen.dart';
 import 'riwayat_cuti_izin_semua_screen.dart';
 
 class MenuLainnyaScreen extends StatelessWidget {
@@ -83,6 +85,28 @@ class MenuLainnyaScreen extends StatelessWidget {
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
                   builder: (_) => const MedicalClaimScreen(),
+                ),
+              ),
+            ),
+            _buildMenuCard(
+              context: context,
+              icon: Icons.receipt_outlined,
+              label: 'Pay Slip',
+              subtitle: 'Lihat dan unduh slip gaji',
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PaySlipScreen(),
+                ),
+              ),
+            ),
+            _buildMenuCard(
+              context: context,
+              icon: Icons.bar_chart,
+              label: 'Performance Management',
+              subtitle: 'Kelola penilaan kinerja dan komentar SLT',
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PerformanceManagementScreen(),
                 ),
               ),
             ),

@@ -1,0 +1,986 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
+
+import '../config/api_config.dart';
+import '../services/app_session.dart';
+import '../services/employee_request.dart';
+import '../services/leave_leader_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_toast.dart';
+import '../widgets/glass_app_bar.dart';
+import '../widgets/section_card.dart';
+
+const List<String> _perfStatusApis = <String>[
+  'submitted',
+  'on_reviewed',
+  'feedback',
+  'need_revise',
+  'revised',
+  'need_action',
+  'approved',
+  'rejected',
+  'completed',
+  'not_completed',
+];
+
+const List<String> _perfStatusLabels = <String>[
+  'Submitted',
+  'On Reviewed',
+  'Feedback',
+  'Need Revise',
+  'Revised',
+  'Need Action',
+  'Approved',
+  'Rejected',
+  'Completed',
+  'Not Completed',
+];
+
+String _perfLabel(String api) {
+  final String key = api.toLowerCase().trim();
+  final int i = _perfStatusApis.indexOf(key);
+  if (i >= 0) return _perfStatusLabels[i];
+  if (key.isEmpty) return '-';
+  return key[0].toUpperCase() + key.substring(1).replaceAll('_', ' ');
+}
+
+Color _perfColor(String api) {
+  switch (api.toLowerCase().trim()) {
+    case 'submitted':
+      return const Color(0xFF607D8B);
+    case 'on_reviewed':
+      return AppColors.blue;
+    case 'feedback':
+      return const Color(0xFF5C6BC0);
+    case 'need_revise':
+      return AppColors.warning;
+    case 'revised':
+      return const Color(0xFF14B8A6);
+    case 'need_action':
+      return const Color(0xFFD97706);
+    case 'approved':
+      return AppColors.success;
+    case 'rejected':
+      return AppColors.danger;
+    case 'completed':
+      return const Color(0xFF047857);
+    case 'not_completed':
+      return const Color(0xFF8D6E63);
+    default:
+      return AppColors.textSecondary;
+  }
+}
+
+bool _truthy(dynamic v) {
+  if (v is bool) return v;
+  if (v is num) return v == 1;
+  final String s = (v ?? '').toString().trim().toLowerCase();
+  return s == 'true' || s == '1' || s == 'yes';
+}
+
+bool _needsRevision(String api) {
+  final String s = api.toLowerCase().trim();
+  return s == 'feedback' || s == 'need_revise' || s == 'need_action' || s == 'rejected';
+}
+
+bool _reviewRequiresNotes(String api) {
+  final String s = api.toLowerCase().trim();
+  return _needsRevision(s) || s == 'not_completed';
+}
+
+String _pick(Map<String, dynamic> map, List<String> keys) {
+  for (final String k in keys) {
+    final String v = (map[k] ?? '').toString().trim();
+    if (v.isNotEmpty && v.toLowerCase() != 'null') return v;
+  }
+  return '';
+}
+
+List<Map<String, dynamic>> _asComments(dynamic raw) {
+  if (raw is List) return raw.whereType<Map<String, dynamic>>().toList();
+  return <Map<String, dynamic>>[];
+}
+
+class PerformanceManagementScreen extends StatefulWidget {
+  const PerformanceManagementScreen({super.key});
+
+  @override
+  State<PerformanceManagementScreen> createState() => _PerformanceManagementScreenState();
+}
+
+class _PerformanceManagementScreenState extends State<PerformanceManagementScreen> {
+  bool _isLoading = true;
+  String? _error;
+  bool _isHr = false;
+  bool _canReview = false;
+  int? _employeeId;
+  int _filterIndex = 0;
+  int _tab = 0;
+  List<Map<String, dynamic>> _myList = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> _reviewList = <Map<String, dynamic>>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    final String? role = await AppSession.resolveRole();
+    await AppSession.resolveIsLeaveLeader();
+    if (!mounted) return;
+    setState(() {
+      _isHr = AppSession.isHrRole(role);
+      _canReview = AppSession.isLeader;
+    });
+    _employeeId = await AppSession.currentEmployeeId();
+    await _fetch();
+  }
+
+  String get _filterApi =>
+      _filterIndex <= 0 ? '' : _perfStatusApis[_filterIndex - 1];
+
+  Future<void> _fetch() async {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      final String? token = await AppSession.resolveToken();
+      final String statusApi = _filterApi;
+      final int? emp = _isHr ? null : _employeeId;
+      final Uri myUri = EmployeeRequest.performanceManagementUri(
+        employeeId: emp,
+        status: statusApi.isEmpty ? null : statusApi,
+      );
+      final http.Response myRes = await http
+          .get(myUri, headers: ApiConfig.authHeaders(token))
+          .timeout(const Duration(seconds: 20));
+      if (!mounted) return;
+      if (myRes.statusCode != 200) {
+        setState(() {
+          _error = 'Gagal memuat performance (HTTP ${myRes.statusCode})';
+          _isLoading = false;
+        });
+        return;
+      }
+      List<Map<String, dynamic>> review = <Map<String, dynamic>>[];
+      if (_canReview) {
+        final Uri revUri = EmployeeRequest.performanceManagementUri(
+          employeeId: emp,
+          status: statusApi.isEmpty ? null : statusApi,
+          reviewScope: true,
+        );
+        final http.Response revRes = await http
+            .get(revUri, headers: ApiConfig.authHeaders(token))
+            .timeout(const Duration(seconds: 20));
+        if (revRes.statusCode == 200) review = _parseList(revRes.body);
+      }
+      setState(() {
+        _myList = _parseList(myRes.body);
+        _reviewList = review;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Gagal terhubung ke server';
+        _isLoading = false;
+      });
+    }
+  }
+
+  List<Map<String, dynamic>> _parseList(String body) {
+    try {
+      final dynamic decoded = jsonDecode(body);
+      dynamic raw = decoded;
+      if (decoded is Map<String, dynamic>) {
+        raw = decoded['data'] ??
+            decoded['pengajuan'] ??
+            decoded['result'] ??
+            decoded['items'];
+      }
+      if (raw is List) return raw.whereType<Map<String, dynamic>>().toList();
+    } catch (_) {}
+    return <Map<String, dynamic>>[];
+  }
+
+  Future<bool> _postJson(Map<String, dynamic> body, String successMsg) async {
+    try {
+      final String? token = await AppSession.resolveToken();
+      final http.Response res = await http
+          .post(
+            ApiConfig.uri('performance_management.php'),
+            headers: ApiConfig.authHeaders(token),
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 20));
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        AppToast.success(successMsg);
+        return true;
+      }
+      String msg = 'Gagal (HTTP ${res.statusCode})';
+      try {
+        final dynamic d = jsonDecode(res.body);
+        if (d is Map<String, dynamic>) {
+          final String m = (d['message'] ?? d['error'] ?? '').toString().trim();
+          if (m.isNotEmpty) msg = m;
+        }
+      } catch (_) {}
+      AppToast.error(msg);
+    } catch (_) {
+      AppToast.error('Gagal terhubung ke server');
+    }
+    return false;
+  }
+
+  Future<void> _openFile(String raw) async {
+    final String url = raw.trim();
+    if (url.isEmpty) {
+      AppToast.warning('File tidak tersedia');
+      return;
+    }
+    final Uri uri = url.startsWith('http')
+        ? Uri.parse(url)
+        : ApiConfig.uri(url.startsWith('/') ? url.substring(1) : url);
+    try {
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        AppToast.error('Gagal membuka file');
+      }
+    } catch (_) {
+      AppToast.error('Gagal membuka file');
+    }
+  }
+
+  Future<void> _openAjukan() async {
+    if (_employeeId == null || _employeeId! <= 0) {
+      AppToast.warning('Employee id tidak ditemukan. Login ulang.');
+      return;
+    }
+    List<LeaveLeader> leaders = <LeaveLeader>[];
+    try {
+      final LeaveLeadersResult result = await LeaveLeaderService.fetch();
+      leaders = result.leaders;
+    } catch (_) {}
+    if (!mounted) return;
+    if (leaders.isEmpty) {
+      AppToast.warning('Belum ada atasan (SLT) tersedia');
+      return;
+    }
+    final bool? saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (BuildContext ctx) => _PerformanceFormSheet(
+        employeeId: _employeeId!,
+        leaders: leaders,
+      ),
+    );
+    if (saved == true) {
+      await _fetch();
+      AppToast.success('Pengajuan performance terkirim');
+    }
+  }
+
+  Future<void> _openResubmit(Map<String, dynamic> item) async {
+    final int id = int.tryParse('${item['id']}') ?? 0;
+    if (id <= 0) return;
+    final PlatformFile? file = await _pickSingleFile();
+    if (file == null) return;
+    try {
+      final String? token = await AppSession.resolveToken();
+      final http.MultipartRequest request =
+          http.MultipartRequest('POST', ApiConfig.uri('performance_management.php'))
+            ..headers.addAll(ApiConfig.authHeaders(token));
+      final Map<String, dynamic> body =
+          EmployeeRequest.performanceResubmitBody(id: id, attachmentName: file.name);
+      body.forEach((String k, dynamic v) => request.fields[k] = v.toString());
+      final List<int> bytes = file.bytes ?? await File(file.path!).readAsBytes();
+      request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: file.name));
+      final http.StreamedResponse resp = await request.send().timeout(const Duration(seconds: 40));
+      if (resp.statusCode >= 200 && resp.statusCode < 300) {
+        AppToast.success('Revisi berhasil dikirim');
+        await _fetch();
+      } else {
+        AppToast.error('Gagal mengirim revisi (HTTP ${resp.statusCode})');
+      }
+    } catch (_) {
+      AppToast.error('Gagal terhubung ke server');
+    }
+  }
+
+  Future<PlatformFile?> _pickSingleFile() async {
+    try {
+      final FilePickerResult? result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const <String>['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
+        withData: true,
+      );
+      if (result != null && result.files.isNotEmpty) return result.files.first;
+    } catch (_) {
+      AppToast.error('Gagal memilih file');
+    }
+    return null;
+  }
+
+  Future<void> _openComment(Map<String, dynamic> item) async {
+    final int id = int.tryParse('${item['id']}') ?? 0;
+    if (id <= 0) return;
+    final TextEditingController controller = TextEditingController();
+    final String? text = await showDialog<String>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: const Text('Beri Komentar'),
+        content: TextField(
+          controller: controller,
+          maxLines: 4,
+          decoration: const InputDecoration(labelText: 'Komentar SLT'),
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Kirim'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (text == null || text.isEmpty) return;
+    final bool ok = await _postJson(
+      EmployeeRequest.performanceCommentBody(id: id, komentar: text),
+      'Komentar terkirim',
+    );
+    if (ok) await _fetch();
+  }
+
+  Future<void> _openReview(Map<String, dynamic> item) async {
+    final int id = int.tryParse('${item['id']}') ?? 0;
+    if (id <= 0) return;
+    final String current = (item['status'] ?? 'on_reviewed').toString();
+    final String fileUrl = _pick(item, <String>['file_url', 'attachment', 'url', 'file', 'path', 'lampiran']);
+    final Map<String, dynamic>? result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (BuildContext ctx) => _ReviewDialog(
+        initialStatus: current,
+        fileUrl: fileUrl,
+        onOpen: _openFile,
+      ),
+    );
+    if (result == null) return;
+    final bool ok = await _postJson(
+      EmployeeRequest.performanceReviewBody(
+        id: id,
+        status: result['status'] as String,
+        reviewerNotes: result['notes'] as String,
+      ),
+      'Status diperbarui',
+    );
+    if (ok) await _fetch();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: const GlassAppBar(title: Text('Performance Management')),
+      floatingActionButton: !_isHr
+          ? FloatingActionButton.extended(
+              onPressed: _openAjukan,
+              icon: const Icon(Icons.add),
+              label: const Text('Ajukan Performance'),
+            )
+          : null,
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: <Widget>[
+            _buildFilter(),
+            if (_canReview) _buildTabs(),
+            Expanded(child: _buildBody()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilter() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      child: DropdownButtonFormField<int>(
+        initialValue: _filterIndex,
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Filter Status'),
+        items: <DropdownMenuItem<int>>[
+          const DropdownMenuItem<int>(value: 0, child: Text('Semua Status')),
+          for (int i = 0; i < _perfStatusApis.length; i++)
+            DropdownMenuItem<int>(value: i + 1, child: Text(_perfStatusLabels[i])),
+        ],
+        onChanged: (int? v) {
+          if (v == null) return;
+          setState(() => _filterIndex = v);
+          _fetch();
+        },
+      ),
+    );
+  }
+
+  Widget _buildTabs() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: ChoiceChip(
+              label: const Text('Pengajuan Saya'),
+              selected: _tab == 0,
+              onSelected: (bool _) => setState(() => _tab = 0),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: ChoiceChip(
+              label: const Text('Perlu Review SLT'),
+              selected: _tab == 1,
+              onSelected: (bool _) => setState(() => _tab = 1),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_isLoading) return const Center(child: CircularProgressIndicator());
+    if (_error != null) return Center(child: Text(_error!));
+    final List<Map<String, dynamic>> list = _tab == 0 ? _myList : _reviewList;
+    if (list.isEmpty) {
+      return const Center(child: Text('Belum ada pengajuan performance.'));
+    }
+    return RefreshIndicator(
+      onRefresh: _fetch,
+      child: ListView.builder(
+        padding: const EdgeInsets.only(top: 6, bottom: 96),
+        itemCount: list.length,
+        itemBuilder: (BuildContext context, int index) {
+          final Map<String, dynamic> item = list[index];
+          final String status = (item['status'] ?? 'submitted').toString();
+          final bool ownerView = _tab == 0 && !_isHr;
+          return _PerformanceCard(
+            item: item,
+            ownerView: ownerView,
+            canReview: _canReview && _truthy(item['can_review']),
+            onOpenFile: _openFile,
+            onResubmit: _needsRevision(status) ? () => _openResubmit(item) : null,
+            onComment: () => _openComment(item),
+            onReview: () => _openReview(item),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _PerformanceCard extends StatelessWidget {
+  const _PerformanceCard({
+    required this.item,
+    required this.ownerView,
+    required this.canReview,
+    required this.onOpenFile,
+    required this.onResubmit,
+    required this.onComment,
+    required this.onReview,
+  });
+
+  final Map<String, dynamic> item;
+  final bool ownerView;
+  final bool canReview;
+  final Future<void> Function(String) onOpenFile;
+  final VoidCallback? onResubmit;
+  final VoidCallback onComment;
+  final VoidCallback onReview;
+
+  @override
+  Widget build(BuildContext context) {
+    final String status = (item['status'] ?? 'submitted').toString();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: SectionCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            _buildHeader(status),
+            const SizedBox(height: 8),
+            _buildInfo(),
+            _buildFileButton(),
+            _buildComments(),
+            _buildActions(status),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(String status) {
+    final String title = _pick(item, <String>['judul', 'title']);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            title.isEmpty ? 'Performance' : title,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: _perfColor(status),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            _perfLabel(status),
+            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildInfo() {
+    final String atasan = _pick(item, <String>['atasan_tujuan', 'atasan', 'slt_name', 'reviewer_name', 'nama_atasan']);
+    final String periode = _pick(item, <String>['periode', 'period']);
+    final String deskripsi = _pick(item, <String>['deskripsi', 'description']);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (atasan.isNotEmpty)
+          Text('Atasan: $atasan',
+              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        if (periode.isNotEmpty)
+          Text('Periode: $periode',
+              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        if (deskripsi.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 4),
+          Text(deskripsi, style: const TextStyle(fontSize: 12)),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildFileButton() {
+    final String fileUrl = _pick(item, <String>['file_url', 'attachment', 'url', 'file', 'path', 'lampiran']);
+    if (fileUrl.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: OutlinedButton.icon(
+        onPressed: () => onOpenFile(fileUrl),
+        icon: const Icon(Icons.attach_file, size: 16),
+        label: const Text('Buka Lampiran File'),
+      ),
+    );
+  }
+
+  Widget _buildComments() {
+    final List<Map<String, dynamic>> comments = _asComments(item['comments']);
+    if (comments.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text('Komentar SLT',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          for (final Map<String, dynamic> c in comments) _commentTile(c),
+        ],
+      ),
+    );
+  }
+
+  Widget _commentTile(Map<String, dynamic> c) {
+    final String name = _pick(c, <String>['nama', 'nama_lengkap', 'user_name', 'name', 'slt_name']);
+    final String time = _pick(c, <String>['waktu', 'created_at', 'tanggal', 'time']);
+    final String text = _pick(c, <String>['komentar', 'comment', 'isi', 'catatan', 'message']);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.field,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            <String>[name, time].where((String s) => s.isNotEmpty).join(' • '),
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 2),
+          Text(text, style: const TextStyle(fontSize: 12)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActions(String status) {
+    final List<Widget> buttons = <Widget>[];
+    if (ownerView && onResubmit != null) {
+      buttons.add(FilledButton.icon(
+        onPressed: onResubmit,
+        icon: const Icon(Icons.upload_file, size: 16),
+        label: const Text('Upload Ulang / Revisi'),
+      ));
+    }
+    if (canReview) {
+      buttons.add(OutlinedButton.icon(
+        onPressed: onComment,
+        icon: const Icon(Icons.chat_bubble_outline, size: 16),
+        label: const Text('Beri Komentar'),
+      ));
+      buttons.add(FilledButton.icon(
+        onPressed: onReview,
+        icon: const Icon(Icons.rate_review_outlined, size: 16),
+        label: const Text('Ubah Status'),
+      ));
+    }
+    if (buttons.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Wrap(spacing: 8, runSpacing: 8, children: buttons),
+    );
+  }
+}
+
+class _ReviewDialog extends StatefulWidget {
+  const _ReviewDialog({
+    required this.initialStatus,
+    required this.fileUrl,
+    required this.onOpen,
+  });
+
+  final String initialStatus;
+  final String fileUrl;
+  final Future<void> Function(String) onOpen;
+
+  @override
+  State<_ReviewDialog> createState() => _ReviewDialogState();
+}
+
+class _ReviewDialogState extends State<_ReviewDialog> {
+  late String _status;
+  final TextEditingController _notes = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final String key = widget.initialStatus.toLowerCase().trim();
+    _status = _perfStatusApis.contains(key) ? key : 'on_reviewed';
+  }
+
+  @override
+  void dispose() {
+    _notes.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final String notes = _notes.text.trim();
+    if (_reviewRequiresNotes(_status) && notes.isEmpty) {
+      AppToast.warning('Catatan wajib diisi untuk status ini');
+      return;
+    }
+    Navigator.pop(context, <String, dynamic>{'status': _status, 'notes': notes});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Ubah Status'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            DropdownButtonFormField<String>(
+              initialValue: _status,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Status'),
+              items: <DropdownMenuItem<String>>[
+                for (int i = 0; i < _perfStatusApis.length; i++)
+                  DropdownMenuItem<String>(
+                    value: _perfStatusApis[i],
+                    child: Text(_perfStatusLabels[i]),
+                  ),
+              ],
+              onChanged: (String? v) {
+                if (v != null) setState(() => _status = v);
+              },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _notes,
+              maxLines: 4,
+              decoration: const InputDecoration(labelText: 'Catatan / Komentar SLT'),
+            ),
+            if (widget.fileUrl.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => widget.onOpen(widget.fileUrl),
+                icon: const Icon(Icons.attach_file, size: 16),
+                label: const Text('Buka Lampiran File'),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+        FilledButton(onPressed: _submit, child: const Text('Simpan')),
+      ],
+    );
+  }
+}
+
+class _PerformanceFormSheet extends StatefulWidget {
+  const _PerformanceFormSheet({required this.employeeId, required this.leaders});
+
+  final int employeeId;
+  final List<LeaveLeader> leaders;
+
+  @override
+  State<_PerformanceFormSheet> createState() => _PerformanceFormSheetState();
+}
+
+class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
+  final TextEditingController _periode = TextEditingController();
+  final TextEditingController _judul = TextEditingController();
+  final TextEditingController _deskripsi = TextEditingController();
+  late int _atasanId;
+  PlatformFile? _file;
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _atasanId = widget.leaders.first.userId;
+  }
+
+  @override
+  void dispose() {
+    _periode.dispose();
+    _judul.dispose();
+    _deskripsi.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickFile() async {
+    try {
+      final FilePickerResult? result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const <String>['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
+        withData: true,
+      );
+      if (result != null && result.files.isNotEmpty) {
+        setState(() => _file = result.files.first);
+      }
+    } catch (_) {
+      AppToast.error('Gagal memilih file');
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_judul.text.trim().isEmpty) {
+      AppToast.warning('Judul laporan wajib diisi');
+      return;
+    }
+    if (_file == null) {
+      AppToast.warning('Silakan lampirkan file kinerja');
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      final String? token = await AppSession.resolveToken();
+      final http.MultipartRequest request =
+          http.MultipartRequest('POST', ApiConfig.uri('performance_management.php'))
+            ..headers.addAll(ApiConfig.authHeaders(token));
+      final Map<String, dynamic> body = EmployeeRequest.performanceCreateBody(
+        employeeId: widget.employeeId,
+        atasanTujuanId: _atasanId,
+        periode: _periode.text.trim(),
+        judul: _judul.text.trim(),
+        deskripsi: _deskripsi.text.trim(),
+        attachmentName: _file!.name,
+      );
+      body.forEach((String k, dynamic v) => request.fields[k] = v.toString());
+      final List<int> bytes = _file!.bytes ?? await File(_file!.path!).readAsBytes();
+      request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: _file!.name));
+      final http.StreamedResponse response =
+          await request.send().timeout(const Duration(seconds: 40));
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        if (mounted) Navigator.pop(context, true);
+      } else {
+        AppToast.error('Gagal mengirim pengajuan (HTTP ${response.statusCode})');
+      }
+    } catch (_) {
+      AppToast.error('Gagal terhubung ke server');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  InputDecoration _dec(String label) => InputDecoration(
+        labelText: label,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Text(
+              'Ajukan Performance',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+            ),
+            const SizedBox(height: 16),
+            _buildAtasanField(),
+            const SizedBox(height: 12),
+            TextField(controller: _periode, decoration: _dec('Periode (mis. 2026-Q3)')),
+            const SizedBox(height: 12),
+            TextField(controller: _judul, decoration: _dec('Judul Laporan Kinerja')),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _deskripsi,
+              maxLines: 3,
+              decoration: _dec('Deskripsi'),
+            ),
+            const SizedBox(height: 12),
+            _buildFileField(),
+            const SizedBox(height: 20),
+            _buildActions(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAtasanField() {
+    return DropdownButtonFormField<int>(
+      initialValue: _atasanId,
+      isExpanded: true,
+      decoration: _dec('Atasan Tujuan (SLT)'),
+      items: widget.leaders
+          .map((LeaveLeader l) => DropdownMenuItem<int>(
+                value: l.userId,
+                child: Text(l.displayName, overflow: TextOverflow.ellipsis),
+              ))
+          .toList(),
+      onChanged: (int? v) => setState(() => _atasanId = v ?? _atasanId),
+    );
+  }
+
+  Widget _buildFileField() {
+    if (_file != null) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.field,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: <Widget>[
+            const Icon(Icons.description_outlined, size: 18, color: AppColors.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(_file!.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12)),
+            ),
+            IconButton(
+              icon: const Icon(Icons.close, size: 16, color: AppColors.danger),
+              onPressed: () => setState(() => _file = null),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+            ),
+          ],
+        ),
+      );
+    }
+    return InkWell(
+      onTap: _pickFile,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+        decoration: BoxDecoration(
+          color: AppColors.field,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: const Row(
+          children: <Widget>[
+            Icon(Icons.attach_file, size: 20, color: AppColors.textSecondary),
+            SizedBox(width: 8),
+            Text('Lampirkan File Kinerja',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActions() {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: OutlinedButton(
+            onPressed: _sending ? null : () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: FilledButton(
+            onPressed: _sending ? null : _submit,
+            child: _sending
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Kirim'),
+          ),
+        ),
+      ],
+    );
+  }
+}

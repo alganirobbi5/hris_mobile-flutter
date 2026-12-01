@@ -347,4 +347,143 @@ class EmployeeRequest {
   static void _require(int? employeeId) {
     if (employeeId == null) throw const EmployeeIdMissingException();
   }
+
+  // ──────────────────────────────────────────────────────────────────────
+  // Pay Slip API
+  // ──────────────────────────────────────────────────────────────────────
+  /// GET daftar slip gaji. Tanpa employeeId (mis. HR) berarti semua karyawan.
+  static Uri paySlipsUri({
+    int? employeeId,
+    int? tahun,
+    int? bulan,
+    String? kategori,
+  }) {
+    final Map<String, String> params = <String, String>{};
+    if (employeeId != null) params['employee_id'] = employeeId.toString();
+    if (tahun != null) params['tahun'] = '$tahun';
+    if (bulan != null) params['bulan'] = '$bulan';
+    if (kategori != null && kategori.isNotEmpty) params['kategori'] = kategori;
+    return ApiConfig.uri('pay_slips.php')
+        .replace(queryParameters: params.isEmpty ? null : params);
+  }
+
+  static Map<String, dynamic> paySlipCreateBody({
+    required int employeeId,
+    required String judul,
+    required String bulan,
+    required String tahun,
+    required String catatan,
+  }) {
+    return <String, dynamic>{
+      'action': 'create',
+      'employee_id': employeeId,
+      'judul': judul,
+      'bulan': bulan,
+      'tahun': tahun,
+      'catatan': catatan,
+    };
+  }
+
+  static Map<String, dynamic> paySlipUpdateBody({
+    required int id,
+    required String judul,
+    required String bulan,
+    required String tahun,
+    required String catatan,
+  }) {
+    return <String, dynamic>{
+      'action': 'update',
+      'id': id,
+      'judul': judul,
+      'bulan': bulan,
+      'tahun': tahun,
+      'catatan': catatan,
+    };
+  }
+
+  static Map<String, dynamic> paySlipDeleteBody({
+    required int id,
+  }) {
+    return <String, dynamic>{
+      'action': 'delete',
+      'id': id,
+    };
+  }
+
+  // ──────────────────────────────────────────────────────────────────────
+  // Performance Management API
+  // ──────────────────────────────────────────────────────────────────────
+  /// GET daftar pengajuan performance beserta `comments` dan `can_review`.
+  /// `reviewScope=true` dipakai tab "Perlu Review SLT".
+  static Uri performanceManagementUri({
+    int? employeeId,
+    String? status,
+    String? periode,
+    bool reviewScope = false,
+  }) {
+    final Map<String, String> params = <String, String>{};
+    if (employeeId != null) params['employee_id'] = employeeId.toString();
+    if (status != null && status.isNotEmpty) params['status'] = status;
+    if (periode != null && periode.isNotEmpty) params['periode'] = periode;
+    if (reviewScope) params['scope'] = 'review';
+    return ApiConfig.uri('performance_management.php')
+        .replace(queryParameters: params.isEmpty ? null : params);
+  }
+
+  static Map<String, dynamic> performanceCreateBody({
+    required int employeeId,
+    required int atasanTujuanId,
+    required String periode,
+    required String judul,
+    required String deskripsi,
+    required String attachmentName,
+  }) {
+    return <String, dynamic>{
+      'action': 'create',
+      'employee_id': employeeId,
+      'atasan_tujuan_id': atasanTujuanId,
+      'periode': periode,
+      'judul': judul,
+      'deskripsi': deskripsi,
+      'attachment_name': attachmentName,
+    };
+  }
+
+  static Map<String, dynamic> performanceResubmitBody({
+    required int id,
+    required String attachmentName,
+  }) {
+    return <String, dynamic>{
+      'action': 'resubmit',
+      'id': id,
+      'attachment_name': attachmentName,
+    };
+  }
+
+  /// Ubah status oleh SLT. [status] salah satu dari 10 status resmi:
+  /// submitted, on_reviewed, feedback, need_revise, revised, need_action,
+  /// approved, rejected, completed, not_completed.
+  static Map<String, dynamic> performanceReviewBody({
+    required int id,
+    required String status,
+    required String reviewerNotes,
+  }) {
+    return <String, dynamic>{
+      'action': 'review',
+      'id': id,
+      'status': status,
+      'reviewer_notes': reviewerNotes,
+    };
+  }
+
+  static Map<String, dynamic> performanceCommentBody({
+    required int id,
+    required String komentar,
+  }) {
+    return <String, dynamic>{
+      'action': 'comment',
+      'id': id,
+      'komentar': komentar,
+    };
+  }
 }
