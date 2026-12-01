@@ -120,6 +120,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
   bool _canReview = false;
   int? _employeeId;
   int _tab = 0;
+  String _statusFilter = 'all';
   List<Map<String, dynamic>> _myList = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _reviewList = <Map<String, dynamic>>[];
 
@@ -138,10 +139,10 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
       _canReview = AppSession.isLeader;
     });
     _employeeId = await AppSession.currentEmployeeId();
-    await _fetch();
+    await _loadData();
   }
 
-  Future<void> _fetch() async {
+  Future<void> _loadData() async {
     if (!mounted) return;
     setState(() {
       _isLoading = true;
@@ -202,6 +203,34 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
       if (raw is List) return raw.whereType<Map<String, dynamic>>().toList();
     } catch (_) {}
     return <Map<String, dynamic>>[];
+  }
+
+  List<Map<String, dynamic>> get _activeList =>
+      _tab == 0 ? _myList : _reviewList;
+
+  String _statusKey(Map<String, dynamic> item) =>
+      (item['status'] ?? '').toString().toLowerCase().trim();
+
+  Map<String, int> _statusCounts(List<Map<String, dynamic>> list) {
+    final Map<String, int> counts = <String, int>{
+      for (final String api in _perfStatusApis) api: 0,
+    };
+    for (final Map<String, dynamic> item in list) {
+      final String key = _statusKey(item);
+      if (counts.containsKey(key)) counts[key] = counts[key]! + 1;
+    }
+    return counts;
+  }
+
+  int _countFor(List<String> apis, Map<String, int> counts) =>
+      apis.fold<int>(0, (int sum, String api) => sum + (counts[api] ?? 0));
+
+  List<Map<String, dynamic>> get _visibleList {
+    final List<Map<String, dynamic>> list = _activeList;
+    if (_statusFilter == 'all') return list;
+    return list
+        .where((Map<String, dynamic> item) => _statusKey(item) == _statusFilter)
+        .toList();
   }
 
   Future<bool> _postJson(Map<String, dynamic> body, String successMsg) async {
@@ -280,7 +309,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
       ),
     );
     if (saved == true) {
-      await _fetch();
+      await _loadData();
       AppToast.success('Pengajuan performance terkirim');
     }
   }
@@ -303,7 +332,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
       final http.StreamedResponse resp = await request.send().timeout(const Duration(seconds: 40));
       if (resp.statusCode >= 200 && resp.statusCode < 300) {
         AppToast.success('Revisi berhasil dikirim');
-        await _fetch();
+        await _loadData();
       } else {
         AppToast.error('Gagal mengirim revisi (HTTP ${resp.statusCode})');
       }
@@ -354,7 +383,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
       EmployeeRequest.performanceCommentBody(id: id, komentar: text),
       'Komentar terkirim',
     );
-    if (ok) await _fetch();
+    if (ok) await _loadData();
   }
 
   Future<void> _openReview(Map<String, dynamic> item) async {
@@ -379,7 +408,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
       ),
       'Status diperbarui',
     );
-    if (ok) await _fetch();
+    if (ok) await _loadData();
   }
 
   @override
@@ -407,14 +436,8 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
   }
 
   Widget _buildStatusSummary() {
-    final List<Map<String, dynamic>> list = _tab == 0 ? _myList : _reviewList;
-    final Map<String, int> counts = <String, int>{
-      for (final String api in _perfStatusApis) api: 0,
-    };
-    for (final Map<String, dynamic> item in list) {
-      final String raw = (item['status'] ?? '').toString().toLowerCase().trim();
-      if (counts.containsKey(raw)) counts[raw] = counts[raw]! + 1;
-    }
+    final List<Map<String, dynamic>> list = _activeList;
+    final Map<String, int> counts = _statusCounts(list);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
       child: SectionCard(
@@ -422,62 +445,131 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                const Text(
-                  'Status Pengajuan',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.pending.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: AppColors.pending.withValues(alpha: 0.45),
-                    ),
-                  ),
-                  child: Text(
-                    'Total: ${list.length}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            _buildSummaryHeader(list.length),
             const SizedBox(height: 12),
-            LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints constraints) {
-                const double spacing = 8;
-                final double width = (constraints.maxWidth - spacing) / 2;
-                return Wrap(
-                  spacing: spacing,
-                  runSpacing: spacing,
-                  children: <Widget>[
-                    for (int i = 0; i < _perfStatusApis.length; i++)
-                      SizedBox(
-                        width: width,
-                        child: _StatusCount(
-                          label: _perfStatusLabels[i],
-                          count: counts[_perfStatusApis[i]] ?? 0,
-                          color: _perfColor(_perfStatusApis[i]),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
+            _buildPillarRow(counts),
+            const SizedBox(height: 12),
+            _buildStatusDropdown(counts, list.length),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildSummaryHeader(int total) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: <Widget>[
+        const Text(
+          'Status Pengajuan',
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: AppColors.pending.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppColors.pending.withValues(alpha: 0.45)),
+          ),
+          child: Text(
+            'Total: $total',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPillarRow(Map<String, int> counts) {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: _StatusCount(
+            label: 'Proses',
+            count: _countFor(<String>['submitted', 'on_reviewed', 'revised'], counts),
+            color: AppColors.blue,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _StatusCount(
+            label: 'Revisi / Aksi',
+            count: _countFor(
+              <String>['feedback', 'need_revise', 'need_action'],
+              counts,
+            ),
+            color: AppColors.warning,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _StatusCount(
+            label: 'Keputusan',
+            count: _countFor(
+              <String>['approved', 'rejected', 'completed', 'not_completed'],
+              counts,
+            ),
+            color: AppColors.success,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatusDropdown(Map<String, int> counts, int total) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const Text(
+          'Rincian Status',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<String>(
+          initialValue: _statusFilter,
+          isExpanded: true,
+          decoration: InputDecoration(
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          ),
+          items: <DropdownMenuItem<String>>[
+            DropdownMenuItem<String>(
+              value: 'all',
+              child: _StatusOptionTile(
+                label: 'Semua Status',
+                color: AppColors.primary,
+                count: total,
+              ),
+            ),
+            for (int i = 0; i < _perfStatusApis.length; i++)
+              DropdownMenuItem<String>(
+                value: _perfStatusApis[i],
+                child: _StatusOptionTile(
+                  label: _perfStatusLabels[i],
+                  color: _perfColor(_perfStatusApis[i]),
+                  count: counts[_perfStatusApis[i]] ?? 0,
+                ),
+              ),
+          ],
+          onChanged: (String? value) {
+            if (value == null) return;
+            setState(() => _statusFilter = value);
+          },
+        ),
+      ],
     );
   }
 
@@ -509,12 +601,14 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
   Widget _buildBody() {
     if (_isLoading) return const Center(child: CircularProgressIndicator());
     if (_error != null) return Center(child: Text(_error!));
-    final List<Map<String, dynamic>> list = _tab == 0 ? _myList : _reviewList;
+    final List<Map<String, dynamic>> list = _visibleList;
     if (list.isEmpty) {
-      return const Center(child: Text('Belum ada pengajuan performance.'));
+      return const Center(
+        child: Text('Belum ada pengajuan untuk status yang dipilih.'),
+      );
     }
     return RefreshIndicator(
-      onRefresh: _fetch,
+      onRefresh: _loadData,
       child: ListView.builder(
         padding: const EdgeInsets.only(top: 6, bottom: 96),
         itemCount: list.length,
@@ -578,6 +672,55 @@ class _StatusCount extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _StatusOptionTile extends StatelessWidget {
+  const _StatusOptionTile({
+    required this.label,
+    required this.color,
+    required this.count,
+  });
+
+  final String label;
+  final Color color;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            '$count',
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
