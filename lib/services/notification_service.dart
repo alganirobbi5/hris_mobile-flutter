@@ -18,6 +18,7 @@ class AppNotificationService {
   static const int leaveStatusId = 3001;
 
   static bool _initialized = false;
+  static bool _permissionGranted = false;
 
   static bool get _supported =>
       !kIsWeb &&
@@ -138,12 +139,6 @@ class AppNotificationService {
         channelDescription: 'Pengumuman baru dari HR dan super admin',
       );
 
-  static NotificationDetails get _loginDetails => _details(
-        channelId: 'login',
-        channelName: 'Login Karyawan',
-        channelDescription: 'Pemberitahuan saat karyawan masuk ke akun',
-      );
-
   static NotificationDetails get _birthdayDetails => _details(
         channelId: 'birthday',
         channelName: 'Ulang Tahun',
@@ -160,8 +155,7 @@ class AppNotificationService {
     if (!_supported) return;
     await initialize();
     if (!_initialized) return;
-    final bool allowed = await requestPermission();
-    if (!allowed) return;
+    if (!await _ensurePermission()) return;
     try {
       await _plugin.show(
         id,
@@ -206,13 +200,14 @@ class AppNotificationService {
       );
 
   static Future<void> showHrAttendance({
-    required String employeeName,
-    required String time,
+    required String title,
+    required String body,
+    int id = hrAttendanceId,
   }) =>
       showNow(
-        id: hrAttendanceId,
-        title: 'Absen Masuk Karyawan',
-        body: '$employeeName melakukan absen masuk pukul $time',
+        id: id,
+        title: title,
+        body: body,
         details: _hrDetails,
         payload: 'hr_attendance',
       );
@@ -241,17 +236,12 @@ class AppNotificationService {
         payload: 'announcement',
       );
 
-  static Future<void> showLogin({
-    required String title,
-    required String body,
-  }) =>
-      showNow(
-        id: 5002,
-        title: title,
-        body: body,
-        details: _loginDetails,
-        payload: 'login',
-      );
+  static Future<bool> _ensurePermission() async {
+    if (_permissionGranted) return true;
+    final bool allowed = await requestPermission();
+    if (allowed) _permissionGranted = true;
+    return allowed;
+  }
 
   static Future<void> showBirthday({
     required String title,
@@ -275,8 +265,7 @@ class AppNotificationService {
     if (!_supported) return;
     await initialize();
     if (!_initialized) return;
-    final bool allowed = await requestPermission();
-    if (!allowed) return;
+    if (!await _ensurePermission()) return;
 
     final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
     tz.TZDateTime scheduled = tz.TZDateTime(
