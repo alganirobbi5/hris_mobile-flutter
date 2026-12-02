@@ -15,7 +15,6 @@ import '../services/cuti_refresh.dart';
 import '../services/employee_request.dart';
 import '../services/leave_balance.dart';
 import '../services/leave_leader_service.dart';
-import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/app_toast.dart';
@@ -151,13 +150,6 @@ class _CutiScreenState extends State<CutiScreen>
     if (!mounted) return;
     _fetchRiwayatCuti();
 
-    final LeaveUpdate? update = CutiRefresh.lastUpdate.value;
-    if (update == null || _isHr) return;
-    final String statusText = update.status == 2 ? 'Disetujui' : 'Ditolak';
-    AppNotificationService.showLeaveStatus(
-      title: 'Pengajuan Cuti $statusText',
-      body: 'Pengajuan "${update.title}" telah $statusText oleh HR.',
-    );
     CutiRefresh.lastUpdate.value = null;
   }
 
