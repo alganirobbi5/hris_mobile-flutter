@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../models/lampiran_pengumuman.dart';
+import '../services/app_session.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/lampiran_preview.dart';
@@ -84,8 +85,14 @@ class DetailPengumumanScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              if ((targetPenerima ?? '').trim().isNotEmpty)
-                Padding(
+              Builder(builder: (BuildContext context) {
+                final String raw = (targetPenerima ?? '').trim().toLowerCase();
+                final bool isAll = raw.isEmpty || raw == 'all' || raw == 'semua' || raw == 'semua karyawan';
+                final bool isHr = const <String>['hr', 'admin', 'super_admin'].contains(AppSession.role?.toLowerCase());
+                if (isAll && !isHr) return const SizedBox.shrink();
+                final String label = (targetPenerima ?? '').trim();
+                if (label.isEmpty) return const SizedBox.shrink();
+                return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -95,7 +102,7 @@ class DetailPengumumanScreen extends StatelessWidget {
                       border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
                     ),
                     child: Text(
-                      'Target: ${targetPenerima!.trim()}',
+                      'Target: $label',
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -103,7 +110,8 @@ class DetailPengumumanScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                ),
+                );
+              }),
               Row(
                 children: <Widget>[
                   Container(

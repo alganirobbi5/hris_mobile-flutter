@@ -576,7 +576,7 @@ class EmployeeRequest {
     required String hrReplyNote,
   }) {
     return <String, String>{
-      'action': 'reply',
+      'action': 'respond',
       'id': '$id',
       'ticket_id': '$id',
       'status': status,

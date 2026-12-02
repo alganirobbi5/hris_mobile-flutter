@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -188,9 +189,15 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
   }
 
   Future<void> _openReply(HrTicket ticket) async {
-    final Map<String, dynamic>? result = await showDialog<Map<String, dynamic>>(
+    final Map<String, dynamic>? result = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
-      builder: (BuildContext ctx) => const _ReplyDialog(),
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (BuildContext ctx) => const _ReplySheet(),
     );
     if (result == null) return;
     try {
@@ -299,15 +306,33 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: nomorController,
-                    decoration: const InputDecoration(labelText: 'Nomor Surat'),
+                    keyboardType: TextInputType.number,
+                    inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(labelText: 'Nomor Surat', hintText: 'Contoh: 001'),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: tanggalController,
+                    readOnly: true,
                     decoration: const InputDecoration(
                       labelText: 'Tanggal Efektif',
-                      hintText: 'YYYY-MM-DD',
+                      hintText: 'Pilih tanggal',
+                      suffixIcon: Icon(Icons.calendar_today_outlined, size: 18),
                     ),
+                    onTap: () async {
+                      final DateTime now = DateTime.now();
+                      DateTime initial = now;
+                      try { if (tanggalController.text.trim().isNotEmpty) initial = DateTime.parse(tanggalController.text.trim()); } catch (_) {}
+                      final DateTime? picked = await showDatePicker(
+                        context: ctx,
+                        initialDate: initial,
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime(2100),
+                      );
+                      if (picked != null) {
+                        setModalState(() => tanggalController.text = DateFormat('yyyy-MM-dd').format(picked));
+                      }
+                    },
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -375,8 +400,8 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                           reason: alasanController.text,
                           attachments: uploads,
                           employeeId: selected!.id,
-                          nomorSurat: nomorController.text,
-                          tanggalEfektif: tanggalController.text,
+                          nomorSurat: nomorController.text.trim(),
+                          tanggalEfektif: tanggalController.text.trim(),
                           client: widget.httpClient,
                         );
                         if (!mounted) return;
@@ -881,14 +906,14 @@ class _AdminTicketCard extends StatelessWidget {
   }
 }
 
-class _ReplyDialog extends StatefulWidget {
-  const _ReplyDialog();
+class _ReplySheet extends StatefulWidget {
+  const _ReplySheet();
 
   @override
-  State<_ReplyDialog> createState() => _ReplyDialogState();
+  State<_ReplySheet> createState() => _ReplySheetState();
 }
 
-class _ReplyDialogState extends State<_ReplyDialog> {
+class _ReplySheetState extends State<_ReplySheet> {
   final TextEditingController _note = TextEditingController();
   String _status = 'approved';
   PlatformFile? _file;
@@ -919,13 +944,34 @@ class _ReplyDialogState extends State<_ReplyDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Proses / Balas Tiket'),
-      content: SingleChildScrollView(
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 12,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Proses / Balas Tiket',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+            ),
+            const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               initialValue: _status,
               isExpanded: true,
@@ -941,7 +987,7 @@ class _ReplyDialogState extends State<_ReplyDialog> {
             const SizedBox(height: 12),
             TextField(
               controller: _note,
-              maxLines: 3,
+              maxLines: 4,
               decoration: const InputDecoration(
                 labelText: 'Catatan Balasan HR',
                 alignLabelWithHint: true,
@@ -950,11 +996,7 @@ class _ReplyDialogState extends State<_ReplyDialog> {
             const SizedBox(height: 12),
             const Text(
               'Lampirkan File Surat Balasan (PDF / Gambar / Dokumen)',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
             ),
             const SizedBox(height: 8),
             if (_file != null)
@@ -968,16 +1010,24 @@ class _ReplyDialogState extends State<_ReplyDialog> {
                 icon: const Icon(Icons.attach_file, size: 18),
                 label: const Text('Pilih File Surat Balasan'),
               ),
+            const SizedBox(height: 20),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Batal'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(onPressed: _submit, child: const Text('Kirim Balasan')),
+                ),
+              ],
+            ),
           ],
         ),
       ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
-        ),
-        FilledButton(onPressed: _submit, child: const Text('Kirim Balasan')),
-      ],
     );
   }
 }

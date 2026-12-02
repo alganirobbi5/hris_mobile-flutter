@@ -130,6 +130,7 @@ class _RiwayatPengumumanScreenState extends State<RiwayatPengumumanScreen> {
           pembuat: item.pembuatTampil,
           lampiran: item.lampiran,
           namaLampiran: item.namaLampiran,
+          targetPenerima: item.targetLabel,
         ),
       ),
     );
