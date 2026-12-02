@@ -1,22 +1,34 @@
+import 'package:flutter/foundation.dart';
+
 class ApiConfig {
   const ApiConfig._();
 
   /// URL backend produksi VPS.
   /// Bisa di-override saat build/run dengan:
-  /// flutter build apk --release --dart-define=API_BASE_URL=http://31.97.199.58/HRM/src/api
-  /// Atau override manual:
-  /// flutter run --dart-define=API_BASE_URL=http://31.97.199.58/HRM/src/api
+  /// flutter build apk --release --dart-define=API_BASE_URL=https://31.97.199.58/HRM/src/api
   static const String _defaultBaseUrl = 'http://31.97.199.58/HRM/src/api';
+  static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
 
-  /// Override saat build/run, contoh:
-  /// flutter run --dart-define=API_BASE_URL=http://31.97.199.58/HRM/src/api
+  static String get baseUrl {
+    final String configured = _envBaseUrl.trim().isNotEmpty
+        ? _envBaseUrl.trim()
+        : _defaultBaseUrl;
+    if (!kIsWeb) return configured;
 
-  /// Override saat build/run, contoh:
-  /// flutter run --dart-define=API_BASE_URL=http://31.97.199.58/HRM/src/api
-  static const String baseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: _defaultBaseUrl,
-  );
+    final Uri? parsed = Uri.tryParse(configured);
+    final String origin = Uri.base.origin;
+    // Di web, pakai origin aktif (HTTPS) untuk menghindari mixed content.
+    if (origin.isNotEmpty && !origin.startsWith('null')) {
+      final String path = parsed?.path.isNotEmpty == true
+          ? parsed!.path
+          : '/HRM/src/api';
+      return '$origin$path';
+    }
+    if (parsed != null && parsed.scheme == 'http') {
+      return parsed.replace(scheme: 'https').toString();
+    }
+    return configured;
+  }
 
   static const Duration requestTimeout = Duration(seconds: 15);
 

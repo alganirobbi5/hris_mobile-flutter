@@ -1,8 +1,7 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
@@ -85,6 +84,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   String? _selfieMasukPath;
   String? _selfieKeduaPath;
   String? _selfiePulangPath;
+  Uint8List? _selfieMasukBytes;
+  Uint8List? _selfieKeduaBytes;
+  Uint8List? _selfiePulangBytes;
   String? _selfieMasukUrl;
   String? _selfieKeduaUrl;
   String? _selfiePulangUrl;
@@ -173,6 +175,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     _selfieMasukPath = null;
     _selfieKeduaPath = null;
     _selfiePulangPath = null;
+    _selfieMasukBytes = null;
+    _selfieKeduaBytes = null;
+    _selfiePulangBytes = null;
     _selfieMasukUrl = null;
     _selfieKeduaUrl = null;
     _selfiePulangUrl = null;
@@ -316,9 +321,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     }
     if (!mounted) return;
     setState(() {
-      _selfieMasukPath = prefs.getString(_prefSelfieMasuk);
-      _selfieKeduaPath = prefs.getString(_prefSelfieKedua);
-      _selfiePulangPath = prefs.getString(_prefSelfiePulang);
+      _selfieMasukPath = kIsWeb ? null : prefs.getString(_prefSelfieMasuk);
+      _selfieKeduaPath = kIsWeb ? null : prefs.getString(_prefSelfieKedua);
+      _selfiePulangPath = kIsWeb ? null : prefs.getString(_prefSelfiePulang);
       final String masukTersimpan = prefs.getString(_prefWaktuMasuk) ?? '';
       final String keduaTersimpan = prefs.getString(_prefWaktuKedua) ?? '';
       final String pulangTersimpan = prefs.getString(_prefWaktuPulang) ?? '';
@@ -450,24 +455,35 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _simpanPathSelfieLokal(String jenis, String path) async {
+  Future<void> _simpanSelfieLokal(
+    String jenis,
+    XFile photo,
+    Uint8List bytes,
+  ) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString(_prefSelfieTanggal, _kunciTanggalHariIni());
     await prefs.setString(_prefSelfieEmployee, await _kunciIdentitas());
-    final String key = switch (jenis) {
-      'masuk' => _prefSelfieMasuk,
-      'kedua' => _prefSelfieKedua,
-      _ => _prefSelfiePulang,
-    };
-    await prefs.setString(key, path);
+    String? path;
+    if (!kIsWeb) {
+      final String key = switch (jenis) {
+        'masuk' => _prefSelfieMasuk,
+        'kedua' => _prefSelfieKedua,
+        _ => _prefSelfiePulang,
+      };
+      path = await SelfieStorage.save(photo, jenis: jenis, takenAt: DateTime.now());
+      await prefs.setString(key, path);
+    }
     if (!mounted) return;
     setState(() {
       if (jenis == 'masuk') {
         _selfieMasukPath = path;
+        _selfieMasukBytes = bytes;
       } else if (jenis == 'kedua') {
         _selfieKeduaPath = path;
+        _selfieKeduaBytes = bytes;
       } else {
         _selfiePulangPath = path;
+        _selfiePulangBytes = bytes;
       }
     });
   }
@@ -783,38 +799,32 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     if (!_sudahAbsenMasuk) {
       final String? path = prefs.getString(_prefSelfieMasuk);
       if (path != null) await _hapusFileSelfie(path);
-      if (prefs.containsKey(_prefSelfieMasuk)) {
-        await prefs.remove(_prefSelfieMasuk);
-      }
+      if (prefs.containsKey(_prefSelfieMasuk)) await prefs.remove(_prefSelfieMasuk);
       berubah = true;
     }
     if (!_sudahAbsenKedua) {
       final String? path = prefs.getString(_prefSelfieKedua);
       if (path != null) await _hapusFileSelfie(path);
-      if (prefs.containsKey(_prefSelfieKedua)) {
-        await prefs.remove(_prefSelfieKedua);
-      }
-      if (prefs.containsKey(_prefWaktuKedua)) {
-        await prefs.remove(_prefWaktuKedua);
-      }
+      if (prefs.containsKey(_prefSelfieKedua)) await prefs.remove(_prefSelfieKedua);
+      if (prefs.containsKey(_prefWaktuKedua)) await prefs.remove(_prefWaktuKedua);
       berubah = true;
     }
     if (!_sudahAbsenPulang) {
       final String? path = prefs.getString(_prefSelfiePulang);
       if (path != null) await _hapusFileSelfie(path);
-      if (prefs.containsKey(_prefSelfiePulang)) {
-        await prefs.remove(_prefSelfiePulang);
-      }
+      if (prefs.containsKey(_prefSelfiePulang)) await prefs.remove(_prefSelfiePulang);
       berubah = true;
     }
     if (!mounted || !berubah) return;
     setState(() {
       if (!_sudahAbsenMasuk) {
         _selfieMasukPath = null;
+        _selfieMasukBytes = null;
         _selfieMasukUrl = null;
       }
       if (!_sudahAbsenKedua) {
         _selfieKeduaPath = null;
+        _selfieKeduaBytes = null;
         _selfieKeduaUrl = null;
         _jamAbsenKeduaTeks = '--:--';
         _waktuKeduaLengkap = '';
@@ -822,17 +832,17 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       }
       if (!_sudahAbsenPulang) {
         _selfiePulangPath = null;
+        _selfiePulangBytes = null;
         _selfiePulangUrl = null;
       }
     });
   }
 
   Future<void> _hapusFileSelfie(String path) async {
+    if (kIsWeb) return;
     try {
-      final File file = File(path);
-      if (await file.exists()) await file.delete();
-    } catch (_) {
-    }
+      await SelfieStorage.deletePath(path);
+    } catch (_) {}
   }
 
   Future<void> _dapatkanLokasi() async {
@@ -931,12 +941,10 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  Future<String?> _selfieDataUrl(String path) async {
+  Future<Uint8List?> _siapkanSelfieBytes(XFile photo) async {
     try {
-      final File file = File(path);
-      if (!await file.exists()) return null;
-      List<int> bytes = await file.readAsBytes();
-      if (bytes.isEmpty || bytes.length > 2 * 1024 * 1024) return null;
+      List<int> bytes = await photo.readAsBytes();
+      if (bytes.isEmpty) return null;
 
       final img.Image? decoded = img.decodeImage(Uint8List.fromList(bytes));
       if (decoded != null) {
@@ -957,8 +965,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
           bytes = img.encodeJpg(decoded, quality: _selfieKualitasJpeg);
         }
       }
-
-      return 'data:image/jpeg;base64,${base64Encode(bytes)}';
+      final Uint8List out = Uint8List.fromList(bytes);
+      if (out.isEmpty || out.length > 2 * 1024 * 1024) return null;
+      return out;
     } catch (_) {
       return null;
     }
@@ -1047,21 +1056,13 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       final String waktuLokal =
           "${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}";
 
-      final String selfiePath;
-      try {
-        selfiePath = await SelfieStorage.save(
-          photo,
-          jenis: 'masuk',
-          takenAt: now,
-        );
-      } catch (e) {
-        if (mounted) {
-          _showMessage('Gagal menyimpan foto selfie di perangkat: $e');
-        }
+      final Uint8List? selfieBytes = await _siapkanSelfieBytes(photo);
+      if (selfieBytes == null) {
+        if (mounted) _showMessage('Gagal memproses foto selfie.');
         return;
       }
-
-      final String? selfieDataUrl = await _selfieDataUrl(selfiePath);
+      final String selfieDataUrl =
+          'data:image/jpeg;base64,${base64Encode(selfieBytes)}';
       final String? token = await AppSession.resolveToken();
       final http.Response response = await http
           .post(
@@ -1105,7 +1106,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       }
 
       if (response.statusCode == 201) {
-        await _simpanPathSelfieLokal('masuk', selfiePath);
+        await _simpanSelfieLokal('masuk', photo, selfieBytes);
         await _simpanWaktuLokal('masuk', now);
         await _cekStatusAbsen();
         await _syncAttendanceReminders();
@@ -1118,7 +1119,8 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => AbsenSuccessScreen(
-              photoPath: selfiePath,
+              photoPath: _selfieMasukPath,
+              photoBytes: selfieBytes,
               latitude: position.latitude,
               longitude: position.longitude,
               takenAt: now,
@@ -1221,21 +1223,13 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       final String waktuLokal =
           "${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}";
 
-      final String selfiePath;
-      try {
-        selfiePath = await SelfieStorage.save(
-          photo,
-          jenis: 'kedua',
-          takenAt: now,
-        );
-      } catch (e) {
-        if (mounted) {
-          _showMessage('Gagal menyimpan foto selfie di perangkat: $e');
-        }
+      final Uint8List? selfieBytes = await _siapkanSelfieBytes(photo);
+      if (selfieBytes == null) {
+        if (mounted) _showMessage('Gagal memproses foto selfie.');
         return;
       }
-
-      final String? selfieDataUrl = await _selfieDataUrl(selfiePath);
+      final String selfieDataUrl =
+          'data:image/jpeg;base64,${base64Encode(selfieBytes)}';
       final String? token = await AppSession.resolveToken();
       final http.Response response = await http
           .post(
@@ -1275,7 +1269,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       }
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        await _simpanPathSelfieLokal('kedua', selfiePath);
+        await _simpanSelfieLokal('kedua', photo, selfieBytes);
         await _simpanWaktuLokal('kedua', now);
         final Map<String, dynamic> data = _mapDataRespons(response.body);
         final String jamKeduaResp = _formatJamDenganDetik(
@@ -1411,21 +1405,13 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       final String waktuLokal =
           "$tanggalLokal ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}";
 
-      final String selfiePath;
-      try {
-        selfiePath = await SelfieStorage.save(
-          photo,
-          jenis: 'pulang',
-          takenAt: now,
-        );
-      } catch (e) {
-        if (mounted) {
-          _showMessage('Gagal menyimpan foto selfie di perangkat: $e');
-        }
+      final Uint8List? selfieBytes = await _siapkanSelfieBytes(photo);
+      if (selfieBytes == null) {
+        if (mounted) _showMessage('Gagal memproses foto selfie.');
         return;
       }
-
-      final String? selfieDataUrl = await _selfieDataUrl(selfiePath);
+      final String selfieDataUrl =
+          'data:image/jpeg;base64,${base64Encode(selfieBytes)}';
       final String? token = await AppSession.resolveToken();
       final http.Response response = await http
           .post(
@@ -1469,7 +1455,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       }
 
       if (response.statusCode == 200) {
-        await _simpanPathSelfieLokal('pulang', selfiePath);
+        await _simpanSelfieLokal('pulang', photo, selfieBytes);
         await _simpanWaktuLokal('pulang', now);
         _terapkanWaktuPulangDariRespons(response.body);
         await _cekStatusAbsen();
@@ -1483,7 +1469,8 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => AbsenSuccessScreen(
-              photoPath: selfiePath,
+              photoPath: _selfiePulangPath,
+              photoBytes: selfieBytes,
               latitude: position.latitude,
               longitude: position.longitude,
               takenAt: now,
@@ -1647,6 +1634,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                   lokalMasuk: _selfieMasukPath,
                   lokalPulang: _selfiePulangPath,
                   lokalKedua: _selfieKeduaPath,
+                  bytesMasuk: _selfieMasukBytes,
+                  bytesPulang: _selfiePulangBytes,
+                  bytesKedua: _selfieKeduaBytes,
                   urlMasuk: _selfieMasukUrl,
                   urlPulang: _selfiePulangUrl,
                   urlKedua: _selfieKeduaUrl,

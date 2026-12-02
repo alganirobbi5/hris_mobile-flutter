@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,6 +42,39 @@ class HrisApp extends StatelessWidget {
       navigatorKey: appNavigatorKey,
       theme: AppTheme.light,
       builder: (BuildContext context, Widget? child) {
+        final Widget content = child ?? const SizedBox.shrink();
+        final Widget appContent = kIsWeb
+            ? LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints constraints) {
+                  if (constraints.maxWidth <= 600) return content;
+                  return ColoredBox(
+                    color: const Color(0xFFF1F5F9),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 540),
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(vertical: 24),
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(24),
+                            boxShadow: const <BoxShadow>[
+                              BoxShadow(
+                                color: Color(0x140F172A),
+                                blurRadius: 24,
+                                offset: Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          child: content,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              )
+            : content;
+
         return Overlay(
           initialEntries: <OverlayEntry>[
             OverlayEntry(
@@ -49,7 +83,7 @@ class HrisApp extends StatelessWidget {
                   final OverlayState overlay = Overlay.of(context);
                   AppToast.attach(overlay);
                 });
-                return child ?? const SizedBox.shrink();
+                return appContent;
               },
             ),
           ],

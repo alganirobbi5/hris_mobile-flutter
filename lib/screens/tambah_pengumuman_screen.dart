@@ -1,6 +1,7 @@
 ﻿import 'dart:convert';
-import 'dart:typed_data';
 import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -159,7 +160,7 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
       if (!mounted || result == null || result.files.isEmpty) return;
       final PlatformFile file = result.files.single;
       List<int>? bytes = file.bytes;
-      if (bytes == null && file.path != null && file.path!.isNotEmpty) {
+      if (bytes == null && !kIsWeb && file.path != null && file.path!.isNotEmpty) {
         try {
           bytes = await File(file.path!).readAsBytes();
         } catch (_) {

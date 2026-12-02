@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../services/hr_ticket_service.dart';
@@ -21,7 +22,7 @@ Future<List<PlatformFile>> pickTicketFiles() async {
 
 Future<HrTicketUpload> toTicketUpload(PlatformFile file) async {
   List<int>? bytes = file.bytes;
-  if (bytes == null && file.path != null && file.path!.isNotEmpty) {
+  if (bytes == null && !kIsWeb && file.path != null && file.path!.isNotEmpty) {
     try {
       bytes = await File(file.path!).readAsBytes();
     } catch (_) {
@@ -61,23 +62,23 @@ class TicketAttachmentPreview extends StatelessWidget {
 
     Widget thumbnail;
     if (isImage) {
-      thumbnail = file.path != null && file.path!.isNotEmpty
-          ? Image.file(
-              File(file.path!),
+      thumbnail = file.bytes != null
+          ? Image.memory(
+              file.bytes!,
               width: 44,
               height: 44,
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => const Icon(Icons.image_outlined),
             )
-          : file.bytes != null
-              ? Image.memory(
-                  file.bytes!,
+          : (!kIsWeb && file.path != null && file.path!.isNotEmpty
+              ? Image.file(
+                  File(file.path!),
                   width: 44,
                   height: 44,
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => const Icon(Icons.image_outlined),
                 )
-              : const Icon(Icons.image_outlined);
+              : const Icon(Icons.image_outlined));
     } else {
       thumbnail = Icon(
         isVideo ? Icons.video_file_rounded : Icons.description_outlined,

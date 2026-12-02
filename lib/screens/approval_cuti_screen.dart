@@ -34,7 +34,7 @@ class ApprovalCutiScreen extends StatefulWidget {
 }
 
 class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
-  static const String _approveUrl = '${ApiConfig.baseUrl}/approve_cuti.php';
+  static String get _approveUrl => '${ApiConfig.baseUrl}/approve_cuti.php';
 
   bool _isLoading = true;
   String? _error;

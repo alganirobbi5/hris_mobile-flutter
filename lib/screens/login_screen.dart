@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
@@ -211,30 +211,31 @@ class _LoginScreenState extends State<LoginScreen> {
         'Koneksi ke server timeout (${ApiConfig.baseUrl}). '
         'Pastikan HP dan server berada di jaringan yang sama.',
       );
-    } on SocketException catch (e, stackTrace) {
-      debugPrint('Login SocketException: $e');
-      debugPrintStack(stackTrace: stackTrace);
-      AppToast.error(
-        'Tidak dapat terhubung ke ${ApiConfig.baseUrl}. '
-        'Periksa koneksi Wi-Fi dan pastikan server aktif.',
-      );
-    } on http.ClientException catch (e, stackTrace) {
-      debugPrint('Login ClientException: $e');
-      debugPrintStack(stackTrace: stackTrace);
-      AppToast.error(
-        'Tidak dapat terhubung ke ${ApiConfig.baseUrl}. '
-        'Periksa koneksi Wi-Fi dan pastikan server aktif.',
-      );
-    } on FormatException catch (e, stackTrace) {
-      debugPrint('Login FormatException: $e');
-      debugPrintStack(stackTrace: stackTrace);
-      AppToast.error('Respons server tidak valid.');
     } catch (e, stackTrace) {
-      debugPrint('Login error: $e');
-      debugPrintStack(stackTrace: stackTrace);
-
-      if (!mounted) return;
-      AppToast.error('Error: ${e.toString()}');
+      final String err = e.toString().toLowerCase();
+      if (!kIsWeb && err.contains('socketexception')) {
+        debugPrint('Login SocketException: $e');
+        debugPrintStack(stackTrace: stackTrace);
+        AppToast.error(
+          'Tidak dapat terhubung ke ${ApiConfig.baseUrl}. '
+          'Periksa koneksi Wi-Fi dan pastikan server aktif.',
+        );
+      } else if (e is http.ClientException) {
+        debugPrint('Login ClientException: $e');
+        debugPrintStack(stackTrace: stackTrace);
+        AppToast.error(
+          'Tidak dapat terhubung ke ${ApiConfig.baseUrl}. '
+          'Periksa koneksi Wi-Fi dan pastikan server aktif.',
+        );
+      } else if (e is FormatException) {
+        debugPrint('Login FormatException: $e');
+        debugPrintStack(stackTrace: stackTrace);
+        AppToast.error('Respons server tidak valid.');
+      } else {
+        debugPrint('Login error: $e');
+        debugPrintStack(stackTrace: stackTrace);
+        if (mounted) AppToast.error('Error: ${e.toString()}');
+      }
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);

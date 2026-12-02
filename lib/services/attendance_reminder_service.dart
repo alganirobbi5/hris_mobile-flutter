@@ -16,6 +16,7 @@ class AttendanceReminderService {
   static bool _initialized = false;
 
   static Future<void> initialize() async {
+    if (kIsWeb) return;
     if (_initialized) return;
     tz_data.initializeTimeZones();
     try {
@@ -82,6 +83,7 @@ class AttendanceReminderService {
     required bool hasClockIn,
     required bool hasClockOut,
   }) async {
+    if (kIsWeb) return;
     try {
       await initialize();
       if (!_initialized) return;
@@ -138,6 +140,7 @@ class AttendanceReminderService {
   }
 
   static Future<void> cancelAllReminders() async {
+    if (kIsWeb) return;
     try {
       await initialize();
       if (!_initialized) return;

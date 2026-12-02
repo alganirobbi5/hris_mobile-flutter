@@ -1,6 +1,5 @@
-import 'dart:io';
-
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
@@ -593,40 +592,39 @@ class EmployeeRequest {
     PlatformFile file, {
     List<String> fieldNames = const <String>['file', 'attachment'],
   }) async {
-    final String filename = file.name.trim().isEmpty ? 'lampiran' : file.name.trim();
-    final String? path = file.path?.trim();
-    if (path != null && path.isNotEmpty) {
-      final File f = File(path);
-      if (f.existsSync()) {
-        try {
-          for (final String field in fieldNames) {
-            request.files.add(
-              await http.MultipartFile.fromPath(
-                field,
-                path,
-                filename: filename,
-                contentType: _mediaTypeFromName(filename),
-              ),
-            );
-          }
-          return;
-        } catch (_) {}
-      }
-    }
+    final String filename =
+        file.name.trim().isEmpty ? 'lampiran' : file.name.trim();
     final List<int>? bytes = file.bytes;
-    if (bytes == null) {
-      throw Exception('Gagal membaca file lampiran: $filename');
+    if (bytes != null) {
+      for (final String field in fieldNames) {
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            field,
+            bytes,
+            filename: filename,
+            contentType: _mediaTypeFromName(filename),
+          ),
+        );
+      }
+      return;
     }
-    for (final String field in fieldNames) {
-      request.files.add(
-        http.MultipartFile.fromBytes(
-          field,
-          bytes,
-          filename: filename,
-          contentType: _mediaTypeFromName(filename),
-        ),
-      );
+
+    final String? path = file.path?.trim();
+    if (!kIsWeb && path != null && path.isNotEmpty) {
+      for (final String field in fieldNames) {
+        request.files.add(
+          await http.MultipartFile.fromPath(
+            field,
+            path,
+            filename: filename,
+            contentType: _mediaTypeFromName(filename),
+          ),
+        );
+      }
+      return;
     }
+
+    throw Exception('Gagal membaca file lampiran: $filename');
   }
 
   static MediaType? _mediaTypeFromName(String name) {

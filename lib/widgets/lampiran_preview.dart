@@ -1,11 +1,12 @@
-﻿import 'dart:io';
-import 'dart:typed_data';
+﻿import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
+
+import 'lampiran_preview_io.dart'
+    if (dart.library.html) 'lampiran_preview_web.dart' as impl;
 
 import '../models/lampiran_pengumuman.dart';
 import '../theme/app_theme.dart';
@@ -33,23 +34,17 @@ class LampiranPreview extends StatelessWidget {
     return aman.isEmpty ? 'lampiran' : aman;
   }
 
-  static Future<File?> simpanSementara(LampiranPengumuman lampiran) async {
-    Uint8List? bytes = lampiran.decodeBytes();
-    if (bytes == null) {
-      final String? url = lampiran.resolvedUrl();
-      if (url == null) return null;
-      try {
-        final http.Response resp = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 30));
-        if (resp.statusCode >= 200 && resp.statusCode < 300) bytes = resp.bodyBytes;
-      } catch (_) {}
-    }
-    if (bytes == null) return null;
-    final Directory dir = await getTemporaryDirectory();
-    final String nama =
-        'hris_${DateTime.now().microsecondsSinceEpoch}_${namaAman(lampiran.namaFile)}';
-    final File file = File('${dir.path}/$nama');
-    await file.writeAsBytes(bytes, flush: true);
-    return file;
+  static Future<Uint8List?> _bytesLampiran(LampiranPengumuman lampiran) async {
+    final Uint8List? bytes = lampiran.decodeBytes();
+    if (bytes != null) return bytes;
+    final String? url = lampiran.resolvedUrl();
+    if (url == null) return null;
+    try {
+      final http.Response resp =
+          await http.get(Uri.parse(url)).timeout(const Duration(seconds: 30));
+      if (resp.statusCode >= 200 && resp.statusCode < 300) return resp.bodyBytes;
+    } catch (_) {}
+    return null;
   }
 
   static Future<void> bagikan(
@@ -57,11 +52,11 @@ class LampiranPreview extends StatelessWidget {
     String? text,
   }) async {
     try {
-      final File? file = await simpanSementara(lampiran);
-      if (file == null) return;
-      await SharePlus.instance.share(
-        ShareParams(files: <XFile>[XFile(file.path)], text: text),
-      );
+      final Uint8List? bytes = await _bytesLampiran(lampiran);
+      if (bytes == null) return;
+      final String name =
+          'hris_${DateTime.now().microsecondsSinceEpoch}_${namaAman(lampiran.namaFile)}';
+      await impl.shareLampiran(bytes, name, text: text, mime: lampiran.mime);
     } catch (_) {}
   }
 
@@ -210,7 +205,6 @@ class _VideoPreview extends StatefulWidget {
 
 class _VideoPreviewState extends State<_VideoPreview> {
   VideoPlayerController? _controller;
-  File? _file;
   bool _gagal = false;
 
   @override
@@ -221,25 +215,20 @@ class _VideoPreviewState extends State<_VideoPreview> {
 
   Future<void> _siapkan() async {
     try {
-      final File? file = await LampiranPreview.simpanSementara(widget.lampiran);
-      if (file == null) {
+      final String? url = widget.lampiran.resolvedUrl();
+      if (url == null || url.isEmpty) {
         if (mounted) setState(() => _gagal = true);
         return;
       }
-      final VideoPlayerController controller = VideoPlayerController.file(file);
+      final VideoPlayerController controller =
+          VideoPlayerController.networkUrl(Uri.parse(url));
       await controller.initialize();
       if (!mounted) {
         await controller.dispose();
-        try {
-          await file.delete();
-        } catch (_) {}
         return;
       }
       controller.setLooping(true);
-      setState(() {
-        _file = file;
-        _controller = controller;
-      });
+      setState(() => _controller = controller);
       await controller.play();
     } catch (_) {
       if (mounted) setState(() => _gagal = true);
@@ -249,12 +238,6 @@ class _VideoPreviewState extends State<_VideoPreview> {
   @override
   void dispose() {
     _controller?.dispose();
-    final File? file = _file;
-    if (file != null) {
-      try {
-        file.deleteSync();
-      } catch (_) {}
-    }
     super.dispose();
   }
 

@@ -51,7 +51,7 @@ class SemuaAbsensiView extends StatefulWidget {
 }
 
 class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
-  static const String _absensiUrl = '${ApiConfig.baseUrl}/laporan_absensi.php';
+  static String get _absensiUrl => '${ApiConfig.baseUrl}/laporan_absensi.php';
 
   final TextEditingController _searchController = TextEditingController();
 

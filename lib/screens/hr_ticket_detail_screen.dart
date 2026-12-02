@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
@@ -196,7 +197,7 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
       if (!mounted || result == null || result.files.isEmpty) return;
       final PlatformFile file = result.files.single;
       List<int>? bytes = file.bytes;
-      if (bytes == null && file.path != null && file.path!.isNotEmpty) {
+      if (bytes == null && !kIsWeb && file.path != null && file.path!.isNotEmpty) {
         try {
           bytes = await File(file.path!).readAsBytes();
         } catch (_) {

@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -41,9 +40,7 @@ class _GlassAppBarState extends State<GlassAppBar>
   @override
   void initState() {
     super.initState();
-    if (Platform.environment['FLUTTER_TEST'] != 'true') {
-      _stroke.repeat(reverse: true);
-    }
+    _stroke.repeat(reverse: true);
   }
 
   @override

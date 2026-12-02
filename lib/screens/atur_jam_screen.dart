@@ -21,7 +21,7 @@ class AturJamScreen extends StatefulWidget {
 }
 
 class _AturJamScreenState extends State<AturJamScreen> {
-  static const String _updateJamUrl =
+  static String get _updateJamUrl =>
       '${ApiConfig.baseUrl}/update_jam_kerja.php';
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();

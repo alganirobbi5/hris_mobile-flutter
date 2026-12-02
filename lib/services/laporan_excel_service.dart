@@ -1,10 +1,12 @@
 ﻿import 'dart:convert';
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:excel/excel.dart';
 import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
+
+import 'laporan_excel_save_stub.dart'
+    if (dart.library.io) 'laporan_excel_save_io.dart'
+    if (dart.library.html) 'laporan_excel_save_web.dart' as saver;
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
@@ -456,19 +458,16 @@ class LaporanExcelService {
       namaPerusahaan: namaPerusahaan,
     );
 
-    final Directory dir = await getTemporaryDirectory();
     final String tanggalFile = (startDate != null && endDate != null)
         ? '${startDate.replaceAll('-', '')}_sampai_${endDate.replaceAll('-', '')}'
         : _tanggalFile(DateTime.now());
-    final File file = File('${dir.path}/Laporan_Absensi_$tanggalFile.xlsx');
-    await file.writeAsBytes(bytes, flush: true);
-
-    await SharePlus.instance.share(
-      ShareParams(
-        files: <XFile>[XFile(file.path, mimeType: _excelMime)],
-        subject: 'Laporan Absensi ${periodeLabel ?? tanggalFile}',
-        text: 'Laporan absensi ${periodeLabel ?? tanggalFile}',
-      ),
+    final String fileName = 'Laporan_Absensi_$tanggalFile.xlsx';
+    await saver.saveAndShareExcel(
+      Uint8List.fromList(bytes),
+      fileName: fileName,
+      mimeType: _excelMime,
+      subject: 'Laporan Absensi ${periodeLabel ?? tanggalFile}',
+      text: 'Laporan absensi ${periodeLabel ?? tanggalFile}',
     );
   }
 

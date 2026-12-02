@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'selfie_fullscreen_viewer.dart';
@@ -21,6 +22,9 @@ class SelfiePreviewCard extends StatefulWidget {
     this.jamKedua = '--:--',
     this.lokalKedua,
     this.urlKedua,
+    this.bytesMasuk,
+    this.bytesPulang,
+    this.bytesKedua,
   });
 
   final bool sudahMasuk;
@@ -32,6 +36,9 @@ class SelfiePreviewCard extends StatefulWidget {
   final String? lokalMasuk;
   final String? lokalPulang;
   final String? lokalKedua;
+  final Uint8List? bytesMasuk;
+  final Uint8List? bytesPulang;
+  final Uint8List? bytesKedua;
   final String? urlMasuk;
   final String? urlPulang;
   final String? urlKedua;
@@ -71,9 +78,12 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
     end: Alignment.bottomRight,
   );
 
-  bool _adaFoto(String? lokal, String? url) {
+  bool _adaFoto(String? lokal, String? url, Uint8List? bytes) {
+    if (bytes != null && bytes.isNotEmpty) return true;
     if (url != null && url.trim().isNotEmpty) return true;
-    if (lokal != null && lokal.isNotEmpty) return File(lokal).existsSync();
+    if (!kIsWeb && lokal != null && lokal.isNotEmpty) {
+      return File(lokal).existsSync();
+    }
     return false;
   }
 
@@ -95,6 +105,11 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
       'kedua' => widget.lokalKedua,
       _ => widget.lokalMasuk,
     };
+    final Uint8List? bytes = switch (modeAktif) {
+      'pulang' => widget.bytesPulang,
+      'kedua' => widget.bytesKedua,
+      _ => widget.bytesMasuk,
+    };
     final String? url = switch (modeAktif) {
       'pulang' => widget.urlPulang,
       'kedua' => widget.urlKedua,
@@ -115,7 +130,7 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
       'kedua' => 'Foto Absen Kedua',
       _ => 'Foto Absen Masuk',
     };
-    final bool fotoAktifAda = _adaFoto(lokal, url);
+    final bool fotoAktifAda = _adaFoto(lokal, url, bytes);
 
     return SizedBox(
       height: 180,
@@ -135,9 +150,10 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
                           localPath: lokal,
                           networkUrl: url,
                           headers: widget.headers,
+                          bytes: bytes,
                         )
                     : null,
-                child: _buildGambar(lokal, url),
+                child: _buildGambar(lokal, url, bytes),
               ),
             ),
             if (fotoAktifAda)
@@ -182,7 +198,16 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
     );
   }
 
-  Widget _buildGambar(String? lokal, String? url) {
+  Widget _buildGambar(String? lokal, String? url, Uint8List? bytes) {
+    if (bytes != null && bytes.isNotEmpty) {
+      return Image.memory(
+        bytes,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+      );
+    }
+
     final String? alamat = url?.trim();
     if (alamat != null && alamat.isNotEmpty) {
       return Image.network(
@@ -207,7 +232,7 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
   }
 
   Widget _buildFotoLokal(String? lokal) {
-    if (lokal != null && lokal.isNotEmpty) {
+    if (!kIsWeb && lokal != null && lokal.isNotEmpty) {
       final File file = File(lokal);
       if (file.existsSync()) {
         return Image.file(

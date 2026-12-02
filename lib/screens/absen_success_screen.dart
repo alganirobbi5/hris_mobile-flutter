@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
@@ -10,7 +11,8 @@ import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
 
 class AbsenSuccessScreen extends StatefulWidget {
-  final String photoPath;
+  final String? photoPath;
+  final Uint8List? photoBytes;
   final double latitude;
   final double longitude;
   final DateTime takenAt;
@@ -22,7 +24,8 @@ class AbsenSuccessScreen extends StatefulWidget {
 
   const AbsenSuccessScreen({
     super.key,
-    required this.photoPath,
+    this.photoPath,
+    this.photoBytes,
     required this.latitude,
     required this.longitude,
     required this.takenAt,
@@ -152,12 +155,32 @@ class _AbsenSuccessScreenState extends State<AbsenSuccessScreen> {
                 child: Stack(
                   children: [
                     ClipOval(
-                      child: Image.file(
-                        File(widget.photoPath),
-                        width: 140,
-                        height: 140,
-                        fit: BoxFit.cover,
-                      ),
+                      child: widget.photoBytes != null
+                          ? Image.memory(
+                              widget.photoBytes!,
+                              width: 140,
+                              height: 140,
+                              fit: BoxFit.cover,
+                            )
+                          : (!kIsWeb &&
+                                  widget.photoPath != null &&
+                                  widget.photoPath!.isNotEmpty)
+                              ? Image.file(
+                                  File(widget.photoPath!),
+                                  width: 140,
+                                  height: 140,
+                                  fit: BoxFit.cover,
+                                )
+                              : Container(
+                                  width: 140,
+                                  height: 140,
+                                  color: AppColors.field,
+                                  child: const Icon(
+                                    Icons.person_rounded,
+                                    size: 56,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
                     ),
                     Positioned(
                       bottom: 0,
