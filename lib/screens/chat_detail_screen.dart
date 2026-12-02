@@ -90,10 +90,15 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             );
       if (!mounted) return;
       setState(() {
-        final List<ChatMessage> pending = _messages
-            .where((ChatMessage item) => item.id == 0)
-            .toList();
-        _messages = <ChatMessage>[...messages, ...pending];
+        final Set<int> serverIds = messages
+            .where((ChatMessage m) => m.id > 0)
+            .map((ChatMessage m) => m.id)
+            .toSet();
+        final List<ChatMessage> lokalBelumAda = _messages.where((ChatMessage m) {
+          if (m.id == 0) return true;
+          return !serverIds.contains(m.id);
+        }).toList();
+        _messages = <ChatMessage>[...messages, ...lokalBelumAda];
         _isLoading = false;
       });
       if (!_scrolledToBottom && _messages.isNotEmpty) {
