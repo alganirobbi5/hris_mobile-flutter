@@ -2,6 +2,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
@@ -19,6 +20,39 @@ class MedicalClaimScreen extends StatefulWidget {
 
   @override
   State<MedicalClaimScreen> createState() => _MedicalClaimScreenState();
+}
+
+class _RupiahInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final String digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return const TextEditingValue();
+    final String formatted = _formatRupiahDigits(digits);
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+
+  static String _formatRupiahDigits(String digits) {
+    final String clean = digits.replaceAll(RegExp(r'[^0-9]'), '');
+    if (clean.isEmpty) return '';
+    final StringBuffer buf = StringBuffer();
+    for (int i = 0; i < clean.length; i++) {
+      final int fromEnd = clean.length - i;
+      buf.write(clean[i]);
+      if (fromEnd > 1 && fromEnd % 3 == 1) buf.write('.');
+    }
+    return buf.toString();
+  }
+}
+
+String _rupiahLabel(dynamic value) {
+  final String raw = (value ?? '').toString().trim();
+  if (raw.isEmpty) return 'Rp 0';
+  final double? n = double.tryParse(raw.replaceAll('.', '').replaceAll(',', '.'));
+  final int intVal = n?.round() ?? int.tryParse(raw.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+  return 'Rp ${_RupiahInputFormatter._formatRupiahDigits(intVal.toString())}';
 }
 
 class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
@@ -242,7 +276,11 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                     TextField(
                       controller: nominal,
                       keyboardType: TextInputType.number,
-                      decoration: dec('Nominal Klaim'),
+                      inputFormatters: <TextInputFormatter>[
+                        FilteringTextInputFormatter.digitsOnly,
+                        _RupiahInputFormatter(),
+                      ],
+                      decoration: dec('Nominal Klaim').copyWith(prefixText: 'Rp '),
                     ),
                     const SizedBox(height: 16),
                     const Text(
@@ -352,9 +390,10 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                 ? null
                                 : () async {
                                     final String nominalText =
-                                        nominal.text.trim().replaceAll(',', '');
+                                        nominal.text.replaceAll(RegExp(r'[^0-9]'), '');
                                     if (nominalText.isEmpty ||
-                                        double.tryParse(nominalText) == null) {
+                                        int.tryParse(nominalText) == null ||
+                                        int.parse(nominalText) <= 0) {
                                       AppToast.warning(
                                           'Nominal klaim wajib diisi dengan benar');
                                       return;
@@ -387,6 +426,8 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                             ..fields['diagnosis'] =
                                                 diagnosa.text.trim()
                                             ..fields['amount'] = nominalText;
+                                      // Jangan kirim Content-Type json untuk multipart
+                                      request.headers.remove('Content-Type');
 
                                       for (final PlatformFile file
                                           in selectedFiles) {
@@ -402,28 +443,22 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                       }
 
                                       final http.StreamedResponse response =
-                                          await request.send();
+                                          await request.send().timeout(const Duration(seconds: 60));
                                       final String body = await response.stream
                                           .bytesToString();
-                                      if (response.statusCode == 200 ||
-                                          response.statusCode == 201) {
-                                        if (ctx.mounted) {
-                                          Navigator.pop(ctx, true);
-                                        }
+                                      dynamic d;
+                                      try { d = jsonDecode(body); } catch (_) {}
+                                      final bool ok = response.statusCode >= 200 &&
+                                          response.statusCode < 300 &&
+                                          (d is! Map<String, dynamic> || d['success'] != false);
+                                      if (ok) {
+                                        if (ctx.mounted) Navigator.pop(ctx, true);
                                       } else {
-                                        String msg =
-                                            'Gagal mengirim pengajuan (HTTP ${response.statusCode})';
-                                        try {
-                                          final dynamic d = jsonDecode(body);
-                                          if (d is Map<String, dynamic>) {
-                                            final String m = (d['message'] ??
-                                                    d['error'] ??
-                                                    '')
-                                                .toString()
-                                                .trim();
-                                            if (m.isNotEmpty) msg = m;
-                                          }
-                                        } catch (_) {}
+                                        String msg = 'Gagal mengirim pengajuan (HTTP ${response.statusCode})';
+                                        if (d is Map<String, dynamic>) {
+                                          final String m = (d['message'] ?? d['error'] ?? '').toString().trim();
+                                          if (m.isNotEmpty) msg = m;
+                                        }
                                         AppToast.error(msg);
                                       }
                                     } catch (e) {
@@ -477,6 +512,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                 controller: nominalDisetujui,
                 decoration: InputDecoration(
                   labelText: 'Nominal Disetujui',
+                  prefixText: 'Rp ',
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(color: Color(0xFFB0B0B0), width: 1),
@@ -484,6 +520,10 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                   contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
                 ),
                 keyboardType: TextInputType.number,
+                inputFormatters: <TextInputFormatter>[
+                  FilteringTextInputFormatter.digitsOnly,
+                  _RupiahInputFormatter(),
+                ],
               ),
               SizedBox(height: 14),
               TextField(
@@ -509,7 +549,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
     if (aksi == null) return;
     try {
       final String? token = await AppSession.resolveToken();
-      final String approved = nominalDisetujui.text.trim().replaceAll(',', '');
+      final String approved = nominalDisetujui.text.replaceAll(RegExp(r'[^0-9]'), '');
       final Map<String, dynamic> body = <String, dynamic>{
         'action': 'review',
         'id': id,
@@ -623,10 +663,10 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                       const SizedBox(height: 4),
                                       Text('Status: $status'),
                                       Text(
-                                        'Diajukan: ${(claim['amount'] ?? claim['nominal'] ?? claim['nominal_klaim'] ?? 0).toString()}',
+                                        'Diajukan: ${_rupiahLabel(claim['amount'] ?? claim['nominal'] ?? claim['nominal_klaim'] ?? 0)}',
                                       ),
                                       Text(
-                                        'Disetujui: ${(claim['approved_amount'] ?? claim['nominal_disetujui'] ?? 0).toString()}',
+                                        'Disetujui: ${_rupiahLabel(claim['approved_amount'] ?? claim['nominal_disetujui'] ?? 0)}',
                                       ),
                                       if ((claim['hr_notes'] ?? claim['catatan_hr'] ?? claim['catatan'] ?? '')
                                           .toString()
