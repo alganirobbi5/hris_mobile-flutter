@@ -177,20 +177,21 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
     );
   }
 
-  Future<PlatformFile?> _pickAttachment() async {
+  Future<List<PlatformFile>> _pickAttachments() async {
     try {
       final FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
+        allowMultiple: true,
         allowedExtensions: const <String>[
           'pdf', 'doc', 'docx', 'xls', 'xlsx', 'png', 'jpg', 'jpeg', 'webp',
         ],
         withData: true,
       );
-      if (result == null || result.files.isEmpty) return null;
-      return result.files.single;
+      if (result == null || result.files.isEmpty) return const <PlatformFile>[];
+      return result.files;
     } catch (_) {
       AppToast.error('Gagal memilih berkas. Coba lagi.');
-      return null;
+      return const <PlatformFile>[];
     }
   }
 
@@ -202,7 +203,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
     required String divisi,
     required String kategori,
     required String deskripsi,
-    PlatformFile? lampiran,
+    List<PlatformFile> lampiran = const <PlatformFile>[],
   }) async {
     final String? token = await AppSession.resolveToken();
     final http.MultipartRequest request = http.MultipartRequest(
@@ -227,13 +228,15 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
     request.fields['category'] = kategori;
     request.fields['deskripsi'] = deskripsi;
     request.fields['description'] = deskripsi;
-    if (lampiran != null) {
+    for (final PlatformFile file in lampiran) {
       await EmployeeRequest.attachPlatformFile(
         request,
-        lampiran,
-        fieldNames: const <String>['attachment'],
+        file,
+        fieldNames: const <String>['attachment[]', 'attachment'],
       );
-      request.fields['attachment_name'] = lampiran.name;
+    }
+    if (lampiran.isNotEmpty) {
+      request.fields['attachment_name'] = lampiran.map((PlatformFile f) => f.name).join(', ');
     }
     final http.StreamedResponse streamed =
         await request.send().timeout(const Duration(seconds: 30));
@@ -276,7 +279,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
             : null;
     String selectedKategori =
         _kategoriFormList.contains(existingKategori) ? existingKategori : 'SOP';
-    PlatformFile? selectedFile;
+    List<PlatformFile> selectedFiles = <PlatformFile>[];
     final String existingLampiran = (doc?['attachment'] ??
             doc?['lampiran'] ??
             doc?['file'] ??
@@ -374,44 +377,45 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                       const SizedBox(height: 14),
                       OutlinedButton.icon(
                         onPressed: () async {
-                          final PlatformFile? file = await _pickAttachment();
-                          if (file == null) return;
-                          setDialogState(() => selectedFile = file);
+                          final List<PlatformFile> files = await _pickAttachments();
+                          if (files.isEmpty) return;
+                          setDialogState(() => selectedFiles = <PlatformFile>[...selectedFiles, ...files]);
                         },
                         icon: const Icon(Icons.attach_file_rounded),
-                        label: const Text('Lampirkan Dokumen (PDF / Word / Excel / Gambar)'),
+                        label: Text(selectedFiles.isEmpty ? 'Lampirkan Dokumen (PDF / Word / Excel / Gambar)' : 'Tambah Dokumen Lain'),
                       ),
                       const SizedBox(height: 8),
-                      if (selectedFile != null)
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.06),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Row(
-                            children: <Widget>[
-                              const Icon(Icons.description_outlined,
-                                  size: 18, color: AppColors.primary),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  selectedFile!.name,
-                                  style: const TextStyle(fontSize: 12),
-                                  overflow: TextOverflow.ellipsis,
+                      if (selectedFiles.isNotEmpty)
+                        for (int i = 0; i < selectedFiles.length; i++)
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.06),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Row(
+                              children: <Widget>[
+                                const Icon(Icons.description_outlined,
+                                    size: 18, color: AppColors.primary),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    selectedFiles[i].name,
+                                    style: const TextStyle(fontSize: 12),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
-                              ),
-                              IconButton(
-                                onPressed: () =>
-                                    setDialogState(() => selectedFile = null),
-                                icon: const Icon(Icons.close_rounded, size: 18),
-                                visualDensity: VisualDensity.compact,
-                              ),
-                            ],
-                          ),
-                        )
+                                IconButton(
+                                  onPressed: () => setDialogState(() => selectedFiles.removeAt(i)),
+                                  icon: const Icon(Icons.close_rounded, size: 18),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ],
+                            ),
+                          )
                       else if (existingLampiran.isNotEmpty)
                         Text(
                           'Lampiran saat ini: $existingLampiran',
@@ -459,7 +463,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
         divisi: (selectedDivisi ?? '').trim(),
         kategori: selectedKategori.trim(),
         deskripsi: deskripsiController.text.trim(),
-        lampiran: selectedFile,
+        lampiran: selectedFiles,
       );
       await _fetch();
     } catch (e) {
