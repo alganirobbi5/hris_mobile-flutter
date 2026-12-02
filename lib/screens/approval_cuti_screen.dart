@@ -1029,56 +1029,75 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
               style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
             )
           else
-            SizedBox(
-              width: double.infinity,
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
               child: DataTable(
                 horizontalMargin: 0,
                 columnSpacing: 12,
-                columns: const <DataColumn>[
-                  DataColumn(
+                headingRowColor:
+                    WidgetStateProperty.all<Color>(AppColors.field),
+                columns: <DataColumn>[
+                  const DataColumn(
                     label: Text('No'),
                     columnWidth: FixedColumnWidth(44),
                   ),
-                  DataColumn(
+                  const DataColumn(
                     label: Text('Nama SLT'),
-                    columnWidth: FlexColumnWidth(),
+                    columnWidth: FixedColumnWidth(170),
                   ),
-                  DataColumn(
+                  const DataColumn(
                     label: Text('Jabatan'),
-                    columnWidth: FlexColumnWidth(),
+                    columnWidth: FixedColumnWidth(170),
                   ),
+                  if (_isHr)
+                    const DataColumn(
+                      label: Text('Aksi'),
+                      columnWidth: FixedColumnWidth(56),
+                    ),
                 ],
                 rows: _leaders.asMap().entries.map((MapEntry<int, LeaveLeader> entry) {
                   final int index = entry.key;
                   final LeaveLeader leader = entry.value;
                   return DataRow(
                     cells: <DataCell>[
-                      DataCell(Text('${index + 1}')),
                       DataCell(
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Expanded(child: Text(leader.displayName)),
-                            if (_isHr)
-                              IconButton(
-                                visualDensity: VisualDensity.compact,
-                                tooltip: 'Hapus SLT',
-                                icon: const Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 18,
-                                  color: AppColors.danger,
-                                ),
-                                onPressed: () => _hapusLeader(leader),
-                              ),
-                          ],
+                        Text(
+                          '${index + 1}',
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          leader.nama,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       DataCell(
                         Text(
                           leader.jabatan.isEmpty ? '-' : leader.jabatan,
-                          style: const TextStyle(fontSize: 12),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5),
                         ),
                       ),
+                      if (_isHr)
+                        DataCell(
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: 'Hapus SLT',
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                              color: AppColors.danger,
+                            ),
+                            onPressed: () => _hapusLeader(leader),
+                          ),
+                        ),
                     ],
                   );
                 }).toList(),
