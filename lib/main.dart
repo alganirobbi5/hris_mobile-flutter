@@ -25,6 +25,8 @@ void main() async {
   runApp(HrisApp(isLoggedIn: isLoggedIn));
 }
 
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
 class HrisApp extends StatelessWidget {
   const HrisApp({super.key, required this.isLoggedIn});
 
@@ -32,9 +34,11 @@ class HrisApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSession.navigatorKey = appNavigatorKey;
     return MaterialApp(
       title: 'HRIS Mobile',
       debugShowCheckedModeBanner: false,
+      navigatorKey: appNavigatorKey,
       theme: AppTheme.light,
       builder: (BuildContext context, Widget? child) {
         return Overlay(
@@ -50,6 +54,9 @@ class HrisApp extends StatelessWidget {
             ),
           ],
         );
+      },
+      routes: <String, WidgetBuilder>{
+        '/login': (_) => const LoginScreen(),
       },
       home: isLoggedIn ? const MainScreen() : const LoginScreen(),
     );

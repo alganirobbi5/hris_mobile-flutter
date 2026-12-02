@@ -31,7 +31,6 @@ import '../widgets/section_card.dart';
 import '../widgets/selfie_preview_card.dart';
 import '../widgets/status_badge.dart';
 import 'absen_success_screen.dart';
-import 'login_screen.dart';
 import '../widgets/app_refresh_indicator.dart';
 
 class AbsenScreen extends StatefulWidget {
@@ -1466,12 +1465,8 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _handleUnauthorized() async {
-    await AppSession.clear();
-    if (!mounted) return;
-    _showMessage('Sesi login berakhir. Silakan login kembali.');
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-      (route) => false,
+    await AppSession.handleSessionExpired(
+      message: 'Sesi login berakhir. Silakan login kembali.',
     );
   }
 

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -13,6 +14,8 @@ class AppSession {
   static const String companyIdPrefKey = 'company_id';
   static const String companyCodePrefKey = 'company_code';
   static const String companyNamePrefKey = 'company_name';
+  static GlobalKey<NavigatorState>? navigatorKey;
+  static bool _sedangRedirectLogin = false;
 
   static int? userId;
   static int? employeeId;
@@ -259,7 +262,7 @@ class AppSession {
                   pesan.contains('token tidak valid') ||
                   pesan.contains('unauthorized')));
       if (tokenDitolak) {
-        await logout();
+        await handleSessionExpired(message: decoded['message']?.toString());
         return false;
       }
       return true;
@@ -381,6 +384,47 @@ class AppSession {
   }
 
   static Future<void> logout() => clear();
+
+  static bool isSessionExpiredResponse(int statusCode, dynamic body) {
+    if (statusCode != 401) return false;
+    final Map<String, dynamic> decoded = _asMap(body);
+    final String pesan = (decoded['message'] ?? decoded['error'] ?? '')
+        .toString()
+        .toLowerCase();
+    if (pesan.isEmpty) return true;
+    return pesan.contains('sesi login berakhir') ||
+        pesan.contains('token tidak valid') ||
+        pesan.contains('unauthorized') ||
+        pesan.contains('silakan login');
+  }
+
+  static Future<bool> handleSessionExpired({String? message}) async {
+    final bool hadSession = token != null && token!.trim().isNotEmpty;
+    await clear();
+    final GlobalKey<NavigatorState>? navKey = navigatorKey;
+    final BuildContext? navContext = navKey?.currentContext;
+    if (navContext == null) return hadSession;
+    if (_sedangRedirectLogin) return true;
+    _sedangRedirectLogin = true;
+    try {
+      final String msg = (message ?? 'Sesi login berakhir, silakan login kembali.').trim();
+      ScaffoldMessenger.maybeOf(navContext)?.clearSnackBars();
+      Navigator.of(navContext, rootNavigator: true).pushNamedAndRemoveUntil('/login', (Route<dynamic> _) => false);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final BuildContext? ctx = navKey?.currentContext;
+        if (ctx != null) {
+          ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(
+            SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+          );
+        }
+      });
+    } finally {
+      Future<void>.delayed(const Duration(milliseconds: 500), () {
+        _sedangRedirectLogin = false;
+      });
+    }
+    return true;
+  }
 
   static Future<void> clear() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
