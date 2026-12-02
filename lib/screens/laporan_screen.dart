@@ -612,28 +612,25 @@ class _LaporanScreenState extends State<LaporanScreen>
                     ),
                     const SizedBox(height: 8),
                     _buildTabel(),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'History Daftar Absensi',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SemuaAbsensiView(
+                      key: _absensiKey,
+                      autoFetch: false,
+                      showHeader: false,
+                      onDataChanged: _muatRows,
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-
-              // History daftar absensi karyawan
-              const Text(
-                'History Daftar Absensi',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              SemuaAbsensiView(
-                key: _absensiKey,
-                autoFetch: false,
-                showHeader: false,
-                onDataChanged: _muatRows,
-              ),
-
               const SizedBox(height: 16),
 
               // Info Card
