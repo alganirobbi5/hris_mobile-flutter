@@ -13,6 +13,8 @@ import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/section_card.dart';
+import '../widgets/riwayat_news_card.dart';
+import '../screens/riwayat_detail_screen.dart';
 
 const List<String> _perfStatusApis = <String>[
   'submitted',
@@ -752,158 +754,49 @@ class _PerformanceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String status = (item['status'] ?? 'submitted').toString();
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: SectionCard(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            _buildHeader(status),
-            const SizedBox(height: 8),
-            _buildInfo(),
-            _buildFileButton(),
-            _buildComments(),
-            _buildActions(status),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader(String status) {
     final String title = _pick(item, <String>['judul', 'title']);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Expanded(
-          child: Text(
-            title.isEmpty ? 'Performance' : title,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: _perfColor(status),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            _perfLabel(status),
-            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildInfo() {
     final String atasan = _pick(item, <String>['atasan_tujuan', 'atasan', 'slt_name', 'reviewer_name', 'nama_atasan']);
     final String periode = _pick(item, <String>['periode', 'period']);
     final String deskripsi = _pick(item, <String>['deskripsi', 'description']);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        if (atasan.isNotEmpty)
-          Text('Atasan: $atasan',
-              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-        if (periode.isNotEmpty)
-          Text('Periode: $periode',
-              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-        if (deskripsi.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 4),
-          Text(deskripsi, style: const TextStyle(fontSize: 12)),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildFileButton() {
     final String fileUrl = _pick(item, <String>['file_url', 'attachment', 'url', 'file', 'path', 'lampiran']);
-    if (fileUrl.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: OutlinedButton.icon(
-        onPressed: () => onOpenFile(fileUrl),
-        icon: const Icon(Icons.attach_file, size: 16),
-        label: const Text('Buka Lampiran File'),
-      ),
-    );
-  }
-
-  Widget _buildComments() {
+    final String date = _pick(item, <String>['created_at', 'tanggal', 'submitted_at']);
     final List<Map<String, dynamic>> comments = _asComments(item['comments']);
-    if (comments.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const Text('Komentar SLT',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          for (final Map<String, dynamic> c in comments) _commentTile(c),
-        ],
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: RiwayatNewsCard(
+        category: 'PERFORMANCE',
+        title: title.isEmpty ? 'Performance' : title,
+        subtitle: deskripsi.isNotEmpty ? deskripsi : (periode.isNotEmpty ? 'Periode: $periode' : 'Laporan kinerja'),
+        dateLabel: RiwayatDetailScreen.formatDate(date),
+        statusLabel: _perfLabel(status),
+        statusColor: _perfColor(status),
+        author: atasan.isNotEmpty ? atasan : 'SLT',
+        onTap: () {
+          Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RiwayatDetailScreen(
+            title: title.isEmpty ? 'Performance' : title,
+            category: 'Performance',
+            dateLabel: RiwayatDetailScreen.formatDate(date),
+            statusLabel: _perfLabel(status),
+            statusColor: _perfColor(status),
+            author: atasan.isNotEmpty ? atasan : 'SLT',
+            description: deskripsi,
+            items: <RiwayatDetailItem>[
+              if (periode.isNotEmpty) RiwayatDetailItem(label: 'Periode', value: periode),
+              if (atasan.isNotEmpty) RiwayatDetailItem(label: 'Atasan', value: atasan),
+              RiwayatDetailItem(label: 'Status', value: _perfLabel(status)),
+              for (final Map<String, dynamic> c in comments)
+                RiwayatDetailItem(label: 'Komentar ${_pick(c, <String>['nama','nama_lengkap','user_name','name','slt_name'])}', value: _pick(c, <String>['komentar','comment','isi','catatan','message'])),
+            ],
+            actions: <Widget>[
+              if (fileUrl.isNotEmpty) OutlinedButton.icon(onPressed: () => onOpenFile(fileUrl), icon: const Icon(Icons.attach_file, size: 16), label: const Text('Buka Lampiran')),
+              if (ownerView && onResubmit != null) FilledButton.icon(onPressed: () { Navigator.pop(context); onResubmit!(); }, icon: const Icon(Icons.upload_file, size: 16), label: const Text('Upload Ulang / Revisi')),
+              if (canReview) OutlinedButton.icon(onPressed: () { Navigator.pop(context); onComment(); }, icon: const Icon(Icons.chat_bubble_outline, size: 16), label: const Text('Beri Komentar')),
+              if (canReview) FilledButton.icon(onPressed: () { Navigator.pop(context); onReview(); }, icon: const Icon(Icons.rate_review_outlined, size: 16), label: const Text('Review / Ubah Status')),
+            ],
+          )));
+        },
+        trailing: canReview ? IconButton(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact, tooltip: 'Review', icon: const Icon(Icons.rate_review_outlined, size: 18, color: AppColors.textSecondary), onPressed: onReview) : null,
       ),
-    );
-  }
-
-  Widget _commentTile(Map<String, dynamic> c) {
-    final String name = _pick(c, <String>['nama', 'nama_lengkap', 'user_name', 'name', 'slt_name']);
-    final String time = _pick(c, <String>['waktu', 'created_at', 'tanggal', 'time']);
-    final String text = _pick(c, <String>['komentar', 'comment', 'isi', 'catatan', 'message']);
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: AppColors.field,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            <String>[name, time].where((String s) => s.isNotEmpty).join(' • '),
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 2),
-          Text(text, style: const TextStyle(fontSize: 12)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActions(String status) {
-    final List<Widget> buttons = <Widget>[];
-    if (ownerView && onResubmit != null) {
-      buttons.add(FilledButton.icon(
-        onPressed: onResubmit,
-        icon: const Icon(Icons.upload_file, size: 16),
-        label: const Text('Upload Ulang / Revisi File'),
-      ));
-    }
-    if (canReview) {
-      buttons.add(OutlinedButton.icon(
-        onPressed: onComment,
-        icon: const Icon(Icons.chat_bubble_outline, size: 16),
-        label: const Text('Beri Komentar'),
-      ));
-      buttons.add(FilledButton.icon(
-        onPressed: onReview,
-        icon: const Icon(Icons.rate_review_outlined, size: 16),
-        label: const Text('Review / Ubah Status'),
-      ));
-    }
-    if (buttons.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Wrap(spacing: 8, runSpacing: 8, children: buttons),
     );
   }
 }

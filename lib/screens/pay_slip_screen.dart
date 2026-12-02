@@ -13,7 +13,8 @@ import '../services/karyawan_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
-import '../widgets/section_card.dart';
+import '../widgets/riwayat_news_card.dart';
+import 'riwayat_detail_screen.dart';
 
 const List<String> _bulanNama = <String>[
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -358,58 +359,43 @@ class _SlipCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String title = isHr && employeeName.isNotEmpty ? employeeName : 'Pay Slip';
+    final String subtitle = catatan.isNotEmpty ? catatan : 'Periode $periodLabel';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: SectionCard(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            if (isHr && employeeName.isNotEmpty)
-              Text(employeeName,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  )),
-            if (isHr && employeeName.isNotEmpty) const SizedBox(height: 4),
-            Text('Periode: $periodLabel',
-                style: const TextStyle(fontWeight: FontWeight.w700)),
-            if (uploadDate.isNotEmpty)
-              Text('Diunggah: $uploadDate',
-                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-            if (catatan.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 4),
-              Text('Catatan: $catatan',
-                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+      child: RiwayatNewsCard(
+        category: 'PAY SLIP',
+        title: title,
+        subtitle: subtitle,
+        dateLabel: uploadDate.isEmpty ? periodLabel : uploadDate,
+        statusLabel: periodLabel,
+        statusColor: AppColors.primary,
+        author: isHr ? 'HR' : 'Saya',
+        onTap: () {
+          Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RiwayatDetailScreen(
+            title: title,
+            category: 'Pay Slip',
+            dateLabel: uploadDate.isEmpty ? periodLabel : uploadDate,
+            statusLabel: periodLabel,
+            statusColor: AppColors.primary,
+            author: isHr ? 'HR' : 'Saya',
+            description: catatan,
+            items: <RiwayatDetailItem>[
+              RiwayatDetailItem(label: 'Periode', value: periodLabel),
+              if (employeeName.isNotEmpty) RiwayatDetailItem(label: 'Karyawan', value: employeeName),
+              if (uploadDate.isNotEmpty) RiwayatDetailItem(label: 'Diunggah', value: uploadDate),
             ],
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: <Widget>[
-                if (fileUrl.isNotEmpty)
-                  OutlinedButton.icon(
-                    onPressed: () => onOpen(fileUrl),
-                    icon: const Icon(Icons.open_in_new, size: 16),
-                    label: const Text('Buka File'),
-                  ),
-                if (onEdit != null)
-                  OutlinedButton.icon(
-                    onPressed: onEdit,
-                    icon: const Icon(Icons.edit_outlined, size: 16),
-                    label: const Text('Edit'),
-                  ),
-                if (onDelete != null)
-                  OutlinedButton.icon(
-                    onPressed: onDelete,
-                    icon: const Icon(Icons.delete_outline, size: 16),
-                    label: const Text('Hapus'),
-                  ),
-              ],
-            ),
-          ],
-        ),
+            actions: <Widget>[
+              if (fileUrl.isNotEmpty) OutlinedButton.icon(onPressed: () => onOpen(fileUrl), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('Buka File')),
+              if (onEdit != null) OutlinedButton.icon(onPressed: () { Navigator.pop(context); onEdit!(); }, icon: const Icon(Icons.edit_outlined, size: 16), label: const Text('Edit')),
+              if (onDelete != null) OutlinedButton.icon(onPressed: () { Navigator.pop(context); onDelete!(); }, icon: const Icon(Icons.delete_outline, size: 16), label: const Text('Hapus')),
+            ],
+          )));
+        },
+        trailing: isHr ? Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
+          if (onEdit != null) IconButton(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact, icon: const Icon(Icons.edit_outlined, size: 17, color: AppColors.textSecondary), onPressed: onEdit),
+          if (onDelete != null) IconButton(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact, icon: const Icon(Icons.delete_outline, size: 17, color: AppColors.textSecondary), onPressed: onDelete),
+        ]) : null,
       ),
     );
   }

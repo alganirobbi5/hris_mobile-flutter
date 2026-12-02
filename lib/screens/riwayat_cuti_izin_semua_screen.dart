@@ -7,7 +7,8 @@ import '../services/riwayat_cuti_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/section_card.dart';
-import '../widgets/status_badge.dart';
+import '../widgets/riwayat_news_card.dart';
+import 'riwayat_detail_screen.dart';
 
 class RiwayatCutiIzinSemuaScreen extends StatefulWidget {
   const RiwayatCutiIzinSemuaScreen({
@@ -526,100 +527,35 @@ class _RiwayatCutiIzinSemuaScreenState
   }
 
   Widget _buildItem(_SemuaItem item) {
-    final Color jenisColor =
-        item.jenis == 'Cuti' ? AppColors.primary : AppColors.blue;
-    return SectionCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: jenisColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  item.jenis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: jenisColor,
-                  ),
-                ),
-              ),
-              const Spacer(),
-              StatusBadge(
-                label: item.status,
-                color: _statusColor(item.status),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            item.judul,
-            style: const TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          if (item.namaKaryawan.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 5),
-            Text(
-              item.namaKaryawan,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
+    final Color statusColor = _statusColor(item.status);
+    final String dateLabel = item.tanggal != null ? _formatTanggal(item.tanggal!) : '-';
+    final String subtitle = item.alasan.isNotEmpty ? item.alasan : (item.departemen.isNotEmpty ? 'Departemen: ${item.departemen}' : item.judul);
+    return RiwayatNewsCard(
+      category: item.jenis.toUpperCase(),
+      title: item.judul,
+      subtitle: subtitle,
+      dateLabel: dateLabel,
+      statusLabel: item.status,
+      statusColor: statusColor,
+      author: item.namaKaryawan.isNotEmpty ? item.namaKaryawan : item.jenis,
+      onTap: () {
+        Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RiwayatDetailScreen(
+          title: item.judul,
+          category: item.jenis,
+          dateLabel: dateLabel,
+          statusLabel: item.status,
+          statusColor: statusColor,
+          author: item.namaKaryawan.isNotEmpty ? item.namaKaryawan : item.jenis,
+          description: item.alasan,
+          items: <RiwayatDetailItem>[
+            if (item.namaKaryawan.isNotEmpty) RiwayatDetailItem(label: 'Karyawan', value: item.namaKaryawan),
+            if (item.departemen.isNotEmpty) RiwayatDetailItem(label: 'Departemen', value: item.departemen),
+            if (item.kategori.isNotEmpty) RiwayatDetailItem(label: 'Kategori', value: item.kategori),
+            RiwayatDetailItem(label: 'Status', value: item.status),
+            if (item.tanggal != null) RiwayatDetailItem(label: 'Tanggal', value: dateLabel),
           ],
-          if (item.departemen.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 4),
-            Text(
-              'Departemen: ${item.departemen}',
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-          if (item.kategori.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 6),
-            StatusBadge(
-              label: 'Kategori: ${item.kategori}',
-              color: AppColors.primary,
-              icon: Icons.category_outlined,
-            ),
-          ],
-          if (item.tanggal != null) ...<Widget>[
-            const SizedBox(height: 6),
-            Text(
-              'Tanggal: ${_formatTanggal(item.tanggal!)}',
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-          if (item.alasan.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 6),
-            Text(
-              'Alasan: ${item.alasan}',
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ],
-      ),
+        )));
+      },
     );
   }
 }

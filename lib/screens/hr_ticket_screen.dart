@@ -18,8 +18,9 @@ import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
-import '../widgets/status_badge.dart';
 import '../widgets/ticket_attachment_preview.dart';
+import '../widgets/riwayat_news_card.dart';
+import 'riwayat_detail_screen.dart';
 
 typedef HrTicketLoader = Future<List<HrTicket>> Function({
   required bool allScope,
@@ -120,9 +121,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
   Future<void> _pickAttachment() async {
     final List<PlatformFile> picked = await pickTicketFiles();
     if (picked.isEmpty || !mounted) return;
-    setState(() {
-      _attachments = <PlatformFile>[..._attachments, ...picked];
-    });
+    setState(() => _attachments = <PlatformFile>[..._attachments, ...picked]);
   }
 
   Future<void> _pickNeededDate() async {
@@ -783,133 +782,59 @@ class _AdminTicketCard extends StatelessWidget {
     final String group = hrTicketStatusGroup(ticket.status);
     final Color color = _statusColor(group);
     final String badgeLabel = hrTicketPipelineLabels[group] ?? ticket.statusLabel;
-    final String jenis =
-        ticket.adminType.isNotEmpty ? ticket.adminType : ticket.type;
-    final String judul =
-        ticket.title.isNotEmpty ? ticket.title : ticket.reason;
-    return SectionCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  ticket.number,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
-              StatusBadge(label: badgeLabel, color: color),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            jenis,
-            style: const TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
+    final String jenis = ticket.adminType.isNotEmpty ? ticket.adminType : ticket.type;
+    final String judul = ticket.title.isNotEmpty ? ticket.title : ticket.reason;
+    final String subtitle = ticket.description.isNotEmpty ? ticket.description : ticket.reason;
+    return RiwayatNewsCard(
+      category: ticket.number.isEmpty ? 'PENGAJUAN' : ticket.number,
+      title: judul.isNotEmpty ? judul : jenis,
+      subtitle: subtitle.isEmpty ? jenis : subtitle,
+      dateLabel: ticket.createdAt.isNotEmpty ? RiwayatDetailScreen.formatDate(ticket.createdAt) : (ticket.neededDate.isNotEmpty ? RiwayatDetailScreen.formatDate(ticket.neededDate) : '-'),
+      statusLabel: badgeLabel,
+      statusColor: color,
+      author: ticket.employeeName.isNotEmpty ? ticket.employeeName : 'HR',
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => RiwayatDetailScreen(
+              title: judul.isNotEmpty ? judul : jenis,
+              category: ticket.number.isEmpty ? 'PENGAJUAN' : ticket.number,
+              dateLabel: ticket.createdAt.isNotEmpty ? RiwayatDetailScreen.formatDate(ticket.createdAt) : (ticket.neededDate.isNotEmpty ? RiwayatDetailScreen.formatDate(ticket.neededDate) : '-'),
+              statusLabel: badgeLabel,
+              statusColor: color,
+              author: ticket.employeeName.isNotEmpty ? ticket.employeeName : 'HR',
+              description: subtitle,
+              items: <RiwayatDetailItem>[
+                RiwayatDetailItem(label: 'Jenis', value: jenis),
+                if (ticket.employeeName.isNotEmpty) RiwayatDetailItem(label: 'Pemohon', value: ticket.employeeName),
+                if (ticket.neededDate.isNotEmpty) RiwayatDetailItem(label: 'Tanggal Dibutuhkan', value: RiwayatDetailScreen.formatDate(ticket.neededDate)),
+                RiwayatDetailItem(label: 'Status', value: badgeLabel),
+                if (ticket.hrReplyNote.isNotEmpty) RiwayatDetailItem(label: 'Catatan HR', value: ticket.hrReplyNote),
+                if (ticket.attachmentUrl.isNotEmpty) RiwayatDetailItem(label: 'Lampiran Pemohon', value: ticket.attachmentUrl),
+                if (ticket.replyFileUrl.isNotEmpty) RiwayatDetailItem(label: 'Balasan HR', value: ticket.replyFileUrl),
+              ],
+              actions: <Widget>[
+                if (ticket.attachmentUrl.isNotEmpty)
+                  OutlinedButton.icon(onPressed: () => onOpenFile(ticket.attachmentUrl), icon: const Icon(Icons.attach_file, size: 16), label: const Text('Lampiran Pemohon')),
+                if (ticket.replyFileUrl.isNotEmpty)
+                  OutlinedButton.icon(onPressed: () => onOpenFile(ticket.replyFileUrl), icon: const Icon(Icons.download_outlined, size: 16), label: const Text('Balasan HR')),
+                if (isHr)
+                  FilledButton.icon(onPressed: () { Navigator.pop(context); onReply(); }, icon: const Icon(Icons.rate_review_outlined, size: 16), label: const Text('Proses / Balas Tiket')),
+              ],
             ),
           ),
-          if (judul.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 4),
-            Text(
-              judul,
-              style: const TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
-            ),
-          ],
-          if (isHr && ticket.employeeName.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 4),
-            Text(
-              'Pemohon: ${ticket.employeeName}',
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-          if (ticket.neededDate.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 4),
-            Text(
-              'Tanggal dibutuhkan: ${ticket.neededDate}',
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-          if (ticket.description.isNotEmpty && ticket.description != judul) ...<Widget>[
-            const SizedBox(height: 6),
-            Text(
-              ticket.description,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-          if (ticket.attachmentUrl.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: () => onOpenFile(ticket.attachmentUrl),
-              icon: const Icon(Icons.attach_file, size: 16),
-              label: const Text('Buka Lampiran Pemohon'),
-            ),
-          ],
-          if (ticket.hrReplyNote.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppColors.field,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  const Text(
-                    'Catatan Balasan HR',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    ticket.hrReplyNote,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          if (ticket.replyFileUrl.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: () => onOpenFile(ticket.replyFileUrl),
-              icon: const Icon(Icons.download_outlined, size: 16),
-              label: const Text('Buka / Unduh Surat Balasan HR'),
-            ),
-          ],
-          if (isHr) ...<Widget>[
-            const SizedBox(height: 10),
-            FilledButton.icon(
+        );
+      },
+      trailing: isHr
+          ? IconButton(
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Proses / Balas',
+              icon: const Icon(Icons.rate_review_outlined, size: 18, color: AppColors.textSecondary),
               onPressed: onReply,
-              icon: const Icon(Icons.rate_review_outlined, size: 16),
-              label: const Text('Proses / Balas Tiket'),
-            ),
-          ],
-        ],
-      ),
+            )
+          : null,
     );
   }
 

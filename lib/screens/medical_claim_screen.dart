@@ -14,6 +14,8 @@ import '../theme/app_theme.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/section_card.dart';
 import '../widgets/app_toast.dart';
+import '../widgets/riwayat_news_card.dart';
+import 'riwayat_detail_screen.dart';
 
 class MedicalClaimScreen extends StatefulWidget {
   const MedicalClaimScreen({super.key});
@@ -646,68 +648,48 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                             itemBuilder: (BuildContext context, int index) {
                               final Map<String, dynamic> claim = _claims[index];
                               final String status = _statusLabel(claim);
+                              final Color statusColor = status == 'Disetujui' ? AppColors.success : status == 'Ditolak' ? AppColors.danger : AppColors.pending;
+                              final String pasien = (claim['patient_name'] ?? claim['nama_pasien'] ?? '-').toString();
+                              final String tanggal = (claim['claim_date'] ?? claim['tanggal'] ?? claim['created_at'] ?? '').toString();
+                              final String nominal = _rupiahLabel(claim['amount'] ?? claim['nominal'] ?? claim['nominal_klaim'] ?? 0);
+                              final String nominalSetuju = _rupiahLabel(claim['approved_amount'] ?? claim['nominal_disetujui'] ?? 0);
+                              final String catatan = (claim['hr_notes'] ?? claim['catatan_hr'] ?? claim['catatan'] ?? '').toString();
+                              final String bukti = (claim['receipt_path'] ?? claim['receipt'] ?? claim['attachment'] ?? claim['bukti'] ?? '').toString().trim();
                               return Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                child: SectionCard(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: <Widget>[
-                                      Text(
-                                        (claim['patient_name'] ?? claim['nama_pasien'] ?? '').toString(),
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w800,
-                                          color: AppColors.textPrimary,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text('Status: $status'),
-                                      Text(
-                                        'Diajukan: ${_rupiahLabel(claim['amount'] ?? claim['nominal'] ?? claim['nominal_klaim'] ?? 0)}',
-                                      ),
-                                      Text(
-                                        'Disetujui: ${_rupiahLabel(claim['approved_amount'] ?? claim['nominal_disetujui'] ?? 0)}',
-                                      ),
-                                      if ((claim['hr_notes'] ?? claim['catatan_hr'] ?? claim['catatan'] ?? '')
-                                          .toString()
-                                          .isNotEmpty)
-                                        Text(
-                                          'Catatan HR: ${(claim['hr_notes'] ?? claim['catatan_hr'] ?? claim['catatan']).toString()}',
-                                        ),
-                                      if ((claim['receipt_path'] ?? claim['receipt'] ?? claim['attachment'] ?? claim['bukti'] ?? '')
-                                          .toString()
-                                          .isNotEmpty) ...<Widget>[
-                                        const SizedBox(height: 8),
-                                        OutlinedButton.icon(
-                                          onPressed: () async {
-                                            final String raw = (claim['receipt_path'] ??
-                                                    claim['receipt'] ??
-                                                    claim['attachment'] ??
-                                                    claim['bukti'] ??
-                                                    '')
-                                                .toString()
-                                                .trim();
-                                            if (raw.isEmpty) return;
-                                            final Uri uri = raw.startsWith('http')
-                                                ? Uri.parse(raw)
-                                                : ApiConfig.uri(raw.startsWith('/') ? raw.substring(1) : raw);
-                                            if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-                                              AppToast.error('Gagal membuka bukti.');
-                                            }
-                                          },
-                                          icon: const Icon(Icons.attach_file, size: 16),
-                                          label: const Text('Lihat Bukti'),
-                                        ),
+                                child: RiwayatNewsCard(
+                                  category: 'MEDICAL CLAIM',
+                                  title: pasien,
+                                  subtitle: 'Nominal: $nominal ? Disetujui: $nominalSetuju',
+                                  dateLabel: RiwayatDetailScreen.formatDate(tanggal),
+                                  statusLabel: status,
+                                  statusColor: statusColor,
+                                  author: _isHr ? (claim['employee_name'] ?? claim['nama_karyawan'] ?? 'Karyawan').toString() : 'Saya',
+                                  onTap: () {
+                                    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RiwayatDetailScreen(
+                                      title: pasien,
+                                      category: 'Medical Claim',
+                                      dateLabel: RiwayatDetailScreen.formatDate(tanggal),
+                                      statusLabel: status,
+                                      statusColor: statusColor,
+                                      author: _isHr ? (claim['employee_name'] ?? claim['nama_karyawan'] ?? 'Karyawan').toString() : 'Saya',
+                                      description: catatan.isNotEmpty ? 'Catatan HR: $catatan' : null,
+                                      items: <RiwayatDetailItem>[
+                                        RiwayatDetailItem(label: 'Nominal Diajukan', value: nominal),
+                                        RiwayatDetailItem(label: 'Nominal Disetujui', value: nominalSetuju),
+                                        RiwayatDetailItem(label: 'Status', value: status),
+                                        if ((claim['diagnosis'] ?? claim['diagnosa'] ?? '').toString().isNotEmpty) RiwayatDetailItem(label: 'Diagnosa', value: (claim['diagnosis'] ?? claim['diagnosa']).toString()),
+                                        if ((claim['hospital_name'] ?? claim['nama_rs'] ?? '').toString().isNotEmpty) RiwayatDetailItem(label: 'RS/Klinik', value: (claim['hospital_name'] ?? claim['nama_rs']).toString()),
                                       ],
-                                      if (_isHr) ...<Widget>[
-                                        const SizedBox(height: 8),
-                                        OutlinedButton(
-                                          onPressed: () => _proses(claim),
-                                          child: const Text('Proses Klaim'),
-                                        ),
+                                      actions: <Widget>[
+                                        if (bukti.isNotEmpty)
+                                          OutlinedButton.icon(onPressed: () async { final Uri uri = bukti.startsWith('http') ? Uri.parse(bukti) : ApiConfig.uri(bukti.startsWith('/') ? bukti.substring(1) : bukti); if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) AppToast.error('Gagal membuka bukti.'); }, icon: const Icon(Icons.attach_file, size: 16), label: const Text('Lihat Bukti')),
+                                        if (_isHr)
+                                          FilledButton.icon(onPressed: () { Navigator.pop(context); _proses(claim); }, icon: const Icon(Icons.fact_check_outlined, size: 16), label: const Text('Proses Klaim')),
                                       ],
-                                    ],
-                                  ),
+                                    )));
+                                  },
+                                  trailing: _isHr ? IconButton(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact, tooltip: 'Proses', icon: const Icon(Icons.fact_check_outlined, size: 18, color: AppColors.textSecondary), onPressed: () => _proses(claim)) : null,
                                 ),
                               );
                             },
