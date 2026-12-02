@@ -606,12 +606,17 @@ class HrTicketService {
     String? nomorSurat,
     String? tanggalEfektif,
   }) async {
+    final String trimmedReason = reason.trim();
+    final String title = type.trim();
     final Map<String, String> fields = <String, String>{
       'action': 'create',
       'type': type,
       'request_type': type,
-      'reason': reason.trim(),
-      'alasan': reason.trim(),
+      'admin_type': type.trim(),
+      'title': title,
+      'reason': trimmedReason,
+      'alasan': trimmedReason,
+      'description': trimmedReason,
     };
     final int? targetEmployeeId = employeeId ?? AppSession.getEmployeeId();
     if (targetEmployeeId != null) fields['employee_id'] = '$targetEmployeeId';
@@ -620,6 +625,7 @@ class HrTicketService {
     }
     if (tanggalEfektif != null && tanggalEfektif.trim().isNotEmpty) {
       fields['tanggal_efektif'] = tanggalEfektif.trim();
+      fields['needed_date'] = tanggalEfektif.trim();
     }
     final http.Response response = await _sendMultipart(
       endpoint: listEndpoint,
@@ -629,7 +635,7 @@ class HrTicketService {
     );
     final dynamic payload = _payload(response.body);
     if (payload is Map<String, dynamic>) return HrTicket.fromJson(payload);
-    return HrTicket(id: 0, number: '-', type: type, reason: reason.trim());
+    return HrTicket(id: 0, number: '-', type: type, reason: trimmedReason);
   }
 
   static Future<HrTicketMessage> sendMessageWithAttachments({
