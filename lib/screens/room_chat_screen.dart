@@ -444,10 +444,13 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _tampilkanMenuTambah,
-        tooltip: 'Tambah',
-        child: const Icon(Icons.add_rounded),
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 72),
+        child: FloatingActionButton(
+          onPressed: _tampilkanMenuTambah,
+          tooltip: 'Tambah',
+          child: const Icon(Icons.add_rounded),
+        ),
       ),
     );
   }
