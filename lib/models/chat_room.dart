@@ -19,9 +19,11 @@ class ChatRoom {
 
   factory ChatRoom.fromJson(Map<String, dynamic> json) {
     final String id = textOrFallback(json['room_id'] ?? json['id'], '');
+    final String roomType =
+        textOrFallback(json['room_type'] ?? json['tipe'], '').toLowerCase();
     final bool group = json['is_group'] == true ||
-        json['tipe'] == 'group' ||
-        json['room_type'] == 'company_general' ||
+        roomType == 'group' ||
+        roomType == 'company_general' ||
         id == 'company';
     return ChatRoom(
       id: id,

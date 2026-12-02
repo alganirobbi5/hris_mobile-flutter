@@ -30,6 +30,8 @@ class RoomChatScreen extends StatefulWidget {
   State<RoomChatScreen> createState() => _RoomChatScreenState();
 }
 
+enum _ChatFilter { semua, grup, obrolan }
+
 class _RoomChatScreenState extends State<RoomChatScreen> {
   static const ChatRoom _groupRoom = ChatRoom(
     id: RoomChatService.groupRoomId,
@@ -43,6 +45,7 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
   String? _error;
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
+  _ChatFilter _filter = _ChatFilter.semua;
 
   @override
   void initState() {
@@ -76,21 +79,16 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
           ? await widget.roomLoader!()
           : await RoomChatService.fetchRooms(client: widget.httpClient);
       if (!mounted) return;
-      final bool hasGroup = rooms.any(
-        (ChatRoom room) => room.isGroup || room.id == _groupRoom.id,
-      );
+      final bool hasGroup = rooms.any((ChatRoom room) => room.isGroup);
       setState(() {
         _rooms = <ChatRoom>[
           if (!hasGroup) _groupRoom,
-          ...rooms.where(
-            (ChatRoom room) => room.isGroup || room.id == _groupRoom.id,
-          ),
+          ...rooms,
         ];
         _isLoading = false;
       });
     } catch (error) {
       if (!mounted) return;
-      // Jika API gagal tapi masih ada riwayat cache, tampilkan cache tanpa error.
       if (_conversations.isNotEmpty) {
         setState(() => _isLoading = false);
         return;
@@ -116,6 +114,159 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
     if (!mounted) return;
     await _loadRecent();
     await _load();
+  }
+
+  Future<void> _tampilkanMenuTambah() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (BuildContext context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              ListTile(
+                leading: const CircleAvatar(child: Icon(Icons.groups_rounded)),
+                title: const Text('Buat Grup'),
+                subtitle: const Text('Buat ruang obrolan grup baru'),
+                onTap: () async {
+                  Navigator.of(context).pop();
+                  await _buatGrupBaru();
+                },
+              ),
+              ListTile(
+                leading: const CircleAvatar(child: Icon(Icons.chat_rounded)),
+                title: const Text('Obrolan Baru'),
+                subtitle: const Text('Mulai obrolan pribadi'),
+                onTap: () async {
+                  Navigator.of(context).pop();
+                  await _pilihRekan();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _buatGrupBaru() async {
+    final TextEditingController namaController = TextEditingController();
+    final String? nama = await showDialog<String>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('Buat Grup'),
+        content: TextField(
+          controller: namaController,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Nama grup',
+            hintText: 'Contoh: Tim HR',
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, namaController.text.trim()),
+            child: const Text('Lanjut'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || nama == null || nama.isEmpty) return;
+
+    try {
+      final List<ChatContact> contacts = widget.contactLoader != null
+          ? await widget.contactLoader!()
+          : await RoomChatService.fetchContacts(client: widget.httpClient);
+      if (!mounted) return;
+      final Set<int> selected = <int>{};
+      final bool? dibuat = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: AppColors.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (BuildContext context) => StatefulBuilder(
+          builder: (BuildContext context, StateSetter setSheetState) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    'Pilih Anggota - $nama',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Flexible(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: contacts.length,
+                      itemBuilder: (BuildContext context, int index) {
+                        final ChatContact contact = contacts[index];
+                        final bool aktif = selected.contains(contact.userId);
+                        final String label = contact.name.isNotEmpty
+                            ? contact.name
+                            : contact.username;
+                        return CheckboxListTile(
+                          value: aktif,
+                          title: Text(label),
+                          subtitle: Text(contact.role),
+                          onChanged: (bool? v) {
+                            setSheetState(() {
+                              if (v == true) {
+                                selected.add(contact.userId);
+                              } else {
+                                selected.remove(contact.userId);
+                              }
+                            });
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: selected.isEmpty
+                          ? null
+                          : () => Navigator.pop(context, true),
+                      child: Text('Buat Grup (${selected.length})'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      if (dibuat != true || !mounted) return;
+      final ChatRoom room = await RoomChatService.createGroup(
+        nama,
+        selected.toList(),
+        client: widget.httpClient,
+      );
+      if (!mounted) return;
+      await _load();
+      await _bukaRoom(room);
+    } catch (e) {
+      if (!mounted) return;
+      AppToast.error(e.toString());
+    }
   }
 
   Future<void> _pilihRekan() async {
@@ -202,18 +353,49 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
     }
   }
 
-  List<ChatConversation> get _filteredConversations {
-    if (_query.isEmpty) return _conversations;
+  List<ChatRoom> get _groupRooms {
     final String q = _query.toLowerCase();
-    return _conversations.where((ChatConversation c) {
+    return _rooms.where((ChatRoom r) {
+      if (!r.isGroup) return false;
+      if (q.isEmpty) return true;
+      return r.name.toLowerCase().contains(q) ||
+          r.lastMessage.toLowerCase().contains(q);
+    }).toList();
+  }
+
+  List<ChatConversation> get _directItems {
+    final Map<String, ChatConversation> byId = <String, ChatConversation>{
+      for (final ChatConversation c in _conversations)
+        if (!c.isGroup) c.roomId: c,
+    };
+    for (final ChatRoom room in _rooms.where((ChatRoom r) => !r.isGroup)) {
+      final ChatConversation? cached = byId[room.id];
+      if (cached == null) {
+        byId[room.id] = ChatConversation.fromRoom(
+          room,
+          lastMessageAt: null,
+          unreadCount: 0,
+        );
+      } else {
+        byId[room.id] = cached.copyWith(room: room);
+      }
+    }
+    final List<ChatConversation> items = byId.values.toList()
+      ..sort((ChatConversation a, ChatConversation b) {
+        final DateTime? at = a.lastMessageAt;
+        final DateTime? bt = b.lastMessageAt;
+        if (at == null && bt == null) return 0;
+        if (at == null) return 1;
+        if (bt == null) return -1;
+        return bt.compareTo(at);
+      });
+    if (_query.isEmpty) return items;
+    final String q = _query.toLowerCase();
+    return items.where((ChatConversation c) {
       return c.displayName.toLowerCase().contains(q) ||
           c.displayRole.toLowerCase().contains(q) ||
           c.displayLastMessage.toLowerCase().contains(q);
     }).toList();
-  }
-
-  List<ChatRoom> get _groupRooms {
-    return _rooms.where((ChatRoom r) => r.isGroup).toList();
   }
 
   String _formatErrorMessage(dynamic error) {
@@ -244,6 +426,7 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
         top: false,
         child: Column(
           children: <Widget>[
+            _buildFilterBar(),
             _buildSearchBar(),
             Expanded(
               child: AppRefreshIndicator(
@@ -261,10 +444,45 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _pilihRekan,
-        icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
-        label: const Text('Obrolan Baru'),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _tampilkanMenuTambah,
+        tooltip: 'Tambah',
+        child: const Icon(Icons.add_rounded),
+      ),
+    );
+  }
+
+  Widget _buildFilterBar() {
+    Widget chip(String label, _ChatFilter value) {
+      final bool aktif = _filter == value;
+      return ChoiceChip(
+        label: Text(label),
+        selected: aktif,
+        onSelected: (_) => setState(() => _filter = value),
+        selectedColor: AppColors.primary.withValues(alpha: 0.14),
+        labelStyle: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: aktif ? AppColors.primary : AppColors.textSecondary,
+        ),
+        side: BorderSide(
+          color: aktif ? AppColors.primary : AppColors.border,
+        ),
+        backgroundColor: AppColors.surface,
+        showCheckmark: false,
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: Row(
+        children: <Widget>[
+          chip('Semua', _ChatFilter.semua),
+          const SizedBox(width: 8),
+          chip('Grup', _ChatFilter.grup),
+          const SizedBox(width: 8),
+          chip('Obrolan', _ChatFilter.obrolan),
+        ],
       ),
     );
   }
@@ -356,32 +574,46 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
   }
 
   Widget _buildConversationList() {
-    final List<ChatConversation> conversations = _filteredConversations;
+    final bool tampilGrup = _filter != _ChatFilter.obrolan;
+    final bool tampilObrolan = _filter != _ChatFilter.grup;
+    final List<ChatRoom> groups = tampilGrup ? _groupRooms : const <ChatRoom>[];
+    final List<ChatConversation> directs =
+        tampilObrolan ? _directItems : const <ChatConversation>[];
+
+    if (groups.isEmpty && directs.isEmpty) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+        children: <Widget>[_buildEmptyState()],
+      );
+    }
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
       children: <Widget>[
-        if (_groupRooms.isNotEmpty) ...<Widget>[
-          _buildSectionHeader('Ruang Grup'),
+        if (groups.isNotEmpty) ...<Widget>[
+          _buildSectionHeader('Grup'),
           const SizedBox(height: 10),
-          for (final ChatRoom room in _groupRooms)
+          for (final ChatRoom room in groups)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: _ConversationCard(
                 room: room,
-                conversation: null,
+                conversation: _conversations
+                    .where((ChatConversation c) => c.roomId == room.id)
+                    .cast<ChatConversation?>()
+                    .firstWhere((ChatConversation? c) => c != null,
+                        orElse: () => null),
                 onTap: () => _bukaRoom(room),
               ),
             ),
         ],
-        const SizedBox(height: 16),
-        _buildSectionHeader('Obrolan Pribadi'),
-        const SizedBox(height: 10),
-        if (conversations.isEmpty) ...<Widget>[
-          _buildEmptyState(),
-        ] else
-          for (final ChatConversation conversation in conversations)
+        if (groups.isNotEmpty && directs.isNotEmpty) const SizedBox(height: 8),
+        if (directs.isNotEmpty) ...<Widget>[
+          _buildSectionHeader('Obrolan'),
+          const SizedBox(height: 10),
+          for (final ChatConversation conversation in directs)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: _ConversationCard(
@@ -390,6 +622,7 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
                 onTap: () => _bukaRoom(conversation.room),
               ),
             ),
+        ],
         const SizedBox(height: 20),
       ],
     );

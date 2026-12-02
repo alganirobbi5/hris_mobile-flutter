@@ -248,6 +248,41 @@ class RoomChatService {
     }
   }
 
+  static Future<ChatRoom> createGroup(
+    String name,
+    List<int> memberUserIds, {
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(sendEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(<String, dynamic>{
+              'action': 'create_group',
+              'name': name.trim(),
+              'member_user_ids': memberUserIds,
+            }),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw RoomChatException(_pesanGagal('Gagal membuat grup', response));
+      }
+      dynamic payload = _payload(response.body);
+      if (payload is Map<String, dynamic> && payload['data'] != null) {
+        payload = payload['data'];
+      }
+      if (payload is! Map<String, dynamic>) {
+        throw const RoomChatException('Grup tidak dapat dibuat.');
+      }
+      return ChatRoom.fromJson(payload);
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
   static Future<ChatRoom> openDirectRoom(
     int userId, {
     http.Client? client,
