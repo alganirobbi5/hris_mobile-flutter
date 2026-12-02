@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import 'app_session.dart';
@@ -92,9 +93,10 @@ class PengumumanItem {
         'Tidak ada isi pengumuman.',
       ),
       tanggal: _textOf(
-        json['tanggal'] ??
-            json['date'] ??
+        json['posted_at'] ??
+            json['tanggal'] ??
             json['created_at'] ??
+            json['date'] ??
             json['tanggal_post'],
         '-',
       ),
@@ -272,6 +274,50 @@ class PengumumanService {
 
   static void notifyPerubahan() => perubahan.value++;
 
+  static const Duration timeout = Duration(seconds: 12);
+
+  static Future<String> cacheKey() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final int? companyId = prefs.getInt(AppSession.companyIdPrefKey) ??
+        int.tryParse(prefs.getString(AppSession.companyIdPrefKey) ?? '');
+    final int? userId = await AppSession.resolveUserId();
+    final int? employeeId = await AppSession.currentEmployeeId();
+    return 'pengumuman_cache_${companyId ?? 0}_${userId ?? employeeId ?? 0}';
+  }
+
+  static Future<List<PengumumanItem>?> readCache() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String? raw = prefs.getString(await cacheKey());
+      if (raw == null || raw.trim().isEmpty) return null;
+      return parseItems(jsonDecode(raw));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> writeCache(String body) async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(await cacheKey(), body);
+    } catch (_) {}
+  }
+
+  static List<PengumumanItem> parseItems(dynamic decoded) {
+    dynamic rawData = decoded;
+    if (decoded is Map<String, dynamic>) {
+      rawData = decoded['data'] ??
+          decoded['pengumuman'] ??
+          decoded['result'] ??
+          decoded['list'];
+    }
+    if (rawData is! List) return const <PengumumanItem>[];
+    return rawData
+        .whereType<Map<String, dynamic>>()
+        .map(PengumumanItem.fromJson)
+        .toList();
+  }
+
   static Future<List<PengumumanItem>> fetch({
     http.Client? client,
   }) async {
@@ -281,7 +327,7 @@ class PengumumanService {
       final Uri url = Uri.parse('${ApiConfig.baseUrl}/pengumuman.php');
       final http.Response response = await httpClient
           .get(url, headers: ApiConfig.authHeaders(token))
-          .timeout(const Duration(seconds: 12));
+          .timeout(timeout);
       if (response.statusCode != 200) {
         throw PengumumanServiceException(
           'Gagal memuat pengumuman (HTTP ${response.statusCode}).',
@@ -289,19 +335,9 @@ class PengumumanService {
       }
 
       final dynamic decoded = jsonDecode(response.body);
-      dynamic rawData = decoded;
-      if (decoded is Map<String, dynamic>) {
-        rawData = decoded['data'] ??
-            decoded['pengumuman'] ??
-            decoded['result'] ??
-            decoded['list'];
-      }
-      if (rawData is! List) return const <PengumumanItem>[];
-
-      return rawData
-          .whereType<Map<String, dynamic>>()
-          .map(PengumumanItem.fromJson)
-          .toList();
+      final List<PengumumanItem> items = parseItems(decoded);
+      await writeCache(response.body);
+      return items;
     } on PengumumanServiceException {
       rethrow;
     } on FormatException {
@@ -309,7 +345,9 @@ class PengumumanService {
         'Format data pengumuman tidak valid.',
       );
     } catch (_) {
-      throw const PengumumanServiceException('Gagal terhubung ke server');
+      throw const PengumumanServiceException(
+        'Gagal terhubung ke server. Periksa koneksi lalu coba lagi.',
+      );
     }
   }
 }

@@ -8,7 +8,6 @@ import 'package:intl/intl.dart';
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
-import '../services/pengumuman_overlay.dart';
 import '../services/pengumuman_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_refresh_indicator.dart';
@@ -38,6 +37,7 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
   }
 
   bool _isLoading = true;
+  bool _isBackgroundRefreshing = false;
   String? _error;
   String _roleUser = '';
   List<PengumumanItem> _daftarPengumuman = const <PengumumanItem>[];
@@ -54,7 +54,7 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
 
   void _onPerubahan() {
     if (!mounted) return;
-    _fetchPengumuman();
+    _fetchPengumuman(silent: _daftarPengumuman.isNotEmpty);
   }
 
   @override
@@ -66,6 +66,21 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
 
   Future<void> _muatAwal() async {
     await _loadRole();
+    await _muatCacheLaluRefresh();
+  }
+
+  Future<void> _muatCacheLaluRefresh() async {
+    final List<PengumumanItem>? cache = await PengumumanService.readCache();
+    if (!mounted) return;
+    if (cache != null) {
+      setState(() {
+        _daftarPengumuman = cache;
+        _isLoading = false;
+        _error = null;
+      });
+      await _fetchPengumuman(silent: true);
+      return;
+    }
     await _fetchPengumuman();
   }
 
@@ -176,13 +191,9 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
             headers: ApiConfig.authHeaders(token),
             body: jsonEncode(<String, dynamic>{'id': item.id}),
           )
-          .timeout(const Duration(seconds: 10));
+          .timeout(const Duration(seconds: 12));
       serverBerhasil = response.statusCode == 200;
     } catch (_) {}
-
-    if (!serverBerhasil) {
-      await PengumumanOverlay.upsert(id: item.id!, dihapus: true);
-    }
 
     if (!mounted) return;
     final String message = serverBerhasil
@@ -192,17 +203,19 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
     await _fetchPengumuman();
   }
 
-  Future<void> _fetchPengumuman() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-      _daftarPengumuman = const <PengumumanItem>[];
-    });
+  Future<void> _fetchPengumuman({bool silent = false}) async {
+    if (_isBackgroundRefreshing) return;
+    _isBackgroundRefreshing = true;
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+    }
 
     try {
       final List<PengumumanItem> dariServer =
           await PengumumanService.fetch(client: _httpClient);
-      await PengumumanOverlay.clear();
       if (!mounted) return;
       setState(() {
         _daftarPengumuman = dariServer;
@@ -213,14 +226,28 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _error = e.message;
+        if (_daftarPengumuman.isEmpty) _error = e.message;
       });
+      if (_daftarPengumuman.isNotEmpty) {
+        final String message = e.message;
+        AppToast.show(message, type: AppToast.typeFromMessage(message));
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _error = 'Gagal terhubung ke server';
+        if (_daftarPengumuman.isEmpty) {
+          _error = 'Gagal terhubung ke server. Periksa koneksi lalu coba lagi.';
+        }
       });
+      if (_daftarPengumuman.isNotEmpty) {
+        AppToast.show(
+          'Gagal memperbarui pengumuman.',
+          type: AppToastType.error,
+        );
+      }
+    } finally {
+      _isBackgroundRefreshing = false;
     }
   }
 

@@ -145,6 +145,21 @@ class LampiranPreview extends StatelessWidget {
                   height: tinggi,
                   width: double.infinity,
                   fit: compact ? BoxFit.cover : BoxFit.contain,
+                  cacheWidth: 900,
+                  loadingBuilder: (BuildContext context, Widget child,
+                      ImageChunkEvent? loadingProgress) {
+                    if (loadingProgress == null) return child;
+                    return Container(
+                      height: tinggi,
+                      alignment: Alignment.center,
+                      color: Colors.grey.shade100,
+                      child: const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    );
+                  },
                   errorBuilder: (_, _, _) => fallback,
                 )
               : fallback),
