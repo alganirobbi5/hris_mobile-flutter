@@ -1687,12 +1687,11 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ] else ...[
-                  Center(
+                  const Center(
                     child: Text(
-                      'Anda sudah menyelesaikan absensi hari ini. '
-                      'Waktu Kerja: $_waktuKerjaTeks',
+                      'Anda sudah menyelesaikan absen hari ini',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.bold,
                         color: Colors.green,
                       ),
@@ -1902,7 +1901,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                     ],
                   ),
                 ),
-                if (_sudahAbsenMasuk) ...[
+                if (_sudahAbsenMasuk &&
+                    _sudahAbsenKedua &&
+                    _waktuKeduaLengkap.isNotEmpty) ...[
                   const SizedBox(height: 14),
                   SectionCard(
                     padding: const EdgeInsets.all(18),
@@ -1927,32 +1928,25 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.center,
                                 child: Text(
-                                  _jamAbsenKeduaTeks == '--:--'
-                                      ? 'Belum melakukan absen kedua'
-                                      : _jamAbsenKeduaTeks,
+                                  _jamAbsenKeduaTeks,
                                   textAlign: TextAlign.center,
                                   maxLines: 1,
                                   softWrap: false,
-                                  style: TextStyle(
-                                    fontSize:
-                                        _jamAbsenKeduaTeks == '--:--' ? 14 : 18,
+                                  style: const TextStyle(
+                                    fontSize: 18,
                                     fontWeight: FontWeight.w800,
-                                    color: _jamAbsenKeduaTeks == '--:--'
-                                        ? AppColors.textSecondary
-                                        : AppColors.textPrimary,
+                                    color: AppColors.textPrimary,
                                   ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        if (_sudahAbsenKedua) ...[
-                          const SizedBox(width: 8),
-                          const StatusBadge(
-                            label: 'Tercatat',
-                            color: AppColors.success,
-                          ),
-                        ],
+                        const SizedBox(width: 8),
+                        const StatusBadge(
+                          label: 'Tercatat',
+                          color: AppColors.success,
+                        ),
                       ],
                     ),
                   ),

@@ -294,6 +294,7 @@ class EmployeeRequest {
     return <String, dynamic>{
       'employee_id': employeeId,
       'type': 'second_clock_in',
+      'action': 'second_clock_in',
       ..._absenBody(
         latitude: latitude,
         longitude: longitude,
@@ -315,6 +316,7 @@ class EmployeeRequest {
   }) {
     return <String, dynamic>{
       'type': 'second_clock_in',
+      'action': 'second_clock_in',
       ..._absenBody(
         latitude: latitude,
         longitude: longitude,
