@@ -335,9 +335,9 @@ void main() {
     expect(AppSession.getUserId(), isNull);
   });
 
-  test('startup dengan token 403 logout dan menuju login', () async {
+  test('startup dengan respons 403 tidak menghapus sesi', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
-      ApiConfig.authTokenPrefKey: 'token-ditolak',
+      ApiConfig.authTokenPrefKey: 'token-aktif',
       AppSession.userIdPrefKey: 9,
     });
     final http.Client client = MockClient((http.Request request) async {
@@ -346,10 +346,25 @@ void main() {
 
     final bool masuk = await AppSession.verifikasiSesiAwal(client: client);
 
-    expect(masuk, isFalse);
+    expect(masuk, isTrue);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    expect(prefs.containsKey(ApiConfig.authTokenPrefKey), isFalse);
-    expect(AppSession.getToken(), isNull);
+    expect(prefs.getString(ApiConfig.authTokenPrefKey), 'token-aktif');
+    expect(AppSession.getToken(), 'token-aktif');
+  });
+
+  test('startup dengan respons 500 server tidak menghapus sesi', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      ApiConfig.authTokenPrefKey: 'token-aktif',
+      AppSession.userIdPrefKey: 9,
+    });
+    final http.Client client = MockClient((http.Request request) async {
+      return http.Response('Server error', 500);
+    });
+
+    final bool masuk = await AppSession.verifikasiSesiAwal(client: client);
+
+    expect(masuk, isTrue);
+    expect(AppSession.getToken(), 'token-aktif');
   });
 
   test('startup offline dengan token tersimpan tetap auto-login', () async {

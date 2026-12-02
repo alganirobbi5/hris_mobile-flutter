@@ -912,8 +912,14 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
           .timeout(ApiConfig.requestTimeout);
 
       if (!mounted) return;
-      if (response.statusCode == 401 || response.statusCode == 403) {
+      if (response.statusCode == 401) {
         await _handleUnauthorized();
+        return;
+      }
+      if (response.statusCode == 403) {
+        _showMessage(
+          pesanGagalAbsen(response.body, statusCode: response.statusCode),
+        );
         return;
       }
 
@@ -1080,8 +1086,14 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
           .timeout(ApiConfig.requestTimeout);
 
       if (!mounted) return;
-      if (response.statusCode == 401 || response.statusCode == 403) {
+      if (response.statusCode == 401) {
         await _handleUnauthorized();
+        return;
+      }
+      if (response.statusCode == 403) {
+        _showMessage(
+          pesanGagalAbsen(response.body, statusCode: response.statusCode),
+        );
         return;
       }
 

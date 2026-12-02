@@ -245,17 +245,20 @@ class AppSession {
             headers: ApiConfig.authHeaders(tokenAwal),
           )
           .timeout(ApiConfig.requestTimeout);
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        await logout();
-        return false;
-      }
+      Map<String, dynamic> decoded = const <String, dynamic>{};
       try {
-        final dynamic decoded = jsonDecode(response.body);
-        if (decoded is Map<String, dynamic> && decoded['success'] == false) {
-          await logout();
-          return false;
-        }
+        decoded = _asMap(jsonDecode(response.body));
       } on FormatException {
+        decoded = const <String, dynamic>{};
+      }
+
+      final String pesan = decoded['message']?.toString().toLowerCase() ?? '';
+      final bool tokenDitolak = response.statusCode == 401 ||
+          (decoded['success'] == false &&
+              (pesan.contains('sesi login berakhir') ||
+                  pesan.contains('token tidak valid') ||
+                  pesan.contains('unauthorized')));
+      if (tokenDitolak) {
         await logout();
         return false;
       }
