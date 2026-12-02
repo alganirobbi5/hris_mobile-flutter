@@ -58,7 +58,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
   List<HrTicket> _tickets = const <HrTicket>[];
   String _adminType = _adminTypes.first;
   DateTime? _neededDate;
-  PlatformFile? _attachment;
+  List<PlatformFile> _attachments = <PlatformFile>[];
   bool _isHr = AppSession.isHr;
   bool _roleDiketahui = AppSession.getRole() != null;
   bool _isLoading = true;
@@ -120,7 +120,9 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
   Future<void> _pickAttachment() async {
     final List<PlatformFile> picked = await pickTicketFiles();
     if (picked.isEmpty || !mounted) return;
-    setState(() => _attachment = picked.first);
+    setState(() {
+      _attachments = <PlatformFile>[..._attachments, ...picked];
+    });
   }
 
   Future<void> _pickNeededDate() async {
