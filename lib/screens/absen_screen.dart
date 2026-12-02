@@ -67,6 +67,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   bool _sudahAbsenMasuk = false;
   bool _sudahAbsenKedua = false;
   bool _sudahAbsenPulang = false; // Tambahan status pulang
+  String _tanggalDataAbsen = '';
 
   String _lokasiTeks = 'Mencari lokasi...';
   String _koordinatTeks = 'Mengambil koordinat...';
@@ -134,11 +135,58 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _muatDataAwal() async {
+    final String hariIni = _kunciTanggalHariIni();
     await _muatPathSelfieLokal();
+    if (_tanggalDataAbsen.isNotEmpty && _tanggalDataAbsen != hariIni) {
+      if (mounted) {
+        setState(() {
+          _tanggalDataAbsen = hariIni;
+          _resetStateAbsenLokal();
+        });
+      }
+    } else {
+      _tanggalDataAbsen = hariIni;
+    }
     await Future.wait<void>(<Future<void>>[
       _cekStatusAbsen(),
       _fetchJamKerja(),
     ]);
+  }
+
+  void _resetStateAbsenLokal() {
+    _sudahAbsenMasuk = false;
+    _sudahAbsenKedua = false;
+    _sudahAbsenPulang = false;
+    _jamAbsenTeks = '--:--';
+    _jamAbsenKeduaTeks = '--:--';
+    _jamPulangTeks = '--:--';
+    _waktuMasukLengkap = '';
+    _waktuKeduaLengkap = '';
+    _waktuPulangLengkap = '';
+    _waktuKerjaTeks = WorkDuration.kosong;
+    _workingSecondsApi = null;
+    _selfieMasukPath = null;
+    _selfieKeduaPath = null;
+    _selfiePulangPath = null;
+    _selfieMasukUrl = null;
+    _selfieKeduaUrl = null;
+    _selfiePulangUrl = null;
+    _koordinatAbsenTeks = '';
+    _koordinatAbsenKeduaTeks = '';
+    _statusPulangApi = null;
+  }
+
+  Future<void> _refreshStatusJikaGantiHari() async {
+    final String hariIni = _kunciTanggalHariIni();
+    if (_tanggalDataAbsen.isNotEmpty && _tanggalDataAbsen != hariIni) {
+      await _muatPathSelfieLokal();
+      if (!mounted) return;
+      setState(() {
+        _tanggalDataAbsen = hariIni;
+        _resetStateAbsenLokal();
+      });
+    }
+    await _cekStatusAbsen();
   }
 
   @override
@@ -153,6 +201,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _refreshGpsStatus();
+      unawaited(_refreshStatusJikaGantiHari());
     }
   }
 
@@ -555,6 +604,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         if (data is! Map<String, dynamic>) return;
         if (mounted) {
           setState(() {
+            _tanggalDataAbsen = _kunciTanggalHariIni();
             _sudahAbsenMasuk = data['sudah_masuk'] == true;
             _sudahAbsenKedua = data['has_second_clock_in'] == true ||
                 data['sudah_kedua'] == true ||

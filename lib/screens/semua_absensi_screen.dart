@@ -853,7 +853,7 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                   child: _InfoJam(
                     icon: Icons.logout_rounded,
                     label: 'Jam Keluar',
-                    value: item.jamKeluar,
+                    value: item.jamKeluar == '-' ? 'Belum Absen Keluar' : item.jamKeluar,
                   ),
                 ),
               ],
