@@ -25,22 +25,30 @@ class ChatContact {
     this.username = '',
     this.role = '',
     this.department = '',
-  });
+    int? userId,
+  }) : userId = userId ?? employeeId;
 
   final int employeeId;
+  final int userId;
   final String name;
   final String username;
   final String role;
   final String department;
 
   factory ChatContact.fromJson(Map<String, dynamic> json) {
+    final int employeeId = intOrNull(
+          json['employee_id'] ?? json['karyawan_id'] ?? json['id'],
+        ) ??
+        0;
+    final int userId = intOrNull(
+          json['user_id'] ?? json['id'] ?? json['employee_id'],
+        ) ??
+        employeeId;
     return ChatContact(
-      employeeId: intOrNull(
-            json['employee_id'] ?? json['id'] ?? json['karyawan_id'],
-          ) ??
-          0,
+      employeeId: employeeId,
+      userId: userId,
       name: textOrFallback(
-        json['name'] ?? json['nama'] ?? json['nama_lengkap'],
+        json['name'] ?? json['nama'] ?? json['nama_lengkap'] ?? json['full_name'],
         '',
       ),
       username: textOrFallback(json['username'], ''),
@@ -147,24 +155,34 @@ class RoomChatService {
           )
           .timeout(ApiConfig.requestTimeout);
       if (response.statusCode != 200) {
-        throw RoomChatException(
-          'Gagal memuat ruang obrolan (HTTP ${response.statusCode}).',
-        );
+        throw RoomChatException(_pesanGagal(
+          'Gagal memuat ruang obrolan',
+          response,
+        ));
       }
       final dynamic payload = _payload(response.body);
       final List<Map<String, dynamic>> roomsList = <Map<String, dynamic>>[];
+      final Set<String> idsSudahAda = <String>{};
+      void tambahRoom(dynamic room) {
+        if (room is! Map<String, dynamic>) return;
+        final String id = textOrFallback(room['id'] ?? room['room_id'], '');
+        if (id.isNotEmpty && !idsSudahAda.add(id)) return;
+        roomsList.add(room);
+      }
+
       if (payload is Map<String, dynamic>) {
         // Backend mengembalikan { data: { company_room, rooms, direct_rooms, peers } }
-        final dynamic rooms = payload['rooms'];
+        tambahRoom(payload['company_room']);
+        final dynamic rooms = payload['rooms'] ?? payload['direct_rooms'];
         if (rooms is List) {
-          roomsList.addAll(rooms.whereType<Map<String, dynamic>>());
-        }
-        final dynamic companyRoom = payload['company_room'];
-        if (companyRoom is Map<String, dynamic>) {
-          roomsList.add(Map<String, dynamic>.from(companyRoom));
+          for (final dynamic room in rooms) {
+            tambahRoom(room);
+          }
         }
       } else if (payload is List) {
-        roomsList.addAll(payload.whereType<Map<String, dynamic>>());
+        for (final dynamic room in payload) {
+          tambahRoom(room);
+        }
       }
       return roomsList.map(ChatRoom.fromJson).toList();
     } finally {
@@ -176,6 +194,27 @@ class RoomChatService {
     final bool ownsClient = client == null;
     final http.Client httpClient = client ?? http.Client();
     try {
+      // room_chat.php mengembalikan `peers` berisi user_id yang dipakai endpoint
+      // open_direct. Ini sumber utama agar obrolan baru mendapat room_id numerik.
+      final http.Response chatResponse = await httpClient
+          .get(
+            ApiConfig.uri(roomsEndpoint),
+            headers: await _headers(),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (chatResponse.statusCode == 200) {
+        final dynamic chatPayload = _payload(chatResponse.body);
+        if (chatPayload is Map<String, dynamic>) {
+          final dynamic peers = chatPayload['peers'];
+          if (peers is List && peers.isNotEmpty) {
+            return peers
+                .whereType<Map<String, dynamic>>()
+                .map(ChatContact.fromJson)
+                .toList();
+          }
+        }
+      }
+
       http.Response response;
       try {
         response = await httpClient
@@ -196,13 +235,99 @@ class RoomChatService {
             .timeout(ApiConfig.requestTimeout);
       }
       if (response.statusCode != 200) {
-        throw RoomChatException(
-          'Gagal memuat daftar karyawan (HTTP ${response.statusCode}).',
-        );
+        throw RoomChatException(_pesanGagal(
+          'Gagal memuat daftar karyawan',
+          response,
+        ));
       }
       return _listOf(_payload(response.body))
           .map(ChatContact.fromJson)
           .toList();
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static Future<ChatRoom> openDirectRoom(
+    int userId, {
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(sendEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(<String, dynamic>{
+              'action': 'open_direct',
+              'target_user_id': userId,
+            }),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode != 200) {
+        throw RoomChatException(_pesanGagal(
+          'Gagal membuka obrolan',
+          response,
+        ));
+      }
+      dynamic payload = _payload(response.body);
+      if (payload is Map<String, dynamic> && payload['data'] != null) {
+        payload = payload['data'];
+      }
+      if (payload is! Map<String, dynamic>) {
+        throw const RoomChatException('Room obrolan tidak ditemukan.');
+      }
+      return ChatRoom.fromJson(payload);
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static Future<String> resolusiRoomId(
+    String roomId, {
+    http.Client? client,
+  }) async {
+    final String id = roomId.trim();
+    if (int.tryParse(id) != null) return id;
+
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      if (id == groupRoomId) {
+        final http.Response response = await httpClient
+            .get(
+              ApiConfig.uri(roomsEndpoint),
+              headers: await _headers(),
+            )
+            .timeout(ApiConfig.requestTimeout);
+        if (response.statusCode == 200) {
+          final dynamic payload = _payload(response.body);
+          if (payload is Map<String, dynamic>) {
+            final dynamic companyRoom = payload['company_room'];
+            if (companyRoom is Map<String, dynamic>) {
+              final String numericId =
+                  textOrFallback(companyRoom['id'] ?? companyRoom['room_id'], '');
+              if (int.tryParse(numericId) != null && int.parse(numericId) > 0) {
+                return numericId;
+              }
+            }
+          }
+        }
+        return id;
+      }
+
+      if (id.startsWith('employee:')) {
+        final int? userId = int.tryParse(id.substring('employee:'.length).trim());
+        if (userId != null && userId > 0) {
+          final ChatRoom room = await openDirectRoom(
+            userId,
+            client: httpClient,
+          );
+          if (int.tryParse(room.id) != null) return room.id;
+        }
+      }
+      return id;
     } finally {
       if (ownsClient) httpClient.close();
     }
@@ -215,16 +340,18 @@ class RoomChatService {
     final bool ownsClient = client == null;
     final http.Client httpClient = client ?? http.Client();
     try {
+      final String roomIdNumerik = await resolusiRoomId(
+        roomId,
+        client: httpClient,
+      );
       final Uri uri = ApiConfig.uri(messagesEndpoint).replace(
-        queryParameters: <String, String>{'room_id': roomId},
+        queryParameters: <String, String>{'room_id': roomIdNumerik},
       );
       final http.Response response = await httpClient
           .get(uri, headers: await _headers())
           .timeout(ApiConfig.requestTimeout);
       if (response.statusCode != 200) {
-        throw RoomChatException(
-          'Gagal memuat pesan (HTTP ${response.statusCode}).',
-        );
+        throw RoomChatException(_pesanGagal('Gagal memuat pesan', response));
       }
       dynamic payload = _payload(response.body);
 
@@ -255,21 +382,23 @@ class RoomChatService {
     final bool ownsClient = client == null;
     final http.Client httpClient = client ?? http.Client();
     try {
+      final String roomIdNumerik = await resolusiRoomId(
+        roomId,
+        client: httpClient,
+      );
       final http.Response response = await httpClient
           .post(
             ApiConfig.uri(sendEndpoint),
             headers: await _headers(),
             body: jsonEncode(<String, dynamic>{
               'action': 'send',
-              'room_id': roomId,
+              'room_id': roomIdNumerik,
               'message': message.trim(),
             }),
           )
           .timeout(ApiConfig.requestTimeout);
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw RoomChatException(
-          'Gagal mengirim pesan (HTTP ${response.statusCode}).',
-        );
+        throw RoomChatException(_pesanGagal('Gagal mengirim pesan', response));
       }
       dynamic payload = _payload(response.body);
 
@@ -304,10 +433,14 @@ class RoomChatService {
     List<HrTicketUpload> attachments, {
     http.Client? client,
   }) async {
+    final String roomIdNumerik = await resolusiRoomId(
+      roomId,
+      client: client,
+    );
     final http.Response response = await _sendMultipart(
       fields: <String, String>{
         'action': 'send',
-        'room_id': roomId,
+        'room_id': roomIdNumerik,
         'message': message.trim(),
       },
       attachments: attachments,
@@ -363,7 +496,7 @@ class RoomChatService {
       final http.Response response = await http.Response.fromStream(streamed);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw RoomChatException(
-          'Gagal mengirim lampiran chat (HTTP ${response.statusCode}).',
+          _pesanGagal('Gagal mengirim lampiran chat', response),
         );
       }
       return response;
@@ -380,6 +513,22 @@ class RoomChatService {
 
   static Future<Map<String, String>> _headers() async =>
       ApiConfig.authHeaders(await AppSession.resolveToken());
+
+  static String _pesanGagal(String prefix, http.Response response) {
+    try {
+      final dynamic decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        final String? pesan = decoded['message']?.toString() ??
+            decoded['error']?.toString();
+        if (pesan != null && pesan.isNotEmpty) {
+          return '$prefix: $pesan';
+        }
+      }
+    } on FormatException {
+      // Biarkan pesan HTTP default bila body bukan JSON.
+    }
+    return '$prefix (HTTP ${response.statusCode}).';
+  }
 
   static dynamic _payload(String body) {
     if (body.trim().isEmpty) return null;
