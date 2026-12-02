@@ -2,6 +2,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
@@ -33,7 +34,15 @@ class LampiranPreview extends StatelessWidget {
   }
 
   static Future<File?> simpanSementara(LampiranPengumuman lampiran) async {
-    final Uint8List? bytes = lampiran.decodeBytes();
+    Uint8List? bytes = lampiran.decodeBytes();
+    if (bytes == null) {
+      final String? url = lampiran.resolvedUrl();
+      if (url == null) return null;
+      try {
+        final http.Response resp = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 30));
+        if (resp.statusCode >= 200 && resp.statusCode < 300) bytes = resp.bodyBytes;
+      } catch (_) {}
+    }
     if (bytes == null) return null;
     final Directory dir = await getTemporaryDirectory();
     final String nama =
@@ -112,28 +121,33 @@ class LampiranPreview extends StatelessWidget {
   }
 
   Widget _buildGambar(double tinggi) {
-    final dynamic bytes = lampiran.decodeBytes();
+    final Uint8List? bytes = lampiran.decodeBytes();
+    final String? url = bytes == null ? lampiran.resolvedUrl() : null;
+    final Widget fallback = Container(
+      height: tinggi,
+      alignment: Alignment.center,
+      color: Colors.grey.shade200,
+      child: const Text('Pratinjau tidak tersedia'),
+    );
     return ClipRRect(
       borderRadius: BorderRadius.circular(compact ? 10 : 12),
-      child: bytes == null
-          ? Container(
-              height: tinggi,
-              alignment: Alignment.center,
-              color: Colors.grey.shade200,
-              child: const Text('Pratinjau tidak tersedia'),
-            )
-          : Image.memory(
+      child: bytes != null
+          ? Image.memory(
               bytes,
               height: tinggi,
               width: double.infinity,
               fit: compact ? BoxFit.cover : BoxFit.contain,
-              errorBuilder: (_, _, _) => Container(
-                height: tinggi,
-                alignment: Alignment.center,
-                color: Colors.grey.shade200,
-                child: const Text('Pratinjau tidak tersedia'),
-              ),
-            ),
+              errorBuilder: (_, _, _) => fallback,
+            )
+          : (url != null
+              ? Image.network(
+                  url,
+                  height: tinggi,
+                  width: double.infinity,
+                  fit: compact ? BoxFit.cover : BoxFit.contain,
+                  errorBuilder: (_, _, _) => fallback,
+                )
+              : fallback),
     );
   }
 

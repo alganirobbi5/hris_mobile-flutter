@@ -1,26 +1,45 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../config/api_config.dart';
+
 class LampiranPengumuman {
   const LampiranPengumuman({
-    required this.dataUrl,
+    this.dataUrl = '',
     required this.namaFile,
     required this.mime,
+    this.url,
+    this.path,
   });
 
   final String dataUrl;
   final String namaFile;
   final String mime;
+  final String? url;
+  final String? path;
 
   bool get isImage => mime.startsWith('image/');
-
   bool get isVideo => mime.startsWith('video/');
+  bool get isRemote => (url ?? '').isNotEmpty || (path ?? '').isNotEmpty;
+
+  String? resolvedUrl() {
+    final String raw = (url ?? '').isNotEmpty ? url!.trim() : (path ?? '').trim();
+    if (raw.isEmpty) return null;
+    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+    // baseUrl: .../HRM/src/api -> root .../HRM
+    String base = ApiConfig.baseUrl;
+    if (base.endsWith('/src/api')) base = base.substring(0, base.length - '/src/api'.length);
+    if (base.endsWith('/')) base = base.substring(0, base.length - 1);
+    String clean = raw;
+    while (clean.startsWith('../')) clean = clean.substring(3);
+    if (clean.startsWith('/')) clean = clean.substring(1);
+    return '$base/$clean';
+  }
 
   Uint8List? decodeBytes() {
+    if (dataUrl.isEmpty) return null;
     try {
-      final String raw = dataUrl.contains(',')
-          ? dataUrl.split(',').last
-          : dataUrl;
+      final String raw = dataUrl.contains(',') ? dataUrl.split(',').last : dataUrl;
       return base64Decode(raw);
     } catch (_) {
       return null;
@@ -31,6 +50,8 @@ class LampiranPengumuman {
     'dataUrl': dataUrl,
     'namaFile': namaFile,
     'mime': mime,
+    if (url != null && url!.isNotEmpty) 'url': url!,
+    if (path != null && path!.isNotEmpty) 'path': path!,
   });
 
   static String _mimeDariDataUrl(String dataUrl) {
@@ -40,6 +61,20 @@ class LampiranPengumuman {
     return dataUrl.substring(5, dataUrl.indexOf(';base64,'));
   }
 
+  static String _mimeDariNama(String nama) {
+    final String ext = nama.toLowerCase().split('.').last;
+    const Map<String, String> map = <String, String>{
+      'pdf':'application/pdf','doc':'application/msword',
+      'docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'xls':'application/vnd.ms-excel',
+      'xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg',
+      'webp':'image/webp','gif':'image/gif','mp4':'video/mp4',
+      'mov':'video/quicktime','webm':'video/webm','mkv':'video/x-matroska',
+    };
+    return map[ext] ?? 'application/octet-stream';
+  }
+
   static LampiranPengumuman? fromJsonValue(
     dynamic value, {
     String? namaFileFallback,
@@ -47,25 +82,32 @@ class LampiranPengumuman {
     if (value == null) return null;
     if (value is Map<String, dynamic>) {
       final String dataUrl = (value['dataUrl'] ?? '').toString();
-      if (dataUrl.isEmpty) return null;
-      final String nama = (value['namaFile'] ?? namaFileFallback ?? 'lampiran')
-          .toString();
+      final String url = (value['url'] ?? '').toString();
+      final String path = (value['path'] ?? '').toString();
+      if (dataUrl.isEmpty && url.isEmpty && path.isEmpty) return null;
+      final String nama = (value['namaFile'] ?? namaFileFallback ?? 'lampiran').toString();
+      final String mime = (value['mime'] ?? (dataUrl.isNotEmpty ? _mimeDariDataUrl(dataUrl) : _mimeDariNama(nama))).toString();
       return LampiranPengumuman(
         dataUrl: dataUrl,
         namaFile: nama.isEmpty ? 'lampiran' : nama,
-        mime: (value['mime'] ?? _mimeDariDataUrl(dataUrl)).toString(),
+        mime: mime,
+        url: url.isEmpty ? null : url,
+        path: path.isEmpty ? null : path,
       );
     }
     final String raw = value.toString().trim();
     if (raw.isEmpty) return null;
-
     try {
       final dynamic decoded = jsonDecode(raw);
       if (decoded is Map<String, dynamic>) {
         return fromJsonValue(decoded, namaFileFallback: namaFileFallback);
       }
     } catch (_) {}
-
+    // Plain URL/path string
+    if (raw.startsWith('http://') || raw.startsWith('https://') || raw.contains('uploads/pengumuman/')) {
+      final String nama = namaFileFallback ?? raw.split('/').last;
+      return LampiranPengumuman(dataUrl: '', namaFile: nama, mime: _mimeDariNama(nama), url: raw);
+    }
     return LampiranPengumuman(
       dataUrl: raw,
       namaFile: namaFileFallback ?? 'lampiran',

@@ -1,4 +1,5 @@
-import 'dart:convert';
+﻿import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -57,6 +58,7 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
   late final TextEditingController _titleController;
   late final TextEditingController _messageController;
   LampiranPengumuman? _lampiran;
+  PlatformFile? _pickedFile;
   bool _isLoading = false;
   String _targetType = 'all'; // all | division | selected
   int? _targetDivisionId;
@@ -172,6 +174,12 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
       final String ext = (file.extension ?? '').toLowerCase();
       final String mime = _mimeFromExtension(ext);
       setState(() {
+        _pickedFile = PlatformFile(
+          name: file.name,
+          size: isiFile.length,
+          bytes: Uint8List.fromList(isiFile),
+          path: file.path,
+        );
         _lampiran = LampiranPengumuman(
           dataUrl: 'data:$mime;base64,${base64Encode(isiFile)}',
           namaFile: file.name,
@@ -266,41 +274,36 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
       if (_targetType == 'division') 'target_division_id': _targetDivisionId,
       if (_targetType == 'division') 'division_id': _targetDivisionId,
     };
-    if (_lampiran != null) body['attachment'] = _lampiran!.toJsonValue();
+    final bool pakaiUploadFile = _pickedFile != null && _pickedFile!.bytes != null;
+    if (!pakaiUploadFile && _lampiran != null) {
+      body['attachment'] = _lampiran!.toJsonValue();
+    }
     if (widget.isEdit) body['id'] = widget.id;
 
     bool serverBerhasil = false;
     String? pesanError;
     try {
       final String? token = await AppSession.resolveToken();
-
-      final response = await http
-          .post(
-            endpoint,
-            headers: ApiConfig.authHeaders(token),
-            body: jsonEncode(body),
-          )
-          .timeout(const Duration(seconds: 30));
-
-      final bool httpBerhasil =
-          response.statusCode >= 200 && response.statusCode < 300;
-      Map<String, dynamic>? decoded;
-      try {
-        final dynamic hasilDecode = jsonDecode(response.body);
-        if (hasilDecode is Map<String, dynamic>) decoded = hasilDecode;
-      } on FormatException {
-        decoded = null;
-      }
-
-      final String? statusTeks = decoded?['status']?.toString().toLowerCase();
-      final bool ditolak = decoded?['success'] == false ||
-          (statusTeks != null &&
-              !const <String>['success', 'ok', '1', 'true'].contains(statusTeks));
-      serverBerhasil = httpBerhasil && !ditolak;
-      if (!serverBerhasil) {
-        pesanError = decoded?['message']?.toString() ??
-            decoded?['error']?.toString() ??
-            'Server mengembalikan HTTP ${response.statusCode}.';
+      final Map<String, dynamic>? decoded = await _kirimPengumuman(
+        endpoint: endpoint,
+        token: token,
+        body: body,
+      );
+      if (decoded == null) {
+        serverBerhasil = false;
+        pesanError = 'Respons server tidak valid.';
+      } else {
+        final String? statusTeks = decoded['status']?.toString().toLowerCase();
+        final bool ditolak = decoded['success'] == false ||
+            (statusTeks != null &&
+                !const <String>['success', 'ok', '1', 'true']
+                    .contains(statusTeks));
+        serverBerhasil = !ditolak;
+        if (!serverBerhasil) {
+          pesanError = decoded['message']?.toString() ??
+              decoded['error']?.toString() ??
+              'Gagal menyimpan pengumuman.';
+        }
       }
     } catch (e) {
       pesanError = 'Gagal terhubung ke server: $e';
@@ -329,6 +332,78 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
     if (mounted) setState(() => _isLoading = false);
   }
 
+
+  Future<Map<String, dynamic>?> _kirimPengumuman({
+    required Uri endpoint,
+    required String? token,
+    required Map<String, dynamic> body,
+  }) async {
+    final bool pakaiUploadFile = _pickedFile != null && _pickedFile!.bytes != null;
+    if (pakaiUploadFile) {
+      final Uint8List bytes = _pickedFile!.bytes!;
+      if (bytes.length > 10 * 1024 * 1024) {
+        throw Exception('Lampiran terlalu besar (maksimal 10 MB).');
+      }
+      final http.MultipartRequest request = http.MultipartRequest('POST', endpoint);
+      request.headers.addAll(ApiConfig.authHeaders(token));
+      request.headers.remove('Content-Type');
+      body.forEach((String k, dynamic v) {
+        if (v == null) return;
+        if (v is List || v is Map) {
+          request.fields[k] = jsonEncode(v);
+        } else {
+          request.fields[k] = v.toString();
+        }
+      });
+      request.files.add(http.MultipartFile.fromBytes(
+        'attachment',
+        bytes,
+        filename: _pickedFile!.name,
+      ));
+      final http.StreamedResponse streamed =
+          await request.send().timeout(const Duration(seconds: 120));
+      final String respBody = await streamed.stream.bytesToString();
+      final dynamic decoded = jsonDecode(respBody);
+      if (decoded is Map<String, dynamic>) {
+        if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
+          decoded['success'] = false;
+          decoded['message'] ??= 'Server mengembalikan HTTP ${streamed.statusCode}.';
+        }
+        return decoded;
+      }
+      if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
+        return <String, dynamic>{
+          'success': false,
+          'message': 'Server mengembalikan HTTP ${streamed.statusCode}.',
+        };
+      }
+      return null;
+    }
+
+    final http.Response response = await http
+        .post(
+          endpoint,
+          headers: ApiConfig.authHeaders(token),
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 30));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      try {
+        final dynamic decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          decoded['success'] = false;
+          decoded['message'] ??= 'Server mengembalikan HTTP ${response.statusCode}.';
+          return decoded;
+        }
+      } catch (_) {}
+      return <String, dynamic>{
+        'success': false,
+        'message': 'Server mengembalikan HTTP ${response.statusCode}.',
+      };
+    }
+    final dynamic decoded = jsonDecode(response.body);
+    return decoded is Map<String, dynamic> ? decoded : <String, dynamic>{'success': true};
+  }
   Widget _buildLampiran() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -361,7 +436,10 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
             ),
             if (_lampiran != null)
               IconButton(
-                onPressed: () => setState(() => _lampiran = null),
+                onPressed: () => setState(() {
+                  _lampiran = null;
+                  _pickedFile = null;
+                }),
                 icon: const Icon(Icons.delete_outline, color: Colors.red),
                 tooltip: 'Hapus lampiran',
               ),
