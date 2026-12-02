@@ -98,6 +98,49 @@ class ChatAttachment {
   }
 }
 
+class ChatReplyPreview {
+  const ChatReplyPreview({
+    this.id = 0,
+    this.senderName = '',
+    this.message = '',
+    this.attachmentName = '',
+  });
+
+  final int id;
+  final String senderName;
+  final String message;
+  final String attachmentName;
+
+  factory ChatReplyPreview.fromJson(Map<String, dynamic> json) {
+    final dynamic att = json['attachment'] ?? json['lampiran'];
+    String attachmentName = textOrFallback(
+      json['attachment_name'] ?? json['file_name'] ?? json['nama_file'],
+      '',
+    );
+    if (attachmentName.isEmpty && att is Map<String, dynamic>) {
+      attachmentName = textOrFallback(
+        att['file_name'] ?? att['attachment_name'] ?? att['nama_file'],
+        '',
+      );
+    }
+    return ChatReplyPreview(
+      id: intOrNull(json['id'] ?? json['message_id'] ?? json['reply_to_id']) ?? 0,
+      senderName: textOrFallback(
+        json['sender_name'] ?? json['nama'] ?? json['employee_name'],
+        '',
+      ),
+      message: textOrFallback(json['message'] ?? json['pesan'] ?? json['chat'], ''),
+      attachmentName: attachmentName,
+    );
+  }
+
+  String get previewText {
+    if (message.trim().isNotEmpty) return message.trim();
+    if (attachmentName.trim().isNotEmpty) return attachmentName.trim();
+    return 'Pesan';
+  }
+}
+
 class ChatMessage {
   const ChatMessage({
     required this.id,
@@ -105,7 +148,13 @@ class ChatMessage {
     this.senderName = '',
     this.senderRole = '',
     this.createdAt = '',
+    this.createdAtIso = '',
     this.attachment,
+    this.isReadByAll = false,
+    this.readCount = 0,
+    this.totalRecipients = 0,
+    this.replyToId,
+    this.replyPreview,
   });
 
   final int id;
@@ -113,7 +162,13 @@ class ChatMessage {
   final String senderName;
   final String senderRole;
   final String createdAt;
+  final String createdAtIso;
   final ChatAttachment? attachment;
+  final bool isReadByAll;
+  final int readCount;
+  final int totalRecipients;
+  final int? replyToId;
+  final ChatReplyPreview? replyPreview;
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
     final dynamic raw = json['attachment'] ?? json['lampiran'];
@@ -124,6 +179,28 @@ class ChatMessage {
         textOrFallback(json['attachment_url'], '').isNotEmpty) {
       attachment = ChatAttachment.fromJson(json);
     }
+    final dynamic replyRaw = json['reply'] ??
+        json['reply_preview'] ??
+        json['reply_to'] ??
+        json['quoted_message'];
+    ChatReplyPreview? replyPreview;
+    if (replyRaw is Map<String, dynamic>) {
+      replyPreview = ChatReplyPreview.fromJson(replyRaw);
+    }
+    final int readCount = intOrNull(
+          json['read_count'] ?? json['dibaca_oleh'] ?? json['read_by_count'],
+        ) ??
+        0;
+    final int totalRecipients = intOrNull(
+          json['total_recipients'] ??
+              json['total_penerima'] ??
+              json['recipient_count'],
+        ) ??
+        0;
+    final bool isReadByAll = json['is_read_by_all'] == true ||
+        json['read_by_all'] == true ||
+        json['semua_dibaca'] == true ||
+        (totalRecipients > 0 && readCount >= totalRecipients);
     return ChatMessage(
       id: intOrNull(json['id'] ?? json['message_id']) ?? 0,
       message: textOrFallback(json['message'] ?? json['pesan'] ?? json['chat'], ''),
@@ -133,9 +210,58 @@ class ChatMessage {
       ),
       senderRole: textOrFallback(json['sender_role'] ?? json['role'], ''),
       createdAt: textOrFallback(json['created_at'], ''),
+      createdAtIso: textOrFallback(
+        json['created_at_iso'] ?? json['createdAtIso'] ?? json['created_at'],
+        '',
+      ),
       attachment: attachment,
+      isReadByAll: isReadByAll,
+      readCount: readCount,
+      totalRecipients: totalRecipients,
+      replyToId: intOrNull(json['reply_to_id'] ?? json['reply_id']),
+      replyPreview: replyPreview,
     );
   }
+}
+
+class ChatMessageReader {
+  const ChatMessageReader({
+    required this.name,
+    this.role = '',
+    this.readAt = '',
+  });
+
+  final String name;
+  final String role;
+  final String readAt;
+
+  factory ChatMessageReader.fromJson(Map<String, dynamic> json) {
+    return ChatMessageReader(
+      name: textOrFallback(
+        json['name'] ?? json['nama'] ?? json['employee_name'] ?? json['sender_name'],
+        '-',
+      ),
+      role: textOrFallback(json['role'] ?? json['jabatan'] ?? json['sender_role'], ''),
+      readAt: textOrFallback(
+        json['read_at'] ?? json['readAt'] ?? json['dibaca_pada'] ?? json['created_at'],
+        '',
+      ),
+    );
+  }
+}
+
+class ChatMessageInfo {
+  const ChatMessageInfo({
+    required this.message,
+    this.readers = const <ChatMessageReader>[],
+    this.readCount = 0,
+    this.totalRecipients = 0,
+  });
+
+  final ChatMessage message;
+  final List<ChatMessageReader> readers;
+  final int readCount;
+  final int totalRecipients;
 }
 
 class RoomChatService {
@@ -415,6 +541,7 @@ class RoomChatService {
   static Future<ChatMessage> sendMessage(
     String roomId,
     String message, {
+    int? replyToId,
     http.Client? client,
   }) async {
     final bool ownsClient = client == null;
@@ -432,6 +559,7 @@ class RoomChatService {
               'action': 'send',
               'room_id': roomIdNumerik,
               'message': message.trim(),
+              if (replyToId != null && replyToId > 0) 'reply_to_id': replyToId,
             }),
           )
           .timeout(ApiConfig.requestTimeout);
@@ -469,6 +597,7 @@ class RoomChatService {
     String roomId,
     String message,
     List<HrTicketUpload> attachments, {
+    int? replyToId,
     http.Client? client,
   }) async {
     final String roomIdNumerik = await resolusiRoomId(
@@ -480,6 +609,8 @@ class RoomChatService {
         'action': 'send',
         'room_id': roomIdNumerik,
         'message': message.trim(),
+        if (replyToId != null && replyToId > 0)
+          'reply_to_id': replyToId.toString(),
       },
       attachments: attachments,
       client: client,
@@ -495,6 +626,129 @@ class RoomChatService {
       senderName: AppSession.username ?? '',
       senderRole: AppSession.role ?? '',
     );
+  }
+
+  static Future<void> deleteMessage(
+    String roomId,
+    int messageId, {
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final String roomIdNumerik = await resolusiRoomId(roomId, client: httpClient);
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(sendEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(<String, dynamic>{
+              'action': 'delete_message',
+              'room_id': roomIdNumerik,
+              'message_id': messageId,
+            }),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw RoomChatException(_pesanGagal('Gagal menghapus pesan', response));
+      }
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static Future<ChatMessageInfo> fetchMessageInfo(
+    String roomId,
+    int messageId, {
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final String roomIdNumerik = await resolusiRoomId(roomId, client: httpClient);
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(sendEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(<String, dynamic>{
+              'action': 'message_info',
+              'room_id': roomIdNumerik,
+              'message_id': messageId,
+            }),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw RoomChatException(_pesanGagal('Gagal memuat info pesan', response));
+      }
+      dynamic payload = _payload(response.body);
+      if (payload is Map<String, dynamic> && payload['data'] is Map<String, dynamic>) {
+        payload = payload['data'];
+      }
+      final Map<String, dynamic> map =
+          payload is Map<String, dynamic> ? payload : <String, dynamic>{};
+      final dynamic msgRaw = map['message'] ?? map['pesan'] ?? map;
+      final ChatMessage message = msgRaw is Map<String, dynamic>
+          ? ChatMessage.fromJson(msgRaw)
+          : ChatMessage.fromJson(map);
+      final dynamic readersRaw =
+          map['readers'] ?? map['pembaca'] ?? map['reads'] ?? map['detail_pembaca'];
+      final List<ChatMessageReader> readers = readersRaw is List
+          ? readersRaw
+              .whereType<Map<String, dynamic>>()
+              .map(ChatMessageReader.fromJson)
+              .toList()
+          : const <ChatMessageReader>[];
+      final int readCount = intOrNull(
+            map['read_count'] ?? map['dibaca_oleh'] ?? message.readCount,
+          ) ??
+          readers.length;
+      final int totalRecipients = intOrNull(
+            map['total_recipients'] ?? map['total_penerima'] ?? message.totalRecipients,
+          ) ??
+          0;
+      return ChatMessageInfo(
+        message: message,
+        readers: readers,
+        readCount: readCount,
+        totalRecipients: totalRecipients,
+      );
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static Future<void> forwardMessage(
+    String sourceRoomId,
+    int messageId,
+    List<String> targetRoomIds, {
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final String roomIdNumerik =
+          await resolusiRoomId(sourceRoomId, client: httpClient);
+      final List<String> resolvedTargets = <String>[];
+      for (final String target in targetRoomIds) {
+        resolvedTargets.add(await resolusiRoomId(target, client: httpClient));
+      }
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(sendEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(<String, dynamic>{
+              'action': 'forward_message',
+              'room_id': roomIdNumerik,
+              'message_id': messageId,
+              'target_room_ids': resolvedTargets,
+            }),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw RoomChatException(_pesanGagal('Gagal meneruskan pesan', response));
+      }
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
   }
 
   static Future<http.Response> _sendMultipart({
