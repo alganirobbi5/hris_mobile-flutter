@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -7,6 +9,7 @@ import '../config/api_config.dart';
 import '../models/chat_conversation.dart';
 import '../models/chat_room.dart';
 import 'app_session.dart';
+import 'employee_request.dart';
 import 'hr_ticket_service.dart';
 
 class RoomChatException implements Exception {
@@ -516,13 +519,15 @@ class RoomChatService {
         ..headers.addAll(headers)
         ..fields.addAll(fields);
       for (final HrTicketUpload attachment in attachments) {
-        request.files.add(
-          http.MultipartFile.fromBytes(
-            'attachments[]',
-            attachment.bytes,
-            filename: attachment.name,
-            contentType: _mediaType(attachment.mime),
-          ),
+        final PlatformFile pf = PlatformFile(
+          name: attachment.name,
+          size: attachment.bytes.length,
+          bytes: Uint8List.fromList(attachment.bytes),
+        );
+        await EmployeeRequest.attachPlatformFile(
+          request,
+          pf,
+          fieldNames: const <String>['attachments[]', 'attachment'],
         );
       }
       final http.StreamedResponse streamed = await httpClient
@@ -540,11 +545,7 @@ class RoomChatService {
     }
   }
 
-  static http.MediaType? _mediaType(String mime) {
-    final List<String> parts = mime.split('/');
-    if (parts.length != 2) return null;
-    return http.MediaType(parts[0], parts[1]);
-  }
+
 
   static Future<Map<String, String>> _headers() async =>
       ApiConfig.authHeaders(await AppSession.resolveToken());

@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -518,8 +517,11 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
             );
       body.forEach((String k, dynamic v) => request.fields[k] = v.toString());
       if (_file != null) {
-        final List<int> bytes = _file!.bytes ?? await File(_file!.path!).readAsBytes();
-        request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: _file!.name));
+        await EmployeeRequest.attachPlatformFile(
+          request,
+          _file!,
+          fieldNames: const <String>['file', 'attachment'],
+        );
       }
       final http.StreamedResponse response =
           await request.send().timeout(const Duration(seconds: 40));

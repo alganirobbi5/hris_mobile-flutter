@@ -1,5 +1,4 @@
 ﻿import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
+import '../services/employee_request.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/section_card.dart';
@@ -431,15 +431,15 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
 
                                       for (final PlatformFile file
                                           in selectedFiles) {
-                                        final List<int> bytes = file.bytes ??
-                                            await File(file.path!)
-                                                .readAsBytes();
-                                        request.files.add(
-                                            http.MultipartFile.fromBytes(
-                                          'receipt',
-                                          bytes,
-                                          filename: file.name,
-                                        ));
+                                        await EmployeeRequest.attachPlatformFile(
+                                          request,
+                                          file,
+                                          fieldNames: const <String>[
+                                            'receipt',
+                                            'file',
+                                            'attachment',
+                                          ],
+                                        );
                                       }
 
                                       final http.StreamedResponse response =

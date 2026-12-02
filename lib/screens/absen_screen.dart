@@ -94,6 +94,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   String? _statusPulangApi;
   bool _isGpsEnabled = true;
   StreamSubscription<ServiceStatus>? _gpsStatusSubscription;
+  Timer? _bannerTimer;
 
   @override
   void initState() {
@@ -102,6 +103,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     _initGpsStatus();
     _muatDataAwal();
     _dapatkanLokasi();
+    _bannerTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   Future<void> _initGpsStatus() async {
@@ -194,6 +198,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _gpsStatusSubscription?.cancel();
+    _bannerTimer?.cancel();
     _ownedClient?.close();
     super.dispose();
   }
@@ -234,29 +239,31 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     );
   }
 
-  bool _isOverdue(String jamKerja, {bool afterEnd = false}) {
+  DateTime? _batasKerja(String hhmm) {
     final RegExpMatch? m =
-        RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(jamKerja.trim());
-    if (m == null) return false;
+        RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(hhmm.trim());
+    if (m == null) return null;
     final int h = int.tryParse(m.group(1) ?? '') ?? -1;
     final int min = int.tryParse(m.group(2) ?? '') ?? -1;
-    if (h < 0 || h > 23 || min < 0 || min > 59) return false;
+    if (h < 0 || h > 23 || min < 0 || min > 59) return null;
     final DateTime now = _wibSekarang();
-    final DateTime batas =
-        DateTime(now.year, now.month, now.day, h, min).add(const Duration(minutes: 1));
-    return afterEnd ? !now.isBefore(batas) : now.isAfter(batas);
+    return DateTime(now.year, now.month, now.day, h, min)
+        .add(const Duration(minutes: 1));
   }
 
-  bool get _isClockInOverdue =>
-      !_sudahAbsenMasuk &&
-      _jamMasukKerja != '00:00' &&
-      _isOverdue(_jamMasukKerja);
+  bool get _isClockInOverdue {
+    if (_sudahAbsenMasuk || _jamMasukKerja == '00:00') return false;
+    final DateTime? batas = _batasKerja(_jamMasukKerja);
+    return batas != null && DateTime.now().isAfter(batas);
+  }
 
-  bool get _isClockOutOverdue =>
-      _sudahAbsenMasuk &&
-      !_sudahAbsenPulang &&
-      _jamKeluarKerja != '00:00' &&
-      _isOverdue(_jamKeluarKerja);
+  bool get _isClockOutOverdue {
+    if (!_sudahAbsenMasuk || _sudahAbsenPulang || _jamKeluarKerja == '00:00') {
+      return false;
+    }
+    final DateTime? batas = _batasKerja(_jamKeluarKerja);
+    return batas != null && DateTime.now().isAfter(batas);
+  }
 
   Future<void> _syncAttendanceReminders() async {
     try {
@@ -1270,6 +1277,37 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       if (response.statusCode == 200 || response.statusCode == 201) {
         await _simpanPathSelfieLokal('kedua', selfiePath);
         await _simpanWaktuLokal('kedua', now);
+        final Map<String, dynamic> data = _mapDataRespons(response.body);
+        final String jamKeduaResp = _formatJamDenganDetik(
+              data['second_clock_in'] ??
+                  data['jam_kedua'] ??
+                  data['waktu_kedua'] ??
+                  data['time'],
+            ) ??
+            '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}';
+        final String? selfieKeduaUrlResp = _urlSelfieServer(
+          data['second_selfie_url'] ??
+              data['selfie_second_url'] ??
+              data['selfie_kedua_url'] ??
+              data['second_selfie'] ??
+              data['selfie'],
+          data['second_attendance_id'] ??
+              data['attendance_id_kedua'] ??
+              data['absen_id_kedua'] ??
+              data['id'],
+          kedua: true,
+        );
+        if (mounted) {
+          setState(() {
+            _sudahAbsenKedua = true;
+            _jamAbsenKeduaTeks = '$jamKeduaResp WIB';
+            _koordinatAbsenKeduaTeks =
+                '${position.latitude.toString().trim()}, ${position.longitude.toString().trim()}';
+            if (selfieKeduaUrlResp != null && selfieKeduaUrlResp.isNotEmpty) {
+              _selfieKeduaUrl = selfieKeduaUrlResp;
+            }
+          });
+        }
         await _cekStatusAbsen();
         await _syncAttendanceReminders();
         await AppNotificationService.showAttendanceReminderNow(

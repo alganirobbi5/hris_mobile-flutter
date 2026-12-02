@@ -1,3 +1,9 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
+
 import '../config/api_config.dart';
 import 'app_session.dart';
 
@@ -581,4 +587,71 @@ class EmployeeRequest {
 
   static const String hrTicketCreateFileField = 'attachment';
   static const String hrTicketReplyFileField = 'reply_file';
+
+  static Future<void> attachPlatformFile(
+    http.MultipartRequest request,
+    PlatformFile file, {
+    List<String> fieldNames = const <String>['file', 'attachment'],
+  }) async {
+    final String filename = file.name.trim().isEmpty ? 'lampiran' : file.name.trim();
+    final String? path = file.path?.trim();
+    if (path != null && path.isNotEmpty) {
+      final File f = File(path);
+      if (f.existsSync()) {
+        try {
+          for (final String field in fieldNames) {
+            request.files.add(
+              await http.MultipartFile.fromPath(
+                field,
+                path,
+                filename: filename,
+                contentType: _mediaTypeFromName(filename),
+              ),
+            );
+          }
+          return;
+        } catch (_) {}
+      }
+    }
+    final List<int>? bytes = file.bytes;
+    if (bytes == null) {
+      throw Exception('Gagal membaca file lampiran: $filename');
+    }
+    for (final String field in fieldNames) {
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          field,
+          bytes,
+          filename: filename,
+          contentType: _mediaTypeFromName(filename),
+        ),
+      );
+    }
+  }
+
+  static MediaType? _mediaTypeFromName(String name) {
+    final String ext = name.split('.').last.toLowerCase();
+    const Map<String, String> map = <String, String>{
+      'jpg': 'image/jpeg',
+      'jpeg': 'image/jpeg',
+      'png': 'image/png',
+      'gif': 'image/gif',
+      'webp': 'image/webp',
+      'pdf': 'application/pdf',
+      'doc': 'application/msword',
+      'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'xls': 'application/vnd.ms-excel',
+      'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'csv': 'text/csv',
+      'txt': 'text/plain',
+      'mp4': 'video/mp4',
+      'mov': 'video/quicktime',
+      'zip': 'application/zip',
+    };
+    final String? mime = map[ext];
+    if (mime == null) return null;
+    final List<String> parts = mime.split('/');
+    if (parts.length != 2) return null;
+    return MediaType(parts[0], parts[1]);
+  }
 }

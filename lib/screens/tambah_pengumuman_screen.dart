@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
+import '../services/employee_request.dart';
 import '../services/karyawan_service.dart';
 import '../models/lampiran_pengumuman.dart';
 import '../theme/app_theme.dart';
@@ -355,11 +356,11 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
           request.fields[k] = v.toString();
         }
       });
-      request.files.add(http.MultipartFile.fromBytes(
-        'attachment',
-        bytes,
-        filename: _pickedFile!.name,
-      ));
+      await EmployeeRequest.attachPlatformFile(
+        request,
+        PlatformFile(name: _pickedFile!.name, size: bytes.length, bytes: bytes),
+        fieldNames: const <String>['attachment'],
+      );
       final http.StreamedResponse streamed =
           await request.send().timeout(const Duration(seconds: 120));
       final String respBody = await streamed.stream.bytesToString();

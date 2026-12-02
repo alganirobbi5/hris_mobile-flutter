@@ -64,10 +64,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   void initState() {
     super.initState();
     _load();
-    final Duration? interval = widget.pollInterval;
-    if (interval != null) {
-      _pollingTimer = Timer.periodic(interval, (_) => _load(silent: true));
-    }
+    final Duration interval = widget.pollInterval ?? const Duration(seconds: 4);
+    _pollingTimer = Timer.periodic(interval, (_) => _load(silent: true));
   }
 
   @override
@@ -101,8 +99,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         _messages = <ChatMessage>[...messages, ...lokalBelumAda];
         _isLoading = false;
       });
-      if (!_scrolledToBottom && _messages.isNotEmpty) {
-        _scrolledToBottom = true;
+      if (_messages.isNotEmpty) {
+        if (!_scrolledToBottom) _scrolledToBottom = true;
         _scrollToBottom();
       }
     } catch (_) {
@@ -123,8 +121,15 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   }
 
   Future<void> _pickAttachments() async {
-    final List<PlatformFile> picked = await pickTicketFiles();
-    if (!mounted || picked.isEmpty) return;
+    final FilePickerResult? result = await FilePicker.platform.pickFiles(
+      type: FileType.any,
+      withData: true,
+    );
+    if (!mounted || result == null) return;
+    final List<PlatformFile> picked = result.files
+        .where((PlatformFile file) => file.name.isNotEmpty)
+        .toList();
+    if (picked.isEmpty) return;
     setState(() {
       _attachments = <PlatformFile>[..._attachments, ...picked];
     });
@@ -272,7 +277,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         ? widget.room.name
         : (widget.room.peerName.isEmpty ? widget.room.name : widget.room.peerName);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: const Color(0xFFEFEAE2),
       appBar: GlassAppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -357,6 +362,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           message: message,
           mine: _isMine(message),
           time: _formatTime(message.createdAt),
+          isGroup: widget.room.isGroup,
         ),
       );
     }
@@ -364,33 +370,28 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   }
 
   Widget _buildDateSeparatorWidget(String date) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Divider(
-              color: AppColors.border,
-              thickness: 1,
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.9),
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: <BoxShadow>[
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 3,
             ),
+          ],
+        ),
+        child: Text(
+          date,
+          style: const TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textSecondary,
           ),
-          const SizedBox(width: 12),
-          Text(
-            date,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Divider(
-              color: AppColors.border,
-              thickness: 1,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -430,10 +431,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           Row(
             children: <Widget>[
               IconButton(
-                tooltip: 'Lampirkan File / Foto / Video',
-                onPressed: _pickAttachments,
+                tooltip: 'Lampirkan File',
+                onPressed: _isSending ? null : _pickAttachments,
                 icon: const Icon(Icons.attach_file),
-                color: AppColors.primary,
+                color: AppColors.textSecondary,
               ),
               Expanded(
                 child: TextField(
@@ -442,9 +443,16 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   maxLines: 4,
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _send(),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'Ketik pesan...',
-                    prefixIcon: Icon(Icons.chat_bubble_outline_rounded),
+                    filled: true,
+                    fillColor: AppColors.field,
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: BorderSide.none,
+                    ),
                   ),
                 ),
               ),
@@ -515,36 +523,40 @@ class _ChatBubble extends StatelessWidget {
     required this.message,
     required this.mine,
     required this.time,
+    required this.isGroup,
   });
 
   final ChatMessage message;
   final bool mine;
   final String time;
+  final bool isGroup;
+
+  static const Color _senderColor = Color(0xFFDCF8C6);
 
   @override
   Widget build(BuildContext context) {
+    final double maxW = MediaQuery.of(context).size.width * 0.75;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Align(
         alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 0.75),
+          constraints: BoxConstraints(maxWidth: maxW),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
             decoration: BoxDecoration(
-              color: mine ? AppColors.primary : AppColors.field,
+              color: mine ? _senderColor : Colors.white,
               borderRadius: BorderRadius.only(
-                topLeft: const Radius.circular(18),
-                topRight: const Radius.circular(18),
-                bottomLeft: mine ? const Radius.circular(18) : Radius.zero,
-                bottomRight: mine ? Radius.zero : const Radius.circular(18),
+                topLeft: const Radius.circular(14),
+                topRight: const Radius.circular(14),
+                bottomLeft: mine ? const Radius.circular(14) : Radius.zero,
+                bottomRight: mine ? Radius.zero : const Radius.circular(14),
               ),
               boxShadow: <BoxShadow>[
                 BoxShadow(
-                  color: (mine ? AppColors.primary : AppColors.textPrimary)
-                      .withValues(alpha: 0.1),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 4,
+                  offset: const Offset(0, 1),
                 ),
               ],
             ),
@@ -552,67 +564,49 @@ class _ChatBubble extends StatelessWidget {
               crossAxisAlignment:
                   mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
               children: <Widget>[
-                if (!mine && message.senderName.isNotEmpty)
+                if (!mine && message.senderName.isNotEmpty && isGroup)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text(
-                          message.senderName,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        if (message.senderRole.isNotEmpty) ...<Widget>[
-                          const SizedBox(width: 6),
-                          Text(
-                            message.senderRole,
-                            style: const TextStyle(
-                              fontSize: 9.5,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ],
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Text(
+                      message.senderName,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF128C7E),
+                      ),
                     ),
                   ),
-                if (message.message.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 2),
+                if (message.message.isNotEmpty)
                   Text(
                     message.message,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: mine ? Colors.white : AppColors.textPrimary,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      color: AppColors.textPrimary,
                       height: 1.35,
                     ),
                   ),
-                ],
                 if (message.attachment != null) ...<Widget>[
-                  const SizedBox(height: 10),
-                  _attachmentCard(message.attachment!),
+                  const SizedBox(height: 6),
+                  _attachmentCard(context, message.attachment!),
                 ],
-                const SizedBox(height: 6),
+                const SizedBox(height: 2),
                 Row(
                   mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment:
-                      mine ? MainAxisAlignment.end : MainAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: <Widget>[
                     Text(
                       time,
                       style: TextStyle(
-                        fontSize: 10,
-                        color: mine ? Colors.white70 : AppColors.textSecondary,
+                        fontSize: 10.5,
+                        color: AppColors.textSecondary.withValues(alpha: 0.85),
                       ),
                     ),
                     if (mine) ...<Widget>[
-                      const SizedBox(width: 6),
-                      const Icon(
+                      const SizedBox(width: 4),
+                      Icon(
                         Icons.done_all_rounded,
-                        size: 14,
-                        color: Colors.white70,
+                        size: 15,
+                        color: Colors.blue.withValues(alpha: 0.7),
                       ),
                     ],
                   ],
@@ -625,86 +619,133 @@ class _ChatBubble extends StatelessWidget {
     );
   }
 
-  Widget _attachmentCard(ChatAttachment attachment) {
+  Widget _attachmentCard(BuildContext context, ChatAttachment attachment) {
     final String mime = attachment.mime.isNotEmpty
         ? attachment.mime
         : HrTicketService.mimeFromExtension(
             attachment.fileName.split('.').last.toLowerCase(),
           );
     final bool isImage = mime.startsWith('image/');
-    final bool isVideo = mime.startsWith('video/');
     final bool bisaDibuka = attachment.url.startsWith('http');
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: mine ? Colors.white.withValues(alpha: 0.15) : AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: SizedBox(
-              width: 48,
-              height: 48,
-              child: isImage && bisaDibuka
-                  ? Image.network(
-                      attachment.url,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) =>
-                          const Icon(Icons.image_outlined),
-                    )
-                  : Icon(
-                      isVideo
-                          ? Icons.video_file_rounded
-                          : isImage
-                              ? Icons.image_outlined
-                              : Icons.description_outlined,
-                      color: mine ? Colors.white : AppColors.primary,
+
+    if (isImage && bisaDibuka) {
+      return GestureDetector(
+        onTap: () => _showImagePreview(context, attachment.url),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.network(
+            attachment.url,
+            width: 220,
+            height: 160,
+            fit: BoxFit.cover,
+            cacheWidth: 900,
+            loadingBuilder: (BuildContext c, Widget child, ImageChunkEvent? p) {
+              if (p == null) return child;
+              return Container(
+                width: 220,
+                height: 160,
+                color: Colors.black12,
+                alignment: Alignment.center,
+                child: const CircularProgressIndicator(strokeWidth: 2),
+              );
+            },
+            errorBuilder: (_, _, _) => _fileCard(attachment, bisaDibuka),
+          ),
+        ),
+      );
+    }
+    return _fileCard(attachment, bisaDibuka);
+  }
+
+  Widget _fileCard(ChatAttachment attachment, bool bisaDibuka) {
+    final String mime = attachment.mime.isNotEmpty
+        ? attachment.mime
+        : HrTicketService.mimeFromExtension(
+            attachment.fileName.split('.').last.toLowerCase(),
+          );
+    final bool isVideo = mime.startsWith('video/');
+    final bool isImage = mime.startsWith('image/');
+    return InkWell(
+      onTap: bisaDibuka ? () => _openAttachment(attachment) : null,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.55),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              isVideo
+                  ? Icons.video_file_rounded
+                  : isImage
+                      ? Icons.image_outlined
+                      : Icons.insert_drive_file_rounded,
+              color: AppColors.primary,
+              size: 30,
+            ),
+            const SizedBox(width: 10),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 170),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    attachment.fileName,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
                     ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 180),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  attachment.fileName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: mine ? Colors.white : AppColors.textPrimary,
                   ),
-                ),
-                Text(
-                  isVideo ? 'Video' : isImage ? 'Foto' : 'Dokumen',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    color: mine ? Colors.white70 : AppColors.textSecondary,
+                  Text(
+                    isVideo ? 'Video' : isImage ? 'Foto' : 'Dokumen',
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          if (bisaDibuka)
-            InkWell(
-              onTap: () => _openAttachment(attachment),
-              child: Padding(
-                padding: const EdgeInsets.all(6),
-                child: Icon(
-                  Icons.open_in_new_rounded,
-                  size: 16,
-                  color: mine ? Colors.white : AppColors.primary,
-                ),
+                ],
               ),
             ),
-        ],
+            if (bisaDibuka)
+              const Padding(
+                padding: EdgeInsets.only(left: 6),
+                child: Icon(Icons.open_in_new_rounded,
+                    size: 16, color: AppColors.primary),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showImagePreview(BuildContext context, String url) {
+    showDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) => Dialog(
+        insetPadding: const EdgeInsets.all(12),
+        backgroundColor: Colors.black,
+        child: Stack(
+          children: <Widget>[
+            InteractiveViewer(
+              child: Image.network(url, fit: BoxFit.contain),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: IconButton(
+                icon: const Icon(Icons.close, color: Colors.white),
+                onPressed: () => Navigator.of(ctx).pop(),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

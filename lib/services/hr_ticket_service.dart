@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
@@ -740,13 +742,15 @@ class HrTicketService {
         ..headers.addAll(headers)
         ..fields.addAll(fields);
       for (final HrTicketUpload attachment in attachments) {
-        request.files.add(
-          http.MultipartFile.fromBytes(
-            fileField,
-            attachment.bytes,
-            filename: attachment.name,
-            contentType: _mediaType(attachment.mime),
-          ),
+        final PlatformFile pf = PlatformFile(
+          name: attachment.name,
+          size: attachment.bytes.length,
+          bytes: Uint8List.fromList(attachment.bytes),
+        );
+        await EmployeeRequest.attachPlatformFile(
+          request,
+          pf,
+          fieldNames: <String>[fileField, 'file', 'attachment'],
         );
       }
       final http.StreamedResponse streamed = await httpClient
@@ -770,11 +774,7 @@ class HrTicketService {
     }
   }
 
-  static http.MediaType? _mediaType(String mime) {
-    final List<String> parts = mime.split('/');
-    if (parts.length != 2) return null;
-    return http.MediaType(parts[0], parts[1]);
-  }
+
 
   static Future<Map<String, String>> _headers() async =>
       ApiConfig.authHeaders(await AppSession.resolveToken());

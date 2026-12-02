@@ -1,5 +1,4 @@
 ﻿import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +9,7 @@ import '../widgets/app_toast.dart';
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
+import '../services/employee_request.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/section_card.dart';
@@ -227,24 +227,12 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
     request.fields['deskripsi'] = deskripsi;
     request.fields['description'] = deskripsi;
     if (lampiran != null) {
-      List<int>? bytes = lampiran.bytes;
-      if (bytes == null && lampiran.path != null && lampiran.path!.isNotEmpty) {
-        try {
-          bytes = await File(lampiran.path!).readAsBytes();
-        } on FileSystemException {
-          bytes = null;
-        }
-      }
-      if (bytes != null) {
-        request.files.add(
-          http.MultipartFile.fromBytes(
-            'attachment',
-            bytes,
-            filename: lampiran.name,
-          ),
-        );
-        request.fields['attachment_name'] = lampiran.name;
-      }
+      await EmployeeRequest.attachPlatformFile(
+        request,
+        lampiran,
+        fieldNames: const <String>['attachment'],
+      );
+      request.fields['attachment_name'] = lampiran.name;
     }
     final http.StreamedResponse streamed =
         await request.send().timeout(const Duration(seconds: 30));

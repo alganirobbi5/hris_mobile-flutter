@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -327,8 +326,11 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
       final Map<String, dynamic> body =
           EmployeeRequest.performanceResubmitBody(id: id, attachmentName: file.name);
       body.forEach((String k, dynamic v) => request.fields[k] = v.toString());
-      final List<int> bytes = file.bytes ?? await File(file.path!).readAsBytes();
-      request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: file.name));
+      await EmployeeRequest.attachPlatformFile(
+        request,
+        file,
+        fieldNames: const <String>['file', 'attachment'],
+      );
       final http.StreamedResponse resp = await request.send().timeout(const Duration(seconds: 40));
       if (resp.statusCode >= 200 && resp.statusCode < 300) {
         AppToast.success('Revisi berhasil dikirim');
@@ -1064,8 +1066,11 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
         attachmentName: _file!.name,
       );
       body.forEach((String k, dynamic v) => request.fields[k] = v.toString());
-      final List<int> bytes = _file!.bytes ?? await File(_file!.path!).readAsBytes();
-      request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: _file!.name));
+      await EmployeeRequest.attachPlatformFile(
+        request,
+        _file!,
+        fieldNames: const <String>['file', 'attachment'],
+      );
       final http.StreamedResponse response =
           await request.send().timeout(const Duration(seconds: 40));
       if (response.statusCode >= 200 && response.statusCode < 300) {
