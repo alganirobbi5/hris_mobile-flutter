@@ -232,15 +232,14 @@ class _PaySlipScreenState extends State<PaySlipScreen> {
     return Scaffold(
       appBar: GlassAppBar(
         title: Text(_isHr ? 'Pay Slip - HR' : 'Pay Slip Saya'),
-        actions: <Widget>[
-          if (_isHr)
-            IconButton(
-              onPressed: () => _openForm(),
-              icon: const Icon(Icons.add_circle_outline),
-              tooltip: 'Unggah Pay Slip',
-            ),
-        ],
       ),
+      floatingActionButton: _isHr
+          ? FloatingActionButton.extended(
+              onPressed: () => _openForm(),
+              icon: const Icon(Icons.add),
+              label: const Text('Tambah Pay Slip'),
+            )
+          : null,
       body: SafeArea(
         top: false,
         child: Column(

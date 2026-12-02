@@ -323,12 +323,21 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
     }).toList();
   }
 
-  void _pilihSemuaHasilFilter() {
+  bool get _semuaHasilFilterTerpilih {
+    final List<KaryawanItem> tampil = _filteredKaryawan;
+    return tampil.isNotEmpty &&
+        tampil.every((KaryawanItem e) => _selectedKaryawan.contains(e.id));
+  }
+
+  void _togglePilihSemuaHasilFilter() {
     setState(() {
-      final Set<int> idsHasil =
-          _filteredKaryawan.map((KaryawanItem e) => e.id).toSet();
-      _selectedKaryawan.removeWhere((int id) => !idsHasil.contains(id));
-      _selectedKaryawan.addAll(idsHasil);
+      final List<int> idsHasil =
+          _filteredKaryawan.map((KaryawanItem e) => e.id).toList();
+      if (_semuaHasilFilterTerpilih) {
+        _selectedKaryawan.removeWhere((int id) => idsHasil.contains(id));
+      } else {
+        _selectedKaryawan.addAll(idsHasil);
+      }
     });
   }
 
@@ -383,11 +392,18 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _pilihSemuaHasilFilter,
-            icon: const Icon(Icons.select_all_rounded, size: 18),
-            label: const Text('Pilih Semua Hasil Filter'),
-          ),
+          if (_semuaHasilFilterTerpilih)
+            FilledButton.icon(
+              onPressed: _togglePilihSemuaHasilFilter,
+              icon: const Icon(Icons.deselect_rounded, size: 18),
+              label: const Text('Batalkan Pilih Semua'),
+            )
+          else
+            OutlinedButton.icon(
+              onPressed: _togglePilihSemuaHasilFilter,
+              icon: const Icon(Icons.select_all_rounded, size: 18),
+              label: const Text('Pilih Semua Hasil Filter'),
+            ),
           const SizedBox(height: 8),
           ..._filteredKaryawan.map((KaryawanItem item) {
             return CheckboxListTile(

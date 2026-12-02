@@ -443,7 +443,6 @@ class _KelolaKuotaCutiScreenState extends State<KelolaKuotaCutiScreen> {
                       isLoading: _isLogLoading,
                       error: _logError,
                       onRefresh: _fetchLog,
-                      height: 210,
                     ),
                     ],
                   ),

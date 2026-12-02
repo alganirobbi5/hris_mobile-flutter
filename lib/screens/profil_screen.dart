@@ -293,12 +293,17 @@ class _ProfilScreenState extends State<ProfilScreen> {
     final String posisiText = _posisi == 'Belum tersedia' ? '' : _posisi.trim();
     final String jabatanText = _jabatanProfil == 'Belum tersedia' ? '' : _jabatanProfil.trim();
     final String roleText = _role == 'Belum tersedia' ? '' : _role.trim().toLowerCase();
-    final bool leader = _isLeaderProfile || roleText == 'leader';
-    if (leader && (posisiText.isEmpty || posisiText.toLowerCase() == 'employee')) {
-      return 'Leader';
+    final String kustom = <String>[posisiText, jabatanText].firstWhere(
+      (String value) => value.isNotEmpty && value.toLowerCase() != 'employee',
+      orElse: () => '',
+    );
+    if (kustom.isNotEmpty) return kustom;
+    if (_isLeaderProfile || roleText == 'leader') return 'Leader';
+    if (roleText == 'hr' ||
+        roleText == 'super_admin' ||
+        roleText == 'superadmin') {
+      return 'HR';
     }
-    if (posisiText.isNotEmpty) return posisiText;
-    if (jabatanText.isNotEmpty) return jabatanText;
     return 'Employee';
   }
 

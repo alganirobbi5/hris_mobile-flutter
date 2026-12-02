@@ -617,7 +617,16 @@ class _LaporanScreenState extends State<LaporanScreen>
               ),
               const SizedBox(height: 16),
 
-              // Tabel absensi seluruh karyawan
+              // History daftar absensi karyawan
+              const Text(
+                'History Daftar Absensi',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 8),
               SemuaAbsensiView(
                 key: _absensiKey,
                 autoFetch: false,

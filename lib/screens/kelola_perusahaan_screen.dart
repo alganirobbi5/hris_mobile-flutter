@@ -531,7 +531,7 @@ class _PerusahaanDialogState extends State<_PerusahaanDialog> {
         OutlinedButton.icon(
           onPressed: _tambahLokasi,
           icon: const Icon(Icons.add_location_alt_outlined, size: 18),
-          label: const Text('+ Tambah Lokasi'),
+          label: const Text('Tambah Lokasi'),
         ),
         if (_isLoadingLokasi)
           const Padding(

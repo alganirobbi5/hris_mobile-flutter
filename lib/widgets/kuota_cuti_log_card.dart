@@ -53,26 +53,32 @@ class KuotaCutiLogCard extends StatelessWidget {
               )
             : items.isEmpty
                 ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 20),
-                    child: Center(
-                      child: Text(
-                        'Belum ada log perubahan kuota cuti',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12.5,
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(
+                          Icons.history_rounded,
+                          size: 28,
                           color: AppColors.textSecondary,
                         ),
-                      ),
+                        SizedBox(height: 6),
+                        Text(
+                          'Belum ada log perubahan kuota cuti',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
                   )
                 : ListView.separated(
                     shrinkWrap: true,
                     physics: const ClampingScrollPhysics(),
                     itemCount: items.length,
-                    separatorBuilder: (_, _) => const Divider(
-                      height: 16,
-                      color: AppColors.border,
-                    ),
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (BuildContext context, int index) =>
                         _buildItem(items[index]),
                   );
@@ -127,88 +133,113 @@ class KuotaCutiLogCard extends StatelessWidget {
   }
 
   Widget _buildItem(KuotaCutiLogItem item) {
-    final Color warna =
-        item.isTambah ? AppColors.success : AppColors.danger;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            Text(
-              _formatTanggal(item.tanggal),
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-              decoration: BoxDecoration(
-                color: warna.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                '${item.isTambah ? '+Tambah' : '-Kurangi'} ${item.days} hari',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w800,
-                  color: warna,
+    final Color warna = item.isTambah ? AppColors.success : AppColors.danger;
+    final String badge = '${item.isTambah ? '+' : '-'}${item.days} Hari';
+    final String nama = showEmployeeName && item.employeeName.isNotEmpty
+        ? item.employeeName
+        : 'Karyawan';
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.field,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  nama,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: warna.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  badge,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: warna,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
             ),
-          ],
-        ),
-        if (showEmployeeName && item.employeeName.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 5),
-          Text(
-            item.employeeName,
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+            child: Text(
+              'Alasan: ${item.reason}',
+              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: <Widget>[
+              const Icon(
+                Icons.person_outline_rounded,
+                size: 13,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  item.hrName.isEmpty ? 'HR: -' : 'HR: ${item.hrName}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.schedule_rounded,
+                size: 13,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                _formatWaktu(item.tanggal),
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
           ),
         ],
-        if (item.hrName.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 5),
-          Text(
-            'HR: ${item.hrName}',
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
-        const SizedBox(height: 5),
-        Text(
-          'Sisa kuota: ${item.sebelum} → ${item.sesudah} hari',
-          style: const TextStyle(
-            fontSize: 12,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Alasan: ${item.reason}',
-          style: const TextStyle(
-            fontSize: 12,
-            color: AppColors.textSecondary,
-          ),
-        ),
-      ],
+      ),
     );
   }
 
-  static String _formatTanggal(String value) {
+  static String _formatWaktu(String value) {
     final String trimmed = value.trim();
     if (trimmed.isEmpty || trimmed == '-') return '-';
     final DateTime? parsed = DateTime.tryParse(trimmed);
     if (parsed == null) return trimmed;
     final String day = parsed.day.toString().padLeft(2, '0');
     final String month = parsed.month.toString().padLeft(2, '0');
-    return '$day/$month/${parsed.year}';
+    final String jam =
+        '${parsed.hour.toString().padLeft(2, '0')}:${parsed.minute.toString().padLeft(2, '0')}';
+    return '$day/$month/${parsed.year} $jam';
   }
 }

@@ -266,7 +266,7 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _tambahAtauEdit(),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('+ Tambah Lokasi'),
+        label: const Text('Tambah Lokasi'),
       ),
       body: SafeArea(
         top: false,

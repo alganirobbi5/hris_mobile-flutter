@@ -58,6 +58,8 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
   bool _isLoading = true;
   String? _error;
   String _query = '';
+  String _filterStatus = 'Semua';
+  DateTime? _filterTanggal;
   List<_AbsensiItem> _daftarAbsensi = const [];
   bool _isHr = false;
   final Set<int> _deletingIds = <int>{};
@@ -219,9 +221,49 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
         .where(
           (_AbsensiItem item) =>
               item.status.toLowerCase() != 'libur' &&
+              _cocokTanggal(item) &&
+              (_filterStatus == 'Semua' ||
+                  _statusGroup(item.status) == _filterStatus) &&
               (keyword.isEmpty || item.nama.toLowerCase().contains(keyword)),
         )
         .toList();
+  }
+
+  bool _cocokTanggal(_AbsensiItem item) {
+    if (_filterTanggal == null) return true;
+    final String target = DateFormat('yyyy-MM-dd').format(_filterTanggal!);
+    final String raw = item.tanggalApi.trim();
+    if (raw.length >= 10 && DateTime.tryParse(raw) != null) {
+      return raw.substring(0, 10) == target;
+    }
+    return item.tanggal ==
+        DateFormat('d MMMM yyyy', 'id_ID').format(_filterTanggal!);
+  }
+
+  String _statusGroup(String status) {
+    final String value = status.trim().toLowerCase();
+    if (value == 'hadir' || value == 'tepat waktu' || value == 'belum pulang') {
+      return 'Hadir';
+    }
+    if (value == 'terlambat') return 'Terlambat';
+    if (value == 'izin' || value == 'sakit' || value == 'cuti') {
+      return 'Izin/Cuti';
+    }
+    if (value == 'tidak hadir' || value == 'alpha' || value == 'absen') {
+      return 'Alpha';
+    }
+    return 'Lainnya';
+  }
+
+  Future<void> _pilihTanggal() async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: _filterTanggal ?? DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+      helpText: 'Pilih tanggal absensi',
+    );
+    if (picked != null && mounted) setState(() => _filterTanggal = picked);
   }
 
   Color _statusColor(String status) {
@@ -284,6 +326,56 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                     icon: const Icon(Icons.close_rounded),
                   ),
           ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _pilihTanggal,
+                icon: const Icon(Icons.calendar_month_outlined, size: 16),
+                label: Text(
+                  _filterTanggal == null
+                      ? 'Semua Tanggal'
+                      : DateFormat('dd/MM/yyyy').format(_filterTanggal!),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+            if (_filterTanggal != null)
+              IconButton(
+                tooltip: 'Hapus filter tanggal',
+                onPressed: () => setState(() => _filterTanggal = null),
+                icon: const Icon(Icons.close_rounded, size: 18),
+                color: AppColors.danger,
+              ),
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                initialValue: _filterStatus,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Status',
+                  isDense: true,
+                ),
+                items: const <DropdownMenuItem<String>>[
+                  DropdownMenuItem<String>(value: 'Semua', child: Text('Semua')),
+                  DropdownMenuItem<String>(value: 'Hadir', child: Text('Hadir')),
+                  DropdownMenuItem<String>(
+                    value: 'Terlambat',
+                    child: Text('Terlambat'),
+                  ),
+                  DropdownMenuItem<String>(
+                    value: 'Izin/Cuti',
+                    child: Text('Izin/Cuti'),
+                  ),
+                  DropdownMenuItem<String>(value: 'Alpha', child: Text('Alpha')),
+                ],
+                onChanged: (String? value) {
+                  if (value != null) setState(() => _filterStatus = value);
+                },
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 20),
         Row(
@@ -458,6 +550,11 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
   }
 
   Widget _buildItem(_AbsensiItem item) {
+    final String lokasi = item.lokasi.isNotEmpty
+        ? item.lokasi
+        : (item.latitude.isNotEmpty && item.longitude.isNotEmpty
+            ? '${item.latitude}, ${item.longitude}'
+            : '-');
     return InkWell(
       borderRadius: BorderRadius.circular(20),
       onTap: () {
@@ -538,6 +635,16 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                           ),
                         ],
                       ),
+                      if (item.divisi.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 3),
+                        Text(
+                          'Divisi: ${item.divisi}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -597,6 +704,28 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                     icon: Icons.logout_rounded,
                     label: 'Jam Keluar',
                     value: item.jamKeluar,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: <Widget>[
+                const Icon(
+                  Icons.place_outlined,
+                  size: 14,
+                  color: AppColors.textSecondary,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    'Lokasi: $lokasi',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
               ],
@@ -675,11 +804,14 @@ class _AbsensiItem {
     this.selfieInUrl = '',
     this.selfieOutUrl = '',
     this.jabatan = '',
+    this.divisi = '',
+    this.lokasi = '',
     this.totalWork = '',
     this.recordType = '',
     this.jamMasukLengkap = '',
     this.jamPulangLengkap = '',
     this.noHp = '',
+    this.tanggalApi = '',
   });
 
   final int id;
@@ -694,11 +826,14 @@ class _AbsensiItem {
   final String selfieInUrl;
   final String selfieOutUrl;
   final String jabatan;
+  final String divisi;
+  final String lokasi;
   final String totalWork;
   final String recordType;
   final String jamMasukLengkap;
   final String jamPulangLengkap;
   final String noHp;
+  final String tanggalApi;
 
   factory _AbsensiItem.fromJson(Map<String, dynamic> json) {
     final String firstName = _textOf(json['first_name'], '');
@@ -724,19 +859,22 @@ class _AbsensiItem {
           json['check_out'] ??
           json['clock_out'],
     );
+    final String tanggalMentah = _textOf(
+      json['tanggal'] ??
+          json['date'] ??
+          json['tanggal_absen'] ??
+          json['tanggal_lokal'] ??
+          json['created_at'],
+      '',
+    );
 
     return _AbsensiItem(
       id: json['id'] is int
           ? json['id'] as int
           : int.tryParse(json['id']?.toString() ?? '') ?? 0,
       nama: nama,
-      tanggal: _formatTanggal(
-        json['tanggal'] ??
-            json['date'] ??
-            json['tanggal_absen'] ??
-            json['tanggal_lokal'] ??
-            json['created_at'],
-      ),
+      tanggal: _formatTanggal(tanggalMentah),
+      tanggalApi: tanggalMentah,
       jamMasuk: jamMasuk,
       jamKeluar: jamKeluar,
       status: _statusOf(
@@ -754,6 +892,21 @@ class _AbsensiItem {
       selfieOutUrl: _textOf(json['selfie_out_url'], ''),
       jabatan: _textOf(
         json['jabatan'] ?? json['designation_name'] ?? json['position'],
+        '',
+      ),
+      divisi: _textOf(
+        json['divisi'] ??
+            json['division'] ??
+            json['departemen'] ??
+            json['department'],
+        '',
+      ),
+      lokasi: _textOf(
+        json['lokasi'] ??
+            json['lokasi_absen'] ??
+            json['alamat'] ??
+            json['address'] ??
+            json['location'],
         '',
       ),
       totalWork: _textOf(
