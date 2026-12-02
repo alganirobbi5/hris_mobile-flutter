@@ -15,6 +15,13 @@ import '../widgets/app_text_field.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
 
+class _OrgOption {
+  const _OrgOption({required this.id, required this.name, this.divisionId});
+  final int id;
+  final String name;
+  final int? divisionId;
+}
+
 class TambahKaryawanScreen extends StatefulWidget {
   const TambahKaryawanScreen({super.key, this.httpClient});
 
@@ -51,6 +58,10 @@ class _TambahKaryawanScreenState extends State<TambahKaryawanScreen> {
   String? _departemen;
   String? _jabatan;
   String? _statusKaryawan;
+  bool _divisiOtomatis = false;
+
+  List<_OrgOption> _divisiOptions = const <_OrgOption>[];
+  List<_OrgOption> _departemenOptions = const <_OrgOption>[];
 
   http.Client? _ownedClient;
 
@@ -61,6 +72,12 @@ class _TambahKaryawanScreenState extends State<TambahKaryawanScreen> {
 
   bool _isLoading = false;
   String? _gender;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchOrgOptions();
+  }
 
   @override
   void dispose() {
@@ -86,6 +103,82 @@ class _TambahKaryawanScreenState extends State<TambahKaryawanScreen> {
     _kontakDaruratNamaController.dispose();
     _kontakDaruratHpController.dispose();
     super.dispose();
+  }
+
+  int? _toInt(dynamic v) {
+    if (v is int) return v;
+    return int.tryParse(v?.toString().trim() ?? '');
+  }
+
+  String _toText(dynamic v) {
+    if (v == null) return '';
+    final String t = v.toString().trim();
+    return t.toLowerCase() == 'null' ? '' : t;
+  }
+
+  Future<List<_OrgOption>> _fetchOptions(String endpoint) async {
+    try {
+      final String? token = await AppSession.resolveToken();
+      final http.Response response = await _httpClient
+          .get(ApiConfig.uri(endpoint), headers: ApiConfig.authHeaders(token))
+          .timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) return const <_OrgOption>[];
+      final dynamic decoded = jsonDecode(response.body);
+      dynamic raw = decoded;
+      if (decoded is Map<String, dynamic>) {
+        raw = decoded['data'] ?? decoded['divisions'] ?? decoded['departments'] ?? decoded['result'] ?? decoded['items'];
+      }
+      if (raw is! List) return const <_OrgOption>[];
+      final List<_OrgOption> out = <_OrgOption>[];
+      for (final dynamic item in raw) {
+        if (item is! Map) continue;
+        final Map<String, dynamic> m = Map<String, dynamic>.from(item);
+        final int id = _toInt(m['id'] ?? m['division_id'] ?? m['department_id']) ?? 0;
+        final String name = _toText(m['name'] ?? m['nama'] ?? m['divisi'] ?? m['departemen'] ?? m['division'] ?? m['department']);
+        final int? divId = _toInt(m['division_id'] ?? m['divisi_id']);
+        if (name.isNotEmpty) out.add(_OrgOption(id: id, name: name, divisionId: divId));
+      }
+      return out;
+    } catch (_) {
+      return const <_OrgOption>[];
+    }
+  }
+
+  Future<void> _fetchOrgOptions() async {
+    final List<List<_OrgOption>> res = await Future.wait(<Future<List<_OrgOption>>>[
+      _fetchOptions('divisions.php'),
+      _fetchOptions('departments.php'),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _divisiOptions = res[0];
+      _departemenOptions = res[1];
+    });
+  }
+
+  void _onDepartemenChanged(String? value) {
+    setState(() {
+      _departemen = value;
+      _divisiOtomatis = false;
+      if (value == null) return;
+      _OrgOption? dep;
+      for (final _OrgOption d in _departemenOptions) {
+        if (d.name == value) {
+          dep = d;
+          break;
+        }
+      }
+      final int? divId = dep?.divisionId;
+      if (divId != null && divId > 0) {
+        for (final _OrgOption div in _divisiOptions) {
+          if (div.id == divId) {
+            _divisi = div.name;
+            _divisiOtomatis = true;
+            break;
+          }
+        }
+      }
+    });
   }
 
   String? _wajib(String? value, String label) {
@@ -163,6 +256,20 @@ class _TambahKaryawanScreenState extends State<TambahKaryawanScreen> {
       return 'Gagal menambah karyawan';
     }
     return 'Gagal menambah karyawan';
+  }
+
+  List<DropdownMenuItem<String>> _divisiItems() {
+    final Set<String> names = <String>{..._divisiOptions.map((_OrgOption e) => e.name)};
+    if (_divisi != null && _divisi!.isNotEmpty) names.add(_divisi!);
+    if (names.isEmpty) names.addAll(const <String>['Umum', 'HR', 'Finance', 'Operasional', 'IT']);
+    return names.map((String n) => DropdownMenuItem<String>(value: n, child: Text(n))).toList();
+  }
+
+  List<DropdownMenuItem<String>> _departemenItems() {
+    final Set<String> names = <String>{..._departemenOptions.map((_OrgOption e) => e.name)};
+    if (_departemen != null && _departemen!.isNotEmpty) names.add(_departemen!);
+    if (names.isEmpty) names.addAll(const <String>['Umum', 'HRD', 'Keuangan', 'Operasional', 'IT']);
+    return names.map((String n) => DropdownMenuItem<String>(value: n, child: Text(n))).toList();
   }
 
   @override
@@ -267,29 +374,28 @@ class _TambahKaryawanScreenState extends State<TambahKaryawanScreen> {
                       value: _divisi,
                       hint: 'Pilih divisi',
                       prefixIcon: Icons.apartment_outlined,
-                      items: const <DropdownMenuItem<String>>[
-                        DropdownMenuItem(value: 'Umum', child: Text('Umum')),
-                        DropdownMenuItem(value: 'HR', child: Text('HR')),
-                        DropdownMenuItem(value: 'Finance', child: Text('Finance')),
-                        DropdownMenuItem(value: 'Operasional', child: Text('Operasional')),
-                        DropdownMenuItem(value: 'IT', child: Text('IT')),
-                      ],
-                      onChanged: (String? v) => setState(() => _divisi = v),
+                      items: _divisiItems(),
+                      onChanged: (String? v) => setState(() {
+                        _divisi = v;
+                        _divisiOtomatis = false;
+                      }),
                     ),
+                    if (_divisiOtomatis)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 6),
+                        child: Text(
+                          'Otomatis mengikuti divisi dari departemen terpilih',
+                          style: TextStyle(fontSize: 11.5, color: AppColors.primary),
+                        ),
+                      ),
                     const SizedBox(height: 16),
                     AppFormDropdown<String>(
                       label: 'Departemen',
                       value: _departemen,
                       hint: 'Pilih departemen',
                       prefixIcon: Icons.business_outlined,
-                      items: const <DropdownMenuItem<String>>[
-                        DropdownMenuItem(value: 'Umum', child: Text('Umum')),
-                        DropdownMenuItem(value: 'HRD', child: Text('HRD')),
-                        DropdownMenuItem(value: 'Keuangan', child: Text('Keuangan')),
-                        DropdownMenuItem(value: 'Operasional', child: Text('Operasional')),
-                        DropdownMenuItem(value: 'IT', child: Text('IT')),
-                      ],
-                      onChanged: (String? v) => setState(() => _departemen = v),
+                      items: _departemenItems(),
+                      onChanged: _onDepartemenChanged,
                     ),
                     const SizedBox(height: 16),
                     AppFormDropdown<String>(

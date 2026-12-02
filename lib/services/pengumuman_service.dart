@@ -20,6 +20,9 @@ class PengumumanItem {
     this.lampiran,
     this.namaLampiran,
     this.targetPenerima,
+    this.targetType,
+    this.targetDivisionId,
+    this.targetDivisionName,
     this.targetEmployeeIds = const <int>[],
   });
 
@@ -34,7 +37,20 @@ class PengumumanItem {
   final String? lampiran;
   final String? namaLampiran;
   final String? targetPenerima;
+  final String? targetType;
+  final int? targetDivisionId;
+  final String? targetDivisionName;
   final List<int> targetEmployeeIds;
+
+  String get targetLabel {
+    final String type = (targetType ?? targetPenerima ?? 'all').toLowerCase();
+    if (type == 'division' || type == 'divisi') {
+      final String name = (targetDivisionName ?? '').trim();
+      return name.isNotEmpty ? 'Divisi: $name' : 'Divisi Tertentu';
+    }
+    if (type == 'selected' || type == 'karyawan') return 'Karyawan Terpilih';
+    return 'Semua Karyawan';
+  }
 
   String? get pembuatTampil {
     final String? nama = pembuatNama?.trim();
@@ -127,15 +143,36 @@ class PengumumanItem {
               '',
             ),
       targetPenerima: _textOf(
-        json['target_penerima'] ?? json['target_mode'] ?? json['target'],
+        json['target_penerima'] ?? json['target_mode'] ?? json['target'] ?? json['target_type'],
         '',
       ).isEmpty
           ? null
           : _textOf(
-              json['target_penerima'] ?? json['target_mode'] ?? json['target'],
+              json['target_penerima'] ?? json['target_mode'] ?? json['target'] ?? json['target_type'],
               '',
             ),
-      targetEmployeeIds: _idListDari(json['target_employee_ids']),
+      targetType: _textOf(
+        json['target_type'] ?? json['target_mode'] ?? json['target'],
+        '',
+      ).isEmpty
+          ? null
+          : _textOf(
+              json['target_type'] ?? json['target_mode'] ?? json['target'],
+              '',
+            ),
+      targetDivisionId: json['target_division_id'] is int
+          ? json['target_division_id'] as int
+          : int.tryParse((json['target_division_id'] ?? json['division_id'])?.toString() ?? ''),
+      targetDivisionName: _textOf(
+        json['target_division_name'] ?? json['division_name'] ?? json['divisi_name'] ?? json['divisi'],
+        '',
+      ).isEmpty
+          ? null
+          : _textOf(
+              json['target_division_name'] ?? json['division_name'] ?? json['divisi_name'] ?? json['divisi'],
+              '',
+            ),
+      targetEmployeeIds: _idListDari(json['target_employee_ids'] ?? json['recipient_employee_ids']),
     );
   }
 
