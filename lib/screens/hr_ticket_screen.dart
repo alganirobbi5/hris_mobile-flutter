@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -141,15 +144,18 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
     }
     setState(() => _sending = true);
     try {
-      final HrTicketUpload? upload =
-          _attachment == null ? null : await toTicketUpload(_attachment!);
-      await HrTicketService.createAdminTicket(
-        adminType: _adminType,
-        title: _judulController.text,
-        description: _deskripsiController.text,
-        neededDate:
+      final List<HrTicketUpload> uploads = <HrTicketUpload>[];
+      for (final PlatformFile file in _attachments) {
+        uploads.add(await toTicketUpload(file));
+      }
+      await HrTicketService.createTicketWithAttachments(
+        type: _adminType,
+        reason: _deskripsiController.text,
+        attachments: uploads,
+        nomorSurat: _judulController.text.trim(),
+        tanggalEfektif:
             _neededDate == null ? null : DateFormat('yyyy-MM-dd').format(_neededDate!),
-        attachment: upload,
+        title: _judulController.text.trim(),
         client: widget.httpClient,
       );
       if (!mounted) return;
@@ -158,7 +164,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
       _deskripsiController.clear();
       setState(() {
         _neededDate = null;
-        _attachment = null;
+        _attachments = <PlatformFile>[];
       });
       await _load();
     } catch (e) {
@@ -168,6 +174,15 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  Future<String> _fileToDataUrl(PlatformFile file) async {
+    List<int> bytes = file.bytes?.toList() ?? const <int>[];
+    if (bytes.isEmpty && file.path != null && file.path!.isNotEmpty) {
+      bytes = await File(file.path!).readAsBytes();
+    }
+    final String mime = HrTicketService.mimeFromExtension(file.extension ?? '');
+    return 'data:$mime;base64,${base64Encode(bytes)}';
   }
 
   Future<void> _openFile(String raw) async {
@@ -201,9 +216,12 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
     );
     if (result == null) return;
     try {
-      final PlatformFile? file = result['file'] as PlatformFile?;
+      final List<PlatformFile> files = (result['files'] as List<dynamic>?)
+              ?.whereType<PlatformFile>()
+              .toList() ??
+          <PlatformFile>[];
       final HrTicketUpload? replyFile =
-          file == null ? null : await toTicketUpload(file);
+          files.isEmpty ? null : await toTicketUpload(files.first);
       await HrTicketService.replyAdminTicket(
         id: ticket.id,
         status: result['status'] as String,
@@ -211,6 +229,17 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
         replyFile: replyFile,
         client: widget.httpClient,
       );
+      if (files.length > 1) {
+        for (final PlatformFile extra in files.skip(1)) {
+          await HrTicketService.attachFile(
+            ticketId: ticket.id,
+            fileName: extra.name,
+            mime: HrTicketService.mimeFromExtension(extra.extension ?? ''),
+            dataUrl: await _fileToDataUrl(extra),
+            client: widget.httpClient,
+          );
+        }
+      }
       if (!mounted) return;
       AppToast.success('Balasan HR terkirim.');
       await _load();
@@ -698,36 +727,29 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          if (_attachment != null)
-            TicketAttachmentPreview(
-              file: _attachment!,
-              onRemove: () => setState(() => _attachment = null),
-            )
-          else
-            InkWell(
-              onTap: _pickAttachment,
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-                decoration: BoxDecoration(
-                  color: AppColors.field,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: const Row(
-                  children: <Widget>[
-                    Icon(Icons.attach_file,
-                        size: 20, color: AppColors.textSecondary),
-                    SizedBox(width: 8),
-                    Text(
-                      'Pilih file pendukung',
-                      style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                    ),
-                  ],
+          if (_attachments.isNotEmpty) ...<Widget>[
+            for (int i = 0; i < _attachments.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: TicketAttachmentPreview(
+                  file: _attachments[i],
+                  onRemove: () => setState(
+                    () => _attachments = _attachments
+                        .asMap()
+                        .entries
+                        .where((MapEntry<int, PlatformFile> e) => e.key != i)
+                        .map((MapEntry<int, PlatformFile> e) => e.value)
+                        .toList(),
+                  ),
                 ),
               ),
-            ),
+            const SizedBox(height: 4),
+          ],
+          OutlinedButton.icon(
+            onPressed: _pickAttachment,
+            icon: const Icon(Icons.attach_file, size: 18),
+            label: Text(_attachments.isEmpty ? 'Pilih file pendukung' : 'Tambah file lain'),
+          ),
           const SizedBox(height: 20),
           PrimaryButton(
             label: 'Ajukan Kebutuhan Administrasi',
@@ -916,7 +938,7 @@ class _ReplySheet extends StatefulWidget {
 class _ReplySheetState extends State<_ReplySheet> {
   final TextEditingController _note = TextEditingController();
   String _status = 'approved';
-  PlatformFile? _file;
+  List<PlatformFile> _files = <PlatformFile>[];
 
   @override
   void dispose() {
@@ -927,7 +949,7 @@ class _ReplySheetState extends State<_ReplySheet> {
   Future<void> _pickFile() async {
     final List<PlatformFile> picked = await pickTicketFiles();
     if (picked.isEmpty || !mounted) return;
-    setState(() => _file = picked.first);
+    setState(() => _files = <PlatformFile>[..._files, ...picked]);
   }
 
   void _submit() {
@@ -938,7 +960,7 @@ class _ReplySheetState extends State<_ReplySheet> {
     }
     Navigator.pop(
       context,
-      <String, dynamic>{'status': _status, 'note': note, 'file': _file},
+      <String, dynamic>{'status': _status, 'note': note, 'files': _files},
     );
   }
 
@@ -999,17 +1021,29 @@ class _ReplySheetState extends State<_ReplySheet> {
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
             ),
             const SizedBox(height: 8),
-            if (_file != null)
-              TicketAttachmentPreview(
-                file: _file!,
-                onRemove: () => setState(() => _file = null),
-              )
-            else
-              OutlinedButton.icon(
-                onPressed: _pickFile,
-                icon: const Icon(Icons.attach_file, size: 18),
-                label: const Text('Pilih File Surat Balasan'),
-              ),
+            if (_files.isNotEmpty) ...<Widget>[
+              for (int i = 0; i < _files.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: TicketAttachmentPreview(
+                    file: _files[i],
+                    onRemove: () => setState(
+                      () => _files = _files
+                          .asMap()
+                          .entries
+                          .where((MapEntry<int, PlatformFile> e) => e.key != i)
+                          .map((MapEntry<int, PlatformFile> e) => e.value)
+                          .toList(),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 4),
+            ],
+            OutlinedButton.icon(
+              onPressed: _pickFile,
+              icon: const Icon(Icons.attach_file, size: 18),
+              label: Text(_files.isEmpty ? 'Pilih File Surat Balasan' : 'Tambah File Lain'),
+            ),
             const SizedBox(height: 20),
             Row(
               children: <Widget>[

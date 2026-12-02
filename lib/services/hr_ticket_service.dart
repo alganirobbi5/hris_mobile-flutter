@@ -605,15 +605,16 @@ class HrTicketService {
     int? employeeId,
     String? nomorSurat,
     String? tanggalEfektif,
+    String? title,
   }) async {
     final String trimmedReason = reason.trim();
-    final String title = type.trim();
+    final String resolvedTitle = (title ?? '').trim().isNotEmpty ? title!.trim() : type.trim();
     final Map<String, String> fields = <String, String>{
       'action': 'create',
       'type': type,
       'request_type': type,
       'admin_type': type.trim(),
-      'title': title,
+      'title': resolvedTitle,
       'reason': trimmedReason,
       'alasan': trimmedReason,
       'description': trimmedReason,

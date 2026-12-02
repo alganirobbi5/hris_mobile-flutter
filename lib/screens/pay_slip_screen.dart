@@ -438,7 +438,7 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
   int? _employeeId;
   int _bulan = DateTime.now().month;
   late int _tahun;
-  PlatformFile? _file;
+  List<PlatformFile> _files = <PlatformFile>[];
   bool _sending = false;
 
   bool get _isEdit => widget.slip != null;
@@ -466,15 +466,16 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
     super.dispose();
   }
 
-  Future<void> _pickFile() async {
+  Future<void> _pickFiles() async {
     try {
       final FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
+        allowMultiple: true,
         allowedExtensions: const <String>['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
         withData: true,
       );
       if (result != null && result.files.isNotEmpty) {
-        setState(() => _file = result.files.first);
+        setState(() => _files = <PlatformFile>[..._files, ...result.files]);
       }
     } catch (_) {
       AppToast.error('Gagal memilih file');
@@ -486,7 +487,7 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
       AppToast.warning('Judul wajib diisi');
       return;
     }
-    if (!_isEdit && _file == null) {
+    if (!_isEdit && _files.isEmpty) {
       AppToast.warning('Silakan lampirkan file slip gaji');
       return;
     }
@@ -516,11 +517,11 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
               catatan: _catatan.text.trim(),
             );
       body.forEach((String k, dynamic v) => request.fields[k] = v.toString());
-      if (_file != null) {
+      for (final PlatformFile file in _files) {
         await EmployeeRequest.attachPlatformFile(
           request,
-          _file!,
-          fieldNames: const <String>['file', 'attachment'],
+          file,
+          fieldNames: const <String>['file[]', 'file', 'attachment[]', 'attachment'],
         );
       }
       final http.StreamedResponse response =
@@ -641,65 +642,45 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
   }
 
   Widget _buildFileField() {
-    if (_file != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.field,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (_files.isNotEmpty) ...<Widget>[
+          for (int i = 0; i < _files.length; i++)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.field,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: <Widget>[
+                  const Icon(Icons.description_outlined, size: 18, color: AppColors.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(_files[i].name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12)),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 16, color: AppColors.danger),
+                    onPressed: () => setState(() => _files.removeAt(i)),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                  ),
+                ],
+              ),
             ),
-            child: Row(
-              children: <Widget>[
-                const Icon(Icons.description_outlined, size: 18, color: AppColors.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(_file!.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12)),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 16, color: AppColors.danger),
-                  onPressed: () => setState(() => _file = null),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextButton.icon(
-            onPressed: _pickFile,
-            icon: const Icon(Icons.swap_horiz),
-            label: const Text('Ganti File'),
-          ),
         ],
-      );
-    }
-    return InkWell(
-      onTap: _pickFile,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-        decoration: BoxDecoration(
-          color: AppColors.field,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border),
+        OutlinedButton.icon(
+          onPressed: _pickFiles,
+          icon: const Icon(Icons.attach_file),
+          label: Text(_files.isEmpty ? 'Lampirkan File' : 'Tambah File Lain'),
         ),
-        child: const Row(
-          children: <Widget>[
-            Icon(Icons.attach_file, size: 20, color: AppColors.textSecondary),
-            SizedBox(width: 8),
-            Text('Lampirkan File',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-          ],
-        ),
-      ),
+      ],
     );
   }
 

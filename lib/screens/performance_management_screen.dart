@@ -316,21 +316,23 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
   Future<void> _openResubmit(Map<String, dynamic> item) async {
     final int id = int.tryParse('${item['id']}') ?? 0;
     if (id <= 0) return;
-    final PlatformFile? file = await _pickSingleFile();
-    if (file == null) return;
+    final List<PlatformFile> files = await _pickFiles();
+    if (files.isEmpty) return;
     try {
       final String? token = await AppSession.resolveToken();
       final http.MultipartRequest request =
           http.MultipartRequest('POST', ApiConfig.uri('performance_management.php'))
             ..headers.addAll(ApiConfig.authHeaders(token));
       final Map<String, dynamic> body =
-          EmployeeRequest.performanceResubmitBody(id: id, attachmentName: file.name);
+          EmployeeRequest.performanceResubmitBody(id: id, attachmentName: files.map((PlatformFile f) => f.name).join(', '));
       body.forEach((String k, dynamic v) => request.fields[k] = v.toString());
-      await EmployeeRequest.attachPlatformFile(
-        request,
-        file,
-        fieldNames: const <String>['file', 'attachment'],
-      );
+      for (final PlatformFile file in files) {
+        await EmployeeRequest.attachPlatformFile(
+          request,
+          file,
+          fieldNames: const <String>['file[]', 'file', 'attachment[]', 'attachment'],
+        );
+      }
       final http.StreamedResponse resp = await request.send().timeout(const Duration(seconds: 40));
       if (resp.statusCode >= 200 && resp.statusCode < 300) {
         AppToast.success('Revisi berhasil dikirim');
@@ -343,18 +345,19 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
     }
   }
 
-  Future<PlatformFile?> _pickSingleFile() async {
+  Future<List<PlatformFile>> _pickFiles() async {
     try {
       final FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
+        allowMultiple: true,
         allowedExtensions: const <String>['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
         withData: true,
       );
-      if (result != null && result.files.isNotEmpty) return result.files.first;
+      if (result != null && result.files.isNotEmpty) return result.files;
     } catch (_) {
       AppToast.error('Gagal memilih file');
     }
-    return null;
+    return const <PlatformFile>[];
   }
 
   Future<void> _openComment(Map<String, dynamic> item) async {
@@ -1010,7 +1013,7 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
   final TextEditingController _judul = TextEditingController();
   final TextEditingController _deskripsi = TextEditingController();
   late int _atasanId;
-  PlatformFile? _file;
+  List<PlatformFile> _files = <PlatformFile>[];
   bool _sending = false;
 
   @override
@@ -1027,15 +1030,16 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
     super.dispose();
   }
 
-  Future<void> _pickFile() async {
+  Future<void> _pickFiles() async {
     try {
       final FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
+        allowMultiple: true,
         allowedExtensions: const <String>['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
         withData: true,
       );
       if (result != null && result.files.isNotEmpty) {
-        setState(() => _file = result.files.first);
+        setState(() => _files = <PlatformFile>[..._files, ...result.files]);
       }
     } catch (_) {
       AppToast.error('Gagal memilih file');
@@ -1047,7 +1051,7 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
       AppToast.warning('Judul laporan wajib diisi');
       return;
     }
-    if (_file == null) {
+    if (_files.isEmpty) {
       AppToast.warning('Silakan lampirkan file kinerja');
       return;
     }
@@ -1063,14 +1067,16 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
         periode: _periode.text.trim(),
         judul: _judul.text.trim(),
         deskripsi: _deskripsi.text.trim(),
-        attachmentName: _file!.name,
+        attachmentName: _files.map((PlatformFile f) => f.name).join(', '),
       );
       body.forEach((String k, dynamic v) => request.fields[k] = v.toString());
-      await EmployeeRequest.attachPlatformFile(
-        request,
-        _file!,
-        fieldNames: const <String>['file', 'attachment'],
-      );
+      for (final PlatformFile file in _files) {
+        await EmployeeRequest.attachPlatformFile(
+          request,
+          file,
+          fieldNames: const <String>['file[]', 'file', 'attachment[]', 'attachment'],
+        );
+      }
       final http.StreamedResponse response =
           await request.send().timeout(const Duration(seconds: 40));
       if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -1147,54 +1153,44 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
   }
 
   Widget _buildFileField() {
-    if (_file != null) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.field,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: <Widget>[
-            const Icon(Icons.description_outlined, size: 18, color: AppColors.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(_file!.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (_files.isNotEmpty)
+          for (int i = 0; i < _files.length; i++)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.field,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: <Widget>[
+                  const Icon(Icons.description_outlined, size: 18, color: AppColors.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(_files[i].name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12)),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 16, color: AppColors.danger),
+                    onPressed: () => setState(() => _files.removeAt(i)),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                  ),
+                ],
+              ),
             ),
-            IconButton(
-              icon: const Icon(Icons.close, size: 16, color: AppColors.danger),
-              onPressed: () => setState(() => _file = null),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-            ),
-          ],
+        OutlinedButton.icon(
+          onPressed: _pickFiles,
+          icon: const Icon(Icons.attach_file),
+          label: Text(_files.isEmpty ? 'Lampirkan File Kinerja' : 'Tambah File Lain'),
         ),
-      );
-    }
-    return InkWell(
-      onTap: _pickFile,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-        decoration: BoxDecoration(
-          color: AppColors.field,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: const Row(
-          children: <Widget>[
-            Icon(Icons.attach_file, size: 20, color: AppColors.textSecondary),
-            SizedBox(width: 8),
-            Text('Lampirkan File Kinerja',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-          ],
-        ),
-      ),
+      ],
     );
   }
 
