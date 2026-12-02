@@ -616,6 +616,93 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
     );
   }
 
+  Widget _buildAbsenPertamaInfo(_AbsensiItem item) {
+    final String lokasi = item.lokasi.isNotEmpty
+        ? item.lokasi
+        : (item.latitude.isNotEmpty && item.longitude.isNotEmpty
+            ? '${item.latitude}, ${item.longitude}'
+            : '-');
+    final String url = _selfieUrl(
+      item.selfieInUrl.isNotEmpty ? item.selfieInUrl : item.selfiePath,
+    );
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.field,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(Icons.login_rounded,
+                  size: 14, color: AppColors.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Absen Pertama: ${item.jamMasuk}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Lokasi: $lokasi',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          if (url.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            InkWell(
+              onTap: () => _showSelfieDialog('Foto Absen Masuk', url),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: Image.network(
+                      url,
+                      headers: ApiConfig.authHeaders(_token),
+                      width: 44,
+                      height: 44,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        width: 44,
+                        height: 44,
+                        color: AppColors.border,
+                        child: const Icon(Icons.broken_image_outlined, size: 18),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Lihat Foto Absen 1',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildAbsenKeduaInfo(_AbsensiItem item) {
     final String koordinat = item.secondLocationName.isNotEmpty
         ? item.secondLocationName
@@ -700,11 +787,6 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
   }
 
   Widget _buildItem(_AbsensiItem item) {
-    final String lokasi = item.lokasi.isNotEmpty
-        ? item.lokasi
-        : (item.latitude.isNotEmpty && item.longitude.isNotEmpty
-            ? '${item.latitude}, ${item.longitude}'
-            : '-');
     return InkWell(
       borderRadius: BorderRadius.circular(20),
       onTap: () {
@@ -858,32 +940,12 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+            _buildAbsenPertamaInfo(item),
             if (item.jamKedua.isNotEmpty && item.jamKedua != '-') ...[
               const SizedBox(height: 8),
               _buildAbsenKeduaInfo(item),
             ],
-            const SizedBox(height: 8),
-            Row(
-              children: <Widget>[
-                const Icon(
-                  Icons.place_outlined,
-                  size: 14,
-                  color: AppColors.textSecondary,
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    'Lokasi: $lokasi',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ],
         ),
       ),
