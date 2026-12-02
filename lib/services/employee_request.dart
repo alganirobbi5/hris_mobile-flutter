@@ -279,6 +279,53 @@ class EmployeeRequest {
     );
   }
 
+  static Uri selfieUri() => ApiConfig.uri('selfie.php');
+
+  static Map<String, dynamic> absenKedua({
+    required int? employeeId,
+    required double latitude,
+    required double longitude,
+    required String tanggalLokal,
+    required String waktuLokal,
+    double? accuracy,
+    String? selfie,
+  }) {
+    _require(employeeId);
+    return <String, dynamic>{
+      'employee_id': employeeId,
+      'type': 'second_clock_in',
+      ..._absenBody(
+        latitude: latitude,
+        longitude: longitude,
+        tanggalLokal: tanggalLokal,
+        waktuLokal: waktuLokal,
+        accuracy: accuracy,
+        selfie: selfie,
+      ),
+    };
+  }
+
+  static Map<String, dynamic> absenKeduaAdmin({
+    required double latitude,
+    required double longitude,
+    required String tanggalLokal,
+    required String waktuLokal,
+    double? accuracy,
+    String? selfie,
+  }) {
+    return <String, dynamic>{
+      'type': 'second_clock_in',
+      ..._absenBody(
+        latitude: latitude,
+        longitude: longitude,
+        tanggalLokal: tanggalLokal,
+        waktuLokal: waktuLokal,
+        accuracy: accuracy,
+        selfie: selfie,
+      ),
+    };
+  }
+
   static Uri izinKeluarUri({
     bool allScope = false,
     String? status,

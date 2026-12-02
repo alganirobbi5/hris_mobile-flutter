@@ -58,6 +58,7 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
   bool _isLoading = true;
   String? _error;
   String _query = '';
+  String? _token;
   String _filterStatus = 'Semua';
   DateTime? _filterTanggal;
   List<_AbsensiItem> _daftarAbsensi = const [];
@@ -93,6 +94,7 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
 
     try {
       final String? token = await AppSession.resolveToken();
+      _token = token;
 
       final http.Response response = await http
           .get(Uri.parse(_absensiUrl), headers: ApiConfig.authHeaders(token))
@@ -549,6 +551,154 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
     AppToast.show(message, type: AppToast.typeFromMessage(message));
   }
 
+  String _selfieUrl(String raw) {
+    final String trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+    final String base = ApiConfig.baseUrl.endsWith('/')
+        ? ApiConfig.baseUrl.substring(0, ApiConfig.baseUrl.length - 1)
+        : ApiConfig.baseUrl;
+    final String path = trimmed.startsWith('/') ? trimmed.substring(1) : trimmed;
+    return '$base/$path';
+  }
+
+  Future<void> _showSelfieDialog(String title, String url) async {
+    if (url.isEmpty) return;
+    final String? token = await AppSession.resolveToken();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext context) => Dialog(
+        insetPadding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(
+                  url,
+                  headers: ApiConfig.authHeaders(token),
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text('Foto tidak dapat dimuat.'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAbsenKeduaInfo(_AbsensiItem item) {
+    final String koordinat = item.secondLocationName.isNotEmpty
+        ? item.secondLocationName
+        : (item.secondLatitude.isNotEmpty && item.secondLongitude.isNotEmpty
+            ? '${item.secondLatitude}, ${item.secondLongitude}'
+            : '-');
+    final String url = _selfieUrl(item.secondSelfieUrl);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.field,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(Icons.camera_alt_outlined,
+                  size: 14, color: AppColors.primary),
+              const SizedBox(width: 6),
+              Text(
+                'Absen Kedua: ${item.jamKedua}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Koordinat: $koordinat',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          if (url.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            InkWell(
+              onTap: () => _showSelfieDialog('Foto Absen Kedua', url),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: Image.network(
+                      url,
+                      headers: ApiConfig.authHeaders(_token),
+                      width: 44,
+                      height: 44,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        width: 44,
+                        height: 44,
+                        color: AppColors.border,
+                        child: const Icon(Icons.broken_image_outlined, size: 18),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Lihat Foto Absen 2',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildItem(_AbsensiItem item) {
     final String lokasi = item.lokasi.isNotEmpty
         ? item.lokasi
@@ -708,6 +858,10 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                 ),
               ],
             ),
+            if (item.jamKedua.isNotEmpty && item.jamKedua != '-') ...[
+              const SizedBox(height: 8),
+              _buildAbsenKeduaInfo(item),
+            ],
             const SizedBox(height: 8),
             Row(
               children: <Widget>[
@@ -812,6 +966,11 @@ class _AbsensiItem {
     this.jamPulangLengkap = '',
     this.noHp = '',
     this.tanggalApi = '',
+    this.jamKedua = '',
+    this.secondSelfieUrl = '',
+    this.secondLatitude = '',
+    this.secondLongitude = '',
+    this.secondLocationName = '',
   });
 
   final int id;
@@ -834,6 +993,11 @@ class _AbsensiItem {
   final String jamPulangLengkap;
   final String noHp;
   final String tanggalApi;
+  final String jamKedua;
+  final String secondSelfieUrl;
+  final String secondLatitude;
+  final String secondLongitude;
+  final String secondLocationName;
 
   factory _AbsensiItem.fromJson(Map<String, dynamic> json) {
     final String firstName = _textOf(json['first_name'], '');
@@ -935,6 +1099,33 @@ class _AbsensiItem {
       ),
       noHp: _textOf(
         json['mobile_no'] ?? json['no_hp'] ?? json['phone'] ?? json['whatsapp'],
+        '',
+      ),
+      jamKedua: _formatJam(
+        json['second_clock_in'] ?? json['jam_kedua'] ?? json['clock_in_2'],
+      ),
+      secondSelfieUrl: _textOf(
+        json['second_selfie_url'] ??
+            json['selfie_second_url'] ??
+            json['selfie_kedua_url'] ??
+            json['second_selfie'],
+        '',
+      ),
+      secondLatitude: _textOf(
+        json['second_latitude'] ?? json['latitude_kedua'] ?? json['lat_kedua'],
+        '',
+      ),
+      secondLongitude: _textOf(
+        json['second_longitude'] ??
+            json['longitude_kedua'] ??
+            json['lng_kedua'] ??
+            json['lon_kedua'],
+        '',
+      ),
+      secondLocationName: _textOf(
+        json['second_location_name'] ??
+            json['lokasi_kedua'] ??
+            json['second_location'],
         '',
       ),
     );

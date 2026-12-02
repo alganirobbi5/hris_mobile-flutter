@@ -46,9 +46,11 @@ class AbsenScreen extends StatefulWidget {
 class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   static const String _prefSelfieTanggal = 'absen_selfie_tanggal';
   static const String _prefSelfieMasuk = 'absen_selfie_masuk_path';
+  static const String _prefSelfieKedua = 'absen_selfie_kedua_path';
   static const String _prefSelfiePulang = 'absen_selfie_pulang_path';
   static const String _prefSelfieEmployee = 'absen_selfie_employee_id';
   static const String _prefWaktuMasuk = 'absen_waktu_masuk_lengkap';
+  static const String _prefWaktuKedua = 'absen_waktu_kedua_lengkap';
   static const String _prefWaktuPulang = 'absen_waktu_pulang_lengkap';
   static const int _selfieDimensiMaksimal = 720;
   static const int _selfieKualitasJpeg = 70;
@@ -63,25 +65,31 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
 
   bool _isProcessing = false;
   bool _sudahAbsenMasuk = false;
+  bool _sudahAbsenKedua = false;
   bool _sudahAbsenPulang = false; // Tambahan status pulang
 
   String _lokasiTeks = 'Mencari lokasi...';
   String _koordinatTeks = 'Mengambil koordinat...';
   String _jamAbsenTeks = '--:--';
+  String _jamAbsenKeduaTeks = '--:--';
   String _jamPulangTeks = '--:--';
   String _jamMasukKerja = '00:00';
   String _jamKeluarKerja = '00:00';
   String _waktuMasukLengkap = '';
+  String _waktuKeduaLengkap = '';
   String _waktuPulangLengkap = '';
   String _waktuKerjaTeks = WorkDuration.kosong;
   int? _workingSecondsApi;
 
   String? _selfieMasukPath;
+  String? _selfieKeduaPath;
   String? _selfiePulangPath;
   String? _selfieMasukUrl;
+  String? _selfieKeduaUrl;
   String? _selfiePulangUrl;
   String? _token;
   String _koordinatAbsenTeks = '';
+  String _koordinatAbsenKeduaTeks = '';
   String? _statusPulangApi;
   bool _isGpsEnabled = true;
   StreamSubscription<ServiceStatus>? _gpsStatusSubscription;
@@ -199,8 +207,10 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     if (prefs.getString(_prefSelfieTanggal) != hariIni ||
         identitasTersimpan != identitas) {
       await prefs.remove(_prefSelfieMasuk);
+      await prefs.remove(_prefSelfieKedua);
       await prefs.remove(_prefSelfiePulang);
       await prefs.remove(_prefWaktuMasuk);
+      await prefs.remove(_prefWaktuKedua);
       await prefs.remove(_prefWaktuPulang);
       await prefs.setString(_prefSelfieTanggal, hariIni);
       await prefs.setString(_prefSelfieEmployee, identitas);
@@ -208,10 +218,13 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {
       _selfieMasukPath = prefs.getString(_prefSelfieMasuk);
+      _selfieKeduaPath = prefs.getString(_prefSelfieKedua);
       _selfiePulangPath = prefs.getString(_prefSelfiePulang);
       final String masukTersimpan = prefs.getString(_prefWaktuMasuk) ?? '';
+      final String keduaTersimpan = prefs.getString(_prefWaktuKedua) ?? '';
       final String pulangTersimpan = prefs.getString(_prefWaktuPulang) ?? '';
       if (_waktuMasukLengkap.isEmpty) _waktuMasukLengkap = masukTersimpan;
+      if (_waktuKeduaLengkap.isEmpty) _waktuKeduaLengkap = keduaTersimpan;
       if (_waktuPulangLengkap.isEmpty) _waktuPulangLengkap = pulangTersimpan;
       _waktuKerjaTeks = _hitungWaktuKerja();
     });
@@ -319,14 +332,18 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         '${waktu.hour.toString().padLeft(2, '0')}:'
         '${waktu.minute.toString().padLeft(2, '0')}:'
         '${waktu.second.toString().padLeft(2, '0')}';
-    await prefs.setString(
-      jenis == 'masuk' ? _prefWaktuMasuk : _prefWaktuPulang,
-      timestamp,
-    );
+    final String key = switch (jenis) {
+      'masuk' => _prefWaktuMasuk,
+      'kedua' => _prefWaktuKedua,
+      _ => _prefWaktuPulang,
+    };
+    await prefs.setString(key, timestamp);
     if (!mounted) return;
     setState(() {
       if (jenis == 'masuk') {
         _waktuMasukLengkap = timestamp;
+      } else if (jenis == 'kedua') {
+        _waktuKeduaLengkap = timestamp;
       } else {
         _waktuPulangLengkap = timestamp;
       }
@@ -338,14 +355,18 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString(_prefSelfieTanggal, _kunciTanggalHariIni());
     await prefs.setString(_prefSelfieEmployee, await _kunciIdentitas());
-    await prefs.setString(
-      jenis == 'masuk' ? _prefSelfieMasuk : _prefSelfiePulang,
-      path,
-    );
+    final String key = switch (jenis) {
+      'masuk' => _prefSelfieMasuk,
+      'kedua' => _prefSelfieKedua,
+      _ => _prefSelfiePulang,
+    };
+    await prefs.setString(key, path);
     if (!mounted) return;
     setState(() {
       if (jenis == 'masuk') {
         _selfieMasukPath = path;
+      } else if (jenis == 'kedua') {
+        _selfieKeduaPath = path;
       } else {
         _selfiePulangPath = path;
       }
@@ -472,6 +493,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     dynamic nilai,
     dynamic idAbsen, {
     bool pulang = false,
+    bool kedua = false,
   }) {
     final String teks = _teksDari(nilai);
     if (teks.isEmpty) return null;
@@ -493,7 +515,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     if ((params['id'] ?? '').isEmpty && id.isNotEmpty && id != '0') {
       params['id'] = id;
     }
-    if (pulang && (params['type'] ?? '').isEmpty) {
+    if (kedua && (params['type'] ?? '').isEmpty) {
+      params['type'] = 'second_clock_in';
+    } else if (pulang && (params['type'] ?? '').isEmpty) {
       params['type'] = 'out';
     }
     if ((params['id'] ?? '').isEmpty) return null;
@@ -532,10 +556,17 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         if (mounted) {
           setState(() {
             _sudahAbsenMasuk = data['sudah_masuk'] == true;
+            _sudahAbsenKedua = data['has_second_clock_in'] == true ||
+                data['sudah_kedua'] == true ||
+                data['sudah_masuk_kedua'] == true ||
+                data['second_clock_in'] != null;
             _sudahAbsenPulang = data['sudah_pulang'] == true;
 
             final String? jamMasuk = _formatJamDenganDetik(data['jam_masuk']);
             _jamAbsenTeks = jamMasuk == null ? '--:--' : '$jamMasuk WIB';
+            final String? jamKedua =
+                _formatJamDenganDetik(data['second_clock_in'] ?? data['jam_kedua']);
+            _jamAbsenKeduaTeks = jamKedua == null ? '--:--' : '$jamKedua WIB';
             final String? jamPulang = _formatJamDenganDetik(data['jam_pulang']);
             _jamPulangTeks = jamPulang == null ? '--:--' : '$jamPulang WIB';
             _statusPulangApi = _teksDari(
@@ -551,6 +582,12 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                   data['waktu_lokal'],
             );
             if (masukLengkap.isNotEmpty) _waktuMasukLengkap = masukLengkap;
+            final String keduaLengkap = _teksDari(
+              data['waktu_kedua_lengkap'] ??
+                  data['second_clock_in_lengkap'] ??
+                  data['second_clock_in'],
+            );
+            if (keduaLengkap.isNotEmpty) _waktuKeduaLengkap = keduaLengkap;
             final String pulangLengkap = _teksDari(
               data['waktu_pulang_lengkap'] ??
                   data['waktu_pulang'] ??
@@ -583,6 +620,19 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                     idAbsen,
                   )
                 : null;
+            _selfieKeduaUrl = _sudahAbsenKedua
+                ? _urlSelfieServer(
+                    data['second_selfie_url'] ??
+                        data['selfie_second_url'] ??
+                        data['selfie_kedua_url'] ??
+                        data['second_selfie'],
+                    data['second_attendance_id'] ??
+                        data['attendance_id_kedua'] ??
+                        data['absen_id_kedua'] ??
+                        idAbsen,
+                    kedua: true,
+                  )
+                : null;
             _selfiePulangUrl = _sudahAbsenPulang
                 ? _urlSelfieServer(
                     data['selfie_out_url'] ??
@@ -604,6 +654,18 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
             if (lat.isNotEmpty && lng.isNotEmpty) {
               _koordinatAbsenTeks = '$lat, $lng';
             }
+            final String latKedua = _teksDari(
+              data['second_latitude'] ?? data['latitude_kedua'] ?? data['lat_kedua'],
+            );
+            final String lngKedua = _teksDari(
+              data['second_longitude'] ??
+                  data['longitude_kedua'] ??
+                  data['lng_kedua'] ??
+                  data['lon_kedua'],
+            );
+            if (latKedua.isNotEmpty && lngKedua.isNotEmpty) {
+              _koordinatAbsenKeduaTeks = '$latKedua, $lngKedua';
+            }
           });
           await _bersihkanSelfieLokalSesuaiServer();
         }
@@ -614,7 +676,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _bersihkanSelfieLokalSesuaiServer() async {
-    if (_sudahAbsenMasuk && _sudahAbsenPulang) return;
+    if (_sudahAbsenMasuk && _sudahAbsenKedua && _sudahAbsenPulang) return;
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     bool berubah = false;
     if (!_sudahAbsenMasuk) {
@@ -622,6 +684,17 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       if (path != null) await _hapusFileSelfie(path);
       if (prefs.containsKey(_prefSelfieMasuk)) {
         await prefs.remove(_prefSelfieMasuk);
+      }
+      berubah = true;
+    }
+    if (!_sudahAbsenKedua) {
+      final String? path = prefs.getString(_prefSelfieKedua);
+      if (path != null) await _hapusFileSelfie(path);
+      if (prefs.containsKey(_prefSelfieKedua)) {
+        await prefs.remove(_prefSelfieKedua);
+      }
+      if (prefs.containsKey(_prefWaktuKedua)) {
+        await prefs.remove(_prefWaktuKedua);
       }
       berubah = true;
     }
@@ -638,6 +711,13 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       if (!_sudahAbsenMasuk) {
         _selfieMasukPath = null;
         _selfieMasukUrl = null;
+      }
+      if (!_sudahAbsenKedua) {
+        _selfieKeduaPath = null;
+        _selfieKeduaUrl = null;
+        _jamAbsenKeduaTeks = '--:--';
+        _waktuKeduaLengkap = '';
+        _koordinatAbsenKeduaTeks = '';
       }
       if (!_sudahAbsenPulang) {
         _selfiePulangPath = null;
@@ -951,6 +1031,159 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _handleAbsenKedua() async {
+    if (_isProcessing) return;
+    final bool gpsEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!gpsEnabled) {
+      if (mounted) {
+        setState(() => _isGpsEnabled = false);
+        _showGpsWarning();
+      }
+      return;
+    }
+    setState(() => _isProcessing = true);
+
+    try {
+      final String? role = await AppSession.resolveRole();
+      final bool hr = AppSession.isHrRole(role);
+      final int? employeeId = await AppSession.currentEmployeeId();
+      if (employeeId == null && !hr) {
+        if (!mounted) return;
+        _showMessage(EmployeeRequest.absenUnavailableMessage(role));
+        return;
+      }
+
+      final bool hasLocationPermission = await _ensureLocationPermission();
+      if (!mounted) return;
+      if (!hasLocationPermission) return;
+
+      late final Position position;
+      try {
+        position = await _ambilPosisiAbsen();
+      } on LocationServiceDisabledException {
+        _showMessage(
+          'Layanan lokasi tidak aktif. Aktifkan GPS terlebih dahulu.',
+        );
+        return;
+      } on PermissionDeniedException {
+        _showMessage('Izin lokasi diperlukan untuk melakukan absensi.');
+        return;
+      } catch (e) {
+        _showMessage(
+          'Gagal memperoleh koordinat GPS: $e. Pastikan berada di area '
+          'terbuka dengan sinyal GPS yang baik.',
+        );
+        return;
+      }
+      if (!mounted) return;
+
+      if (!position.latitude.isFinite ||
+          !position.longitude.isFinite ||
+          position.latitude < -90 ||
+          position.latitude > 90 ||
+          position.longitude < -180 ||
+          position.longitude > 180) {
+        _showMessage('Koordinat GPS tidak valid. Absensi dibatalkan.');
+        return;
+      }
+
+      setState(() {
+        _koordinatAbsenKeduaTeks =
+            '${position.latitude.toStringAsFixed(6)}, '
+            '${position.longitude.toStringAsFixed(6)}';
+        _lokasiTeks = 'Lokasi absen kedua terverifikasi';
+      });
+
+      final XFile? photo = await _imagePicker.pickImage(
+        source: ImageSource.camera,
+        preferredCameraDevice: CameraDevice.front,
+        imageQuality: _selfieKualitasJpeg,
+        maxWidth: _selfieDimensiMaksimal.toDouble(),
+        maxHeight: _selfieDimensiMaksimal.toDouble(),
+      );
+      if (!mounted) return;
+      if (photo == null) {
+        _showMessage('Pengambilan foto dibatalkan.');
+        return;
+      }
+
+      final now = DateTime.now();
+      final String tanggalLokal =
+          "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
+      final String waktuLokal =
+          "${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}";
+
+      final String selfiePath;
+      try {
+        selfiePath = await SelfieStorage.save(
+          photo,
+          jenis: 'kedua',
+          takenAt: now,
+        );
+      } catch (e) {
+        if (mounted) {
+          _showMessage('Gagal menyimpan foto selfie di perangkat: $e');
+        }
+        return;
+      }
+
+      final String? selfieDataUrl = await _selfieDataUrl(selfiePath);
+      final String? token = await AppSession.resolveToken();
+      final http.Response response = await http
+          .post(
+            EmployeeRequest.selfieUri(),
+            headers: ApiConfig.authHeaders(token),
+            body: jsonEncode(
+              hr
+                  ? EmployeeRequest.absenKeduaAdmin(
+                      latitude: position.latitude,
+                      longitude: position.longitude,
+                      tanggalLokal: tanggalLokal,
+                      waktuLokal: waktuLokal,
+                      accuracy: position.accuracy,
+                      selfie: selfieDataUrl,
+                    )
+                  : EmployeeRequest.absenKedua(
+                      employeeId: employeeId,
+                      latitude: position.latitude,
+                      longitude: position.longitude,
+                      tanggalLokal: tanggalLokal,
+                      waktuLokal: waktuLokal,
+                      accuracy: position.accuracy,
+                      selfie: selfieDataUrl,
+                    ),
+            ),
+          )
+          .timeout(ApiConfig.requestTimeout);
+
+      if (!mounted) return;
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        await _handleUnauthorized();
+        return;
+      }
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        await _simpanPathSelfieLokal('kedua', selfiePath);
+        await _simpanWaktuLokal('kedua', now);
+        await _cekStatusAbsen();
+        await AppNotificationService.showAttendanceReminderNow(
+          title: 'Absen Kedua Berhasil',
+          body: 'Absen kedua tercatat pukul $_jamAbsenKeduaTeks.',
+        );
+        if (!mounted) return;
+        _showMessage('Absen kedua berhasil dicatat.');
+      } else {
+        _showMessage(
+          pesanGagalAbsen(response.body, statusCode: response.statusCode),
+        );
+      }
+    } catch (e) {
+      if (mounted) _showMessage('Terjadi kesalahan: $e');
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
   Future<void> _handleAbsenPulang() async {
     if (_isProcessing) return;
     final bool gpsEnabled = await Geolocator.isLocationServiceEnabled();
@@ -1219,16 +1452,22 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                 SelfiePreviewCard(
                   sudahMasuk: _sudahAbsenMasuk,
                   sudahPulang: _sudahAbsenPulang,
+                  sudahKedua: _sudahAbsenKedua,
                   jamMasuk: _jamAbsenTeks,
                   jamPulang: _jamPulangTeks,
+                  jamKedua: _jamAbsenKeduaTeks,
                   lokalMasuk: _selfieMasukPath,
                   lokalPulang: _selfiePulangPath,
+                  lokalKedua: _selfieKeduaPath,
                   urlMasuk: _selfieMasukUrl,
                   urlPulang: _selfiePulangUrl,
+                  urlKedua: _selfieKeduaUrl,
                   headers: ApiConfig.authHeaders(_token),
-                  koordinat: _koordinatAbsenTeks.isEmpty
-                      ? _koordinatTeks
-                      : _koordinatAbsenTeks,
+                  koordinat: (_sudahAbsenKedua && _koordinatAbsenKeduaTeks.isNotEmpty)
+                      ? _koordinatAbsenKeduaTeks
+                      : (_koordinatAbsenTeks.isEmpty
+                          ? _koordinatTeks
+                          : _koordinatAbsenTeks),
                 ),
                 const SizedBox(height: 12),
                 if (!_sudahAbsenMasuk) ...[
@@ -1241,12 +1480,48 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                     onPressed: _isProcessing ? null : _handleAbsenMasuk,
                   ),
                 ] else if (!_sudahAbsenPulang) ...[
+                  if (_sudahAbsenKedua)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 14,
+                      ),
+                      margin: const EdgeInsets.only(bottom: 10),
+                      decoration: BoxDecoration(
+                        color: AppColors.success.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.success.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Text(
+                        'Absen Kedua Tercatat • $_jamAbsenKeduaTeks',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.success,
+                        ),
+                      ),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: PrimaryButton(
+                        label: _isProcessing
+                            ? 'Memproses...'
+                            : 'Absen Selfie Kedua',
+                        icon: Icons.camera_enhance_rounded,
+                        isLoading: _isProcessing,
+                        onPressed: _isProcessing ? null : _handleAbsenKedua,
+                      ),
+                    ),
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
                       onPressed: _isProcessing ? null : _handleAbsenPulang,
                       icon: const Icon(Icons.logout_rounded),
-                      label: const Text('Ambil Foto & Absen Pulang'),
+                      label: const Text('Absen Keluar'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.primary,
                         side: const BorderSide(
@@ -1476,6 +1751,61 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                     ],
                   ),
                 ),
+                if (_sudahAbsenMasuk) ...[
+                  const SizedBox(height: 14),
+                  SectionCard(
+                    padding: const EdgeInsets.all(18),
+                    child: Row(
+                      children: [
+                        const _IconBox(icon: Icons.camera_alt_rounded),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Waktu absen kedua hari ini',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.center,
+                                child: Text(
+                                  _jamAbsenKeduaTeks == '--:--'
+                                      ? 'Belum melakukan absen kedua'
+                                      : _jamAbsenKeduaTeks,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    fontSize:
+                                        _jamAbsenKeduaTeks == '--:--' ? 14 : 18,
+                                    fontWeight: FontWeight.w800,
+                                    color: _jamAbsenKeduaTeks == '--:--'
+                                        ? AppColors.textSecondary
+                                        : AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (_sudahAbsenKedua) ...[
+                          const SizedBox(width: 8),
+                          const StatusBadge(
+                            label: 'Tercatat',
+                            color: AppColors.success,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
 
                 SectionCard(

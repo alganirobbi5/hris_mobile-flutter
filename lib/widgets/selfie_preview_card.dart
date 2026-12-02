@@ -17,16 +17,24 @@ class SelfiePreviewCard extends StatefulWidget {
     required this.urlPulang,
     required this.headers,
     required this.koordinat,
+    this.sudahKedua = false,
+    this.jamKedua = '--:--',
+    this.lokalKedua,
+    this.urlKedua,
   });
 
   final bool sudahMasuk;
   final bool sudahPulang;
+  final bool sudahKedua;
   final String jamMasuk;
   final String jamPulang;
+  final String jamKedua;
   final String? lokalMasuk;
   final String? lokalPulang;
+  final String? lokalKedua;
   final String? urlMasuk;
   final String? urlPulang;
+  final String? urlKedua;
   final Map<String, String> headers;
   final String koordinat;
 
@@ -40,7 +48,11 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
   @override
   void initState() {
     super.initState();
-    _mode = widget.sudahPulang ? 'pulang' : 'masuk';
+    _mode = widget.sudahPulang
+        ? 'pulang'
+        : widget.sudahKedua
+            ? 'kedua'
+            : 'masuk';
   }
 
   @override
@@ -48,6 +60,8 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
     super.didUpdateWidget(oldWidget);
     if (widget.sudahPulang && !oldWidget.sudahPulang) {
       setState(() => _mode = 'pulang');
+    } else if (widget.sudahKedua && !oldWidget.sudahKedua && _mode == 'masuk') {
+      setState(() => _mode = 'kedua');
     }
   }
 
@@ -67,16 +81,40 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
   Widget build(BuildContext context) {
     final bool masukAda = widget.sudahMasuk;
     final bool pulangAda = widget.sudahPulang;
+    final bool keduaAda = widget.sudahKedua;
 
-    if (!masukAda && !pulangAda) return _buildKosong();
+    if (!masukAda && !pulangAda && !keduaAda) return _buildKosong();
 
-    final bool pakaiPulang = _mode == 'pulang' && pulangAda;
-    final String? lokal = pakaiPulang ? widget.lokalPulang : widget.lokalMasuk;
-    final String? url = pakaiPulang ? widget.urlPulang : widget.urlMasuk;
-    final String jam = pakaiPulang ? widget.jamPulang : widget.jamMasuk;
-    final String label = pakaiPulang ? 'Selfie Pulang' : 'Selfie Masuk';
-    final String judulFoto =
-        pakaiPulang ? 'Foto Absen Pulang' : 'Foto Absen Masuk';
+    final String modeAktif = _mode == 'pulang' && pulangAda
+        ? 'pulang'
+        : _mode == 'kedua' && keduaAda
+            ? 'kedua'
+            : 'masuk';
+    final String? lokal = switch (modeAktif) {
+      'pulang' => widget.lokalPulang,
+      'kedua' => widget.lokalKedua,
+      _ => widget.lokalMasuk,
+    };
+    final String? url = switch (modeAktif) {
+      'pulang' => widget.urlPulang,
+      'kedua' => widget.urlKedua,
+      _ => widget.urlMasuk,
+    };
+    final String jam = switch (modeAktif) {
+      'pulang' => widget.jamPulang,
+      'kedua' => widget.jamKedua,
+      _ => widget.jamMasuk,
+    };
+    final String label = switch (modeAktif) {
+      'pulang' => 'Selfie Pulang',
+      'kedua' => 'Selfie Kedua',
+      _ => 'Selfie Masuk',
+    };
+    final String judulFoto = switch (modeAktif) {
+      'pulang' => 'Foto Absen Pulang',
+      'kedua' => 'Foto Absen Kedua',
+      _ => 'Foto Absen Masuk',
+    };
     final bool fotoAktifAda = _adaFoto(lokal, url);
 
     return SizedBox(
@@ -117,12 +155,12 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
               left: 12,
               child: _buildBadge('$label • $jam'),
             ),
-            if (pulangAda)
-              Positioned(
-                top: 12,
-                right: 12,
-                child: _buildToggle(),
-              ),
+              if (pulangAda || keduaAda)
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: _buildToggle(pulangAda: pulangAda, keduaAda: keduaAda),
+                ),
             Positioned(
               left: 12,
               right: fotoAktifAda ? 44 : 12,
@@ -278,7 +316,7 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
     );
   }
 
-  Widget _buildToggle() {
+  Widget _buildToggle({required bool pulangAda, required bool keduaAda}) {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
@@ -288,16 +326,18 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          _togglePill('Masuk', _mode == 'masuk'),
-          _togglePill('Pulang', _mode == 'pulang'),
+          _togglePill('Masuk', 'masuk'),
+          if (keduaAda) _togglePill('Kedua', 'kedua'),
+          if (pulangAda) _togglePill('Pulang', 'pulang'),
         ],
       ),
     );
   }
 
-  Widget _togglePill(String label, bool aktif) {
+  Widget _togglePill(String label, String mode) {
+    final bool aktif = _mode == mode;
     return GestureDetector(
-      onTap: () => setState(() => _mode = label == 'Pulang' ? 'pulang' : 'masuk'),
+      onTap: () => setState(() => _mode = mode),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(

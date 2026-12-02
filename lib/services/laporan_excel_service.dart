@@ -38,6 +38,12 @@ class LaporanAbsensiRow {
     this.terlambatDariServer,
     this.jamMasukKerja = '',
     this.status = '',
+    this.hasSecondClockIn = false,
+    this.jamKedua = '',
+    this.secondSelfieUrl = '',
+    this.secondLatitude = '',
+    this.secondLongitude = '',
+    this.secondLocationName = '',
   });
 
   factory LaporanAbsensiRow.fromJson(Map<String, dynamic> json) {
@@ -106,6 +112,36 @@ class LaporanAbsensiRow {
               json['keterangan'] ??
               '')
           .toString(),
+      hasSecondClockIn: json['has_second_clock_in'] == true ||
+          json['has_second_clock_in']?.toString() == '1' ||
+          (json['second_clock_in'] ?? '').toString().trim().isNotEmpty,
+      jamKedua: (json['second_clock_in'] ??
+              json['jam_kedua'] ??
+              json['clock_in_2'] ??
+              '')
+          .toString(),
+      secondSelfieUrl: (json['second_selfie_url'] ??
+              json['selfie_second_url'] ??
+              json['selfie_kedua_url'] ??
+              json['second_selfie'] ??
+              '')
+          .toString(),
+      secondLatitude: (json['second_latitude'] ??
+              json['latitude_kedua'] ??
+              json['lat_kedua'] ??
+              '')
+          .toString(),
+      secondLongitude: (json['second_longitude'] ??
+              json['longitude_kedua'] ??
+              json['lng_kedua'] ??
+              json['lon_kedua'] ??
+              '')
+          .toString(),
+      secondLocationName: (json['second_location_name'] ??
+              json['lokasi_kedua'] ??
+              json['second_location'] ??
+              '')
+          .toString(),
     );
   }
 
@@ -126,6 +162,12 @@ class LaporanAbsensiRow {
   final bool? terlambatDariServer;
   final String jamMasukKerja;
   final String status;
+  final bool hasSecondClockIn;
+  final String jamKedua;
+  final String secondSelfieUrl;
+  final String secondLatitude;
+  final String secondLongitude;
+  final String secondLocationName;
 
   DateTime? get tanggalDate => DateTime.tryParse(tanggal);
 
@@ -153,6 +195,15 @@ class LaporanAbsensiRow {
   String get jamMasukTampil => _jam(jamMasuk);
 
   String get jamKeluarTampil => _jam(jamKeluar);
+
+  String get jamKeduaTampil => _jam(jamKedua);
+
+  String get koordinatKeduaTampil {
+    final String lat = secondLatitude.trim();
+    final String lng = secondLongitude.trim();
+    if (lat.isEmpty || lng.isEmpty) return '-';
+    return '$lat, $lng';
+  }
 
   bool get terlambat {
     final String masuk = jamMasuk.trim();
