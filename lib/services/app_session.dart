@@ -400,16 +400,22 @@ class AppSession {
 
   static Future<bool> handleSessionExpired({String? message}) async {
     final bool hadSession = token != null && token!.trim().isNotEmpty;
-    await clear();
     final GlobalKey<NavigatorState>? navKey = navigatorKey;
     final BuildContext? navContext = navKey?.currentContext;
     if (navContext == null) return hadSession;
     if (_sedangRedirectLogin) return true;
+    final ScaffoldMessengerState? messenger =
+        ScaffoldMessenger.maybeOf(navContext);
+    final NavigatorState navigator =
+        Navigator.of(navContext, rootNavigator: true);
+    await clear();
+    if (!navContext.mounted) return hadSession;
     _sedangRedirectLogin = true;
     try {
-      final String msg = (message ?? 'Sesi login berakhir, silakan login kembali.').trim();
-      ScaffoldMessenger.maybeOf(navContext)?.clearSnackBars();
-      Navigator.of(navContext, rootNavigator: true).pushNamedAndRemoveUntil('/login', (Route<dynamic> _) => false);
+      final String msg =
+          (message ?? 'Sesi login berakhir, silakan login kembali.').trim();
+      messenger?.clearSnackBars();
+      navigator.pushNamedAndRemoveUntil('/login', (Route<dynamic> _) => false);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final BuildContext? ctx = navKey?.currentContext;
         if (ctx != null) {

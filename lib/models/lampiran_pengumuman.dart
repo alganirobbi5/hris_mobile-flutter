@@ -31,7 +31,9 @@ class LampiranPengumuman {
     if (base.endsWith('/src/api')) base = base.substring(0, base.length - '/src/api'.length);
     if (base.endsWith('/')) base = base.substring(0, base.length - 1);
     String clean = raw;
-    while (clean.startsWith('../')) clean = clean.substring(3);
+    while (clean.startsWith('../')) {
+      clean = clean.substring(3);
+    }
     if (clean.startsWith('/')) clean = clean.substring(1);
     return '$base/$clean';
   }

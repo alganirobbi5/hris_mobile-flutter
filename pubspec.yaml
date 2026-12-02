@@ -48,6 +48,7 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.3
   # Untuk membaca isi file xlsx di test export laporan.
   archive: ^3.6.1
+  path_provider_platform_interface: ^2.1.3
 
 flutter_launcher_icons:
   android: "ic_launcher"
