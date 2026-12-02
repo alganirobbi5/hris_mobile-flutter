@@ -325,50 +325,59 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
               ),
             )
           else
-            DataTable(
-              horizontalMargin: 0,
-              columnSpacing: 12,
-              columns: const <DataColumn>[
-                DataColumn(
-                  label: Text('No'),
-                  columnWidth: FixedColumnWidth(40),
-                ),
-                DataColumn(
-                  label: Text('Nama SLT'),
-                  columnWidth: FlexColumnWidth(),
-                ),
-                DataColumn(
-                  label: Text('Jabatan'),
-                  columnWidth: FlexColumnWidth(),
-                ),
-              ],
-              rows: _leaders.asMap().entries.map(
-                    (MapEntry<int, LeaveLeader> e) => DataRow(
-                      cells: <DataCell>[
-                        DataCell(
-                          Text(
-                            '${e.key + 1}',
-                            style: const TextStyle(fontSize: 11.5),
-                          ),
-                        ),
-                        DataCell(
-                          Text(
-                            e.value.displayName,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                horizontalMargin: 0,
+                columnSpacing: 12,
+                headingRowColor:
+                    WidgetStateProperty.all<Color>(AppColors.field),
+                columns: const <DataColumn>[
+                  DataColumn(
+                    label: Text('No'),
+                    columnWidth: FixedColumnWidth(44),
+                  ),
+                  DataColumn(
+                    label: Text('Nama SLT'),
+                    columnWidth: FixedColumnWidth(170),
+                  ),
+                  DataColumn(
+                    label: Text('Jabatan'),
+                    columnWidth: FixedColumnWidth(170),
+                  ),
+                ],
+                rows: _leaders.asMap().entries.map(
+                      (MapEntry<int, LeaveLeader> e) => DataRow(
+                        cells: <DataCell>[
+                          DataCell(
+                            Text(
+                              '${e.key + 1}',
+                              style: const TextStyle(fontSize: 11.5),
                             ),
                           ),
-                        ),
-                        DataCell(
-                          Text(
-                            e.value.jabatan.isEmpty ? '-' : e.value.jabatan,
-                            style: const TextStyle(fontSize: 11.5),
+                          DataCell(
+                            Text(
+                              e.value.nama,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ).toList(),
+                          DataCell(
+                            Text(
+                              e.value.jabatan.isEmpty ? '-' : e.value.jabatan,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ).toList(),
+              ),
             ),
         ],
       ),
