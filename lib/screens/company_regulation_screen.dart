@@ -604,7 +604,10 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
                                   Text(
-                                    (doc['nomor'] ?? doc['nomor_dokumen'] ?? '')
+                                    (doc['document_number'] ??
+                                            doc['nomor'] ??
+                                            doc['nomor_dokumen'] ??
+                                            '')
                                         .toString(),
                                     style: const TextStyle(
                                       fontSize: 12,
