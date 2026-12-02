@@ -191,15 +191,17 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
 
     setState(() => _isLoading = true);
 
-    final String endpoint = widget.isEdit
-        ? '${ApiConfig.baseUrl}/edit_pengumuman.php'
-        : '${ApiConfig.baseUrl}/tambah_pengumuman.php';
+    final Uri endpoint = ApiConfig.uri(
+      widget.isEdit ? 'edit_pengumuman.php' : 'tambah_pengumuman.php',
+    );
     final List<int> selectedIds =
         _targetSemua ? const <int>[] : _selectedKaryawan.toList();
     final String targetType = _targetSemua ? 'all' : 'selected';
     final Map<String, dynamic> body = <String, dynamic>{
       'title': title,
+      'judul': title,
       'message': message,
+      'isi': message,
       'target_mode': targetType,
       'target_type': targetType,
       'target_employee_ids': selectedIds,
@@ -215,23 +217,31 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
 
       final response = await http
           .post(
-            Uri.parse(endpoint),
+            endpoint,
             headers: ApiConfig.authHeaders(token),
             body: jsonEncode(body),
           )
           .timeout(const Duration(seconds: 30));
-      serverBerhasil = widget.isEdit
-          ? response.statusCode == 200
-          : response.statusCode == 201;
+
+      final bool httpBerhasil =
+          response.statusCode >= 200 && response.statusCode < 300;
+      Map<String, dynamic>? decoded;
+      try {
+        final dynamic hasilDecode = jsonDecode(response.body);
+        if (hasilDecode is Map<String, dynamic>) decoded = hasilDecode;
+      } on FormatException {
+        decoded = null;
+      }
+
+      final String? statusTeks = decoded?['status']?.toString().toLowerCase();
+      final bool ditolak = decoded?['success'] == false ||
+          (statusTeks != null &&
+              !const <String>['success', 'ok', '1', 'true'].contains(statusTeks));
+      serverBerhasil = httpBerhasil && !ditolak;
       if (!serverBerhasil) {
-        try {
-          final decoded = jsonDecode(response.body);
-          if (decoded is Map<String, dynamic>) {
-            pesanError = decoded['message']?.toString();
-          }
-        } on FormatException {
-          pesanError = null;
-        }
+        pesanError = decoded?['message']?.toString() ??
+            decoded?['error']?.toString() ??
+            'Server mengembalikan HTTP ${response.statusCode}.';
       }
     } catch (e) {
       pesanError = 'Gagal terhubung ke server: $e';

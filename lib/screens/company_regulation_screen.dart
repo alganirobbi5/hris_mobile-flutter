@@ -1,4 +1,5 @@
 ﻿import 'dart:convert';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -143,7 +144,12 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
       if (raw is! List) return;
       for (final dynamic item in raw) {
         if (item is Map) {
-          final String name = (item['name'] ?? item['division_name'] ?? '')
+          final String name = (item['name'] ??
+                  item['division_name'] ??
+                  item['nama'] ??
+                  item['divisi'] ??
+                  item['division'] ??
+                  '')
               .toString()
               .trim();
           if (name.isNotEmpty) divisiSet.add(name);
@@ -171,15 +177,20 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
   }
 
   Future<PlatformFile?> _pickAttachment() async {
-    final FilePickerResult? result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const <String>[
-        'pdf', 'doc', 'docx', 'xls', 'xlsx', 'png', 'jpg', 'jpeg', 'webp',
-      ],
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return null;
-    return result.files.single;
+    try {
+      final FilePickerResult? result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const <String>[
+          'pdf', 'doc', 'docx', 'xls', 'xlsx', 'png', 'jpg', 'jpeg', 'webp',
+        ],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return null;
+      return result.files.single;
+    } catch (_) {
+      AppToast.error('Gagal memilih berkas. Coba lagi.');
+      return null;
+    }
   }
 
   Future<void> _submitRegulation({
@@ -197,7 +208,11 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
       'POST',
       ApiConfig.uri('company_regulations.php'),
     );
-    request.headers.addAll(ApiConfig.authHeaders(token));
+    if (token != null && token.trim().isNotEmpty) {
+      final String bearer = 'Bearer ${token.trim()}';
+      request.headers['Authorization'] = bearer;
+      request.headers['X-Authorization'] = bearer;
+    }
     request.fields['action'] = action == 'add' ? 'create' : action;
     if (id != null) request.fields['id'] = id.toString();
     request.fields['nomor'] = nomor;
@@ -212,24 +227,24 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
     request.fields['deskripsi'] = deskripsi;
     request.fields['description'] = deskripsi;
     if (lampiran != null) {
-      if (lampiran.bytes != null) {
+      List<int>? bytes = lampiran.bytes;
+      if (bytes == null && lampiran.path != null && lampiran.path!.isNotEmpty) {
+        try {
+          bytes = await File(lampiran.path!).readAsBytes();
+        } on FileSystemException {
+          bytes = null;
+        }
+      }
+      if (bytes != null) {
         request.files.add(
           http.MultipartFile.fromBytes(
             'attachment',
-            lampiran.bytes!,
+            bytes,
             filename: lampiran.name,
           ),
         );
-      } else if (lampiran.path != null && lampiran.path!.isNotEmpty) {
-        request.files.add(
-          await http.MultipartFile.fromPath(
-            'attachment',
-            lampiran.path!,
-            filename: lampiran.name,
-          ),
-        );
+        request.fields['attachment_name'] = lampiran.name;
       }
-      request.fields['attachment_name'] = lampiran.name;
     }
     final http.StreamedResponse streamed =
         await request.send().timeout(const Duration(seconds: 30));
@@ -258,8 +273,12 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
     final TextEditingController deskripsiController = TextEditingController(
       text: (doc?['deskripsi'] ?? doc?['description'] ?? '').toString(),
     );
-    final String existingDivisi =
-        (doc?['divisi'] ?? doc?['division'] ?? '').toString().trim();
+    final String existingDivisi = (doc?['division_name'] ??
+            doc?['divisi'] ??
+            doc?['division'] ??
+            '')
+        .toString()
+        .trim();
     final String existingKategori =
         (doc?['kategori'] ?? doc?['category'] ?? 'SOP').toString().trim();
     String? selectedDivisi =
@@ -420,7 +439,17 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                   child: const Text('Batal'),
                 ),
                 FilledButton(
-                  onPressed: () => Navigator.pop(dialogContext, true),
+                  onPressed: () {
+                    if (judulController.text.trim().isEmpty) {
+                      AppToast.warning('Judul dokumen wajib diisi.');
+                      return;
+                    }
+                    if ((selectedDivisi ?? '').trim().isEmpty) {
+                      AppToast.warning('Pilih divisi terlebih dahulu.');
+                      return;
+                    }
+                    Navigator.pop(dialogContext, true);
+                  },
                   child: const Text('Simpan'),
                 ),
               ],

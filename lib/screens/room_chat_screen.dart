@@ -176,7 +176,16 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
                           contact: contact,
                           onTap: () async {
                             Navigator.of(context).pop();
-                            await _bukaRoom(contact.toRoom());
+                            ChatRoom room = contact.toRoom();
+                            if (widget.contactLoader == null) {
+                              try {
+                                room = await RoomChatService.openDirectRoom(
+                                  contact.userId,
+                                  client: widget.httpClient,
+                                );
+                              } catch (_) {}
+                            }
+                            await _bukaRoom(room);
                           },
                         );
                       },
