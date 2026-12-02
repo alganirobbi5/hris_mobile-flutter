@@ -15,6 +15,7 @@ import '../services/absen_error_message.dart';
 import '../services/absen_location_service.dart';
 import '../services/absen_status.dart';
 import '../services/app_session.dart';
+import '../services/attendance_reminder_service.dart';
 import '../services/employee_request.dart';
 import '../services/location_service.dart';
 import '../services/notification_service.dart';
@@ -151,6 +152,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       _cekStatusAbsen(),
       _fetchJamKerja(),
     ]);
+    await _syncAttendanceReminders();
   }
 
   void _resetStateAbsenLokal() {
@@ -231,6 +233,48 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       checkIn: jamMasuk ?? AppNotificationService.defaultCheckIn,
       checkOut: jamKeluar ?? AppNotificationService.defaultCheckOut,
     );
+  }
+
+  bool _isOverdue(String jamKerja, {bool afterEnd = false}) {
+    final RegExpMatch? m =
+        RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(jamKerja.trim());
+    if (m == null) return false;
+    final int h = int.tryParse(m.group(1) ?? '') ?? -1;
+    final int min = int.tryParse(m.group(2) ?? '') ?? -1;
+    if (h < 0 || h > 23 || min < 0 || min > 59) return false;
+    final DateTime now = _wibSekarang();
+    final DateTime batas =
+        DateTime(now.year, now.month, now.day, h, min).add(const Duration(minutes: 1));
+    return afterEnd ? !now.isBefore(batas) : now.isAfter(batas);
+  }
+
+  bool get _isClockInOverdue =>
+      !_sudahAbsenMasuk &&
+      _jamMasukKerja != '00:00' &&
+      _isOverdue(_jamMasukKerja);
+
+  bool get _isClockOutOverdue =>
+      _sudahAbsenMasuk &&
+      !_sudahAbsenPulang &&
+      _jamKeluarKerja != '00:00' &&
+      _isOverdue(_jamKeluarKerja);
+
+  Future<void> _syncAttendanceReminders() async {
+    try {
+      final String? role = await AppSession.resolveRole();
+      final bool isLoggedIn = await AppSession.resolveToken() != null;
+      await AttendanceReminderService.syncDailyReminders(
+        isLoggedIn: isLoggedIn && !AppSession.isHrRole(role),
+        workStartTime:
+            _jamMasukKerja == '00:00' ? AppNotificationService.defaultCheckIn : _jamMasukKerja,
+        workEndTime:
+            _jamKeluarKerja == '00:00' ? AppNotificationService.defaultCheckOut : _jamKeluarKerja,
+        hasClockIn: _sudahAbsenMasuk,
+        hasClockOut: _sudahAbsenPulang,
+      );
+    } catch (e) {
+      debugPrint('Gagal sync pengingat absen: $e');
+    }
   }
 
   DateTime _wibSekarang() => DateTime.now().toUtc().add(const Duration(hours: 7));
@@ -718,6 +762,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
             }
           });
           await _bersihkanSelfieLokalSesuaiServer();
+          await _syncAttendanceReminders();
         }
       }
     } catch (e) {
@@ -1057,6 +1102,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         await _simpanPathSelfieLokal('masuk', selfiePath);
         await _simpanWaktuLokal('masuk', now);
         await _cekStatusAbsen();
+        await _syncAttendanceReminders();
         await AppNotificationService.showAttendanceReminderNow(
           title: 'Absen Masuk Berhasil',
           body: 'Absen masuk tercatat pukul $_jamAbsenTeks. Selamat bekerja!',
@@ -1222,6 +1268,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         await _simpanPathSelfieLokal('kedua', selfiePath);
         await _simpanWaktuLokal('kedua', now);
         await _cekStatusAbsen();
+        await _syncAttendanceReminders();
         await AppNotificationService.showAttendanceReminderNow(
           title: 'Absen Kedua Berhasil',
           body: 'Absen kedua tercatat pukul $_jamAbsenKeduaTeks.',
@@ -1385,6 +1432,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         await _simpanWaktuLokal('pulang', now);
         _terapkanWaktuPulangDariRespons(response.body);
         await _cekStatusAbsen();
+        await _syncAttendanceReminders();
         await AppNotificationService.showCheckOutSuccess(
           jamPulang: _jamPulangTeks,
           waktuKerja: _waktuKerjaTeks,
@@ -1500,6 +1548,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
               _fetchJamKerja(),
               _cekStatusAbsen(),
             ]);
+            await _syncAttendanceReminders();
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -1511,6 +1560,46 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                   usernameLoader: AppSession.resolveUsername,
                 ),
                 const SizedBox(height: 12),
+                if (_isClockInOverdue) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.orange.withValues(alpha: 0.35)),
+                    ),
+                    child: Text(
+                      'Sudah lewat jam masuk ($_jamMasukKerja), Anda belum melakukan Absen Masuk hari ini',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.orange.shade800,
+                      ),
+                    ),
+                  ),
+                ],
+                if (_isClockOutOverdue) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.red.withValues(alpha: 0.30)),
+                    ),
+                    child: Text(
+                      'Sudah lewat jam pulang ($_jamKeluarKerja), jangan lupa lakukan Absen Keluar',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.red.shade700,
+                      ),
+                    ),
+                  ),
+                ],
                 SelfiePreviewCard(
                   sudahMasuk: _sudahAbsenMasuk,
                   sudahPulang: _sudahAbsenPulang,

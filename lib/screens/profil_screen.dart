@@ -18,6 +18,7 @@ import '../services/leave_balance.dart';
 import '../services/profile_avatar_store.dart';
 import '../services/profile_credential_service.dart';
 import '../services/profile_email_store.dart';
+import '../services/attendance_reminder_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/whatsapp_helper.dart';
 import '../widgets/app_text_field.dart';
@@ -1500,6 +1501,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
             ),
             TextButton(
               onPressed: () async {
+                await AttendanceReminderService.cancelAllReminders();
                 await AppSession.clear();
                 final prefs = await SharedPreferences.getInstance();
                 await prefs.remove('laporan_tanggal');
