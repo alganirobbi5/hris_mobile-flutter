@@ -11,25 +11,42 @@ import '../services/pengumuman_service.dart';
 class AbsenPollingService {
   AbsenPollingService._();
 
-  static const String _seenKey = 'hr_absen_masuk_seen_ids';
   static const String _seenNotifKey = 'hr_notification_seen_ids';
-  static Set<String> _seen = <String>{};
+  static const String _seenTanggalKey = 'hr_notification_seen_tanggal';
+  static const String _seenUserKey = 'hr_notification_seen_user';
   static Set<int> _seenNotif = <int>{};
   static bool _running = false;
   static bool _loaded = false;
+  static String? _tanggalSeen;
 
   static Future<void> loadSeen() async {
     if (_loaded) return;
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final List<String>? saved = prefs.getStringList(_seenKey);
-    if (saved != null) {
-      _seen = saved.toSet();
+    await _syncSeen(prefs);
+    _loaded = true;
+  }
+
+  static Future<void> _syncSeen(SharedPreferences prefs) async {
+    final String hariIni = LaporanTanggal.hariIni();
+    final String? userId = await AppSession.resolveUserId();
+    final String userKey = userId?.toString() ?? '';
+    if (_tanggalSeen == hariIni &&
+        prefs.getString(_seenUserKey) == userKey) {
+      return;
+    }
+    _tanggalSeen = hariIni;
+    if (prefs.getString(_seenTanggalKey) != hariIni ||
+        prefs.getString(_seenUserKey) != userKey) {
+      _seenNotif = <int>{};
+      await prefs.remove(_seenNotifKey);
+      await prefs.setString(_seenTanggalKey, hariIni);
+      await prefs.setString(_seenUserKey, userKey);
+      return;
     }
     final List<String>? savedNotif = prefs.getStringList(_seenNotifKey);
-    if (savedNotif != null) {
-      _seenNotif = savedNotif.map(int.tryParse).whereType<int>().toSet();
-    }
-    _loaded = true;
+    _seenNotif = savedNotif == null
+        ? <int>{}
+        : savedNotif.map(int.tryParse).whereType<int>().toSet();
   }
 
   static Future<void> pollOnce({http.Client? client}) async {
@@ -41,13 +58,11 @@ class AbsenPollingService {
     final http.Client httpClient = client ?? http.Client();
     try {
       await loadSeen();
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await _syncSeen(prefs);
       final String? token = await AppSession.resolveToken();
       final Map<String, String> headers = ApiConfig.authHeaders(token);
-
-      await _pollNotifications(httpClient, headers, role);
-      if (AppSession.isHrRole(role)) {
-        await _pollAttendance(httpClient, headers);
-      }
+      await _pollNotifications(httpClient, headers, prefs, role);
     } catch (_) {
       // Polling gagal tidak boleh mengganggu aplikasi.
     } finally {
@@ -58,6 +73,7 @@ class AbsenPollingService {
   static Future<void> _pollNotifications(
     http.Client client,
     Map<String, String> headers,
+    SharedPreferences prefs,
     String role,
   ) async {
     final http.Response response = await client
@@ -78,7 +94,9 @@ class AbsenPollingService {
         .whereType<Map<String, dynamic>>()
         .map(_NotifRow.fromJson)
         .where((_NotifRow row) =>
-            row.id > 0 && !_seenNotif.contains(row.id))
+            row.id > 0 &&
+            !_seenNotif.contains(row.id) &&
+            LaporanTanggal.adalahHariIni(row.createdAt))
         .toList();
     if (baru.isEmpty) return;
 
@@ -104,38 +122,60 @@ class AbsenPollingService {
     }
     if (baru.isEmpty) return;
 
+    final bool isLeaveLeader = await AppSession.resolveIsLeaveLeader();
     for (final _NotifRow row in baru) {
       _seenNotif.add(row.id);
-      await _tampilkanNotifikasi(row, role);
+      await _tampilkanNotifikasi(row, role, isLeaveLeader);
     }
 
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(
       _seenNotifKey,
       _seenNotif.map((int id) => id.toString()).toList(),
     );
   }
 
-  static Future<void> _tampilkanNotifikasi(_NotifRow row, String role) async {
-    final String type = row.type.trim().toLowerCase();
-    final String currentRole = role.trim().toLowerCase();
-    final bool hr = currentRole == 'hr' || currentRole == 'admin';
-    final bool superAdmin = currentRole == 'super_admin';
+  static bool bolehTampilkan({
+    required String type,
+    required String role,
+    required bool isLeaveLeader,
+  }) {
+    final String t = type.trim().toLowerCase();
+    final String r = role.trim().toLowerCase();
+    if (r == 'super_admin') return t == 'announcement';
+    final bool hr = r == 'hr' || r == 'admin';
 
-    if (superAdmin) {
-      if (type != 'announcement') return;
-      await AppNotificationService.showAnnouncement(
-        title: row.title,
-        body: row.message,
-      );
-      PengumumanService.notifyPerubahan();
+    switch (t) {
+      case 'attendance':
+        return hr;
+      case 'attendance_self':
+      case 'announcement':
+        return true;
+      case 'leave_request':
+      case 'izin_keluar':
+      case 'izin_keluar_request':
+        return isLeaveLeader;
+      default:
+        return false;
+    }
+  }
+
+  static Future<void> _tampilkanNotifikasi(
+    _NotifRow row,
+    String role,
+    bool isLeaveLeader,
+  ) async {
+    final String type = row.type.trim().toLowerCase();
+    if (!bolehTampilkan(
+      type: type,
+      role: role,
+      isLeaveLeader: isLeaveLeader,
+    )) {
       return;
     }
 
-    if (type == 'attendance' && !hr) return;
-    if (type == 'login') {
-      if (!hr) return;
-      await AppNotificationService.showLogin(
+    if (type == 'attendance') {
+      await AppNotificationService.showHrAttendance(
+        id: 2000 + row.id,
         title: row.title,
         body: row.message,
       );
@@ -143,7 +183,7 @@ class AbsenPollingService {
     }
     if (type == 'attendance_self') {
       await AppNotificationService.showAttendanceReminderNow(
-        id: 1000 + row.id,
+        id: 6000 + row.id,
         title: row.title,
         body: row.message,
       );
@@ -157,91 +197,43 @@ class AbsenPollingService {
       PengumumanService.notifyPerubahan();
       return;
     }
-    if (type == 'leave_request') {
-      await AppNotificationService.showLeaveStatus(
-        title: row.title,
-        body: row.message,
-      );
-    }
-  }
-
-  static Future<void> _pollAttendance(
-    http.Client client,
-    Map<String, String> headers,
-  ) async {
-    final Uri uri = ApiConfig.uri('laporan_absensi.php').replace(
-      queryParameters: <String, String>{
-        'date': LaporanTanggal.hariIni(),
-      },
+    await AppNotificationService.showLeaveStatus(
+      title: row.title,
+      body: row.message,
     );
-    final http.Response response = await client
-        .get(uri, headers: headers)
-        .timeout(const Duration(seconds: 10));
-    if (response.statusCode != 200) return;
-
-    final dynamic decoded = jsonDecode(response.body);
-    final List<dynamic> rows = _extractRows(decoded);
-    if (rows.isEmpty) return;
-
-    final List<_AbsenRow> masukHariIni = rows
-        .whereType<Map<String, dynamic>>()
-        .map(_AbsenRow.fromJson)
-        .where((_AbsenRow row) => row.id > 0 && row.clockIn.isNotEmpty)
-        .toList();
-
-    final List<_AbsenRow> baru = masukHariIni
-        .where((_AbsenRow row) => !_seen.contains(_kunciAbsen(row)))
-        .toList();
-    if (baru.isEmpty) return;
-
-    for (final _AbsenRow row in baru) {
-      _seen.add(_kunciAbsen(row));
-      await AppNotificationService.showHrAttendance(
-        employeeName: row.name,
-        time: row.clockIn,
-      );
-    }
-
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(
-      _seenKey,
-      _seen.map((String key) => key).toList(),
-    );
-  }
-
-  static String _kunciAbsen(_AbsenRow row) =>
-      '${row.recordType}:${row.id}:${row.name}:${row.clockIn}';
-
-  static List<dynamic> _extractRows(dynamic decoded) {
-    if (decoded is List) return decoded;
-    if (decoded is Map<String, dynamic>) {
-      final dynamic raw = decoded['data'] ??
-          decoded['absensi'] ??
-          decoded['result'] ??
-          decoded['list'];
-      if (raw is List) return raw;
-      if (raw is Map<String, dynamic>) {
-        final dynamic nested = raw['data'] ?? raw['rows'];
-        if (nested is List) return nested;
-      }
-    }
-    return const <dynamic>[];
-  }
-
-  static Future<void> resetSeen() async {
-    _seen = <String>{};
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_seenKey);
   }
 }
 
 class LaporanTanggal {
   static String hariIni() {
     final DateTime now = DateTime.now().toUtc().add(const Duration(hours: 7));
-    return '${now.year.toString().padLeft(4, '0')}-'
-        '${now.month.toString().padLeft(2, '0')}-'
-        '${now.day.toString().padLeft(2, '0')}';
+    return _tanggal(now);
   }
+
+  static bool adalahHariIni(String? createdAt) {
+    final String? tanggal = tanggalNotifikasi(createdAt);
+    return tanggal != null && tanggal == hariIni();
+  }
+
+  static String? tanggalNotifikasi(String? createdAt) {
+    if (createdAt == null) return null;
+    final String value = createdAt.trim();
+    if (value.isEmpty) return null;
+    final RegExpMatch? match =
+        RegExp(r'^(\d{4}-\d{2}-\d{2})(.*)$').firstMatch(value);
+    if (match == null) return null;
+    final String tanggal = match.group(1) ?? '';
+    final String sisa = match.group(2) ?? '';
+    if (sisa.isEmpty || sisa.startsWith(' ')) return tanggal;
+    final DateTime? parsed = DateTime.tryParse(value);
+    if (parsed == null) return tanggal;
+    return _tanggal(parsed.toUtc().add(const Duration(hours: 7)));
+  }
+
+  static String _tanggal(DateTime value) =>
+      '${value.year.toString().padLeft(4, '0')}-'
+      '${value.month.toString().padLeft(2, '0')}-'
+      '${value.day.toString().padLeft(2, '0')}';
 }
 
 class _NotifRow {
@@ -251,17 +243,27 @@ class _NotifRow {
     required this.message,
     required this.type,
     this.relatedEntityId,
+    this.createdAt,
   });
 
   factory _NotifRow.fromJson(Map<String, dynamic> json) {
     return _NotifRow(
-      id: int.tryParse((json['id'] ?? json['notification_id'])?.toString() ?? '') ?? 0,
+      id: int.tryParse(
+            (json['id'] ?? json['notification_id'])?.toString() ?? '',
+          ) ??
+          0,
       title: (json['title'] ?? 'Notifikasi').toString().trim(),
       message: (json['message'] ?? '').toString().trim(),
       type: (json['type'] ?? 'general').toString().trim(),
       relatedEntityId: int.tryParse(
         (json['related_entity_id'] ?? json['entity_id'])?.toString() ?? '',
       ),
+      createdAt: (json['created_at'] ??
+              json['createdAt'] ??
+              json['timestamp'] ??
+              json['waktu'])
+          ?.toString()
+          .trim(),
     );
   }
 
@@ -270,45 +272,5 @@ class _NotifRow {
   final String message;
   final String type;
   final int? relatedEntityId;
-}
-
-class _AbsenRow {
-  const _AbsenRow({
-    required this.id,
-    required this.name,
-    required this.clockIn,
-    this.recordType = 'employee',
-  });
-
-  factory _AbsenRow.fromJson(Map<String, dynamic> json) {
-    final String firstName = (json['first_name'] ?? '').toString().trim();
-    final String lastName = (json['last_name'] ?? '').toString().trim();
-    final String fallbackName = '$firstName $lastName'.trim();
-    return _AbsenRow(
-      id: int.tryParse(
-            (json['id'] ?? json['absen_id'] ?? json['attendance_id'])
-                ?.toString() ?? '',
-          ) ??
-          0,
-      name: (json['nama_lengkap'] ??
-              json['nama_karyawan'] ??
-              json['employee_name'] ??
-              json['name'] ??
-              fallbackName)
-          .toString()
-          .trim(),
-      clockIn: (json['clock_in'] ??
-              json['jam_masuk'] ??
-              json['check_in'] ??
-              json['masuk'])
-          .toString()
-          .trim(),
-      recordType: (json['record_type'] ?? 'employee').toString().trim(),
-    );
-  }
-
-  final int id;
-  final String name;
-  final String clockIn;
-  final String recordType;
+  final String? createdAt;
 }
