@@ -24,10 +24,12 @@ class LeaveLeader {
   final String keterangan;
   final String jabatan;
 
+  String get nama => namaLengkap.isNotEmpty
+      ? namaLengkap
+      : (username.isNotEmpty ? username : '-');
+
   String get displayName {
-    final String name = namaLengkap.isNotEmpty
-        ? namaLengkap
-        : (username.isNotEmpty ? username : '-');
+    final String name = nama;
     final String detail = jabatan.isNotEmpty ? jabatan : keterangan;
     if (detail.isEmpty || detail.toLowerCase() == name.toLowerCase()) return name;
     return '$name - $detail';
