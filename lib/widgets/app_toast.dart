@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../services/app_session.dart';
 import '../theme/app_theme.dart';
 
 enum AppToastType { success, error, warning, info }
@@ -35,6 +36,11 @@ class AppToast {
   }) {
     final String trimmed = message.trim();
     if (trimmed.isEmpty) return;
+    final String lower = trimmed.toLowerCase();
+    if (lower.contains('sesi login berakhir') || lower.contains('session expired') || lower.contains('token tidak valid')) {
+      AppSession.handleSessionExpired(message: trimmed);
+      return;
+    }
 
     _queue.add(
       _ToastData(

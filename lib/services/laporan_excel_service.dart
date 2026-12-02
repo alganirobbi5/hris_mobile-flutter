@@ -295,7 +295,8 @@ class LaporanExcelService {
     }
 
     if (response.statusCode == 401) {
-      throw LaporanExcelException(
+      await AppSession.handleSessionExpired();
+      throw const LaporanExcelException(
         'Session invalid atau tidak memiliki izin HR. Silakan login kembali.',
       );
     }
