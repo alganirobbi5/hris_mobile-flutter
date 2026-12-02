@@ -28,7 +28,7 @@ class AbsenPollingService {
 
   static Future<void> _syncSeen(SharedPreferences prefs) async {
     final String hariIni = LaporanTanggal.hariIni();
-    final String? userId = await AppSession.resolveUserId();
+    final int? userId = await AppSession.resolveUserId();
     final String userKey = userId?.toString() ?? '';
     if (_tanggalSeen == hariIni &&
         prefs.getString(_seenUserKey) == userKey) {
