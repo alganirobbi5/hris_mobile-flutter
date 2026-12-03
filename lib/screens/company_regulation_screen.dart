@@ -238,7 +238,9 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
     request.fields['title'] = judul;
     request.fields['divisi'] = divisi;
     request.fields['division'] = divisi;
-    request.fields['division_id'] = divisi;
+    if (divisionId != null && divisionId > 0) {
+      request.fields['division_id'] = divisionId.toString();
+    }
     request.fields['kategori'] = kategori;
     request.fields['category'] = kategori;
     request.fields['deskripsi'] = deskripsi;
@@ -262,22 +264,16 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
     } catch (_) {
       decoded = null;
     }
-    final Map<String, dynamic> d =
-        decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
-    final String serverMsg =
-        (d['message'] ?? d['error'] ?? '').toString().trim();
-    final dynamic statusRaw = d['status'];
-    final bool statusOk = statusRaw == true ||
-        statusRaw == 1 ||
-        statusRaw?.toString().toLowerCase() == 'true' ||
-        statusRaw?.toString().toLowerCase() == 'success';
-    final bool ok = (response.statusCode >= 200 && response.statusCode < 300) &&
-        (statusRaw == null || statusOk);
+    final bool ok = EmployeeRequest.multipartSucceeded(
+      response.statusCode,
+      decoded,
+    );
     if (!ok) {
       throw Exception(
-        serverMsg.isNotEmpty
-            ? serverMsg
-            : 'Gagal menyimpan dokumen (HTTP ${response.statusCode})',
+        EmployeeRequest.responseMessage(
+          decoded,
+          'Gagal menyimpan dokumen (HTTP ${response.statusCode})',
+        ),
       );
     }
   }
