@@ -358,14 +358,6 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
     required String? token,
     required Map<String, dynamic> body,
   }) async {
-    for (final _LampiranDraft draft in _lampiranDrafts) {
-      final Uint8List? bytes = draft.file?.bytes;
-      if (bytes != null && bytes.length > 10 * 1024 * 1024) {
-        throw Exception(
-          'Lampiran "${draft.lampiran.namaFile}" terlalu besar (maksimal 10 MB).',
-        );
-      }
-    }
 
     final http.Response response = await http
         .post(
