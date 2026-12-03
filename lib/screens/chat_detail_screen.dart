@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
-import 'package:url_launcher/url_launcher.dart';
+import '../widgets/lampiran_preview.dart';
 
 import '../models/chat_conversation.dart';
 import '../models/chat_room.dart';
@@ -1176,11 +1176,16 @@ class _ChatBubble extends StatelessWidget {
             attachment.fileName.split('.').last.toLowerCase(),
           );
     final bool isImage = mime.startsWith('image/');
-    final bool bisaDibuka = attachment.url.startsWith('http');
+    final bool bisaDibuka = attachment.url.trim().isNotEmpty;
 
     if (isImage && bisaDibuka) {
       return GestureDetector(
-        onTap: () => _showImagePreview(context, attachment.url),
+        onTap: () => LampiranViewer.buka(
+          context,
+          sumber: attachment.url,
+          namaFile: attachment.fileName,
+          mime: mime,
+        ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(10),
           child: Image.network(
@@ -1275,39 +1280,11 @@ class _ChatBubble extends StatelessWidget {
     );
   }
 
-  void _showImagePreview(BuildContext context, String url) {
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext ctx) => Dialog(
-        insetPadding: const EdgeInsets.all(12),
-        backgroundColor: Colors.black,
-        child: Stack(
-          children: <Widget>[
-            InteractiveViewer(
-              child: Image.network(url, fit: BoxFit.contain),
-            ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: IconButton(
-                icon: const Icon(Icons.close, color: Colors.white),
-                onPressed: () => Navigator.of(ctx).pop(),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _openAttachment(ChatAttachment attachment) async {
-    final Uri uri = Uri.parse(attachment.url);
-    try {
-      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-        AppToast.error('Tidak dapat membuka lampiran.');
-      }
-    } catch (_) {
-      AppToast.error('Tautan lampiran tidak valid.');
-    }
-  }
+  Future<void> _openAttachment(ChatAttachment attachment) =>
+      LampiranViewer.buka(
+        context,
+        sumber: attachment.url,
+        namaFile: attachment.fileName,
+        mime: attachment.mime,
+      );
 }
