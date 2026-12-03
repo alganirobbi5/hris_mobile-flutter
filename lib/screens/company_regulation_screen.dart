@@ -318,10 +318,27 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
         .trim();
     final String existingKategori =
         (doc?['kategori'] ?? doc?['category'] ?? 'SOP').toString().trim();
-    String? selectedDivisi =
-        _divisiList.where((String d) => d != 'Semua Divisi').contains(existingDivisi)
-            ? existingDivisi
-            : null;
+    _DivisionOption? matchedDivision;
+    for (final _DivisionOption option in _divisiOptions) {
+      if (existingDivisi.isNotEmpty &&
+          option.name.toLowerCase() == existingDivisi.toLowerCase()) {
+        matchedDivision = option;
+        break;
+      }
+    }
+    int? selectedDivisionId = matchedDivision?.id;
+    final TextEditingController divisiController = TextEditingController(
+      text: matchedDivision == null ? existingDivisi : '',
+    );
+
+    String resolvedDivisi() {
+      if (_divisiOptions.isEmpty) return divisiController.text.trim();
+      for (final _DivisionOption option in _divisiOptions) {
+        if (option.id == selectedDivisionId) return option.name;
+      }
+      return '';
+    }
+
     String selectedKategori =
         _kategoriFormList.contains(existingKategori) ? existingKategori : 'SOP';
     List<PlatformFile> selectedFiles = <PlatformFile>[];
@@ -338,12 +355,6 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
       builder: (BuildContext dialogContext) {
         return StatefulBuilder(
           builder: (BuildContext context, StateSetter setDialogState) {
-            final List<String> divisiOptions = _divisiList
-                .where((String d) => d != 'Semua Divisi')
-                .toList();
-            if (selectedDivisi != null && !divisiOptions.contains(selectedDivisi)) {
-              divisiOptions.add(selectedDivisi!);
-            }
             return AlertDialog(
               insetPadding:
                   const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -367,33 +378,34 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                         decoration: _fieldDecoration('Judul'),
                       ),
                       const SizedBox(height: 14),
-                      if (divisiOptions.isEmpty)
+                      if (_divisiOptions.isEmpty)
                         TextField(
+                          controller: divisiController,
                           decoration: _fieldDecoration(
                             'Divisi',
                             hint: 'Ketik nama divisi',
                           ),
-                          onChanged: (String v) =>
-                              setDialogState(() => selectedDivisi = v.trim()),
                         )
                       else
-                        DropdownButtonFormField<String>(
-                          initialValue: divisiOptions.contains(selectedDivisi)
-                              ? selectedDivisi
-                              : null,
+                        DropdownButtonFormField<int>(
+                          initialValue: selectedDivisionId,
                           isExpanded: true,
                           decoration: _fieldDecoration('Divisi'),
                           hint: const Text('Pilih divisi'),
-                          items: divisiOptions
+                          items: _divisiOptions
                               .map(
-                                (String d) => DropdownMenuItem<String>(
-                                  value: d,
-                                  child: Text(d),
+                                (_DivisionOption option) =>
+                                    DropdownMenuItem<int>(
+                                  value: option.id,
+                                  child: Text(
+                                    option.name,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               )
                               .toList(),
-                          onChanged: (String? v) =>
-                              setDialogState(() => selectedDivisi = v),
+                          onChanged: (int? v) =>
+                              setDialogState(() => selectedDivisionId = v),
                         ),
                       const SizedBox(height: 14),
                       DropdownButtonFormField<String>(
@@ -484,7 +496,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                       AppToast.warning('Judul dokumen wajib diisi.');
                       return;
                     }
-                    if ((selectedDivisi ?? '').trim().isEmpty) {
+                    if (resolvedDivisi().isEmpty) {
                       AppToast.warning('Pilih divisi terlebih dahulu.');
                       return;
                     }
@@ -498,6 +510,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
         );
       },
     );
+    divisiController.dispose();
     if (ok != true) return;
     try {
       await _submitRegulation(
@@ -505,7 +518,8 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
         id: isEdit ? int.tryParse((doc['id'] ?? '').toString()) : null,
         nomor: nomorController.text.trim(),
         judul: judulController.text.trim(),
-        divisi: (selectedDivisi ?? '').trim(),
+        divisi: resolvedDivisi(),
+        divisionId: selectedDivisionId,
         kategori: selectedKategori.trim(),
         deskripsi: deskripsiController.text.trim(),
         lampiran: selectedFiles,
