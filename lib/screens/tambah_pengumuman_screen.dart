@@ -166,11 +166,9 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
       if (!mounted || result == null || result.files.isEmpty) return;
       for (final PlatformFile file in result.files) {
         List<int>? bytes = file.bytes;
-        if (bytes == null &&
-            !kIsWeb &&
-            file.path != null &&
-            file.path!.isNotEmpty) {
-          bytes = await platform_file.readFileBytes(file.path!);
+        final String? safePath = kIsWeb ? null : file.path;
+        if (bytes == null && !kIsWeb && safePath != null && safePath.isNotEmpty) {
+          bytes = await platform_file.readFileBytes(safePath);
         }
         if (bytes == null) {
           AppToast.error('Gagal membaca file: ${file.name}');
@@ -183,7 +181,7 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
           name: file.name,
           size: isiFile.length,
           bytes: Uint8List.fromList(isiFile),
-          path: file.path,
+          path: safePath,
         );
         setState(() {
           _lampiranDrafts.add(

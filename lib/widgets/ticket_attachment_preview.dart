@@ -21,8 +21,9 @@ Future<List<PlatformFile>> pickTicketFiles() async {
 
 Future<HrTicketUpload> toTicketUpload(PlatformFile file) async {
   List<int>? bytes = file.bytes;
-  if (bytes == null && !kIsWeb && file.path != null && file.path!.isNotEmpty) {
-    bytes = await platform_file.readFileBytes(file.path!);
+  final String? safePath = kIsWeb ? null : file.path;
+  if (bytes == null && !kIsWeb && safePath != null && safePath.isNotEmpty) {
+    bytes = await platform_file.readFileBytes(safePath);
   }
   if (bytes == null) {
     throw const HrTicketException('Gagal membaca file lampiran.');
@@ -57,10 +58,11 @@ class TicketAttachmentPreview extends StatelessWidget {
 
     Widget thumbnail;
     if (isImage) {
+      final String? safePath = kIsWeb ? null : file.path;
       final Widget? fileThumb =
-          (!kIsWeb && file.path != null && file.path!.isNotEmpty)
+          (!kIsWeb && safePath != null && safePath.isNotEmpty)
               ? platform_file.fileImage(
-                  file.path!,
+                  safePath,
                   width: 44,
                   height: 44,
                   fit: BoxFit.cover,

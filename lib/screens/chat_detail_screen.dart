@@ -381,22 +381,26 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         normalized.endsWith('z') ||
         RegExp(r'[+-]\d{2}:?\d{2}$').hasMatch(normalized);
     try {
-      final DateTime parsed = DateTime.parse(normalized);
-      if (hasOffset) return parsed.toLocal();
-      return DateTime.parse('${normalized}Z').toLocal();
-    } catch (_) {
+      final DateTime? parsed = DateTime.tryParse(normalized);
+      if (parsed != null) {
+        if (hasOffset) return parsed.toLocal();
+        final DateTime? forcedUtc = DateTime.tryParse('${normalized}Z');
+        return (forcedUtc ?? parsed).toLocal();
+      }
+    } catch (_) {}
+    try {
       final String fallback = normalized.replaceFirst(' ', 'T');
       final bool fbOffset = fallback.endsWith('Z') ||
           fallback.endsWith('z') ||
           RegExp(r'[+-]\d{2}:?\d{2}$').hasMatch(fallback);
-      try {
-        return fbOffset
-            ? DateTime.parse(fallback).toLocal()
-            : DateTime.parse('${fallback}Z').toLocal();
-      } catch (_) {
-        return null;
+      final DateTime? parsed = DateTime.tryParse(fallback);
+      if (parsed != null) {
+        if (fbOffset) return parsed.toLocal();
+        final DateTime? forcedUtc = DateTime.tryParse('${fallback}Z');
+        return (forcedUtc ?? parsed).toLocal();
       }
-    }
+    } catch (_) {}
+    return null;
   }
 
   String _formatTime(ChatMessage message) {
@@ -619,8 +623,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                         final ChatMessageReader r = info.readers[index];
                         String jam = r.readAt;
                         try {
-                          jam = DateFormat('HH:mm', 'id_ID')
-                              .format(DateTime.parse(r.readAt).toLocal());
+                          final DateTime? parsed = DateTime.tryParse(r.readAt);
+                          if (parsed != null) {
+                            jam = DateFormat('HH:mm', 'id_ID').format(parsed.toLocal());
+                          }
                         } catch (_) {}
                         return ListTile(
                           contentPadding: EdgeInsets.zero,

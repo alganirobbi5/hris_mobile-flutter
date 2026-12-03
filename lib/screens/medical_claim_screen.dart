@@ -213,6 +213,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                     'jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx'
                   ],
                   allowMultiple: true,
+                  withData: true,
                 );
                 if (result != null) {
                   setModalState(() {

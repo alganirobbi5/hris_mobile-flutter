@@ -485,7 +485,8 @@ class RoomChatService {
             if (companyRoom is Map<String, dynamic>) {
               final String numericId =
                   textOrFallback(companyRoom['id'] ?? companyRoom['room_id'], '');
-              if (int.tryParse(numericId) != null && int.parse(numericId) > 0) {
+              final int? parsedId = int.tryParse(numericId);
+              if (parsedId != null && parsedId > 0) {
                 return numericId;
               }
             }

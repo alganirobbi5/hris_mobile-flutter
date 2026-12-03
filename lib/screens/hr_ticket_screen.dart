@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -180,8 +181,9 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
 
   Future<String> _fileToDataUrl(PlatformFile file) async {
     List<int> bytes = file.bytes?.toList() ?? const <int>[];
-    if (bytes.isEmpty && file.path != null && file.path!.isNotEmpty) {
-      bytes = (await platform_file.readFileBytes(file.path!))?.toList() ??
+    final String? safePath = kIsWeb ? null : file.path;
+    if (bytes.isEmpty && !kIsWeb && safePath != null && safePath.isNotEmpty) {
+      bytes = (await platform_file.readFileBytes(safePath))?.toList() ??
           const <int>[];
     }
     final String mime = HrTicketService.mimeFromExtension(file.extension ?? '');

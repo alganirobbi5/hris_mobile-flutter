@@ -121,9 +121,9 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
       _ => widget.jamMasuk,
     };
     final String label = switch (modeAktif) {
-      'pulang' => 'Selfie Pulang',
-      'kedua' => 'Selfie Kedua',
-      _ => 'Selfie Masuk',
+      'pulang' => 'Absen Pulang',
+      'kedua' => 'Absen Kedua',
+      _ => 'Absen Masuk',
     };
     final String judulFoto = switch (modeAktif) {
       'pulang' => 'Foto Absen Pulang',
@@ -177,21 +177,7 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
                   right: 12,
                   child: _buildToggle(pulangAda: pulangAda, keduaAda: keduaAda),
                 ),
-            Positioned(
-              left: 12,
-              right: fotoAktifAda ? 44 : 12,
-              bottom: 12,
-              child: Text(
-                'Koordinat: ${widget.koordinat}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: Colors.white,
-                  shadows: <Shadow>[
-                    Shadow(offset: Offset(0, 1), blurRadius: 4),
-                  ],
-                ),
-              ),
-            ),
+            const SizedBox.shrink(),
           ],
         ),
       ),

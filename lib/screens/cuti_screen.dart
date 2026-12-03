@@ -1381,7 +1381,7 @@ class _CutiScreenState extends State<CutiScreen>
                               (LeaveLeader leader) => DropdownMenuItem<int>(
                                 value: leader.userId,
                                 child: Text(
-                                  leader.nama,
+                                  leader.displayName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),

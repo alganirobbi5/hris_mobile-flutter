@@ -198,8 +198,9 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
       if (!mounted || result == null || result.files.isEmpty) return;
       final PlatformFile file = result.files.single;
       List<int>? bytes = file.bytes;
-      if (bytes == null && !kIsWeb && file.path != null && file.path!.isNotEmpty) {
-        bytes = await platform_file.readFileBytes(file.path!);
+      final String? safePath = kIsWeb ? null : file.path;
+      if (bytes == null && !kIsWeb && safePath != null && safePath.isNotEmpty) {
+        bytes = await platform_file.readFileBytes(safePath);
       }
       if (bytes == null) {
         AppToast.error('Gagal membaca file yang dipilih.');

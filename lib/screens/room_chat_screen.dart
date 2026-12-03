@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
@@ -87,7 +87,9 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
         ];
         _isLoading = false;
       });
-    } catch (error) {
+    } catch (error, stack) {
+      debugPrint('Gagal memuat room chat: $error');
+      debugPrint('$stack');
       if (!mounted) return;
       if (_conversations.isNotEmpty) {
         setState(() => _isLoading = false);
@@ -792,12 +794,12 @@ class _ContactListTile extends StatelessWidget {
       subtitle: <String>[
         if (contact.role.isNotEmpty) contact.role,
         if (contact.department.isNotEmpty) contact.department,
-      ].join(' • ').isNotEmpty
+      ].join(' â€¢ ').isNotEmpty
           ? Text(
               <String>[
                 if (contact.role.isNotEmpty) contact.role,
                 if (contact.department.isNotEmpty) contact.department,
-              ].join(' • '),
+              ].join(' â€¢ '),
               style: const TextStyle(
                 fontSize: 12,
                 color: AppColors.textSecondary,
@@ -1015,3 +1017,4 @@ class _ConversationCard extends StatelessWidget {
     );
   }
 }
+

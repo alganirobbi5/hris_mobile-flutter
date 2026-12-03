@@ -609,13 +609,13 @@ class EmployeeRequest {
       return;
     }
 
-    final String? path = file.path?.trim();
-    if (!kIsWeb && path != null && path.isNotEmpty) {
+    final String? safePath = kIsWeb ? null : file.path?.trim();
+    if (!kIsWeb && safePath != null && safePath.isNotEmpty) {
       for (final String field in fieldNames) {
         request.files.add(
           await http.MultipartFile.fromPath(
             field,
-            path,
+            safePath,
             filename: filename,
             contentType: _mediaTypeFromName(filename),
           ),

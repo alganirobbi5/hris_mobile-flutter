@@ -31,10 +31,12 @@ class AbsenLocationService {
   static Future<Position> ambilPosisiTerbaru({
     AbsenPositionProvider? provider,
   }) {
-    final AbsenPositionProvider resolve =
-        provider ?? (() => Geolocator.getCurrentPosition(
-              locationSettings: locationSettings,
-            ));
+    final AbsenPositionProvider resolve = provider ??
+        () => Geolocator.getCurrentPosition(
+              locationSettings: const LocationSettings(
+                accuracy: LocationAccuracy.high,
+              ),
+            );
     return resolve();
   }
 

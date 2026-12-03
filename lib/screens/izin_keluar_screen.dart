@@ -336,7 +336,7 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
                   (LeaveLeader leader) => DropdownMenuItem<int>(
                     value: leader.userId,
                     child: Text(
-                      leader.nama,
+                      leader.displayName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
