@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import '../models/lampiran_pengumuman.dart';
 import '../widgets/lampiran_preview.dart';
 
 import '../services/app_session.dart';
@@ -57,6 +58,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
 
   List<HrTicket> _tickets = const <HrTicket>[];
   String _adminType = _adminTypes.first;
+  String _kategoriFilter = 'semua';
   DateTime? _neededDate;
   List<PlatformFile> _attachments = <PlatformFile>[];
   bool _isHr = AppSession.isHr;
@@ -505,6 +507,29 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                         )
                       : const SizedBox.shrink(),
                 ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  ChoiceChip(
+                    label: const Text('Tiket HR'),
+                    selected: _kategoriFilter == 'tiket',
+                    onSelected: (_) => setState(() {
+                      _kategoriFilter =
+                          _kategoriFilter == 'tiket' ? 'semua' : 'tiket';
+                    }),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Surat HR'),
+                    selected: _kategoriFilter == 'surat',
+                    onSelected: (_) => setState(() {
+                      _kategoriFilter =
+                          _kategoriFilter == 'surat' ? 'semua' : 'surat';
+                    }),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
               if (_isLoading)
                 const SectionCard(
                   child: Padding(
@@ -532,7 +557,16 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                     ],
                   ),
                 )
-              else if (_tickets.isEmpty)
+              else if (() {
+                final List<HrTicket> visible = _tickets.where((HrTicket t) {
+                  if (_kategoriFilter == 'semua') return true;
+                  final String j = (t.adminType.isNotEmpty ? t.adminType : t.type)
+                      .toLowerCase();
+                  final bool isSurat = j.contains('surat');
+                  return _kategoriFilter == 'surat' ? isSurat : !isSurat;
+                }).toList();
+                return visible.isEmpty;
+              }())
                 const SectionCard(
                   child: Padding(
                     padding: EdgeInsets.symmetric(vertical: 28),
@@ -547,7 +581,13 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                   ),
                 )
               else
-                for (final HrTicket ticket in _tickets)
+                for (final HrTicket ticket in _tickets.where((HrTicket t) {
+                  if (_kategoriFilter == 'semua') return true;
+                  final String j = (t.adminType.isNotEmpty ? t.adminType : t.type)
+                      .toLowerCase();
+                  final bool isSurat = j.contains('surat');
+                  return _kategoriFilter == 'surat' ? isSurat : !isSurat;
+                }))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: _AdminTicketCard(
@@ -770,11 +810,50 @@ class _AdminTicketCard extends StatelessWidget {
     final String jenis = ticket.adminType.isNotEmpty ? ticket.adminType : ticket.type;
     final String judul = ticket.title.isNotEmpty ? ticket.title : ticket.reason;
     final String subtitle = ticket.description.isNotEmpty ? ticket.description : ticket.reason;
+    final bool isSuratHr = jenis.toLowerCase().contains('surat');
+    final List<Widget> lampiranWidgets = <Widget>[
+      if (ticket.attachmentUrl.isNotEmpty)
+        LampiranPreview(
+          lampiran: LampiranPengumuman.fromJsonValue(
+                ticket.attachmentUrl,
+                namaFileFallback: 'Lampiran Pemohon',
+              ) ??
+              LampiranPengumuman(
+                dataUrl: ticket.attachmentUrl,
+                namaFile: 'Lampiran Pemohon',
+                mime: LampiranPengumuman.mimeDariNama(ticket.attachmentUrl),
+              ),
+          height: 170,
+          allowPlayback: true,
+          allowOpen: true,
+          showShare: true,
+        ),
+      if (ticket.replyFileUrl.isNotEmpty)
+        LampiranPreview(
+          lampiran: LampiranPengumuman.fromJsonValue(
+                ticket.replyFileUrl,
+                namaFileFallback: 'Balasan HR',
+              ) ??
+              LampiranPengumuman(
+                dataUrl: ticket.replyFileUrl,
+                namaFile: 'Balasan HR',
+                mime: LampiranPengumuman.mimeDariNama(ticket.replyFileUrl),
+              ),
+          height: 170,
+          allowPlayback: true,
+          allowOpen: true,
+          showShare: true,
+        ),
+    ];
     return RiwayatNewsCard(
       category: ticket.number.isEmpty ? 'PENGAJUAN' : ticket.number,
       title: judul.isNotEmpty ? judul : jenis,
       subtitle: subtitle.isEmpty ? jenis : subtitle,
-      dateLabel: ticket.createdAt.isNotEmpty ? RiwayatDetailScreen.formatDate(ticket.createdAt) : (ticket.neededDate.isNotEmpty ? RiwayatDetailScreen.formatDate(ticket.neededDate) : '-'),
+      dateLabel: ticket.createdAt.isNotEmpty
+          ? RiwayatDetailScreen.formatDate(ticket.createdAt)
+          : (ticket.neededDate.isNotEmpty
+              ? RiwayatDetailScreen.formatDate(ticket.neededDate)
+              : '-'),
       statusLabel: badgeLabel,
       statusColor: color,
       author: ticket.employeeName.isNotEmpty ? ticket.employeeName : 'HR',
@@ -785,38 +864,65 @@ class _AdminTicketCard extends StatelessWidget {
             builder: (_) => RiwayatDetailScreen(
               title: judul.isNotEmpty ? judul : jenis,
               category: ticket.number.isEmpty ? 'PENGAJUAN' : ticket.number,
-              dateLabel: ticket.createdAt.isNotEmpty ? RiwayatDetailScreen.formatDate(ticket.createdAt) : (ticket.neededDate.isNotEmpty ? RiwayatDetailScreen.formatDate(ticket.neededDate) : '-'),
+              dateLabel: ticket.createdAt.isNotEmpty
+                  ? RiwayatDetailScreen.formatDate(ticket.createdAt)
+                  : (ticket.neededDate.isNotEmpty
+                      ? RiwayatDetailScreen.formatDate(ticket.neededDate)
+                      : '-'),
               statusLabel: badgeLabel,
               statusColor: color,
               author: ticket.employeeName.isNotEmpty ? ticket.employeeName : 'HR',
               description: subtitle,
               items: <RiwayatDetailItem>[
                 RiwayatDetailItem(label: 'Jenis', value: jenis),
-                if (ticket.employeeName.isNotEmpty) RiwayatDetailItem(label: 'Pemohon', value: ticket.employeeName),
-                if (ticket.neededDate.isNotEmpty) RiwayatDetailItem(label: 'Tanggal Dibutuhkan', value: RiwayatDetailScreen.formatDate(ticket.neededDate)),
+                if (ticket.employeeName.isNotEmpty)
+                  RiwayatDetailItem(label: 'Pemohon', value: ticket.employeeName),
+                if (ticket.neededDate.isNotEmpty)
+                  RiwayatDetailItem(
+                    label: 'Tanggal Dibutuhkan',
+                    value: RiwayatDetailScreen.formatDate(ticket.neededDate),
+                  ),
                 RiwayatDetailItem(label: 'Status', value: badgeLabel),
-                if (ticket.hrReplyNote.isNotEmpty) RiwayatDetailItem(label: 'Catatan HR', value: ticket.hrReplyNote),
-                if (ticket.attachmentUrl.isNotEmpty) RiwayatDetailItem(label: 'Lampiran Pemohon', value: ticket.attachmentUrl),
-                if (ticket.replyFileUrl.isNotEmpty) RiwayatDetailItem(label: 'Balasan HR', value: ticket.replyFileUrl),
+                if (ticket.hrReplyNote.isNotEmpty)
+                  RiwayatDetailItem(label: 'Catatan HR', value: ticket.hrReplyNote),
               ],
+              attachment: lampiranWidgets.isNotEmpty
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        for (int i = 0; i < lampiranWidgets.length; i++) ...<Widget>[
+                          lampiranWidgets[i],
+                          if (i != lampiranWidgets.length - 1)
+                            const SizedBox(height: 10),
+                        ],
+                      ],
+                    )
+                  : null,
               actions: <Widget>[
-                if (ticket.attachmentUrl.isNotEmpty)
-                  OutlinedButton.icon(onPressed: () => onOpenFile(ticket.attachmentUrl), icon: const Icon(Icons.attach_file, size: 16), label: const Text('Lampiran Pemohon')),
-                if (ticket.replyFileUrl.isNotEmpty)
-                  OutlinedButton.icon(onPressed: () => onOpenFile(ticket.replyFileUrl), icon: const Icon(Icons.download_outlined, size: 16), label: const Text('Balasan HR')),
-                if (isHr)
-                  FilledButton.icon(onPressed: () { Navigator.pop(context); onReply(); }, icon: const Icon(Icons.rate_review_outlined, size: 16), label: const Text('Proses / Balas Tiket')),
+                if (isHr && !isSuratHr)
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      onReply();
+                    },
+                    icon: const Icon(Icons.rate_review_outlined, size: 16),
+                    label: const Text('Proses / Balas Tiket'),
+                  ),
               ],
             ),
           ),
         );
       },
-      trailing: isHr
+      trailing: isHr && !isSuratHr
           ? IconButton(
               padding: EdgeInsets.zero,
               visualDensity: VisualDensity.compact,
               tooltip: 'Proses / Balas',
-              icon: const Icon(Icons.rate_review_outlined, size: 18, color: AppColors.textSecondary),
+              icon: const Icon(
+                Icons.rate_review_outlined,
+                size: 18,
+                color: AppColors.textSecondary,
+              ),
               onPressed: onReply,
             )
           : null,
