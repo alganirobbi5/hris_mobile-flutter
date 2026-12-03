@@ -100,9 +100,10 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
       _ownUserId = await AppSession.resolveUserId();
       final Future<List<RiwayatCutiItem>> cutiFuture =
           (widget.cutiLoader ??
-              () => RiwayatCutiService.fetch(scope: 'mine'))();
+              () => RiwayatCutiService.fetch(scope: 'personal'))();
       final Future<List<IzinKeluarItem>> izinFuture =
-          (widget.izinLoader ?? () => IzinKeluarService.fetch(scope: 'mine'))();
+          (widget.izinLoader ??
+              () => IzinKeluarService.fetch(scope: 'personal'))();
       final List<dynamic> results = await Future.wait<dynamic>(
         <Future<dynamic>>[cutiFuture, izinFuture],
       );
@@ -148,18 +149,11 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
   }
 
   bool _milikSendiri({required int? employeeId, required int? userId}) {
-    final bool adaIdentitasSesi =
-        _ownEmployeeId != null || _ownUserId != null;
-    if (!adaIdentitasSesi) return true;
-
-    final bool adaIdentitasItem =
-        (employeeId != null && employeeId > 0) ||
-        (userId != null && userId > 0);
-    if (!adaIdentitasItem) return true;
-
-    if (_ownEmployeeId != null && employeeId == _ownEmployeeId) return true;
-    if (_ownUserId != null && userId == _ownUserId) return true;
-    return false;
+    final bool sameEmployee =
+        _ownEmployeeId != null && employeeId != null && _ownEmployeeId == employeeId;
+    final bool sameUser =
+        _ownUserId != null && userId != null && _ownUserId == userId;
+    return sameEmployee || sameUser;
   }
 
   _RiwayatItem _dariCuti(RiwayatCutiItem item) {
