@@ -51,7 +51,7 @@ class _CutiScreenState extends State<CutiScreen>
     return EmployeeRequest.leaveHistory(
       employeeId,
       role: role,
-      scope: 'mine',
+      scope: 'personal',
     ).toString();
   }
 
@@ -566,15 +566,13 @@ class _CutiScreenState extends State<CutiScreen>
         final int? currentUserId = await AppSession.resolveUserId();
         final int? currentEmployeeId = await AppSession.currentEmployeeId();
         final List<_RiwayatCuti> filtered = parsed.where((_RiwayatCuti item) {
-          final bool hasIds = currentUserId != null || currentEmployeeId != null;
-          if (!hasIds) return true;
-          final bool hasItemIds = item.userId > 0 || item.employeeId > 0;
-          if (!hasItemIds) return true;
-          if (currentUserId != null && item.userId == currentUserId) return true;
-          if (currentEmployeeId != null && item.employeeId == currentEmployeeId) {
-            return true;
-          }
-          return false;
+          final bool matchUser =
+              currentUserId != null && item.userId > 0 && item.userId == currentUserId;
+          final bool matchEmployee = currentEmployeeId != null &&
+              currentEmployeeId > 0 &&
+              item.employeeId > 0 &&
+              item.employeeId == currentEmployeeId;
+          return matchUser || matchEmployee;
         }).toList();
         if (!mounted) return;
         setState(() {

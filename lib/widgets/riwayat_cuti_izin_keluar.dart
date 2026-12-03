@@ -149,11 +149,13 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
   }
 
   bool _milikSendiri({required int? employeeId, required int? userId}) {
-    final bool sameEmployee =
-        _ownEmployeeId != null && employeeId != null && _ownEmployeeId == employeeId;
-    final bool sameUser =
-        _ownUserId != null && userId != null && _ownUserId == userId;
-    return sameEmployee || sameUser;
+    final bool matchUser =
+        _ownUserId != null && userId != null && userId == _ownUserId;
+    final bool matchEmployee = _ownEmployeeId != null &&
+        _ownEmployeeId! > 0 &&
+        employeeId != null &&
+        employeeId == _ownEmployeeId;
+    return matchUser || matchEmployee;
   }
 
   _RiwayatItem _dariCuti(RiwayatCutiItem item) {

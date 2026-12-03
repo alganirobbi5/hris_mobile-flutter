@@ -30,9 +30,9 @@ class LeaveLeader {
 
   String get displayName {
     final String name = nama;
-    final String detail = jabatan.isNotEmpty ? jabatan : keterangan;
+    final String detail = _cleanJabatan(jabatan);
     if (detail.isEmpty || detail.toLowerCase() == name.toLowerCase()) return name;
-    return '$name - $detail';
+    return '$name — $detail';
   }
 
   factory LeaveLeader.fromJson(Map<String, dynamic> json) {
@@ -40,6 +40,9 @@ class LeaveLeader {
         _int(json['user_id'] ?? json['leader_user_id'] ?? json['slt_id'] ?? json['leader_id']);
     final int? employeeId = _int(json['employee_id'] ?? json['id']);
     final int resolvedUserId = userId ?? employeeId ?? 0;
+    final String jabatan = _cleanJabatan(
+      _text(json['jabatan'] ?? json['position']),
+    );
     return LeaveLeader(
       id: _int(json['id']) ?? resolvedUserId,
       userId: resolvedUserId,
@@ -48,11 +51,20 @@ class LeaveLeader {
       namaLengkap: _text(
         json['nama_lengkap'] ?? json['full_name'] ?? json['name'] ?? json['nama'],
       ),
-      keterangan: _text(json['keterangan'] ?? json['divisi'] ?? json['division'] ?? json['posisi'] ?? json['position']),
-      jabatan: _text(
-        json['jabatan'] ?? json['position'] ?? json['posisi'] ?? json['keterangan'] ?? json['divisi'],
-      ),
+      keterangan: jabatan,
+      jabatan: jabatan,
     );
+  }
+
+  static String _cleanJabatan(String value) {
+    final String text = _text(value);
+    final String normalized = text.toLowerCase();
+    if (normalized == 'employee' ||
+        normalized == 'employe' ||
+        normalized == 'user') {
+      return '';
+    }
+    return text;
   }
 
   static int? _int(dynamic value) {
