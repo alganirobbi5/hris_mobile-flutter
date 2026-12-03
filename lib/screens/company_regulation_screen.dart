@@ -213,30 +213,13 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
     );
   }
 
-  Future<List<PlatformFile>> _pickAttachments() async {
-    try {
-      final FilePickerResult? result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowMultiple: true,
-        allowedExtensions: const <String>[
-          'pdf', 'doc', 'docx', 'xls', 'xlsx', 'png', 'jpg', 'jpeg', 'webp',
-        ],
-        withData: true,
-      );
-      if (result == null || result.files.isEmpty) return const <PlatformFile>[];
-      return result.files;
-    } catch (_) {
-      AppToast.error('Gagal memilih berkas. Coba lagi.');
-      return const <PlatformFile>[];
-    }
-  }
-
   Future<void> _submitRegulation({
     required String action,
     int? id,
     required String nomor,
     required String judul,
     required String divisi,
+    int? divisionId,
     required String kategori,
     required String deskripsi,
     List<PlatformFile> lampiran = const <PlatformFile>[],
@@ -264,7 +247,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
       await EmployeeRequest.attachPlatformFile(
         request,
         file,
-        fieldNames: const <String>['attachment[]', 'attachment'],
+        fieldNames: const <String>['attachment'],
       );
     }
     if (lampiran.isNotEmpty) {
@@ -432,53 +415,21 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                         decoration: _fieldDecoration('Deskripsi'),
                       ),
                       const SizedBox(height: 14),
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          final List<PlatformFile> files = await _pickAttachments();
-                          if (files.isEmpty) return;
-                          setDialogState(() => selectedFiles = <PlatformFile>[...selectedFiles, ...files]);
-                        },
-                        icon: const Icon(Icons.attach_file_rounded),
-                        label: Text(selectedFiles.isEmpty ? 'Lampirkan Dokumen (PDF / Word / Excel / Gambar)' : 'Tambah Dokumen Lain'),
+                      LampiranPicker(
+                        label: 'Lampiran Dokumen',
+                        hint: 'Bisa tambah lebih dari satu dokumen.',
+                        onChanged: (List<PlatformFile> files) =>
+                            setDialogState(() => selectedFiles = files),
                       ),
-                      const SizedBox(height: 8),
-                      if (selectedFiles.isNotEmpty)
-                        for (int i = 0; i < selectedFiles.length; i++)
-                          Container(
-                            width: double.infinity,
-                            margin: const EdgeInsets.only(bottom: 6),
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.06),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: AppColors.border),
+                      if (existingLampiran.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            'Lampiran saat ini: $existingLampiran',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
                             ),
-                            child: Row(
-                              children: <Widget>[
-                                const Icon(Icons.description_outlined,
-                                    size: 18, color: AppColors.primary),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    selectedFiles[i].name,
-                                    style: const TextStyle(fontSize: 12),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                IconButton(
-                                  onPressed: () => setDialogState(() => selectedFiles.removeAt(i)),
-                                  icon: const Icon(Icons.close_rounded, size: 18),
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                              ],
-                            ),
-                          )
-                      else if (existingLampiran.isNotEmpty)
-                        Text(
-                          'Lampiran saat ini: $existingLampiran',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
                           ),
                         ),
                     ],
