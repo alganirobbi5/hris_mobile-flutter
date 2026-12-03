@@ -255,7 +255,16 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   }
 
   bool _isMine(ChatMessage message) {
-    if (message.senderName == 'Saya' || message.id == -1) return true;
+    if (message.isMine == true) return true;
+    if (message.id == -1) return true;
+    final int? senderId = message.senderId;
+    if (senderId != null) {
+      final String sid = senderId.toString();
+      final String? uid = AppSession.userId?.toString();
+      final String? eid = AppSession.employeeId?.toString();
+      if (uid != null && uid.isNotEmpty && sid == uid) return true;
+      if (eid != null && eid.isNotEmpty && sid == eid) return true;
+    }
     final String sender = message.senderName.trim().toLowerCase();
     if (sender.isEmpty) return false;
     return sender == (AppSession.username ?? '').trim().toLowerCase() ||
@@ -266,11 +275,27 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     final String iso = message.createdAtIso.trim().isNotEmpty
         ? message.createdAtIso
         : message.createdAt;
-    if (iso.isEmpty) return null;
+    if (iso.trim().isEmpty) return null;
+    final String normalized = iso.trim();
+    final bool hasOffset = normalized.endsWith('Z') ||
+        normalized.endsWith('z') ||
+        RegExp(r'[+-]\d{2}:?\d{2}$').hasMatch(normalized);
     try {
-      return DateTime.parse(iso).toLocal();
+      final DateTime parsed = DateTime.parse(normalized);
+      if (hasOffset) return parsed.toLocal();
+      return DateTime.parse('${normalized}Z').toLocal();
     } catch (_) {
-      return null;
+      final String fallback = normalized.replaceFirst(' ', 'T');
+      final bool fbOffset = fallback.endsWith('Z') ||
+          fallback.endsWith('z') ||
+          RegExp(r'[+-]\d{2}:?\d{2}$').hasMatch(fallback);
+      try {
+        return fbOffset
+            ? DateTime.parse(fallback).toLocal()
+            : DateTime.parse('${fallback}Z').toLocal();
+      } catch (_) {
+        return null;
+      }
     }
   }
 

@@ -3,12 +3,15 @@ import 'package:flutter/material.dart';
 import '../widgets/glass_app_bar.dart';
 import 'package:intl/intl.dart';
 
+import '../config/api_config.dart';
+import '../services/app_session.dart';
 import '../services/company_profile.dart';
 import '../services/laporan_absensi_admin_service.dart';
 import '../services/laporan_excel_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/section_card.dart';
+import '../widgets/selfie_fullscreen_viewer.dart';
 import 'semua_absensi_screen.dart';
 import '../widgets/app_refresh_indicator.dart';
 
@@ -330,6 +333,9 @@ class _LaporanScreenState extends State<LaporanScreen>
               DataColumn(label: Text('Nama')),
               DataColumn(label: Text('Masuk')),
               DataColumn(label: Text('Keluar')),
+              DataColumn(label: Text('Absen Kedua')),
+              DataColumn(label: Text('Lokasi/Koordinat Kedua')),
+              DataColumn(label: Text('Foto/Status Kedua')),
               DataColumn(label: Text('Status')),
             ],
             rows: _rows.map((row) {
@@ -341,12 +347,43 @@ class _LaporanScreenState extends State<LaporanScreen>
                       : row.terlambat
                           ? AppColors.danger
                           : AppColors.success;
+              final bool hasKedua = row.hasSecondClockIn ||
+                  row.jamKeduaTampil != '-';
+              final String jamKedua = hasKedua ? row.jamKeduaTampil : '-';
+              final String lokasiKedua = !hasKedua
+                  ? '-'
+                  : (row.secondLocationName.trim().isNotEmpty
+                      ? row.secondLocationName.trim()
+                      : row.koordinatKeduaTampil);
+              final String fotoKeduaUrl = row.secondSelfieUrl.trim();
               return DataRow(
                 cells: <DataCell>[
                   DataCell(Text(row.tanggalTampil)),
                   DataCell(Text(row.nama)),
                   DataCell(Text(row.jamMasukTampil)),
                   DataCell(Text(row.jamKeluarTampil)),
+                  DataCell(Text(jamKedua)),
+                  DataCell(Text(lokasiKedua)),
+                  DataCell(
+                    hasKedua && fotoKeduaUrl.isNotEmpty
+                        ? InkWell(
+                            onTap: () => SelfieFullScreenViewer.show(
+                              context,
+                              title: 'Selfie Absen Kedua',
+                              subtitle: '${row.nama} • ${row.tanggalTampil}',
+                              networkUrl: fotoKeduaUrl,
+                              headers: ApiConfig.authHeaders(AppSession.token),
+                            ),
+                            child: const Text(
+                              'Lihat Foto',
+                              style: TextStyle(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          )
+                        : Text(hasKedua ? 'Tercatat' : '-'),
+                  ),
                   DataCell(
                     Text(
                       status,

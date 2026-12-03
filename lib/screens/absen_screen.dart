@@ -93,6 +93,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   String? _token;
   String _koordinatAbsenTeks = '';
   String _koordinatAbsenKeduaTeks = '';
+  String _lokasiAbsenKeduaTeks = '';
   String? _statusPulangApi;
   bool _isGpsEnabled = true;
   StreamSubscription<ServiceStatus>? _gpsStatusSubscription;
@@ -183,6 +184,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     _selfiePulangUrl = null;
     _koordinatAbsenTeks = '';
     _koordinatAbsenKeduaTeks = '';
+    _lokasiAbsenKeduaTeks = '';
     _statusPulangApi = null;
   }
 
@@ -782,6 +784,15 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
             if (latKedua.isNotEmpty && lngKedua.isNotEmpty) {
               _koordinatAbsenKeduaTeks = '$latKedua, $lngKedua';
             }
+            final String lokasiKedua = _teksDari(
+              data['second_location_name'] ??
+                  data['lokasi_kedua'] ??
+                  data['second_location'] ??
+                  data['nama_lokasi_kedua'],
+            );
+            if (lokasiKedua.isNotEmpty) {
+              _lokasiAbsenKeduaTeks = lokasiKedua;
+            }
           });
           await _bersihkanSelfieLokalSesuaiServer();
           await _syncAttendanceReminders();
@@ -829,6 +840,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         _jamAbsenKeduaTeks = '--:--';
         _waktuKeduaLengkap = '';
         _koordinatAbsenKeduaTeks = '';
+        _lokasiAbsenKeduaTeks = '';
       }
       if (!_sudahAbsenPulang) {
         _selfiePulangPath = null;
@@ -1202,6 +1214,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
             '${position.latitude.toStringAsFixed(6)}, '
             '${position.longitude.toStringAsFixed(6)}';
         _lokasiTeks = 'Lokasi absen kedua terverifikasi';
+        _lokasiAbsenKeduaTeks = 'Lokasi absen kedua terverifikasi';
       });
 
       final XFile? photo = await _imagePicker.pickImage(
@@ -1928,51 +1941,92 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                     ],
                   ),
                 ),
-                if (_sudahAbsenMasuk &&
-                    _sudahAbsenKedua &&
-                    _waktuKeduaLengkap.isNotEmpty) ...[
+                if (_sudahAbsenKedua) ...[
                   const SizedBox(height: 14),
                   SectionCard(
                     padding: const EdgeInsets.all(18),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const _IconBox(icon: Icons.camera_alt_rounded),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Waktu absen kedua hari ini',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.textSecondary,
-                                ),
+                        Row(
+                          children: [
+                            const _IconBox(icon: Icons.camera_alt_rounded),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Absen Kedua',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    _jamAbsenKeduaTeks,
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 3),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.center,
+                            ),
+                            const StatusBadge(
+                              label: 'Tercatat',
+                              color: AppColors.success,
+                            ),
+                          ],
+                        ),
+                        if (_koordinatAbsenKeduaTeks.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              const Icon(Icons.location_on_outlined,
+                                  size: 16, color: AppColors.textSecondary),
+                              const SizedBox(width: 6),
+                              Expanded(
                                 child: Text(
-                                  _jamAbsenKeduaTeks,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  softWrap: false,
+                                  _koordinatAbsenKeduaTeks,
                                   style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.textPrimary,
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
                                   ),
                                 ),
                               ),
                             ],
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        const StatusBadge(
-                          label: 'Tercatat',
-                          color: AppColors.success,
+                        ],
+                        if (_lokasiAbsenKeduaTeks.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              const Icon(Icons.verified_outlined,
+                                  size: 16, color: AppColors.success),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  _lokasiAbsenKeduaTeks,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Foto selfie absen kedua dapat dilihat pada kartu selfie di atas (ketuk untuk perbesar).',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ],
                     ),

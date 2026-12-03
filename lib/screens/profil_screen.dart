@@ -299,12 +299,12 @@ class _ProfilScreenState extends State<ProfilScreen> {
       orElse: () => '',
     );
     if (kustom.isNotEmpty) return kustom;
-    if (_isLeaderProfile || roleText == 'leader') return 'Leader';
     if (roleText == 'hr' ||
         roleText == 'super_admin' ||
         roleText == 'superadmin') {
-      return 'HR';
+      return 'HRD';
     }
+    if (_isLeaderProfile || roleText == 'leader') return 'Leader';
     return 'Employee';
   }
 

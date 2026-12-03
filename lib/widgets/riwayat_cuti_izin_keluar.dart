@@ -100,9 +100,9 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
       _ownUserId = await AppSession.resolveUserId();
       final Future<List<RiwayatCutiItem>> cutiFuture =
           (widget.cutiLoader ??
-              (() => RiwayatCutiService.fetch(scope: 'self')))();
+              () => RiwayatCutiService.fetch(scope: 'mine'))();
       final Future<List<IzinKeluarItem>> izinFuture =
-          (widget.izinLoader ?? (() => IzinKeluarService.fetch(scope: 'self')))();
+          (widget.izinLoader ?? () => IzinKeluarService.fetch(scope: 'mine'))();
       final List<dynamic> results = await Future.wait<dynamic>(
         <Future<dynamic>>[cutiFuture, izinFuture],
       );

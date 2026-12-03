@@ -1038,7 +1038,7 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
       items: widget.leaders
           .map((LeaveLeader l) => DropdownMenuItem<int>(
                 value: l.userId,
-                child: Text(l.displayName, overflow: TextOverflow.ellipsis),
+                child: Text(l.nama, overflow: TextOverflow.ellipsis),
               ))
           .toList(),
       onChanged: (int? v) => setState(() => _atasanId = v ?? _atasanId),

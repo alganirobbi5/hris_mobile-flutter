@@ -147,6 +147,8 @@ class ChatMessage {
     required this.message,
     this.senderName = '',
     this.senderRole = '',
+    this.senderId,
+    this.isMine = false,
     this.createdAt = '',
     this.createdAtIso = '',
     this.attachment,
@@ -161,6 +163,8 @@ class ChatMessage {
   final String message;
   final String senderName;
   final String senderRole;
+  final int? senderId;
+  final bool isMine;
   final String createdAt;
   final String createdAtIso;
   final ChatAttachment? attachment;
@@ -209,6 +213,15 @@ class ChatMessage {
         '',
       ),
       senderRole: textOrFallback(json['sender_role'] ?? json['role'], ''),
+      senderId: intOrNull(
+        json['sender_id'] ??
+            json['sender_user_id'] ??
+            json['user_id'] ??
+            json['employee_id'],
+      ),
+      isMine: json['is_mine'] == true ||
+          json['isMine'] == true ||
+          json['is_mine']?.toString() == '1',
       createdAt: textOrFallback(json['created_at'], ''),
       createdAtIso: textOrFallback(
         json['created_at_iso'] ?? json['createdAtIso'] ?? json['created_at'],
@@ -929,6 +942,34 @@ class RoomChatService {
       next.addAll(existing.skip(index + 1));
       await _saveConversations(next);
     } catch (_) {}
+  }
+
+  static Future<void> deleteConversation(
+    String roomId, {
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final String roomIdNumerik = await resolusiRoomId(roomId, client: httpClient);
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(sendEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(<String, dynamic>{
+              'action': 'delete_conversation',
+              'room_id': roomIdNumerik,
+            }),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw RoomChatException(
+          _pesanGagal('Gagal menghapus obrolan', response),
+        );
+      }
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
   }
 
   static Future<void> removeConversation(String roomId) async {

@@ -48,7 +48,11 @@ class _CutiScreenState extends State<CutiScreen>
   static Future<String> _riwayatUrl() async {
     final int? employeeId = await AppSession.currentEmployeeId();
     final String? role = await AppSession.resolveRole();
-    return EmployeeRequest.leaveHistory(employeeId, role: role).toString();
+    return EmployeeRequest.leaveHistory(
+      employeeId,
+      role: role,
+      scope: 'mine',
+    ).toString();
   }
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
@@ -558,8 +562,23 @@ class _CutiScreenState extends State<CutiScreen>
       if (!mounted) return;
 
       if (response.statusCode == 200) {
+        final List<_RiwayatCuti> parsed = _parseRiwayatCuti(response.body);
+        final int? currentUserId = await AppSession.resolveUserId();
+        final int? currentEmployeeId = await AppSession.currentEmployeeId();
+        final List<_RiwayatCuti> filtered = parsed.where((_RiwayatCuti item) {
+          final bool hasIds = currentUserId != null || currentEmployeeId != null;
+          if (!hasIds) return true;
+          final bool hasItemIds = item.userId > 0 || item.employeeId > 0;
+          if (!hasItemIds) return true;
+          if (currentUserId != null && item.userId == currentUserId) return true;
+          if (currentEmployeeId != null && item.employeeId == currentEmployeeId) {
+            return true;
+          }
+          return false;
+        }).toList();
+        if (!mounted) return;
         setState(() {
-          _riwayat = _parseRiwayatCuti(response.body);
+          _riwayat = filtered;
           _isLoadingRiwayat = false;
         });
       } else {
@@ -1362,7 +1381,7 @@ class _CutiScreenState extends State<CutiScreen>
                               (LeaveLeader leader) => DropdownMenuItem<int>(
                                 value: leader.userId,
                                 child: Text(
-                                  leader.displayName,
+                                  leader.nama,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -1697,6 +1716,8 @@ class _RiwayatCuti {
   const _RiwayatCuti({
     this.id = 0,
     this.employeeName = '',
+    this.employeeId = 0,
+    this.userId = 0,
     required this.type,
     required this.leavFrom,
     required this.leavTo,
@@ -1731,6 +1752,10 @@ class _RiwayatCuti {
         json['employee_name'] ?? json['name'],
         fullName,
       ),
+      employeeId: _intValue(
+        json['employee_id'] ?? json['id_employee'] ?? json['id_pegawai'],
+      ),
+      userId: _intValue(json['user_id'] ?? json['id_user']),
       type: _stringValue(
         json['type'] ?? json['reason'] ?? json['keterangan'],
         '-',
@@ -1775,6 +1800,8 @@ class _RiwayatCuti {
 
   final int id;
   final String employeeName;
+  final int employeeId;
+  final int userId;
   final String type;
   final String leavFrom;
   final String leavTo;

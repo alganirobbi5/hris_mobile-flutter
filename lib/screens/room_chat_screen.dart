@@ -116,6 +116,62 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
     await _load();
   }
 
+  Future<void> _hapusObrolan(ChatRoom room) async {
+    final String? pilihan = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (BuildContext context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              ListTile(
+                leading: const Icon(Icons.delete_outline_rounded,
+                    color: AppColors.danger),
+                title: const Text(
+                  'Hapus Obrolan',
+                  style: TextStyle(
+                    color: AppColors.danger,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onTap: () => Navigator.of(context).pop('hapus'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.close_rounded),
+                title: const Text('Batalkan'),
+                onTap: () => Navigator.of(context).pop('batal'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (pilihan != 'hapus' || !mounted) return;
+    try {
+      await RoomChatService.deleteConversation(
+        room.id,
+        client: widget.httpClient,
+      );
+      await RoomChatService.removeConversation(room.id);
+      if (!mounted) return;
+      setState(() {
+        _conversations = _conversations
+            .where((ChatConversation c) => c.roomId != room.id)
+            .toList();
+        _rooms = _rooms.where((ChatRoom r) => r.id != room.id).toList();
+      });
+      AppToast.success('Obrolan berhasil dihapus');
+    } catch (e) {
+      if (!mounted) return;
+      AppToast.error(e.toString());
+    }
+  }
+
   Future<void> _tampilkanMenuTambah() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -623,6 +679,9 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
                 room: conversation.room,
                 conversation: conversation,
                 onTap: () => _bukaRoom(conversation.room),
+                onLongPress: !conversation.room.isGroup
+                    ? () => _hapusObrolan(conversation.room)
+                    : null,
               ),
             ),
         ],
@@ -760,11 +819,13 @@ class _ConversationCard extends StatelessWidget {
     required this.room,
     this.conversation,
     required this.onTap,
+    this.onLongPress,
   });
 
   final ChatRoom room;
   final ChatConversation? conversation;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   String get _displayName {
     if (room.isGroup) return room.name;
@@ -811,6 +872,7 @@ class _ConversationCard extends StatelessWidget {
       ),
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         borderRadius: BorderRadius.circular(18),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
