@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -260,7 +260,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(RoomChatScreen), findsOneWidget);
-      expect(find.text('Room Chat Karyawan'), findsOneWidget);
+      expect(find.text('Fitur ini dalam pengembangan'), findsOneWidget);
     }
   });
 

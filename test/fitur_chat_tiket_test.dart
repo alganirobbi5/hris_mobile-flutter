@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -348,7 +348,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Ruang Obrolan Karyawan'), findsOneWidget);
+    expect(find.text('Fitur ini dalam pengembangan'), findsOneWidget);
+    expect(find.text('This feature is currently under maintenance.'), findsOneWidget);
     expect(find.text('Obrolan Pribadi Rekan Kerja'), findsOneWidget);
     expect(find.text('Chat Rekan Kerja'), findsOneWidget);
     expect(find.text('Budi'), findsOneWidget);
