@@ -48,13 +48,15 @@ class LampiranPengumuman {
     }
   }
 
-  String toJsonValue() => jsonEncode(<String, String>{
-    'dataUrl': dataUrl,
-    'namaFile': namaFile,
-    'mime': mime,
-    if (url != null && url!.isNotEmpty) 'url': url!,
-    if (path != null && path!.isNotEmpty) 'path': path!,
-  });
+  Map<String, String> toJsonMap() => <String, String>{
+        'dataUrl': dataUrl,
+        'namaFile': namaFile,
+        'mime': mime,
+        if (url != null && url!.isNotEmpty) 'url': url!,
+        if (path != null && path!.isNotEmpty) 'path': path!,
+      };
+
+  String toJsonValue() => jsonEncode(toJsonMap());
 
   static String _mimeDariDataUrl(String dataUrl) {
     if (!dataUrl.startsWith('data:') || !dataUrl.contains(';base64,')) {
@@ -77,6 +79,40 @@ class LampiranPengumuman {
     return map[ext] ?? 'application/octet-stream';
   }
 
+  static List<LampiranPengumuman> listFromJsonValue(
+    dynamic value, {
+    String? namaFileFallback,
+  }) {
+    if (value == null) return const <LampiranPengumuman>[];
+    if (value is List) {
+      return value
+          .map((dynamic e) =>
+              fromJsonValue(e, namaFileFallback: namaFileFallback))
+          .whereType<LampiranPengumuman>()
+          .toList();
+    }
+    if (value is String) {
+      final String raw = value.trim();
+      if (raw.isEmpty) return const <LampiranPengumuman>[];
+      if (raw.startsWith('[')) {
+        try {
+          final dynamic decoded = jsonDecode(raw);
+          if (decoded is List) {
+            return listFromJsonValue(
+              decoded,
+              namaFileFallback: namaFileFallback,
+            );
+          }
+        } catch (_) {}
+      }
+    }
+    final LampiranPengumuman? satu =
+        fromJsonValue(value, namaFileFallback: namaFileFallback);
+    return satu == null
+        ? const <LampiranPengumuman>[]
+        : <LampiranPengumuman>[satu];
+  }
+
   static LampiranPengumuman? fromJsonValue(
     dynamic value, {
     String? namaFileFallback,
@@ -87,8 +123,13 @@ class LampiranPengumuman {
       final String url = (value['url'] ?? '').toString();
       final String path = (value['path'] ?? '').toString();
       if (dataUrl.isEmpty && url.isEmpty && path.isEmpty) return null;
-      final String nama = (value['namaFile'] ?? namaFileFallback ?? 'lampiran').toString();
-      final String mime = (value['mime'] ?? (dataUrl.isNotEmpty ? _mimeDariDataUrl(dataUrl) : mimeDariNama(nama))).toString();
+      final String nama =
+          (value['namaFile'] ?? namaFileFallback ?? 'lampiran').toString();
+      final String mime = (value['mime'] ??
+              (dataUrl.isNotEmpty
+                  ? _mimeDariDataUrl(dataUrl)
+                  : mimeDariNama(nama)))
+          .toString();
       return LampiranPengumuman(
         dataUrl: dataUrl,
         namaFile: nama.isEmpty ? 'lampiran' : nama,
@@ -97,6 +138,11 @@ class LampiranPengumuman {
         path: path.isEmpty ? null : path,
       );
     }
+    if (value is List) {
+      final List<LampiranPengumuman> list =
+          listFromJsonValue(value, namaFileFallback: namaFileFallback);
+      return list.isEmpty ? null : list.first;
+    }
     final String raw = value.toString().trim();
     if (raw.isEmpty) return null;
     try {
@@ -104,11 +150,23 @@ class LampiranPengumuman {
       if (decoded is Map<String, dynamic>) {
         return fromJsonValue(decoded, namaFileFallback: namaFileFallback);
       }
+      if (decoded is List) {
+        final List<LampiranPengumuman> list =
+            listFromJsonValue(decoded, namaFileFallback: namaFileFallback);
+        return list.isEmpty ? null : list.first;
+      }
     } catch (_) {}
     // Plain URL/path string
-    if (raw.startsWith('http://') || raw.startsWith('https://') || raw.contains('uploads/pengumuman/')) {
+    if (raw.startsWith('http://') ||
+        raw.startsWith('https://') ||
+        raw.contains('uploads/pengumuman/')) {
       final String nama = namaFileFallback ?? raw.split('/').last;
-      return LampiranPengumuman(dataUrl: '', namaFile: nama, mime: mimeDariNama(nama), url: raw);
+      return LampiranPengumuman(
+        dataUrl: '',
+        namaFile: nama,
+        mime: mimeDariNama(nama),
+        url: raw,
+      );
     }
     return LampiranPengumuman(
       dataUrl: raw,

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
+import '../models/lampiran_pengumuman.dart';
 import 'app_session.dart';
 
 class PengumumanItem {
@@ -20,6 +21,7 @@ class PengumumanItem {
     this.pembuatNama,
     this.lampiran,
     this.namaLampiran,
+    this.lampiranList = const <LampiranPengumuman>[],
     this.targetPenerima,
     this.targetType,
     this.targetDivisionId,
@@ -37,6 +39,7 @@ class PengumumanItem {
   final String? pembuatNama;
   final String? lampiran;
   final String? namaLampiran;
+  final List<LampiranPengumuman> lampiranList;
   final String? targetPenerima;
   final String? targetType;
   final int? targetDivisionId;
@@ -144,6 +147,26 @@ class PengumumanItem {
                   json['filename'],
               '',
             ),
+      lampiranList: LampiranPengumuman.listFromJsonValue(
+        _lampiranDari(json),
+        namaFileFallback: _textOf(
+          json['nama_file'] ??
+              json['nama_lampiran'] ??
+              json['attachment_name'] ??
+              json['file_name'] ??
+              json['filename'],
+          '',
+        ).isEmpty
+            ? null
+            : _textOf(
+                json['nama_file'] ??
+                    json['nama_lampiran'] ??
+                    json['attachment_name'] ??
+                    json['file_name'] ??
+                    json['filename'],
+                '',
+              ),
+      ),
       targetPenerima: _textOf(
         json['target_penerima'] ?? json['target_mode'] ?? json['target'] ?? json['target_type'],
         '',
