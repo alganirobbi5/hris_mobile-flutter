@@ -30,7 +30,8 @@ class PengumumanNewsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final LampiranPengumuman? lampiran = LampiranPengumuman.fromJsonValue(
+    final List<LampiranPengumuman> lampiranList =
+        LampiranPengumuman.listFromJsonValue(
       item.lampiran,
       namaFileFallback: item.namaLampiran,
     );
@@ -151,9 +152,25 @@ class PengumumanNewsCard extends StatelessWidget {
             color: AppColors.textSecondary,
           ),
         ),
-        if (lampiran != null) ...<Widget>[
+        if (lampiranList.isNotEmpty) ...<Widget>[
           const SizedBox(height: 12),
-          LampiranPreview(lampiran: lampiran, compact: true, allowOpen: true),
+          LampiranPreview(
+            lampiran: lampiranList.first,
+            compact: true,
+            allowOpen: true,
+          ),
+          if (lampiranList.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                '+${lampiranList.length - 1} lampiran lainnya',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
         ],
         const SizedBox(height: 14),
         Row(

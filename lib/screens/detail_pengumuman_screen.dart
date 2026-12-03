@@ -31,7 +31,8 @@ class DetailPengumumanScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final LampiranPengumuman? lampiranData = LampiranPengumuman.fromJsonValue(
+    final List<LampiranPengumuman> lampiranList =
+        LampiranPengumuman.listFromJsonValue(
       lampiran,
       namaFileFallback: namaLampiran,
     );
@@ -170,13 +171,13 @@ class DetailPengumumanScreen extends StatelessWidget {
                   color: AppColors.textPrimary,
                 ),
               ),
-              if (lampiranData != null) ...<Widget>[
+              if (lampiranList.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 24),
                 const Divider(height: 1, color: AppColors.border),
                 const SizedBox(height: 16),
-                const Text(
-                  'LAMPIRAN',
-                  style: TextStyle(
+                Text(
+                  lampiranList.length > 1 ? 'LAMPIRAN (${lampiranList.length})' : 'LAMPIRAN',
+                  style: const TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.6,
@@ -184,13 +185,16 @@ class DetailPengumumanScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
-                LampiranPreview(
-                  lampiran: lampiranData,
-                  allowPlayback: true,
-                  allowOpen: true,
-                  showShare: true,
-                  shareText: judul,
-                ),
+                for (int i = 0; i < lampiranList.length; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(height: 12),
+                  LampiranPreview(
+                    lampiran: lampiranList[i],
+                    allowPlayback: true,
+                    allowOpen: true,
+                    showShare: true,
+                    shareText: judul,
+                  ),
+                ],
               ],
             ],
           ),
