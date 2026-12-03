@@ -27,23 +27,30 @@ class ChatRoom {
   final String avatarUrl;
   final int? creatorId;
 
-  factory ChatRoom.fromJson(Map<String, dynamic> json) {
+  factory ChatRoom.fromJson(Map<dynamic, dynamic> raw) {
+    final Map<String, dynamic> json = Map<String, dynamic>.from(raw);
     final String id = textOrFallback(json['room_id'] ?? json['id'], '');
     final String roomType =
         textOrFallback(json['room_type'] ?? json['tipe'], '').toLowerCase();
     final bool group = json['is_group'] == true ||
+        json['is_group']?.toString() == '1' ||
         roomType == 'group' ||
         roomType == 'company_general' ||
         id == 'company';
-    final dynamic mc = json['member_count'] ?? json['jumlah_anggota'] ?? json['members_count'] ?? json['total_members'];
+    final dynamic mc = json['member_count'] ??
+        json['jumlah_anggota'] ??
+        json['members_count'] ??
+        json['total_members'];
     final int? memberCount = intOrNull(mc);
     final bool isCreator = json['is_creator'] == true ||
+        json['is_creator']?.toString() == '1' ||
         json['isCreator'] == true ||
         json['creator'] == true ||
         json['is_owner'] == true;
     return ChatRoom(
       id: id,
-      name: textOrFallback(json['room_name'] ?? json['name'] ?? json['nama'], ''),
+      name:
+          textOrFallback(json['room_name'] ?? json['name'] ?? json['nama'], ''),
       peerName: textOrFallback(
         json['peer_name'] ?? json['nama_lawan_bicara'] ?? json['name'],
         '',
@@ -52,7 +59,8 @@ class ChatRoom {
       peerEmployeeId: intOrNull(
         json['peer_employee_id'] ?? json['employee_id'],
       ),
-      lastMessage: textOrFallback(json['last_message'] ?? json['pesan_terakhir'], ''),
+      lastMessage:
+          textOrFallback(json['last_message'] ?? json['pesan_terakhir'], ''),
       isGroup: group,
       description: textOrFallback(
         json['description'] ?? json['deskripsi'] ?? json['group_description'],
@@ -61,10 +69,16 @@ class ChatRoom {
       memberCount: memberCount,
       isCreator: isCreator,
       avatarUrl: textOrFallback(
-        json['avatar_url'] ?? json['avatar'] ?? json['photo'] ?? json['foto_grup'] ?? json['group_photo'],
+        json['avatar_url'] ??
+            json['avatar'] ??
+            json['photo'] ??
+            json['foto_grup'] ??
+            json['group_photo'],
         '',
       ),
-      creatorId: intOrNull(json['creator_id'] ?? json['created_by'] ?? json['owner_id']),
+      creatorId: intOrNull(
+        json['creator_id'] ?? json['created_by'] ?? json['owner_id'],
+      ),
     );
   }
 }

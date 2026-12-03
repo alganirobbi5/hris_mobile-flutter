@@ -38,7 +38,8 @@ class ChatContact {
   final String role;
   final String department;
 
-  factory ChatContact.fromJson(Map<String, dynamic> json) {
+  factory ChatContact.fromJson(Map<dynamic, dynamic> raw) {
+    final Map<String, dynamic> json = Map<String, dynamic>.from(raw);
     final int employeeId = intOrNull(
           json['employee_id'] ?? json['karyawan_id'] ?? json['id'],
         ) ??
@@ -83,7 +84,8 @@ class ChatAttachment {
   bool get isImage => mime.startsWith('image/');
   bool get isVideo => mime.startsWith('video/');
 
-  factory ChatAttachment.fromJson(Map<String, dynamic> json) {
+  factory ChatAttachment.fromJson(Map<dynamic, dynamic> raw) {
+    final Map<String, dynamic> json = Map<String, dynamic>.from(raw);
     return ChatAttachment(
       fileName: textOrFallback(
         json['file_name'] ?? json['attachment_name'] ?? json['nama_file'],
@@ -93,7 +95,10 @@ class ChatAttachment {
         json['url'] ?? json['attachment_url'] ?? json['file_url'] ?? json['path'],
         '',
       ),
-      mime: textOrFallback(json['mime'] ?? json['attachment_mime'] ?? json['mime_type'], ''),
+      mime: textOrFallback(
+        json['mime'] ?? json['attachment_mime'] ?? json['mime_type'],
+        '',
+      ),
     );
   }
 }
@@ -111,13 +116,14 @@ class ChatReplyPreview {
   final String message;
   final String attachmentName;
 
-  factory ChatReplyPreview.fromJson(Map<String, dynamic> json) {
-    final dynamic att = json['attachment'] ?? json['lampiran'];
+  factory ChatReplyPreview.fromJson(Map<dynamic, dynamic> raw) {
+    final Map<String, dynamic> json = Map<String, dynamic>.from(raw);
+    final Map<String, dynamic> att = RoomChatService._mapOrEmpty(json['attachment'] ?? json['lampiran']);
     String attachmentName = textOrFallback(
       json['attachment_name'] ?? json['file_name'] ?? json['nama_file'],
       '',
     );
-    if (attachmentName.isEmpty && att is Map<String, dynamic>) {
+    if (attachmentName.isEmpty && att.isNotEmpty) {
       attachmentName = textOrFallback(
         att['file_name'] ?? att['attachment_name'] ?? att['nama_file'],
         '',
@@ -174,23 +180,25 @@ class ChatMessage {
   final int? replyToId;
   final ChatReplyPreview? replyPreview;
 
-  factory ChatMessage.fromJson(Map<String, dynamic> json) {
-    final dynamic raw = json['attachment'] ?? json['lampiran'];
+  factory ChatMessage.fromJson(Map<dynamic, dynamic> raw) {
+    final Map<String, dynamic> json = Map<String, dynamic>.from(raw);
+    final Map<String, dynamic> attMap =
+        RoomChatService._mapOrEmpty(json['attachment'] ?? json['lampiran']);
     ChatAttachment? attachment;
-    if (raw is Map<String, dynamic>) {
-      attachment = ChatAttachment.fromJson(raw);
+    if (attMap.isNotEmpty) {
+      attachment = ChatAttachment.fromJson(attMap);
     } else if (textOrFallback(json['attachment_name'], '').isNotEmpty ||
         textOrFallback(json['attachment_url'], '').isNotEmpty) {
       attachment = ChatAttachment.fromJson(json);
     }
-    final dynamic replyRaw = json['reply'] ??
-        json['reply_preview'] ??
-        json['reply_to'] ??
-        json['quoted_message'];
-    ChatReplyPreview? replyPreview;
-    if (replyRaw is Map<String, dynamic>) {
-      replyPreview = ChatReplyPreview.fromJson(replyRaw);
-    }
+    final Map<String, dynamic> replyRaw = RoomChatService._mapOrEmpty(
+      json['reply'] ??
+          json['reply_preview'] ??
+          json['reply_to'] ??
+          json['quoted_message'],
+    );
+    final ChatReplyPreview? replyPreview =
+        replyRaw.isNotEmpty ? ChatReplyPreview.fromJson(replyRaw) : null;
     final int readCount = intOrNull(
           json['read_count'] ?? json['dibaca_oleh'] ?? json['read_by_count'],
         ) ??
@@ -248,7 +256,8 @@ class ChatMessageReader {
   final String role;
   final String readAt;
 
-  factory ChatMessageReader.fromJson(Map<String, dynamic> json) {
+  factory ChatMessageReader.fromJson(Map<dynamic, dynamic> raw) {
+    final Map<String, dynamic> json = Map<String, dynamic>.from(raw);
     return ChatMessageReader(
       name: textOrFallback(
         json['name'] ?? json['nama'] ?? json['employee_name'] ?? json['sender_name'],
@@ -296,36 +305,85 @@ class RoomChatService {
             headers: await _headers(),
           )
           .timeout(ApiConfig.requestTimeout);
+      final dynamic decoded = _decodeBody(response.body);
+      final Map<String, dynamic> bodyMap =
+          decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};
       if (response.statusCode != 200) {
         throw RoomChatException(_pesanGagal(
           'Gagal memuat ruang obrolan',
           response,
+          decoded: decoded,
         ));
       }
-      final dynamic payload = _payload(response.body);
+      if (bodyMap.isNotEmpty && _isStatusGagal(bodyMap)) {
+        throw RoomChatException(_pesanGagal(
+          'Gagal memuat ruang obrolan',
+          response,
+          decoded: bodyMap,
+        ));
+      }
+
+      final dynamic payload = _payloadFromDecoded(decoded);
       final List<Map<String, dynamic>> roomsList = <Map<String, dynamic>>[];
       final Set<String> idsSudahAda = <String>{};
       void tambahRoom(dynamic room) {
-        if (room is! Map<String, dynamic>) return;
-        final String id = textOrFallback(room['id'] ?? room['room_id'], '');
+        final Map<String, dynamic> map = _mapOrEmpty(room);
+        if (map.isEmpty) return;
+        final String id = textOrFallback(map['id'] ?? map['room_id'], '');
         if (id.isNotEmpty && !idsSudahAda.add(id)) return;
-        roomsList.add(room);
+        roomsList.add(map);
       }
 
-      if (payload is Map<String, dynamic>) {
-        // Backend mengembalikan { data: { company_room, rooms, direct_rooms, peers } }
-        tambahRoom(payload['company_room']);
-        final dynamic rooms = payload['rooms'] ?? payload['direct_rooms'];
-        if (rooms is List) {
-          for (final dynamic room in rooms) {
-            tambahRoom(room);
+      void tambahDari(dynamic raw) {
+        if (raw is List) {
+          for (final dynamic item in raw) {
+            tambahRoom(item);
+          }
+        } else if (raw is Map) {
+          final Map<String, dynamic> map = Map<String, dynamic>.from(raw);
+          final dynamic nested = map['data'] ??
+              map['rooms'] ??
+              map['conversations'] ??
+              map['items'] ??
+              map['result'];
+          if (nested is List) {
+            tambahDari(nested);
+          } else {
+            tambahRoom(map);
           }
         }
-      } else if (payload is List) {
-        for (final dynamic room in payload) {
-          tambahRoom(room);
+      }
+
+      void ekstrak(dynamic source) {
+        if (source is List) {
+          tambahDari(source);
+          return;
+        }
+        final Map<String, dynamic> map = _mapOrEmpty(source);
+        if (map.isEmpty) return;
+        tambahRoom(map['company_room']);
+        tambahDari(map['rooms']);
+        tambahDari(map['direct_rooms']);
+        tambahDari(map['conversations']);
+        tambahDari(map['group']);
+        tambahDari(map['groups']);
+        tambahDari(map['direct']);
+        tambahDari(map['directs']);
+        tambahDari(map['data']);
+        tambahDari(map['items']);
+        tambahDari(map['result']);
+        // Jika tidak ada key daftar yang dikenali tapi map tampak seperti room.
+        if (roomsList.isEmpty &&
+            (map.containsKey('id') ||
+                map.containsKey('room_id') ||
+                map.containsKey('name') ||
+                map.containsKey('room_name'))) {
+          tambahRoom(map);
         }
       }
+
+      ekstrak(payload);
+      if (roomsList.isEmpty) ekstrak(decoded);
       return roomsList.map(ChatRoom.fromJson).toList();
     } finally {
       if (ownsClient) httpClient.close();
@@ -345,15 +403,16 @@ class RoomChatService {
           )
           .timeout(ApiConfig.requestTimeout);
       if (chatResponse.statusCode == 200) {
-        final dynamic chatPayload = _payload(chatResponse.body);
-        if (chatPayload is Map<String, dynamic>) {
-          final dynamic peers = chatPayload['peers'];
-          if (peers is List && peers.isNotEmpty) {
-            return peers
-                .whereType<Map<String, dynamic>>()
-                .map(ChatContact.fromJson)
-                .toList();
-          }
+        final dynamic chatDecoded = _decodeBody(chatResponse.body);
+        final dynamic chatPayload = _payloadFromDecoded(chatDecoded);
+        final Map<String, dynamic> chatMap = _mapOrEmpty(chatPayload);
+        final dynamic peers = chatMap['peers'] ?? chatMap['contacts'];
+        if (peers is List && peers.isNotEmpty) {
+          return peers
+              .map(_mapOrEmpty)
+              .where((Map<String, dynamic> m) => m.isNotEmpty)
+              .map(ChatContact.fromJson)
+              .toList();
         }
       }
 
@@ -376,13 +435,19 @@ class RoomChatService {
             )
             .timeout(ApiConfig.requestTimeout);
       }
+      final dynamic decoded = _decodeBody(response.body);
+      final Map<String, dynamic> bodyMap = _mapOrEmpty(decoded);
       if (response.statusCode != 200) {
-        throw RoomChatException(_pesanGagal(
-          'Gagal memuat daftar karyawan',
-          response,
-        ));
+        throw RoomChatException(
+          _pesanGagal('Gagal memuat daftar karyawan', response, decoded: decoded),
+        );
       }
-      return _listOf(_payload(response.body))
+      if (bodyMap.isNotEmpty && _isStatusGagal(bodyMap)) {
+        throw RoomChatException(
+          _pesanGagal('Gagal memuat daftar karyawan', response, decoded: bodyMap),
+        );
+      }
+      return _listOf(_payloadFromDecoded(decoded))
           .map(ChatContact.fromJson)
           .toList();
     } finally {
@@ -528,23 +593,33 @@ class RoomChatService {
       final http.Response response = await httpClient
           .get(uri, headers: await _headers())
           .timeout(ApiConfig.requestTimeout);
+      final dynamic decoded = _decodeBody(response.body);
+      final Map<String, dynamic> bodyMap = _mapOrEmpty(decoded);
       if (response.statusCode != 200) {
-        throw RoomChatException(_pesanGagal('Gagal memuat pesan', response));
+        throw RoomChatException(
+          _pesanGagal('Gagal memuat pesan', response, decoded: decoded),
+        );
       }
-      dynamic payload = _payload(response.body);
-
-      // room_chat.php mengirim format:
-      // { data: { data: [ ...pesan... ], room: { ... } } }
-      if (payload is Map<String, dynamic> && payload['data'] != null) {
-        payload = payload['data'];
+      if (bodyMap.isNotEmpty && _isStatusGagal(bodyMap)) {
+        throw RoomChatException(
+          _pesanGagal('Gagal memuat pesan', response, decoded: bodyMap),
+        );
       }
 
+      dynamic payload = _payloadFromDecoded(decoded);
+      if (payload is Map && (payload['data'] is List || payload['messages'] is List)) {
+        final Map<String, dynamic> p = Map<String, dynamic>.from(payload);
+        payload = p['data'] ?? p['messages'];
+      }
       if (payload is! List) {
-        return const <ChatMessage>[];
+        final dynamic alt = bodyMap['messages'] ?? bodyMap['data'];
+        if (alt is List) payload = alt;
       }
+      if (payload is! List) return const <ChatMessage>[];
 
       return payload
-          .whereType<Map<String, dynamic>>()
+          .map(_mapOrEmpty)
+          .where((Map<String, dynamic> m) => m.isNotEmpty)
           .map(ChatMessage.fromJson)
           .toList();
     } finally {
@@ -818,47 +893,108 @@ class RoomChatService {
   static Future<Map<String, String>> _headers() async =>
       ApiConfig.authHeaders(await AppSession.resolveToken());
 
-  static String _pesanGagal(String prefix, http.Response response) {
-    try {
-      final dynamic decoded = jsonDecode(response.body);
-      if (decoded is Map<String, dynamic>) {
-        final String? pesan = decoded['message']?.toString() ??
-            decoded['error']?.toString();
-        if (pesan != null && pesan.isNotEmpty) {
-          return '$prefix: $pesan';
-        }
-      }
-    } on FormatException {
-      // Biarkan pesan HTTP default bila body bukan JSON.
+  static String _pesanGagal(
+    String prefix,
+    http.Response response, {
+    dynamic decoded,
+  }) {
+    final dynamic body = decoded ?? _decodeBody(response.body);
+    final String serverMessage = _serverMessage(body);
+    if (serverMessage.isNotEmpty) {
+      return '$prefix (HTTP ${response.statusCode}): $serverMessage';
     }
-    return '$prefix (HTTP ${response.statusCode}).';
+    final String raw = response.body.trim();
+    if (raw.isNotEmpty && raw.length <= 200) {
+      return '$prefix (HTTP ${response.statusCode}): $raw';
+    }
+    return '$prefix (HTTP ${response.statusCode})';
   }
 
-  static dynamic _payload(String body) {
+  static dynamic _decodeBody(String body) {
     if (body.trim().isEmpty) return null;
-    final dynamic decoded;
     try {
-      decoded = jsonDecode(body);
+      return jsonDecode(body);
     } on FormatException {
       return null;
     }
-    if (decoded is List) return decoded;
-    if (decoded is Map<String, dynamic>) {
-      return decoded['data'] ??
-          decoded['rooms'] ??
-          decoded['contacts'] ??
-          decoded['employees'] ??
-          decoded['messages'] ??
-          decoded['result'] ??
-          decoded['items'] ??
-          decoded;
-    }
-    return null;
   }
 
+  static Map<String, dynamic> _mapOrEmpty(dynamic raw) {
+    if (raw is Map<String, dynamic>) return raw;
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  static bool _isStatusGagal(Map<String, dynamic> body) {
+    final dynamic status = body['status'] ?? body['success'] ?? body['ok'];
+    if (status is bool) return !status;
+    if (status is num) return status == 0;
+    final String text = status?.toString().trim().toLowerCase() ?? '';
+    return text == 'false' || text == 'error' || text == 'fail' || text == 'failed';
+  }
+
+  static String _serverMessage(dynamic body) {
+    final Map<String, dynamic> map = _mapOrEmpty(body);
+    if (map.isEmpty) return '';
+    final dynamic msg = map['message'] ??
+        map['error'] ??
+        map['msg'] ??
+        map['pesan'] ??
+        map['detail'];
+    if (msg is String) return msg.trim();
+    if (msg != null) {
+      final String text = msg.toString().trim();
+      if (text.isNotEmpty && text.toLowerCase() != 'null') return text;
+    }
+    return '';
+  }
+
+  static dynamic _payloadFromDecoded(dynamic decoded) {
+    if (decoded is List) return decoded;
+    final Map<String, dynamic> map = _mapOrEmpty(decoded);
+    if (map.isEmpty) return decoded;
+    return map['data'] ??
+        map['rooms'] ??
+        map['conversations'] ??
+        map['contacts'] ??
+        map['employees'] ??
+        map['messages'] ??
+        map['result'] ??
+        map['items'] ??
+        map;
+  }
+
+  static dynamic _payload(String body) => _payloadFromDecoded(_decodeBody(body));
+
   static List<Map<String, dynamic>> _listOf(dynamic raw) {
-    if (raw is! List) return const <Map<String, dynamic>>[];
-    return raw.whereType<Map<String, dynamic>>().toList();
+    if (raw is List) {
+      return raw
+          .map(_mapOrEmpty)
+          .where((Map<String, dynamic> m) => m.isNotEmpty)
+          .toList();
+    }
+    final Map<String, dynamic> map = _mapOrEmpty(raw);
+    if (map.isEmpty) return const <Map<String, dynamic>>[];
+    for (final String key in const <String>[
+      'data',
+      'rooms',
+      'conversations',
+      'contacts',
+      'employees',
+      'messages',
+      'peers',
+      'items',
+      'result',
+    ]) {
+      final dynamic value = map[key];
+      if (value is List) {
+        return value
+            .map(_mapOrEmpty)
+            .where((Map<String, dynamic> m) => m.isNotEmpty)
+            .toList();
+      }
+    }
+    return const <Map<String, dynamic>>[];
   }
 
   static const String _conversationsPrefKey = 'room_chat_conversations';

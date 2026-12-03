@@ -457,19 +457,20 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
   }
 
   String _formatErrorMessage(dynamic error) {
-    final String message = error.toString();
-    if (message.startsWith('Gagal memuat ruang obrolan')) {
+    final String message = error.toString().trim();
+    final String lower = message.toLowerCase();
+    if (message.startsWith('Gagal memuat ruang obrolan') ||
+        message.startsWith('Gagal memuat room chat') ||
+        message.contains('HTTP')) {
       return message;
     }
-    if (message.contains('HTTP')) {
-      return message;
+    if (lower.contains('socketexception') ||
+        lower.contains('connection failed') ||
+        lower.contains('timeout') ||
+        lower.contains('clientexception')) {
+      return 'Gagal memuat room chat: Tidak dapat terhubung ke server. Periksa koneksi internet.';
     }
-    if (message.contains('SocketException') ||
-        message.contains('Connection failed') ||
-        message.contains('timeout')) {
-      return 'Tidak dapat terhubung ke server. Periksa koneksi internet.';
-    }
-    return message.isNotEmpty ? message : 'Gagal memuat ruang obrolan';
+    return message.isNotEmpty ? 'Gagal memuat room chat: $message' : 'Gagal memuat room chat';
   }
 
   @override

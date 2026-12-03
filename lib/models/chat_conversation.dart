@@ -85,27 +85,23 @@ class ChatConversation {
     };
   }
 
-  factory ChatConversation.fromJson(Map<String, dynamic> json) {
+  factory ChatConversation.fromJson(Map<dynamic, dynamic> raw) {
+    final Map<String, dynamic> json = Map<String, dynamic>.from(raw);
     final ChatRoom room = ChatRoom(
-      id: (json['id'] ?? '').toString(),
-      name: (json['name'] ?? '').toString(),
-      peerName: (json['peerName'] ?? '').toString(),
-      peerRole: (json['peerRole'] ?? '').toString(),
-      peerEmployeeId: int.tryParse((json['peerEmployeeId'] ?? '').toString()),
-      lastMessage: (json['lastMessage'] ?? '').toString(),
-      isGroup: (json['isGroup'] ?? false) == true,
+      id: textOrFallback(json['id'], ''),
+      name: textOrFallback(json['name'], ''),
+      peerName: textOrFallback(json['peerName'], ''),
+      peerRole: textOrFallback(json['peerRole'], ''),
+      peerEmployeeId: intOrNull(json['peerEmployeeId']),
+      lastMessage: textOrFallback(json['lastMessage'], ''),
+      isGroup: json['isGroup'] == true || json['isGroup']?.toString() == '1',
     );
-    final DateTime? lastMessageAt;
-    final dynamic rawLastMessageAt = json['lastMessageAt'];
-    if (rawLastMessageAt != null) {
-      lastMessageAt = DateTime.tryParse(rawLastMessageAt.toString());
-    } else {
-      lastMessageAt = null;
-    }
+    final DateTime? lastMessageAt =
+        DateTime.tryParse(textOrFallback(json['lastMessageAt'], ''));
     return ChatConversation(
       room: room,
       lastMessageAt: lastMessageAt,
-      unreadCount: int.tryParse(json['unreadCount']?.toString() ?? '0') ?? 0,
+      unreadCount: intOrNull(json['unreadCount']) ?? 0,
     );
   }
 }
