@@ -21,6 +21,7 @@ class RiwayatDetailScreen extends StatelessWidget {
     this.statusColor,
     this.author,
     this.description,
+    this.attachment,
     this.actions = const <Widget>[],
   });
 
@@ -32,6 +33,7 @@ class RiwayatDetailScreen extends StatelessWidget {
   final Color? statusColor;
   final String? author;
   final String? description;
+  final Widget? attachment;
   final List<Widget> actions;
 
   @override
@@ -87,6 +89,14 @@ class RiwayatDetailScreen extends StatelessWidget {
                     Text(item.value, style: const TextStyle(fontSize: 14, height: 1.5, color: AppColors.textPrimary)),
                   ]),
                 ),
+            if (attachment != null) ...<Widget>[
+              const SizedBox(height: 20),
+              const Divider(height: 1, color: AppColors.border),
+              const SizedBox(height: 16),
+              const Text('LAMPIRAN', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.6, color: AppColors.textSecondary)),
+              const SizedBox(height: 12),
+              attachment!,
+            ],
             if (actions.isNotEmpty) ...<Widget>[
               const SizedBox(height: 20),
               const Divider(height: 1, color: AppColors.border),
