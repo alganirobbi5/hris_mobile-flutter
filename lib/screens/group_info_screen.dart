@@ -274,7 +274,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                                   final String subtitle = <String>[
                                     if (c.username.isNotEmpty) '@${c.username}',
                                     if (c.role.isNotEmpty) c.role,
-                                  ].join(' · ');
+                                  ].join(' ┬╖ ');
                                   return CheckboxListTile(
                                     value: aktif,
                                     title: Text(c.name.isNotEmpty ? c.name : c.username),
@@ -515,7 +515,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                                 IconButton(onPressed: _editName, icon: const Icon(Icons.edit_outlined, size: 20, color: AppColors.primary), tooltip: 'Ubah nama grup'),
                               ],
                             ),
-                            Text('Grup · $memberCount Anggota', style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+                            Text('Grup ┬╖ $memberCount Anggota', style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
                             const SizedBox(height: 12),
                             _descriptionCard(),
                           ],
@@ -732,7 +732,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     final String subtitle = <String>[
       if (c.username.isNotEmpty) '@${c.username}',
       if (c.role.isNotEmpty) c.role,
-    ].join(' · ');
+    ].join(' ┬╖ ');
     return FutureBuilder<Color>(
       future: _memberColor(c),
       builder: (BuildContext context, AsyncSnapshot<Color> snap) {

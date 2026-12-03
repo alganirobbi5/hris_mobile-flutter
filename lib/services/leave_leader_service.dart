@@ -40,9 +40,13 @@ class LeaveLeader {
         _int(json['user_id'] ?? json['leader_user_id'] ?? json['slt_id'] ?? json['leader_id']);
     final int? employeeId = _int(json['employee_id'] ?? json['id']);
     final int resolvedUserId = userId ?? employeeId ?? 0;
-    final String jabatan = _cleanJabatan(
-      _text(json['jabatan'] ?? json['position']),
+    final String rawJabatan = _text(
+      json['jabatan'] ?? json['position'] ?? json['posisi'],
     );
+    final String roleLabel = _text(
+      json['role_label'] ?? json['role'] ?? json['user_role'],
+    );
+    final String jabatan = _resolveJabatan(rawJabatan, roleLabel);
     return LeaveLeader(
       id: _int(json['id']) ?? resolvedUserId,
       userId: resolvedUserId,
@@ -51,9 +55,15 @@ class LeaveLeader {
       namaLengkap: _text(
         json['nama_lengkap'] ?? json['full_name'] ?? json['name'] ?? json['nama'],
       ),
-      keterangan: jabatan,
+      keterangan: jabatan.isNotEmpty ? jabatan : _text(json['keterangan'] ?? json['divisi'] ?? json['division']),
       jabatan: jabatan,
     );
+  }
+
+  static String _resolveJabatan(String rawJabatan, String roleLabel) {
+    final String jabatan = _cleanJabatan(rawJabatan);
+    if (jabatan.isNotEmpty) return jabatan;
+    return _cleanJabatan(roleLabel);
   }
 
   static String _cleanJabatan(String value) {
