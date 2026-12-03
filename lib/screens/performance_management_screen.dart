@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../widgets/lampiran_preview.dart';
 
 import '../config/api_config.dart';
+import '../models/lampiran_pengumuman.dart';
 import '../services/app_session.dart';
 import '../services/employee_request.dart';
 import '../services/leave_leader_service.dart';
@@ -763,6 +764,9 @@ class _PerformanceCard extends StatelessWidget {
     final String fileUrl = _pick(item, <String>['file_url', 'attachment', 'url', 'file', 'path', 'lampiran']);
     final String date = _pick(item, <String>['created_at', 'tanggal', 'submitted_at']);
     final List<Map<String, dynamic>> comments = _asComments(item['comments']);
+    final dynamic attachmentsRaw = item['attachments'];
+    final bool adaLampiran =
+        LampiranPengumuman.listFromJsonValue(attachmentsRaw).isNotEmpty;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: RiwayatNewsCard(
@@ -782,6 +786,9 @@ class _PerformanceCard extends StatelessWidget {
             statusColor: _perfColor(status),
             author: atasan.isNotEmpty ? atasan : 'SLT',
             description: deskripsi,
+            attachment: adaLampiran
+                ? LampiranDaftar(value: attachmentsRaw)
+                : null,
             items: <RiwayatDetailItem>[
               if (periode.isNotEmpty) RiwayatDetailItem(label: 'Periode', value: periode),
               if (atasan.isNotEmpty) RiwayatDetailItem(label: 'Atasan', value: atasan),

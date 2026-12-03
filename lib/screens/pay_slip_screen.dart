@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/api_config.dart';
+import '../models/lampiran_pengumuman.dart';
 import '../services/app_session.dart';
 import '../services/employee_request.dart';
 import '../services/karyawan_service.dart';
@@ -376,6 +377,9 @@ class _SlipCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final String title = isHr && employeeName.isNotEmpty ? employeeName : 'Pay Slip';
     final String subtitle = catatan.isNotEmpty ? catatan : 'Periode $periodLabel';
+    final dynamic attachmentsRaw = slip['attachments'];
+    final bool adaLampiran =
+        LampiranPengumuman.listFromJsonValue(attachmentsRaw).isNotEmpty;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: RiwayatNewsCard(
@@ -395,6 +399,9 @@ class _SlipCard extends StatelessWidget {
             statusColor: AppColors.primary,
             author: isHr ? 'HR' : 'Saya',
             description: catatan,
+            attachment: adaLampiran
+                ? LampiranDaftar(value: attachmentsRaw)
+                : null,
             items: <RiwayatDetailItem>[
               RiwayatDetailItem(label: 'Periode', value: periodLabel),
               if (employeeName.isNotEmpty) RiwayatDetailItem(label: 'Karyawan', value: employeeName),
