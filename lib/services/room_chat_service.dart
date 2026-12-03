@@ -1215,6 +1215,35 @@ class RoomChatService {
     }
   }
 
+  static Future<void> removeGroupMember(
+    String roomId,
+    int memberUserId, {
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final String roomIdNumerik = await resolusiRoomId(roomId, client: httpClient);
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(sendEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(<String, dynamic>{
+              'action': 'remove_group_member',
+              'room_id': roomIdNumerik,
+              'member_user_id': memberUserId,
+              'user_id': memberUserId,
+            }),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw RoomChatException(_pesanGagal('Gagal mengeluarkan anggota', response));
+      }
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
   static Future<void> updateGroupInfo(
     String roomId, {
     String? name,

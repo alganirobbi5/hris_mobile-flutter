@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../config/api_config.dart';
 import '../models/chat_room.dart';
+import '../services/app_session.dart';
 import '../services/room_chat_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
@@ -62,6 +63,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   final TextEditingController _memberSearch = TextEditingController();
   String _memberQuery = '';
   List<_StorageItem> _storageItems = const <_StorageItem>[];
+  int? _currentUserId;
 
   @override
   void initState() {
@@ -78,13 +80,20 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
+    _currentUserId ??= await AppSession.resolveUserId();
     try {
       final Map<String, dynamic> info = await RoomChatService.fetchGroupInfo(_room.id, client: widget.httpClient);
       if (mounted && info.isNotEmpty) _applyRoomInfo(info);
     } catch (_) {}
     try {
       final List<ChatContact> members = await RoomChatService.fetchGroupMembers(_room.id, client: widget.httpClient);
-      if (mounted) setState(() { _members = members; _loading = false; });
+      if (mounted) {
+        setState(() {
+          _members = members;
+          _room = _copyRoom(memberCount: members.length);
+          _loading = false;
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
@@ -203,11 +212,11 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     }
   }
 
-  ChatRoom _copyRoom({String? name, String? description, String? avatarUrl}) {
+  ChatRoom _copyRoom({String? name, String? description, String? avatarUrl, int? memberCount}) {
     return ChatRoom(
       id: _room.id, name: name ?? _room.name, peerName: _room.peerName, peerRole: _room.peerRole,
       peerEmployeeId: _room.peerEmployeeId, lastMessage: _room.lastMessage, isGroup: true,
-      description: description ?? _room.description, memberCount: _room.memberCount, isCreator: _room.isCreator,
+      description: description ?? _room.description, memberCount: memberCount ?? _room.memberCount, isCreator: _room.isCreator,
       avatarUrl: avatarUrl ?? _room.avatarUrl, creatorId: _room.creatorId,
     );
   }
@@ -219,49 +228,78 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       final Set<int> existing = _members.map((ChatContact c) => c.userId).toSet();
       final List<ChatContact> available = contacts.where((ChatContact c) => !existing.contains(c.userId)).toList();
       final Set<int> selected = <int>{};
+      String query = '';
       final bool? ok = await showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
         backgroundColor: AppColors.surface,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
         builder: (BuildContext context) => StatefulBuilder(
-          builder: (BuildContext context, StateSetter setSheet) => SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  const Text('Tambah Anggota', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 12),
-                  Flexible(
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: available.length,
-                      itemBuilder: (BuildContext context, int index) {
-                        final ChatContact c = available[index];
-                        final bool aktif = selected.contains(c.userId);
-                        return CheckboxListTile(
-                          value: aktif,
-                          title: Text(c.name.isNotEmpty ? c.name : c.username),
-                          subtitle: Text(c.role),
-                          onChanged: (bool? v) => setSheet(() {
-                            if (v == true) { selected.add(c.userId); } else { selected.remove(c.userId); }
-                          }),
-                        );
-                      },
-                    ),
+          builder: (BuildContext context, StateSetter setSheet) {
+            final List<ChatContact> filtered = query.trim().isEmpty
+                ? available
+                : available.where((ChatContact c) {
+                    final String q = query.toLowerCase();
+                    return c.name.toLowerCase().contains(q) || c.username.toLowerCase().contains(q) || c.role.toLowerCase().contains(q);
+                  }).toList();
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+                child: SizedBox(
+                  height: MediaQuery.of(context).size.height * 0.72,
+                  child: Column(
+                    children: <Widget>[
+                      const Text('Tambah Anggota', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 12),
+                      TextField(
+                        onChanged: (String v) => setSheet(() => query = v),
+                        decoration: InputDecoration(
+                          hintText: 'Cari user...',
+                          prefixIcon: const Icon(Icons.search),
+                          isDense: true,
+                          filled: true,
+                          fillColor: AppColors.field,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Expanded(
+                        child: filtered.isEmpty
+                            ? const Center(child: Text('Tidak ada user tersedia', style: TextStyle(color: AppColors.textSecondary)))
+                            : ListView.builder(
+                                itemCount: filtered.length,
+                                itemBuilder: (BuildContext context, int index) {
+                                  final ChatContact c = filtered[index];
+                                  final bool aktif = selected.contains(c.userId);
+                                  final String subtitle = <String>[
+                                    if (c.username.isNotEmpty) '@${c.username}',
+                                    if (c.role.isNotEmpty) c.role,
+                                  ].join(' · ');
+                                  return CheckboxListTile(
+                                    value: aktif,
+                                    title: Text(c.name.isNotEmpty ? c.name : c.username),
+                                    subtitle: Text(subtitle.isEmpty ? '-' : subtitle),
+                                    onChanged: (bool? v) => setSheet(() {
+                                      if (v == true) { selected.add(c.userId); } else { selected.remove(c.userId); }
+                                    }),
+                                  );
+                                },
+                              ),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: selected.isEmpty ? null : () => Navigator.pop(context, true),
+                          child: Text('Tambah (${selected.length})'),
+                        ),
+                      ),
+                    ],
                   ),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: selected.isEmpty ? null : () => Navigator.pop(context, true),
-                      child: Text('Tambah (${selected.length})'),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       );
       if (ok != true || !mounted) return;
@@ -269,6 +307,39 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       if (!mounted) return;
       AppToast.success('Anggota ditambahkan');
       await _load();
+    } catch (e) {
+      if (mounted) AppToast.error(e.toString());
+    }
+  }
+
+  Future<void> _confirmRemoveMember(ChatContact member) async {
+    if (!_room.isCreator) return;
+    if (_currentUserId != null && member.userId == _currentUserId) return;
+    final String nama = member.name.isNotEmpty ? member.name : member.username;
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('Keluarkan Anggota'),
+        content: Text('Keluarkan $nama dari grup?'),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Keluarkan'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await RoomChatService.removeGroupMember(_room.id, member.userId, client: widget.httpClient);
+      if (!mounted) return;
+      setState(() {
+        _members = _members.where((ChatContact c) => c.userId != member.userId).toList();
+        _room = _copyRoom(memberCount: _members.length);
+      });
+      AppToast.success('$nama dikeluarkan dari grup');
     } catch (e) {
       if (mounted) AppToast.error(e.toString());
     }
@@ -546,21 +617,25 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       final bool active = _activeTab == t;
       return Expanded(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 3),
           child: FilledButton.tonal(
             style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
               backgroundColor: active ? AppColors.primary.withValues(alpha: 0.14) : AppColors.field,
               foregroundColor: active ? AppColors.primary : AppColors.textSecondary,
             ),
             onPressed: () => setState(() => _activeTab = t),
-            child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13), maxLines: 1),
+            ),
           ),
         ),
       );
     }
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
       child: Row(children: <Widget>[tab('Users', _GroupTab.users), tab('Media & Links', _GroupTab.media), tab('Setting', _GroupTab.setting)]),
     );
   }
@@ -577,11 +652,18 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   }
 
   Widget _buildUsersTab() {
-    if (_loading) return const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()));
-    final List<ChatContact> filtered = _showAllMembers && _memberQuery.isNotEmpty
+    if (_loading) {
+      return const Padding(
+        padding: EdgeInsets.all(24),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final List<ChatContact> filtered = _showAllMembers && _memberQuery.trim().isNotEmpty
         ? _members.where((ChatContact c) {
-            final String q = _memberQuery.toLowerCase();
-            return c.name.toLowerCase().contains(q) || c.role.toLowerCase().contains(q) || c.username.toLowerCase().contains(q);
+            final String q = _memberQuery.trim().toLowerCase();
+            return c.name.toLowerCase().contains(q) ||
+                c.username.toLowerCase().contains(q) ||
+                c.role.toLowerCase().contains(q);
           }).toList()
         : _members;
     final List<ChatContact> visible = _showAllMembers ? filtered : filtered.take(5).toList();
@@ -612,26 +694,55 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               ),
             ),
           ),
-        for (final ChatContact c in visible) _memberTile(c),
+        if (visible.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 20),
+            child: Center(
+              child: Text(
+                'Belum ada anggota ditemukan',
+                style: TextStyle(color: AppColors.textSecondary),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          )
+        else
+          for (final ChatContact c in visible) _memberTile(c),
         if (!_showAllMembers && _members.length > 5)
-          TextButton(onPressed: () => setState(() => _showAllMembers = true), child: const Text('See All')),
+          TextButton(
+            onPressed: () => setState(() => _showAllMembers = true),
+            child: Text('See All (Lihat Semua Anggota ${_members.length})'),
+          ),
         if (_showAllMembers && _members.length > 5)
-          TextButton(onPressed: () => setState(() { _showAllMembers = false; _memberQuery = ''; _memberSearch.clear(); }), child: const Text('Tampilkan Lebih Sedikit')),
+          TextButton(
+            onPressed: () => setState(() {
+              _showAllMembers = false;
+              _memberQuery = '';
+              _memberSearch.clear();
+            }),
+            child: const Text('Tampilkan Lebih Sedikit'),
+          ),
       ],
     );
   }
 
   Widget _memberTile(ChatContact c) {
     final bool isCreator = _room.creatorId != null && c.userId == _room.creatorId;
+    final bool canRemove = _room.isCreator && (_currentUserId == null || c.userId != _currentUserId) && !isCreator;
+    final String nama = c.name.isNotEmpty ? c.name : c.username;
+    final String subtitle = <String>[
+      if (c.username.isNotEmpty) '@${c.username}',
+      if (c.role.isNotEmpty) c.role,
+    ].join(' · ');
     return FutureBuilder<Color>(
       future: _memberColor(c),
       builder: (BuildContext context, AsyncSnapshot<Color> snap) {
         final Color color = snap.data ?? AppColors.primary;
         return ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: CircleAvatar(backgroundColor: color.withValues(alpha: 0.14), child: Text(_initials(c.name.isNotEmpty ? c.name : c.username), style: TextStyle(color: color, fontWeight: FontWeight.w800))),
-          title: Text(c.name.isNotEmpty ? c.name : c.username, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
-          subtitle: Text(c.role.isNotEmpty ? c.role : '-'),
+          onLongPress: canRemove ? () => _confirmRemoveMember(c) : null,
+          leading: CircleAvatar(backgroundColor: color.withValues(alpha: 0.14), child: Text(_initials(nama), style: TextStyle(color: color, fontWeight: FontWeight.w800))),
+          title: Text(nama, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+          subtitle: Text(subtitle.isEmpty ? '-' : subtitle),
           trailing: isCreator ? const Chip(label: Text('Pembuat Grup', style: TextStyle(fontSize: 10))) : null,
         );
       },
@@ -661,7 +772,12 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       return Expanded(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3),
-          child: ChoiceChip(label: Text(label), selected: active, onSelected: (_) => setState(() => _mediaSub = s), showCheckmark: false),
+          child: ChoiceChip(
+            label: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+            selected: active,
+            onSelected: (_) => setState(() => _mediaSub = s),
+            showCheckmark: false,
+          ),
         ),
       );
     }
@@ -672,14 +788,14 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         const SizedBox(height: 12),
         if (_mediaSub == _MediaSub.links) _linksList(links),
         if (_mediaSub == _MediaSub.photo) _photoGrid(photos),
-        if (_mediaSub == _MediaSub.video) _fileList(videos, Icons.video_file_rounded),
-        if (_mediaSub == _MediaSub.docs) _fileList(docs, Icons.insert_drive_file_rounded),
+        if (_mediaSub == _MediaSub.video) _fileList(videos, Icons.video_file_rounded, emptyText: 'Belum ada video'),
+        if (_mediaSub == _MediaSub.docs) _fileList(docs, Icons.insert_drive_file_rounded, emptyText: 'Belum ada docs'),
       ],
     );
   }
 
   Widget _linksList(List<String> links) {
-    if (links.isEmpty) return const Padding(padding: EdgeInsets.all(20), child: Text('Belum ada link.', style: TextStyle(color: AppColors.textSecondary)));
+    if (links.isEmpty) return const Padding(padding: EdgeInsets.all(20), child: Text('Belum ada link', style: TextStyle(color: AppColors.textSecondary)));
     return Column(
       children: links.map((String raw) {
         final String href = raw.toLowerCase().startsWith('http') ? raw : 'https://$raw';
@@ -697,7 +813,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   }
 
   Widget _photoGrid(List<ChatMessage> photos) {
-    if (photos.isEmpty) return const Padding(padding: EdgeInsets.all(20), child: Text('Belum ada foto.', style: TextStyle(color: AppColors.textSecondary)));
+    if (photos.isEmpty) return const Padding(padding: EdgeInsets.all(20), child: Text('Belum ada foto', style: TextStyle(color: AppColors.textSecondary)));
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -716,8 +832,8 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     );
   }
 
-  Widget _fileList(List<ChatMessage> items, IconData icon) {
-    if (items.isEmpty) return const Padding(padding: EdgeInsets.all(20), child: Text('Belum ada file.', style: TextStyle(color: AppColors.textSecondary)));
+  Widget _fileList(List<ChatMessage> items, IconData icon, {String emptyText = 'Belum ada file'}) {
+    if (items.isEmpty) return Padding(padding: const EdgeInsets.all(20), child: Text(emptyText, style: const TextStyle(color: AppColors.textSecondary)));
     return Column(
       children: items.map((ChatMessage m) {
         final ChatAttachment a = m.attachment!;
