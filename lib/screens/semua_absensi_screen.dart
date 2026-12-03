@@ -900,31 +900,39 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                 ),
                 const SizedBox(width: 8),
                 Flexible(
-                  child: _statusGroup(item.status) == 'Terlambat'
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: <Widget>[
-                            StatusBadge(
-                              label: 'Hadir',
-                              color: AppColors.success,
+                  child: () {
+                    final String group = _statusGroup(item.status);
+                    if (group == 'Hadir' || group == 'Terlambat') {
+                      final String sub = group == 'Terlambat'
+                          ? 'Terlambat'
+                          : 'Tepat Waktu';
+                      final Color subColor = group == 'Terlambat'
+                          ? AppColors.warning
+                          : AppColors.success;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: <Widget>[
+                          StatusBadge(
+                            label: 'Hadir',
+                            color: AppColors.success,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            sub,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: subColor,
                             ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'Terlambat',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.warning,
-                              ),
-                            ),
-                          ],
-                        )
-                      : StatusBadge(
-                          label: item.status == 'Hadir'
-                              ? 'Tepat Waktu'
-                              : item.status,
-                          color: _statusColor(item.status),
-                        ),
+                          ),
+                        ],
+                      );
+                    }
+                    return StatusBadge(
+                      label: item.status,
+                      color: _statusColor(item.status),
+                    );
+                  }(),
                 ),
                 if (_isHr && item.id > 0) ...[
                   const SizedBox(width: 4),
