@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
-import 'package:url_launcher/url_launcher.dart';
+import '../widgets/lampiran_preview.dart';
 
 import '../models/chat_conversation.dart';
 import '../models/chat_room.dart';
@@ -1201,11 +1201,16 @@ class _ChatBubble extends StatelessWidget {
             attachment.fileName.split('.').last.toLowerCase(),
           );
     final bool isImage = mime.startsWith('image/');
-    final bool bisaDibuka = attachment.url.startsWith('http');
+    final bool bisaDibuka = attachment.url.trim().isNotEmpty;
 
     if (isImage && bisaDibuka) {
       return GestureDetector(
-        onTap: () => _showImagePreview(context, attachment.url),
+        onTap: () => LampiranViewer.buka(
+          context,
+          sumber: attachment.url,
+          namaFile: attachment.fileName,
+          mime: mime,
+        ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(10),
           child: Image.network(
@@ -1224,15 +1229,15 @@ class _ChatBubble extends StatelessWidget {
                 child: const CircularProgressIndicator(strokeWidth: 2),
               );
             },
-            errorBuilder: (_, _, _) => _fileCard(attachment, bisaDibuka),
+              errorBuilder: (_, _, _) => _fileCard(context, attachment, bisaDibuka),
           ),
         ),
       );
     }
-    return _fileCard(attachment, bisaDibuka);
+    return _fileCard(context, attachment, bisaDibuka);
   }
 
-  Widget _fileCard(ChatAttachment attachment, bool bisaDibuka) {
+  Widget _fileCard(BuildContext context, ChatAttachment attachment, bool bisaDibuka) {
     final String mime = attachment.mime.isNotEmpty
         ? attachment.mime
         : HrTicketService.mimeFromExtension(
@@ -1241,7 +1246,7 @@ class _ChatBubble extends StatelessWidget {
     final bool isVideo = mime.startsWith('video/');
     final bool isImage = mime.startsWith('image/');
     return InkWell(
-      onTap: bisaDibuka ? () => _openAttachment(attachment) : null,
+      onTap: bisaDibuka ? () => _openAttachment(context, attachment) : null,
       borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.all(10),
@@ -1300,39 +1305,14 @@ class _ChatBubble extends StatelessWidget {
     );
   }
 
-  void _showImagePreview(BuildContext context, String url) {
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext ctx) => Dialog(
-        insetPadding: const EdgeInsets.all(12),
-        backgroundColor: Colors.black,
-        child: Stack(
-          children: <Widget>[
-            InteractiveViewer(
-              child: Image.network(url, fit: BoxFit.contain),
-            ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: IconButton(
-                icon: const Icon(Icons.close, color: Colors.white),
-                onPressed: () => Navigator.of(ctx).pop(),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _openAttachment(ChatAttachment attachment) async {
-    final Uri uri = Uri.parse(attachment.url);
-    try {
-      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-        AppToast.error('Tidak dapat membuka lampiran.');
-      }
-    } catch (_) {
-      AppToast.error('Tautan lampiran tidak valid.');
-    }
-  }
+  Future<void> _openAttachment(
+    BuildContext context,
+    ChatAttachment attachment,
+  ) =>
+      LampiranViewer.buka(
+        context,
+        sumber: attachment.url,
+        namaFile: attachment.fileName,
+        mime: attachment.mime,
+      );
 }

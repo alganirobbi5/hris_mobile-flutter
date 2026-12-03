@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:video_player/video_player.dart';
 
 Future<void> shareLampiran(
   Uint8List bytes,
@@ -16,4 +17,21 @@ Future<void> shareLampiran(
   await SharePlus.instance.share(
     ShareParams(files: <XFile>[XFile(file.path, mimeType: mime)], text: text),
   );
+}
+
+Future<VideoPlayerController> buatControllerVideo({
+  String? url,
+  Uint8List? bytes,
+  required String namaFile,
+}) async {
+  if (bytes != null && bytes.isNotEmpty) {
+    final Directory dir = await getTemporaryDirectory();
+    final String aman = namaFile.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final File file = File(
+      '${dir.path}/hris_video_${DateTime.now().microsecondsSinceEpoch}_$aman',
+    );
+    await file.writeAsBytes(bytes, flush: true);
+    return VideoPlayerController.file(file);
+  }
+  return VideoPlayerController.networkUrl(Uri.parse(url!));
 }

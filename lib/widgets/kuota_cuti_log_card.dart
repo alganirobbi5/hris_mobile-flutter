@@ -203,7 +203,7 @@ class KuotaCutiLogCard extends StatelessWidget {
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
-                  item.hrName.isEmpty ? 'HR: -' : 'HR: ${item.hrName}',
+                  item.hrName.isEmpty ? 'Oleh: -' : 'Oleh: ${item.hrName}',
                   style: const TextStyle(
                     fontSize: 11,
                     color: AppColors.textSecondary,

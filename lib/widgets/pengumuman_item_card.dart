@@ -127,7 +127,7 @@ class PengumumanItemCard extends StatelessWidget {
             ),
             if (lampiran != null) ...[
               const SizedBox(height: 10),
-              LampiranPreview(lampiran: lampiran, compact: true),
+              LampiranPreview(lampiran: lampiran, compact: true, allowOpen: true),
             ],
           ],
         ),

@@ -63,7 +63,7 @@ class LampiranPengumuman {
     return dataUrl.substring(5, dataUrl.indexOf(';base64,'));
   }
 
-  static String _mimeDariNama(String nama) {
+  static String mimeDariNama(String nama) {
     final String ext = nama.toLowerCase().split('.').last;
     const Map<String, String> map = <String, String>{
       'pdf':'application/pdf','doc':'application/msword',
@@ -88,7 +88,7 @@ class LampiranPengumuman {
       final String path = (value['path'] ?? '').toString();
       if (dataUrl.isEmpty && url.isEmpty && path.isEmpty) return null;
       final String nama = (value['namaFile'] ?? namaFileFallback ?? 'lampiran').toString();
-      final String mime = (value['mime'] ?? (dataUrl.isNotEmpty ? _mimeDariDataUrl(dataUrl) : _mimeDariNama(nama))).toString();
+      final String mime = (value['mime'] ?? (dataUrl.isNotEmpty ? _mimeDariDataUrl(dataUrl) : mimeDariNama(nama))).toString();
       return LampiranPengumuman(
         dataUrl: dataUrl,
         namaFile: nama.isEmpty ? 'lampiran' : nama,
@@ -108,7 +108,7 @@ class LampiranPengumuman {
     // Plain URL/path string
     if (raw.startsWith('http://') || raw.startsWith('https://') || raw.contains('uploads/pengumuman/')) {
       final String nama = namaFileFallback ?? raw.split('/').last;
-      return LampiranPengumuman(dataUrl: '', namaFile: nama, mime: _mimeDariNama(nama), url: raw);
+      return LampiranPengumuman(dataUrl: '', namaFile: nama, mime: mimeDariNama(nama), url: raw);
     }
     return LampiranPengumuman(
       dataUrl: raw,

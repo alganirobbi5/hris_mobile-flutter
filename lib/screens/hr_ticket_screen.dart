@@ -6,9 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../widgets/lampiran_preview.dart';
 
-import '../config/api_config.dart';
 import '../services/app_session.dart';
 import '../services/hr_ticket_service.dart';
 import '../services/karyawan_service.dart';
@@ -186,23 +185,8 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
     return 'data:$mime;base64,${base64Encode(bytes)}';
   }
 
-  Future<void> _openFile(String raw) async {
-    final String url = raw.trim();
-    if (url.isEmpty) {
-      AppToast.warning('File tidak tersedia.');
-      return;
-    }
-    final Uri uri = url.startsWith('http')
-        ? Uri.parse(url)
-        : ApiConfig.uri(url.startsWith('/') ? url.substring(1) : url);
-    try {
-      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-        AppToast.error('Gagal membuka file.');
-      }
-    } catch (_) {
-      AppToast.error('Gagal membuka file.');
-    }
-  }
+  Future<void> _openFile(String raw) =>
+      LampiranViewer.buka(context, sumber: raw);
 
   Future<void> _openReply(HrTicket ticket) async {
     final Map<String, dynamic>? result = await showModalBottomSheet<Map<String, dynamic>>(

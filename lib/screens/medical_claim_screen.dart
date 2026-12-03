@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../widgets/lampiran_preview.dart';
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
@@ -683,7 +683,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                       ],
                                       actions: <Widget>[
                                         if (bukti.isNotEmpty)
-                                          OutlinedButton.icon(onPressed: () async { final Uri uri = bukti.startsWith('http') ? Uri.parse(bukti) : ApiConfig.uri(bukti.startsWith('/') ? bukti.substring(1) : bukti); if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) AppToast.error('Gagal membuka bukti.'); }, icon: const Icon(Icons.attach_file, size: 16), label: const Text('Lihat Bukti')),
+                                          OutlinedButton.icon(onPressed: () => LampiranViewer.buka(context, sumber: bukti, namaFile: 'Bukti Klaim'), icon: const Icon(Icons.attach_file, size: 16), label: const Text('Lihat Bukti')),
                                         if (_isHr)
                                           FilledButton.icon(onPressed: () { Navigator.pop(context); _proses(claim); }, icon: const Icon(Icons.fact_check_outlined, size: 16), label: const Text('Proses Klaim')),
                                       ],

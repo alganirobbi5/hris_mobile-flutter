@@ -153,7 +153,7 @@ class PengumumanNewsCard extends StatelessWidget {
         ),
         if (lampiran != null) ...<Widget>[
           const SizedBox(height: 12),
-          LampiranPreview(lampiran: lampiran, compact: true),
+          LampiranPreview(lampiran: lampiran, compact: true, allowOpen: true),
         ],
         const SizedBox(height: 14),
         Row(
