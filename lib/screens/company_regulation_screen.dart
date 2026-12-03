@@ -1,4 +1,5 @@
-﻿import 'dart:convert';
+﻿import 'dart:async';
+import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +16,13 @@ import '../theme/app_theme.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/section_card.dart';
 
+class _DivisionOption {
+  const _DivisionOption({required this.id, required this.name});
+
+  final int id;
+  final String name;
+}
+
 class CompanyRegulationScreen extends StatefulWidget {
   const CompanyRegulationScreen({super.key});
 
@@ -30,6 +38,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
   String _divisiFilter = 'Semua Divisi';
   String _kategoriFilter = 'Semua';
   List<String> _divisiList = const <String>['Semua Divisi'];
+  List<_DivisionOption> _divisiOptions = const <_DivisionOption>[];
   List<Map<String, dynamic>> _documents = const <Map<String, dynamic>>[];
 
   final List<String> _kategoriList = const <String>[
@@ -63,7 +72,74 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
       final String r = (role ?? '').trim().toLowerCase();
       setState(() => _isHr = r == 'hr' || r == 'admin' || r == 'super_admin');
     }
+    unawaited(_fetchDivisi());
     await _fetch();
+  }
+
+  Future<void> _fetchDivisi() async {
+    try {
+      final String? token = await AppSession.resolveToken();
+      final http.Response res = await http
+          .get(
+            ApiConfig.uri('divisions.php'),
+            headers: ApiConfig.authHeaders(token),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200) return;
+      final dynamic decoded = jsonDecode(res.body);
+      dynamic raw = decoded;
+      if (decoded is Map<String, dynamic>) {
+        raw = decoded['data'] ??
+            decoded['divisions'] ??
+            decoded['result'] ??
+            decoded['items'];
+      }
+      if (raw is! List) return;
+      final List<_DivisionOption> options = <_DivisionOption>[];
+      final Set<int> seenIds = <int>{};
+      for (final dynamic item in raw) {
+        if (item is! Map) continue;
+        final Map<String, dynamic> m = Map<String, dynamic>.from(item);
+        final int id = int.tryParse(
+              (m['id'] ?? m['division_id'] ?? '').toString().trim(),
+            ) ??
+            0;
+        final String name = (m['name'] ??
+                m['nama'] ??
+                m['division'] ??
+                m['divisi'] ??
+                m['division_name'] ??
+                '')
+            .toString()
+            .trim();
+        if (id > 0 && name.isNotEmpty && seenIds.add(id)) {
+          options.add(_DivisionOption(id: id, name: name));
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _divisiOptions = options;
+        _syncDivisiList(_documents);
+      });
+    } catch (_) {}
+  }
+
+  void _syncDivisiList(List<Map<String, dynamic>> docs) {
+    final Set<String> names = <String>{'Semua Divisi'};
+    for (final _DivisionOption option in _divisiOptions) {
+      if (option.name.isNotEmpty) names.add(option.name);
+    }
+    for (final Map<String, dynamic> doc in docs) {
+      final String name = (doc['division_name'] ??
+              doc['divisi'] ??
+              doc['division'] ??
+              '')
+          .toString()
+          .trim();
+      if (name.isNotEmpty) names.add(name);
+    }
+    _divisiList = names.toList();
+    if (!_divisiList.contains(_divisiFilter)) _divisiFilter = 'Semua Divisi';
   }
 
   Future<void> _fetch() async {
@@ -98,25 +174,16 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
         raw = decoded['data'] ?? decoded['documents'] ?? decoded['result'];
       }
       final List<Map<String, dynamic>> docs = <Map<String, dynamic>>[];
-      final Set<String> divisiSet = <String>{'Semua Divisi'};
       if (raw is List) {
         for (final dynamic item in raw) {
           if (item is Map) {
-            final Map<String, dynamic> doc = Map<String, dynamic>.from(item);
-            docs.add(doc);
-            final String d = (doc['division_name'] ??
-                    doc['divisi'] ??
-                    doc['division'] ??
-                    '')
-                .toString();
-            if (d.trim().isNotEmpty) divisiSet.add(d.trim());
+            docs.add(Map<String, dynamic>.from(item));
           }
         }
       }
-      await _mergeDivisionsFromApi(divisiSet, token);
       setState(() {
         _documents = docs;
-        _divisiList = divisiSet.toList();
+        _syncDivisiList(docs);
         _isLoading = false;
       });
     } catch (_) {
@@ -126,37 +193,6 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
         _isLoading = false;
       });
     }
-  }
-
-  Future<void> _mergeDivisionsFromApi(Set<String> divisiSet, String? token) async {
-    try {
-      final http.Response res = await http
-          .get(
-            ApiConfig.uri('divisions.php'),
-            headers: ApiConfig.authHeaders(token),
-          )
-          .timeout(const Duration(seconds: 15));
-      if (res.statusCode != 200) return;
-      final dynamic decoded = jsonDecode(res.body);
-      dynamic raw = decoded;
-      if (decoded is Map<String, dynamic>) {
-        raw = decoded['data'] ?? decoded['divisions'] ?? decoded['result'];
-      }
-      if (raw is! List) return;
-      for (final dynamic item in raw) {
-        if (item is Map) {
-          final String name = (item['name'] ??
-                  item['division_name'] ??
-                  item['nama'] ??
-                  item['divisi'] ??
-                  item['division'] ??
-                  '')
-              .toString()
-              .trim();
-          if (name.isNotEmpty) divisiSet.add(name);
-        }
-      }
-    } catch (_) {}
   }
 
   InputDecoration _fieldDecoration(String label, {String? hint}) {
