@@ -865,26 +865,6 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                           color: AppColors.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.calendar_today_outlined,
-                            size: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              item.tanggal,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
                       if (item.divisi.isNotEmpty) ...<Widget>[
                         const SizedBox(height: 3),
                         Text(
@@ -903,12 +883,17 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                   child: () {
                     final String group = _statusGroup(item.status);
                     if (group == 'Hadir' || group == 'Terlambat') {
-                      final String sub = group == 'Terlambat'
+                      final String raw = item.status.trim().toLowerCase();
+                      final String sub = group == 'Terlambat' || raw == 'terlambat'
                           ? 'Terlambat'
-                          : 'Tepat Waktu';
-                      final Color subColor = group == 'Terlambat'
+                          : (raw == 'belum pulang'
+                              ? 'Belum Pulang'
+                              : 'Tepat Waktu');
+                      final Color subColor = sub == 'Terlambat'
                           ? AppColors.warning
-                          : AppColors.success;
+                          : sub == 'Belum Pulang'
+                              ? AppColors.warning
+                              : AppColors.success;
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: <Widget>[
