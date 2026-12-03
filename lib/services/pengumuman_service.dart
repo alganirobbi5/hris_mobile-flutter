@@ -367,9 +367,9 @@ class PengumumanService {
       throw const PengumumanServiceException(
         'Format data pengumuman tidak valid.',
       );
-    } catch (_) {
-      throw const PengumumanServiceException(
-        'Gagal terhubung ke server. Periksa koneksi lalu coba lagi.',
+    } catch (e) {
+      throw PengumumanServiceException(
+        'Gagal terhubung ke server. Periksa koneksi lalu coba lagi. ($e)',
       );
     }
   }
