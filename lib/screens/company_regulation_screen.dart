@@ -152,7 +152,10 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
       final String? token = await AppSession.resolveToken();
       final Map<String, String> params = <String, String>{};
       if (_divisiFilter != 'Semua Divisi') params['divisi'] = _divisiFilter;
-      if (_kategoriFilter != 'Semua') params['kategori'] = _kategoriFilter;
+      if (_kategoriFilter != 'Semua') {
+        params['kategori'] = _kategoriFilter;
+        params['category'] = _kategoriFilter;
+      }
       final http.Response response = await http
           .get(
             ApiConfig.uri('company_regulations.php')
@@ -647,9 +650,11 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                                         .toString(),
                                     style: const TextStyle(fontSize: 12),
                                   ),
-                                  const SizedBox(height: 8),
-                                  Wrap(
-                                    spacing: 4,
+                                   const SizedBox(height: 8),
+                                   LampiranDaftar(value: doc['attachments']),
+                                   const SizedBox(height: 8),
+                                   Wrap(
+                                     spacing: 4,
                                     runSpacing: 4,
                                     crossAxisAlignment: WrapCrossAlignment.center,
                                     children: <Widget>[

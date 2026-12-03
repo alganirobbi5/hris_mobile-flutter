@@ -903,3 +903,48 @@ class _LampiranPickerState extends State<LampiranPicker> {
   }
 }
 
+class LampiranDaftar extends StatelessWidget {
+  const LampiranDaftar({
+    super.key,
+    required this.value,
+    this.title = 'LAMPIRAN',
+    this.height = 110,
+  });
+
+  final dynamic value;
+  final String title;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<LampiranPengumuman> items =
+        LampiranPengumuman.listFromJsonValue(value);
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          items.length > 1 ? '$title (${items.length})' : title,
+          style: const TextStyle(
+            fontSize: 9,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.6,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        for (final LampiranPengumuman item in items) ...<Widget>[
+          LampiranPreview(
+            lampiran: item,
+            compact: true,
+            height: height,
+            allowPlayback: true,
+            allowOpen: true,
+          ),
+          const SizedBox(height: 8),
+        ],
+      ],
+    );
+  }
+}
+
