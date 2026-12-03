@@ -122,7 +122,10 @@ class LampiranPengumuman {
       final String dataUrl = (value['dataUrl'] ?? '').toString();
       final String url = (value['url'] ?? '').toString();
       final String path = (value['path'] ?? '').toString();
-      if (dataUrl.isEmpty && url.isEmpty && path.isEmpty) return null;
+      final bool hasAttachment = value['has_attachment'] == true;
+      if (dataUrl.isEmpty && url.isEmpty && path.isEmpty && !hasAttachment) {
+        return null;
+      }
       final String nama =
           (value['namaFile'] ?? namaFileFallback ?? 'lampiran').toString();
       final String mime = (value['mime'] ??
