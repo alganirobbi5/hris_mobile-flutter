@@ -4,7 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../widgets/lampiran_preview.dart';
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
@@ -150,23 +150,8 @@ class _PaySlipScreenState extends State<PaySlipScreen> {
     return raw;
   }
 
-  Future<void> _openFile(String raw) async {
-    final String url = raw.trim();
-    if (url.isEmpty) {
-      AppToast.warning('File tidak tersedia');
-      return;
-    }
-    final Uri uri = url.startsWith('http')
-        ? Uri.parse(url)
-        : ApiConfig.uri(url.startsWith('/') ? url.substring(1) : url);
-    try {
-      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-        AppToast.error('Gagal membuka file');
-      }
-    } catch (_) {
-      AppToast.error('Gagal membuka file');
-    }
-  }
+  Future<void> _openFile(String raw) =>
+      LampiranViewer.buka(context, sumber: raw, namaFile: 'Slip Gaji');
 
   Future<void> _openForm({Map<String, dynamic>? slip}) async {
     if (_employees.isEmpty) await _loadEmployees();
