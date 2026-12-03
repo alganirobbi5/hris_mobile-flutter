@@ -9,7 +9,6 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
-import '../services/employee_request.dart';
 import '../services/karyawan_service.dart';
 import '../models/lampiran_pengumuman.dart';
 import '../theme/app_theme.dart';
@@ -18,6 +17,12 @@ import '../widgets/app_toast.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/lampiran_preview.dart';
 import '../widgets/primary_button.dart';
+
+class _LampiranDraft {
+  const _LampiranDraft({required this.lampiran, this.file});
+  final LampiranPengumuman lampiran;
+  final PlatformFile? file;
+}
 
 class _DivisionOption {
   const _DivisionOption({required this.id, required this.name});
@@ -58,8 +63,7 @@ class TambahPengumumanScreen extends StatefulWidget {
 class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
   late final TextEditingController _titleController;
   late final TextEditingController _messageController;
-  LampiranPengumuman? _lampiran;
-  PlatformFile? _pickedFile;
+  final List<_LampiranDraft> _lampiranDrafts = <_LampiranDraft>[];
   bool _isLoading = false;
   String _targetType = 'all'; // all | division | selected
   int? _targetDivisionId;
@@ -77,9 +81,11 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
     super.initState();
     _titleController = TextEditingController(text: widget.judulAwal ?? '');
     _messageController = TextEditingController(text: widget.isiAwal ?? '');
-    _lampiran = LampiranPengumuman.fromJsonValue(
-      widget.lampiranAwal,
-      namaFileFallback: widget.namaLampiranAwal,
+    _lampiranDrafts.addAll(
+      LampiranPengumuman.listFromJsonValue(
+        widget.lampiranAwal,
+        namaFileFallback: widget.namaLampiranAwal,
+      ).map((LampiranPengumuman l) => _LampiranDraft(lampiran: l)),
     );
     final String mode = (widget.targetModeAwal ?? 'all').toLowerCase();
     _targetType = mode == 'division' || mode == 'divisi'
@@ -154,35 +160,44 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
     try {
       final FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.any,
+        allowMultiple: true,
         withData: true,
       );
       if (!mounted || result == null || result.files.isEmpty) return;
-      final PlatformFile file = result.files.single;
-      List<int>? bytes = file.bytes;
-      if (bytes == null && !kIsWeb && file.path != null && file.path!.isNotEmpty) {
-        bytes = await platform_file.readFileBytes(file.path!);
-      }
-      if (bytes == null) {
-        AppToast.error('Gagal membaca file yang dipilih.');
-        return;
-      }
-      final List<int> isiFile = bytes;
-
-      final String ext = (file.extension ?? '').toLowerCase();
-      final String mime = _mimeFromExtension(ext);
-      setState(() {
-        _pickedFile = PlatformFile(
+      for (final PlatformFile file in result.files) {
+        List<int>? bytes = file.bytes;
+        if (bytes == null &&
+            !kIsWeb &&
+            file.path != null &&
+            file.path!.isNotEmpty) {
+          bytes = await platform_file.readFileBytes(file.path!);
+        }
+        if (bytes == null) {
+          AppToast.error('Gagal membaca file: ${file.name}');
+          continue;
+        }
+        final List<int> isiFile = bytes;
+        final String ext = (file.extension ?? '').toLowerCase();
+        final String mime = _mimeFromExtension(ext);
+        final PlatformFile picked = PlatformFile(
           name: file.name,
           size: isiFile.length,
           bytes: Uint8List.fromList(isiFile),
           path: file.path,
         );
-        _lampiran = LampiranPengumuman(
-          dataUrl: 'data:$mime;base64,${base64Encode(isiFile)}',
-          namaFile: file.name,
-          mime: mime,
-        );
-      });
+        setState(() {
+          _lampiranDrafts.add(
+            _LampiranDraft(
+              lampiran: LampiranPengumuman(
+                dataUrl: 'data:$mime;base64,${base64Encode(isiFile)}',
+                namaFile: file.name,
+                mime: mime,
+              ),
+              file: picked,
+            ),
+          );
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       AppToast.error('Gagal membuka pemilih file: $e');
@@ -271,9 +286,17 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
       if (_targetType == 'division') 'target_division_id': _targetDivisionId,
       if (_targetType == 'division') 'division_id': _targetDivisionId,
     };
-    final bool pakaiUploadFile = _pickedFile != null && _pickedFile!.bytes != null;
-    if (!pakaiUploadFile && _lampiran != null) {
-      body['attachment'] = _lampiran!.toJsonValue();
+    final List<Map<String, String>> lampiranJson = _lampiranDrafts
+        .map((_LampiranDraft d) => d.lampiran.toJsonMap())
+        .toList();
+    if (lampiranJson.isNotEmpty) {
+      body['attachment'] = jsonEncode(
+        lampiranJson.length == 1 ? lampiranJson.first : lampiranJson,
+      );
+      body['attachments'] = jsonEncode(lampiranJson);
+    } else {
+      body['attachment'] = '';
+      body['attachments'] = '[]';
     }
     if (widget.isEdit) body['id'] = widget.id;
 
@@ -335,46 +358,13 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
     required String? token,
     required Map<String, dynamic> body,
   }) async {
-    final bool pakaiUploadFile = _pickedFile != null && _pickedFile!.bytes != null;
-    if (pakaiUploadFile) {
-      final Uint8List bytes = _pickedFile!.bytes!;
-      if (bytes.length > 10 * 1024 * 1024) {
-        throw Exception('Lampiran terlalu besar (maksimal 10 MB).');
+    for (final _LampiranDraft draft in _lampiranDrafts) {
+      final Uint8List? bytes = draft.file?.bytes;
+      if (bytes != null && bytes.length > 10 * 1024 * 1024) {
+        throw Exception(
+          'Lampiran "${draft.lampiran.namaFile}" terlalu besar (maksimal 10 MB).',
+        );
       }
-      final http.MultipartRequest request = http.MultipartRequest('POST', endpoint);
-      request.headers.addAll(ApiConfig.authHeaders(token));
-      request.headers.remove('Content-Type');
-      body.forEach((String k, dynamic v) {
-        if (v == null) return;
-        if (v is List || v is Map) {
-          request.fields[k] = jsonEncode(v);
-        } else {
-          request.fields[k] = v.toString();
-        }
-      });
-      await EmployeeRequest.attachPlatformFile(
-        request,
-        PlatformFile(name: _pickedFile!.name, size: bytes.length, bytes: bytes),
-        fieldNames: const <String>['attachment'],
-      );
-      final http.StreamedResponse streamed =
-          await request.send().timeout(const Duration(seconds: 120));
-      final String respBody = await streamed.stream.bytesToString();
-      final dynamic decoded = jsonDecode(respBody);
-      if (decoded is Map<String, dynamic>) {
-        if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
-          decoded['success'] = false;
-          decoded['message'] ??= 'Server mengembalikan HTTP ${streamed.statusCode}.';
-        }
-        return decoded;
-      }
-      if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
-        return <String, dynamic>{
-          'success': false,
-          'message': 'Server mengembalikan HTTP ${streamed.statusCode}.',
-        };
-      }
-      return null;
     }
 
     final http.Response response = await http
@@ -383,7 +373,7 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
           headers: ApiConfig.authHeaders(token),
           body: jsonEncode(body),
         )
-        .timeout(const Duration(seconds: 30));
+        .timeout(const Duration(seconds: 60));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       try {
         final dynamic decoded = jsonDecode(response.body);
@@ -411,36 +401,37 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
         ),
         const SizedBox(height: 6),
         const Text(
-          'Bisa berupa gambar, video, atau file lain.',
+          'Bisa tambah lebih dari satu gambar, video, atau dokumen.',
           style: TextStyle(fontSize: 11.5, color: Colors.grey),
         ),
         const SizedBox(height: 8),
-        if (_lampiran != null)
-          LampiranPreview(
-            lampiran: _lampiran!,
-            height: 150,
-            allowPlayback: true,
-          ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _pilihLampiran,
-                icon: const Icon(Icons.attach_file_rounded),
-                label: Text(_lampiran == null ? 'Pilih File' : 'Ganti File'),
+        for (int i = 0; i < _lampiranDrafts.length; i++) ...<Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: LampiranPreview(
+                  lampiran: _lampiranDrafts[i].lampiran,
+                  height: 140,
+                  allowPlayback: true,
+                ),
               ),
-            ),
-            if (_lampiran != null)
               IconButton(
-                onPressed: () => setState(() {
-                  _lampiran = null;
-                  _pickedFile = null;
-                }),
+                onPressed: () =>
+                    setState(() => _lampiranDrafts.removeAt(i)),
                 icon: const Icon(Icons.delete_outline, color: Colors.red),
                 tooltip: 'Hapus lampiran',
               ),
-          ],
+            ],
+          ),
+          const SizedBox(height: 8),
+        ],
+        OutlinedButton.icon(
+          onPressed: _pilihLampiran,
+          icon: const Icon(Icons.attach_file_rounded),
+          label: Text(
+            _lampiranDrafts.isEmpty ? 'Pilih File' : 'Tambah Lampiran',
+          ),
         ),
       ],
     );
