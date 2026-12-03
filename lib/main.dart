@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:ui';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -12,18 +15,63 @@ import 'theme/app_theme.dart';
 import 'widgets/app_toast.dart';
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await initializeDateFormatting('id_ID', null);
-  await AppNotificationService.initialize();
+  await runZonedGuarded(() async {
+    WidgetsFlutterBinding.ensureInitialized();
 
-  final SharedPreferences prefs = await SharedPreferences.getInstance();
-  final bool isLoggedIn = await AppSession.verifikasiSesiAwal(prefs: prefs);
+    FlutterError.onError = (FlutterErrorDetails details) {
+      FlutterError.presentError(details);
+      debugPrint('FlutterError: ${details.exceptionAsString()}');
+      debugPrintStack(stackTrace: details.stack);
+    };
 
-  if (isLoggedIn) {
-    BirthdayService.checkAndNotify();
-  }
+    PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+      debugPrint('PlatformDispatcher error: $error');
+      debugPrintStack(stackTrace: stack);
+      return true;
+    };
 
-  runApp(HrisApp(isLoggedIn: isLoggedIn));
+    try {
+      await initializeDateFormatting('id_ID', null);
+    } catch (e, s) {
+      debugPrint('Gagal inisialisasi locale id_ID: $e');
+      debugPrintStack(stackTrace: s);
+    }
+
+    try {
+      await AppNotificationService.initialize();
+    } catch (e, s) {
+      debugPrint('Gagal inisialisasi notifikasi: $e');
+      debugPrintStack(stackTrace: s);
+    }
+
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (e, s) {
+      debugPrint('Gagal memuat SharedPreferences: $e');
+      debugPrintStack(stackTrace: s);
+    }
+
+    bool isLoggedIn = false;
+    try {
+      isLoggedIn = await AppSession.verifikasiSesiAwal(prefs: prefs);
+    } catch (e, s) {
+      debugPrint('Gagal verifikasi sesi awal: $e');
+      debugPrintStack(stackTrace: s);
+    }
+
+    if (isLoggedIn) {
+      unawaited(BirthdayService.checkAndNotify().catchError((Object e, StackTrace s) {
+        debugPrint('Gagal cek ulang tahun: $e');
+        debugPrintStack(stackTrace: s);
+      }));
+    }
+
+    runApp(HrisApp(isLoggedIn: isLoggedIn));
+  }, (Object error, StackTrace stack) {
+    debugPrint('Uncaught zone error: $error');
+    debugPrintStack(stackTrace: stack);
+  });
 }
 
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();

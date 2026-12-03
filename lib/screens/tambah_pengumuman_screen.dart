@@ -1,9 +1,7 @@
 ﻿import 'dart:convert';
-import 'dart:io';
-
-import 'package:flutter/foundation.dart';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../widgets/glass_app_bar.dart';
@@ -15,6 +13,7 @@ import '../services/employee_request.dart';
 import '../services/karyawan_service.dart';
 import '../models/lampiran_pengumuman.dart';
 import '../theme/app_theme.dart';
+import '../utils/platform_file_io.dart' as platform_file;
 import '../widgets/app_toast.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/lampiran_preview.dart';
@@ -161,11 +160,7 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
       final PlatformFile file = result.files.single;
       List<int>? bytes = file.bytes;
       if (bytes == null && !kIsWeb && file.path != null && file.path!.isNotEmpty) {
-        try {
-          bytes = await File(file.path!).readAsBytes();
-        } catch (_) {
-          bytes = null;
-        }
+        bytes = await platform_file.readFileBytes(file.path!);
       }
       if (bytes == null) {
         AppToast.error('Gagal membaca file yang dipilih.');

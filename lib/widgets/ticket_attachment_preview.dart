@@ -1,11 +1,10 @@
-import 'dart:io';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../services/hr_ticket_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/platform_file_io.dart' as platform_file;
 
 Future<List<PlatformFile>> pickTicketFiles() async {
   final FilePickerResult? result = await FilePicker.platform.pickFiles(
@@ -23,11 +22,7 @@ Future<List<PlatformFile>> pickTicketFiles() async {
 Future<HrTicketUpload> toTicketUpload(PlatformFile file) async {
   List<int>? bytes = file.bytes;
   if (bytes == null && !kIsWeb && file.path != null && file.path!.isNotEmpty) {
-    try {
-      bytes = await File(file.path!).readAsBytes();
-    } catch (_) {
-      bytes = null;
-    }
+    bytes = await platform_file.readFileBytes(file.path!);
   }
   if (bytes == null) {
     throw const HrTicketException('Gagal membaca file lampiran.');
@@ -62,6 +57,16 @@ class TicketAttachmentPreview extends StatelessWidget {
 
     Widget thumbnail;
     if (isImage) {
+      final Widget? fileThumb =
+          (!kIsWeb && file.path != null && file.path!.isNotEmpty)
+              ? platform_file.fileImage(
+                  file.path!,
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const Icon(Icons.image_outlined),
+                )
+              : null;
       thumbnail = file.bytes != null
           ? Image.memory(
               file.bytes!,
@@ -70,15 +75,7 @@ class TicketAttachmentPreview extends StatelessWidget {
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => const Icon(Icons.image_outlined),
             )
-          : (!kIsWeb && file.path != null && file.path!.isNotEmpty
-              ? Image.file(
-                  File(file.path!),
-                  width: 44,
-                  height: 44,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const Icon(Icons.image_outlined),
-                )
-              : const Icon(Icons.image_outlined));
+          : (fileThumb ?? const Icon(Icons.image_outlined));
     } else {
       thumbnail = Icon(
         isVideo ? Icons.video_file_rounded : Icons.description_outlined,

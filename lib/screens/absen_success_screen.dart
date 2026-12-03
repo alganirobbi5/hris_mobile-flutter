@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../services/absen_status.dart';
 import '../theme/app_theme.dart';
+import '../utils/platform_file_io.dart' as platform_file;
 import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
 
@@ -165,12 +165,22 @@ class _AbsenSuccessScreenState extends State<AbsenSuccessScreen> {
                           : (!kIsWeb &&
                                   widget.photoPath != null &&
                                   widget.photoPath!.isNotEmpty)
-                              ? Image.file(
-                                  File(widget.photoPath!),
-                                  width: 140,
-                                  height: 140,
-                                  fit: BoxFit.cover,
-                                )
+                              ? (platform_file.fileImage(
+                                    widget.photoPath!,
+                                    width: 140,
+                                    height: 140,
+                                    fit: BoxFit.cover,
+                                  ) ??
+                                  Container(
+                                    width: 140,
+                                    height: 140,
+                                    color: AppColors.field,
+                                    child: const Icon(
+                                      Icons.person_rounded,
+                                      size: 56,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ))
                               : Container(
                                   width: 140,
                                   height: 140,

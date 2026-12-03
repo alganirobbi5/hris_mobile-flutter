@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +11,7 @@ import '../services/app_session.dart';
 import '../services/hr_ticket_service.dart';
 import '../services/karyawan_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/platform_file_io.dart' as platform_file;
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
@@ -179,7 +179,8 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
   Future<String> _fileToDataUrl(PlatformFile file) async {
     List<int> bytes = file.bytes?.toList() ?? const <int>[];
     if (bytes.isEmpty && file.path != null && file.path!.isNotEmpty) {
-      bytes = await File(file.path!).readAsBytes();
+      bytes = (await platform_file.readFileBytes(file.path!))?.toList() ??
+          const <int>[];
     }
     final String mime = HrTicketService.mimeFromExtension(file.extension ?? '');
     return 'data:$mime;base64,${base64Encode(bytes)}';

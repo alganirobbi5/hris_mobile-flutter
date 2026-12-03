@@ -1,9 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../config/api_config.dart';
+import '../utils/platform_file_io.dart' as platform_file;
 
 class SelfieFullScreenViewer extends StatelessWidget {
   const SelfieFullScreenViewer({
@@ -130,9 +129,9 @@ class SelfieFullScreenViewer extends StatelessWidget {
 
     final String? path = localPath;
     if (!kIsWeb && path != null && path.isNotEmpty) {
-      final File file = File(path);
-      if (file.existsSync()) {
-        return Image.file(file, fit: BoxFit.contain);
+      final Widget? image = platform_file.fileImage(path, fit: BoxFit.contain);
+      if (image != null && platform_file.fileExistsSync(path)) {
+        return image;
       }
     }
 

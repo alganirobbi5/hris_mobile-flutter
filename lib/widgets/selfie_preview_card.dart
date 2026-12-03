@@ -1,9 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../config/api_config.dart';
+import '../utils/platform_file_io.dart' as platform_file;
 import 'selfie_fullscreen_viewer.dart';
 
 class SelfiePreviewCard extends StatefulWidget {
@@ -83,7 +82,7 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
     if (bytes != null && bytes.isNotEmpty) return true;
     if (url != null && url.trim().isNotEmpty) return true;
     if (!kIsWeb && lokal != null && lokal.isNotEmpty) {
-      return File(lokal).existsSync();
+      return platform_file.fileExistsSync(lokal);
     }
     return false;
   }
@@ -235,14 +234,14 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
 
   Widget _buildFotoLokal(String? lokal) {
     if (!kIsWeb && lokal != null && lokal.isNotEmpty) {
-      final File file = File(lokal);
-      if (file.existsSync()) {
-        return Image.file(
-          file,
-          fit: BoxFit.cover,
-          width: double.infinity,
-          height: double.infinity,
-        );
+      final Widget? image = platform_file.fileImage(
+        lokal,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+      );
+      if (image != null && platform_file.fileExistsSync(lokal)) {
+        return image;
       }
     }
     return _buildTercatat();

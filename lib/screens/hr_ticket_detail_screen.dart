@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -12,6 +11,7 @@ import '../config/api_config.dart';
 import '../services/app_session.dart';
 import '../services/hr_ticket_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/platform_file_io.dart' as platform_file;
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
@@ -199,11 +199,7 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
       final PlatformFile file = result.files.single;
       List<int>? bytes = file.bytes;
       if (bytes == null && !kIsWeb && file.path != null && file.path!.isNotEmpty) {
-        try {
-          bytes = await File(file.path!).readAsBytes();
-        } catch (_) {
-          bytes = null;
-        }
+        bytes = await platform_file.readFileBytes(file.path!);
       }
       if (bytes == null) {
         AppToast.error('Gagal membaca file yang dipilih.');
