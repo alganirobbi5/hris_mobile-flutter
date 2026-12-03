@@ -600,7 +600,7 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: Image.network(
-                  url,
+                  ApiConfig.secureWebUrl(url),
                   headers: ApiConfig.authHeaders(token),
                   fit: BoxFit.contain,
                   errorBuilder: (context, error, stackTrace) => const Padding(
@@ -672,7 +672,7 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(6),
                     child: Image.network(
-                      url,
+                      ApiConfig.secureWebUrl(url),
                       headers: ApiConfig.authHeaders(_token),
                       width: 44,
                       height: 44,
@@ -755,7 +755,7 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(6),
                     child: Image.network(
-                      url,
+                      ApiConfig.secureWebUrl(url),
                       headers: ApiConfig.authHeaders(_token),
                       width: 44,
                       height: 44,

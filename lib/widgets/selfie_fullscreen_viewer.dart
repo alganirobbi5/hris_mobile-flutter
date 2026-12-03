@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../config/api_config.dart';
+
 class SelfieFullScreenViewer extends StatelessWidget {
   const SelfieFullScreenViewer({
     super.key,
@@ -135,9 +137,10 @@ class SelfieFullScreenViewer extends StatelessWidget {
     }
 
     final String? url = networkUrl?.trim();
-    if (url != null && url.isNotEmpty) {
+    final String secureUrl = ApiConfig.secureWebUrl(url);
+    if (secureUrl.isNotEmpty) {
       return Image.network(
-        url,
+        secureUrl,
         headers: headers,
         fit: BoxFit.contain,
         loadingBuilder: (BuildContext context, Widget child, Object? progress) {

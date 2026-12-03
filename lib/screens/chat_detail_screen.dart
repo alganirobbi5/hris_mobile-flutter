@@ -9,6 +9,7 @@ import '../widgets/lampiran_preview.dart';
 
 import '../models/chat_conversation.dart';
 import '../models/chat_room.dart';
+import '../config/api_config.dart';
 import '../services/app_session.dart';
 import '../services/hr_ticket_service.dart';
 import '../services/room_chat_service.dart';
@@ -1214,7 +1215,7 @@ class _ChatBubble extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(10),
           child: Image.network(
-            attachment.url,
+            ApiConfig.secureWebUrl(attachment.url),
             width: 220,
             height: 160,
             fit: BoxFit.cover,

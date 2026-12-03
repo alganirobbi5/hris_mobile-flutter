@@ -61,4 +61,24 @@ class ApiConfig {
         : path;
     return Uri.parse('$normalizedBase/$normalizedPath');
   }
+
+  static String secureWebUrl(String? url) {
+    final String raw = (url ?? '').trim();
+    if (raw.isEmpty) return '';
+    if (!kIsWeb) return raw;
+    final Uri? parsed = Uri.tryParse(raw);
+    if (parsed == null) return raw;
+    if (parsed.scheme != 'http') return raw;
+    final String host = parsed.host.toLowerCase();
+    if (host == 'hris.deswaintegragroup.id' ||
+        host == '31.97.199.58' ||
+        host == 'www.hris.deswaintegragroup.id') {
+      final Uri secure = parsed.replace(
+        scheme: 'https',
+        host: 'hris.deswaintegragroup.id',
+      );
+      return secure.toString();
+    }
+    return parsed.replace(scheme: 'https').toString();
+  }
 }

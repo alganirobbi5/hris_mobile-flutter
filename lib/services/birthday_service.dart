@@ -258,7 +258,9 @@ class BirthdayService {
         value.startsWith('assets/')) {
       return value;
     }
-    return 'http://31.97.199.58/hris/uploads/$value';
+    return ApiConfig.secureWebUrl(
+      'https://hris.deswaintegragroup.id/hris/uploads/$value',
+    );
   }
 
   static Future<List<BirthdayPerson>> loadUpcoming({

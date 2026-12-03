@@ -96,6 +96,8 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   String _lokasiAbsenKeduaTeks = '';
   String? _statusPulangApi;
   bool _isGpsEnabled = true;
+  bool _memintaIzinLokasi = false;
+  bool _lokasiPerluIzin = false;
   StreamSubscription<ServiceStatus>? _gpsStatusSubscription;
   Timer? _bannerTimer;
 
@@ -857,75 +859,191 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  Future<void> _dapatkanLokasi() async {
+  Future<void> _dapatkanLokasi({bool dariTombol = false}) async {
+    if (_memintaIzinLokasi) return;
+    if (mounted) setState(() => _memintaIzinLokasi = dariTombol);
     try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      final bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
+        if (!mounted) return;
         setState(() {
           _isGpsEnabled = false;
-          _lokasiTeks = 'GPS Tidak Aktif';
-          _koordinatTeks = 'Aktifkan GPS di HP Anda';
+          _lokasiPerluIzin = false;
+          _lokasiTeks = kIsWeb
+              ? 'Layanan lokasi tidak aktif'
+              : 'GPS Tidak Aktif';
+          _koordinatTeks = kIsWeb
+              ? 'Aktifkan lokasi di perangkat/browser Anda'
+              : 'Aktifkan GPS di HP Anda';
         });
+        if (dariTombol && !kIsWeb) {
+          await Geolocator.openLocationSettings();
+        }
         return;
       }
-      if (!_isGpsEnabled) {
+      if (mounted && !_isGpsEnabled) {
         setState(() => _isGpsEnabled = true);
       }
 
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
+        if (kIsWeb && !dariTombol) {
+          if (!mounted) return;
+          setState(() {
+            _lokasiPerluIzin = true;
+            _lokasiTeks = 'Klik tombol di bawah untuk mengizinkan akses lokasi';
+            _koordinatTeks = '';
+          });
+          return;
+        }
         permission = await Geolocator.requestPermission();
       }
 
-      if (permission == LocationPermission.whileInUse ||
-          permission == LocationPermission.always) {
-        Position position = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.best,
-            timeLimit: Duration(seconds: 10),
-          ),
-        );
-
-        if (mounted) {
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        if (!mounted) return;
+        if (kIsWeb) {
           setState(() {
-            _koordinatTeks =
-                '${position.latitude.toStringAsFixed(6)}, ${position.longitude.toStringAsFixed(6)}';
-            _lokasiTeks = 'Mencari nama jalan...';
+            _lokasiPerluIzin = true;
+            _lokasiTeks = dariTombol
+                ? 'Izin lokasi situs diblokir browser'
+                : 'Klik tombol di bawah untuk mengizinkan akses lokasi';
+            _koordinatTeks = '';
           });
-
-          try {
-            final url = Uri.parse(
-              'https://nominatim.openstreetmap.org/reverse?format=json&lat=${position.latitude}&lon=${position.longitude}',
-            );
-            final response = await http.get(
-              url,
-              headers: {'User-Agent': 'HRIS-Mobile-App'},
-            );
-
-            if (response.statusCode == 200) {
-              final data = jsonDecode(response.body);
-              final displayName = data['display_name'];
-              if (mounted) {
-                setState(() {
-                  _lokasiTeks = displayName.toString().split(',')[0];
-                });
-              }
-            }
-          } catch (e) {
-            if (mounted) {
-              setState(() => _lokasiTeks = 'Nama jalan tidak ditemukan');
-            }
+          if (dariTombol) {
+            _tampilkanPanduanIzinLokasiWeb();
           }
+        } else {
+          setState(() {
+            _lokasiPerluIzin = true;
+            _lokasiTeks = 'Izin lokasi belum diberikan';
+            _koordinatTeks = permission == LocationPermission.deniedForever
+                ? 'Aktifkan izin lokasi lewat pengaturan aplikasi'
+                : 'Izinkan akses lokasi untuk melanjutkan absensi';
+          });
+          if (dariTombol && permission == LocationPermission.deniedForever) {
+            await Geolocator.openAppSettings();
+          }
+        }
+        return;
+      }
+
+      final Position position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.best,
+          timeLimit: Duration(seconds: 12),
+        ),
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _lokasiPerluIzin = false;
+        _koordinatTeks =
+            '${position.latitude.toStringAsFixed(6)}, ${position.longitude.toStringAsFixed(6)}';
+        _lokasiTeks = 'Mencari nama jalan...';
+      });
+
+      try {
+        final Uri url = Uri.parse(
+          'https://nominatim.openstreetmap.org/reverse?format=json&lat=${position.latitude}&lon=${position.longitude}',
+        );
+        final http.Response response = await http.get(
+          url,
+          headers: const <String, String>{'User-Agent': 'HRIS-Mobile-App'},
+        );
+        if (response.statusCode == 200) {
+          final dynamic data = jsonDecode(response.body);
+          final String displayName = (data is Map<String, dynamic>)
+              ? (data['display_name'] ?? '').toString()
+              : '';
+          if (mounted && displayName.trim().isNotEmpty) {
+            setState(() {
+              _lokasiTeks = displayName.split(',')[0].trim();
+            });
+          } else if (mounted) {
+            setState(() => _lokasiTeks = 'Lokasi terdeteksi');
+          }
+        } else if (mounted) {
+          setState(() => _lokasiTeks = 'Lokasi terdeteksi');
+        }
+      } catch (_) {
+        if (mounted) {
+          setState(() => _lokasiTeks = 'Lokasi terdeteksi');
         }
       }
     } catch (e) {
-      if (mounted) {
+      if (!mounted) return;
+      if (kIsWeb && !dariTombol) {
         setState(() {
-          _lokasiTeks = 'Gagal Mendapatkan Lokasi';
-          _koordinatTeks = 'Pastikan Anda di area terbuka';
+          _lokasiPerluIzin = true;
+          _lokasiTeks = 'Klik tombol di bawah untuk mengizinkan akses lokasi';
+          _koordinatTeks = '';
+        });
+      } else {
+        setState(() {
+          _lokasiTeks = kIsWeb
+              ? 'Gagal mendapatkan lokasi'
+              : 'Gagal Mendapatkan Lokasi';
+          _koordinatTeks = kIsWeb
+              ? 'Pastikan izin lokasi situs diizinkan'
+              : 'Pastikan Anda di area terbuka';
         });
       }
+    } finally {
+      if (mounted && _memintaIzinLokasi) {
+        setState(() => _memintaIzinLokasi = false);
+      }
     }
+  }
+
+  void _tampilkanPanduanIzinLokasiWeb() {
+    if (!mounted) return;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (BuildContext ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text(
+                  'Izin Lokasi Diblokir',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Izin lokasi situs diblokir browser. Ketuk ikon pengaturan/AA di bilah alamat browser → Pengaturan Situs Web → Lokasi → Izinkan, lalu tekan Coba Lagi.',
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        child: const Text('Tutup'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          _dapatkanLokasi(dariTombol: true);
+                        },
+                        icon: const Icon(Icons.my_location),
+                        label: const Text('Coba Lagi'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<Position> _ambilPosisiAbsen() =>
@@ -1518,26 +1636,41 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       permission = await Geolocator.requestPermission();
     }
     if (!mounted) return false;
-    if (permission == LocationPermission.denied) {
-      _showMessage('Izin lokasi diperlukan untuk melakukan absensi.');
-      return false;
-    }
-    if (permission == LocationPermission.deniedForever) {
-      _showMessage(
-        'Izin lokasi ditolak permanen. Aktifkan lewat pengaturan aplikasi.',
-        actionLabel: 'Buka pengaturan',
-        onAction: () => Geolocator.openAppSettings(),
-      );
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      if (kIsWeb) {
+        setState(() {
+          _lokasiPerluIzin = true;
+          _lokasiTeks = 'Izin lokasi situs diblokir browser';
+          _koordinatTeks = '';
+        });
+        _tampilkanPanduanIzinLokasiWeb();
+      } else {
+        _showMessage(
+          permission == LocationPermission.deniedForever
+              ? 'Izin lokasi ditolak permanen. Aktifkan lewat pengaturan aplikasi.'
+              : 'Izin lokasi diperlukan untuk melakukan absensi.',
+          actionLabel:
+              permission == LocationPermission.deniedForever ? 'Buka pengaturan' : null,
+          onAction: permission == LocationPermission.deniedForever
+              ? () => Geolocator.openAppSettings()
+              : null,
+        );
+      }
       return false;
     }
     final bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!mounted) return false;
     if (!serviceEnabled) {
-      _showMessage(
-        'Layanan lokasi tidak aktif. Aktifkan GPS terlebih dahulu.',
-        actionLabel: 'Aktifkan',
-        onAction: () => Geolocator.openLocationSettings(),
-      );
+      if (kIsWeb) {
+        _showMessage('Layanan lokasi tidak aktif. Aktifkan lokasi di perangkat/browser Anda.');
+      } else {
+        _showMessage(
+          'Layanan lokasi tidak aktif. Aktifkan GPS terlebih dahulu.',
+          actionLabel: 'Aktifkan',
+          onAction: () => Geolocator.openLocationSettings(),
+        );
+      }
       return false;
     }
     return true;
@@ -1766,52 +1899,53 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
 
                 SectionCard(
                   padding: const EdgeInsets.all(18),
-                  child: Row(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const _IconBox(icon: Icons.location_on_outlined),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'LOKASI TERDETEKSI',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.7,
-                                color: AppColors.textSecondary,
-                              ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const _IconBox(icon: Icons.location_on_outlined),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'LOKASI TERDETEKSI',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.7,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  _isGpsEnabled
+                                      ? _lokasiTeks
+                                      : 'Lokasi GPS dimatikan',
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.35,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  _isGpsEnabled ? _koordinatTeks : '',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 5),
-                            Text(
-                              _isGpsEnabled ? _lokasiTeks : 'Lokasi GPS dimatikan',
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                height: 1.35,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _isGpsEnabled ? _koordinatTeks : '',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      _isGpsEnabled
-                          ? const StatusBadge(
-                              label: 'GPS aktif',
-                              color: AppColors.success,
-                            )
-                          : Container(
+                          ),
+                          const SizedBox(width: 8),
+                          if (_lokasiPerluIzin || !_isGpsEnabled)
+                            Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
                                 vertical: 6,
@@ -1820,29 +1954,68 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                                 color: Colors.red.shade50,
                                 borderRadius: BorderRadius.circular(999),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  Container(
-                                    width: 6,
-                                    height: 6,
-                                    decoration: BoxDecoration(
-                                      color: Colors.red.shade700,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    'GPS nonaktif',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.red.shade700,
-                                    ),
-                                  ),
-                                ],
+                              child: Text(
+                                _lokasiPerluIzin ? 'Izin lokasi' : 'GPS nonaktif',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.red.shade700,
+                                ),
                               ),
+                            )
+                          else
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const StatusBadge(
+                                  label: 'GPS aktif',
+                                  color: AppColors.success,
+                                ),
+                                IconButton(
+                                  tooltip: 'Perbarui Lokasi',
+                                  onPressed: _memintaIzinLokasi
+                                      ? null
+                                      : () => _dapatkanLokasi(dariTombol: true),
+                                  icon: _memintaIzinLokasi
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(Icons.refresh_rounded),
+                                ),
+                              ],
                             ),
+                        ],
+                      ),
+                      if (_lokasiPerluIzin || (_isGpsEnabled && _koordinatTeks.isEmpty)) ...[
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: _memintaIzinLokasi
+                                ? null
+                                : () => _dapatkanLokasi(dariTombol: true),
+                            icon: _memintaIzinLokasi
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(Icons.my_location),
+                            label: Text(
+                              _memintaIzinLokasi
+                                  ? 'Meminta izin lokasi...'
+                                  : 'Izinkan & Aktifkan Lokasi',
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

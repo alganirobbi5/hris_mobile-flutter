@@ -540,7 +540,7 @@ class _DetailAbsensiScreenState extends State<DetailAbsensiScreen> {
                           borderRadius: BorderRadius.circular(12),
                           child: alamat.isNotEmpty
                               ? Image.network(
-                                  alamat,
+                                  ApiConfig.secureWebUrl(alamat),
                                   headers: ApiConfig.authHeaders(_token),
                                   width: double.infinity,
                                   height: 138,

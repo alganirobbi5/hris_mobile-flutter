@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../config/api_config.dart';
 import '../config/avatar_catalog.dart';
 import '../services/birthday_service.dart';
 
@@ -72,7 +73,7 @@ class _BirthdaySurpriseDialogState extends State<BirthdaySurpriseDialog>
         }
       } else if (value.startsWith('http')) {
         image = Image.network(
-          value,
+          ApiConfig.secureWebUrl(value),
           fit: BoxFit.cover,
           errorBuilder: (_, _, _) => const SizedBox.shrink(),
         );

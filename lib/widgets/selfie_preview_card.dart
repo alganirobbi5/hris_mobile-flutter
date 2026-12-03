@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../config/api_config.dart';
 import 'selfie_fullscreen_viewer.dart';
 
 class SelfiePreviewCard extends StatefulWidget {
@@ -209,9 +210,10 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
     }
 
     final String? alamat = url?.trim();
-    if (alamat != null && alamat.isNotEmpty) {
+    final String secure = ApiConfig.secureWebUrl(alamat);
+    if (secure.isNotEmpty) {
       return Image.network(
-        alamat,
+        secure,
         headers: widget.headers,
         fit: BoxFit.cover,
         width: double.infinity,

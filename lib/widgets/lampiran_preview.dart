@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import 'lampiran_preview_io.dart'
     if (dart.library.html) 'lampiran_preview_web.dart' as impl;
 
+import '../config/api_config.dart';
 import '../models/lampiran_pengumuman.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
@@ -238,9 +239,9 @@ class LampiranPreview extends StatelessWidget {
               fit: compact ? BoxFit.cover : BoxFit.contain,
               errorBuilder: (_, _, _) => fallback,
             )
-          : (url != null
+          : (ApiConfig.secureWebUrl(url).isNotEmpty
               ? Image.network(
-                  url,
+                  ApiConfig.secureWebUrl(url),
                   height: tinggi,
                   width: double.infinity,
                   fit: compact ? BoxFit.cover : BoxFit.contain,
@@ -319,10 +320,11 @@ class _LampiranImageViewer extends StatelessWidget {
         style: TextStyle(color: Colors.white),
       ),
     );
+    final String secureUrl = ApiConfig.secureWebUrl(url);
     final Widget image = bytes != null
         ? Image.memory(bytes!, fit: BoxFit.contain, errorBuilder: (_, _, _) => fallback)
         : Image.network(
-            url!,
+            secureUrl,
             fit: BoxFit.contain,
             loadingBuilder: (BuildContext context, Widget child, ImageChunkEvent? progress) {
               if (progress == null) return child;

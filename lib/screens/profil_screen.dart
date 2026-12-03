@@ -41,7 +41,7 @@ class ProfilScreen extends StatefulWidget {
 }
 
 class _ProfilScreenState extends State<ProfilScreen> {
-  static const String _uploadsBaseUrl = 'http://31.97.199.58/hris/uploads';
+  static const String _uploadsBaseUrl = 'https://hris.deswaintegragroup.id/hris/uploads';
 
   final ImagePicker _imagePicker = ImagePicker();
 
@@ -550,10 +550,10 @@ class _ProfilScreenState extends State<ProfilScreen> {
     if (trimmed.startsWith('data:') ||
         trimmed.startsWith('http://') ||
         trimmed.startsWith('https://')) {
-      return trimmed;
+      return ApiConfig.secureWebUrl(trimmed);
     }
     final String fileName = _avatarFileName(trimmed);
-    return '$_uploadsBaseUrl/$fileName';
+    return ApiConfig.secureWebUrl('$_uploadsBaseUrl/$fileName');
   }
 
   void _setAvatarUrl(String? value) {
@@ -574,7 +574,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
         }
       } else if (_avatarUrl!.startsWith('http://') ||
           _avatarUrl!.startsWith('https://')) {
-        provider = NetworkImage(_avatarUrl!);
+        provider = NetworkImage(ApiConfig.secureWebUrl(_avatarUrl!));
       }
     }
     _avatarProvider = provider;

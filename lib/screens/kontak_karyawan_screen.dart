@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../config/api_config.dart';
 import '../config/avatar_catalog.dart';
 import '../config/company_config.dart';
 import '../services/company_profile.dart';
@@ -133,7 +134,9 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
     }
     if (value.startsWith('assets/')) return AssetImage(value);
     final String fileName = value.split('/').last;
-    return NetworkImage('http://31.97.199.58/hris/uploads/$fileName');
+    return NetworkImage(
+      ApiConfig.secureWebUrl('https://hris.deswaintegragroup.id/hris/uploads/$fileName'),
+    );
   }
 
   Widget _buildAvatar(KaryawanItem item) {

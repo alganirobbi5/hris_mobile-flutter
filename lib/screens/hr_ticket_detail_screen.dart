@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../widgets/lampiran_preview.dart';
 
+import '../config/api_config.dart';
 import '../services/app_session.dart';
 import '../services/hr_ticket_service.dart';
 import '../theme/app_theme.dart';
@@ -627,7 +628,7 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
               height: 44,
               child: isImage && bisaDibuka
                   ? Image.network(
-                      attachment.url,
+                      ApiConfig.secureWebUrl(attachment.url),
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) =>
                           const Icon(Icons.image_outlined),
