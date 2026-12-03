@@ -1219,6 +1219,7 @@ class RoomChatService {
     String roomId, {
     String? name,
     String? description,
+    String? avatarBase64,
     http.Client? client,
   }) async {
     final bool ownsClient = client == null;
@@ -1231,6 +1232,9 @@ class RoomChatService {
       };
       if (name != null) body['name'] = name.trim();
       if (description != null) body['description'] = description.trim();
+      if (avatarBase64 != null && avatarBase64.trim().isNotEmpty) {
+        body['avatar_base64'] = avatarBase64.trim();
+      }
       final http.Response response = await httpClient
           .post(
             ApiConfig.uri(sendEndpoint),

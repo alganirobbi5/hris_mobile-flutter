@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -32,6 +34,14 @@ class GroupInfoScreen extends StatefulWidget {
 enum _GroupTab { users, media, setting }
 enum _MediaSub { links, photo, video, docs }
 
+class _StorageItem {
+  _StorageItem({required this.key, required this.label, required this.bytes});
+  final String key;
+  final String label;
+  final int bytes;
+  bool selected = false;
+}
+
 class _GroupInfoScreenState extends State<GroupInfoScreen> {
   static const List<Color> _palette = <Color>[
     Color(0xFF0F766E), Color(0xFF4338CA), Color(0xFFEA580C), Color(0xFF7E22CE),
@@ -45,12 +55,13 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   _MediaSub _mediaSub = _MediaSub.links;
   bool _loading = true;
   bool _loadingMessages = true;
+  bool _loadingStorage = false;
   List<ChatContact> _members = const <ChatContact>[];
   List<ChatMessage> _messages = const <ChatMessage>[];
   bool _showAllMembers = false;
   final TextEditingController _memberSearch = TextEditingController();
   String _memberQuery = '';
-  int? _storageBytes;
+  List<_StorageItem> _storageItems = const <_StorageItem>[];
 
   @override
   void initState() {
@@ -69,22 +80,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     setState(() => _loading = true);
     try {
       final Map<String, dynamic> info = await RoomChatService.fetchGroupInfo(_room.id, client: widget.httpClient);
-      if (mounted && info.isNotEmpty) {
-        final ChatRoom p = ChatRoom.fromJson(info);
-        setState(() {
-          _room = ChatRoom(
-            id: p.id.isNotEmpty ? p.id : _room.id,
-            name: p.name.isNotEmpty ? p.name : _room.name,
-            peerName: _room.peerName, peerRole: _room.peerRole, peerEmployeeId: _room.peerEmployeeId,
-            lastMessage: _room.lastMessage, isGroup: true,
-            description: p.description.isNotEmpty ? p.description : _room.description,
-            memberCount: p.memberCount ?? _room.memberCount,
-            isCreator: p.isCreator || _room.isCreator,
-            avatarUrl: p.avatarUrl.isNotEmpty ? p.avatarUrl : _room.avatarUrl,
-            creatorId: p.creatorId ?? _room.creatorId,
-          );
-        });
-      }
+      if (mounted && info.isNotEmpty) _applyRoomInfo(info);
     } catch (_) {}
     try {
       final List<ChatContact> members = await RoomChatService.fetchGroupMembers(_room.id, client: widget.httpClient);
@@ -93,6 +89,23 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       if (mounted) setState(() => _loading = false);
     }
     _loadMessages();
+  }
+
+  void _applyRoomInfo(Map<String, dynamic> info) {
+    final ChatRoom p = ChatRoom.fromJson(info);
+    setState(() {
+      _room = ChatRoom(
+        id: p.id.isNotEmpty ? p.id : _room.id,
+        name: p.name.isNotEmpty ? p.name : _room.name,
+        peerName: _room.peerName, peerRole: _room.peerRole, peerEmployeeId: _room.peerEmployeeId,
+        lastMessage: _room.lastMessage, isGroup: true,
+        description: p.description.isNotEmpty ? p.description : _room.description,
+        memberCount: p.memberCount ?? _room.memberCount,
+        isCreator: p.isCreator || _room.isCreator,
+        avatarUrl: p.avatarUrl.isNotEmpty ? p.avatarUrl : _room.avatarUrl,
+        creatorId: p.creatorId ?? _room.creatorId,
+      );
+    });
   }
 
   Future<void> _loadMessages() async {
@@ -126,6 +139,30 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     Navigator.of(context).pop(GroupInfoResult(room: _room, leftGroup: leftGroup));
   }
 
+  Future<void> _editName() async {
+    final TextEditingController ctrl = TextEditingController(text: _room.name);
+    final String? result = await showDialog<String>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('Ubah Nama Grup'),
+        content: TextField(controller: ctrl, maxLength: 80, decoration: const InputDecoration(hintText: 'Nama grup')),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(context, ctrl.text.trim()), child: const Text('Simpan')),
+        ],
+      ),
+    );
+    if (result == null || result.isEmpty || !mounted) return;
+    try {
+      await RoomChatService.updateGroupInfo(_room.id, name: result, client: widget.httpClient);
+      if (!mounted) return;
+      setState(() => _room = _copyRoom(name: result));
+      AppToast.success('Nama grup diperbarui');
+    } catch (e) {
+      if (mounted) AppToast.error(e.toString());
+    }
+  }
+
   Future<void> _editDescription() async {
     final TextEditingController ctrl = TextEditingController(text: _room.description);
     final String? result = await showDialog<String>(
@@ -143,18 +180,36 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     try {
       await RoomChatService.updateGroupInfo(_room.id, description: result, client: widget.httpClient);
       if (!mounted) return;
-      setState(() {
-        _room = ChatRoom(
-          id: _room.id, name: _room.name, peerName: _room.peerName, peerRole: _room.peerRole,
-          peerEmployeeId: _room.peerEmployeeId, lastMessage: _room.lastMessage, isGroup: true,
-          description: result, memberCount: _room.memberCount, isCreator: _room.isCreator,
-          avatarUrl: _room.avatarUrl, creatorId: _room.creatorId,
-        );
-      });
+      setState(() => _room = _copyRoom(description: result));
       AppToast.success('Deskripsi grup diperbarui');
     } catch (e) {
       if (mounted) AppToast.error(e.toString());
     }
+  }
+
+  Future<void> _changeAvatar() async {
+    try {
+      final XFile? file = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1024);
+      if (file == null) return;
+      final Uint8List bytes = await file.readAsBytes();
+      final String b64 = base64Encode(bytes);
+      await RoomChatService.updateGroupInfo(_room.id, avatarBase64: b64, client: widget.httpClient);
+      if (!mounted) return;
+      setState(() => _room = _copyRoom(avatarUrl: 'data:image/jpeg;base64,$b64'));
+      AppToast.success('Foto grup diperbarui');
+      _load();
+    } catch (e) {
+      if (mounted) AppToast.error(e.toString());
+    }
+  }
+
+  ChatRoom _copyRoom({String? name, String? description, String? avatarUrl}) {
+    return ChatRoom(
+      id: _room.id, name: name ?? _room.name, peerName: _room.peerName, peerRole: _room.peerRole,
+      peerEmployeeId: _room.peerEmployeeId, lastMessage: _room.lastMessage, isGroup: true,
+      description: description ?? _room.description, memberCount: _room.memberCount, isCreator: _room.isCreator,
+      avatarUrl: avatarUrl ?? _room.avatarUrl, creatorId: _room.creatorId,
+    );
   }
 
   Future<void> _addUser() async {
@@ -176,7 +231,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  const Text(' Anggota', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  const Text('Tambah Anggota', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 12),
                   Flexible(
                     child: ListView.builder(
@@ -200,7 +255,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     width: double.infinity,
                     child: FilledButton(
                       onPressed: selected.isEmpty ? null : () => Navigator.pop(context, true),
-                      child: Text('Tambah ()'),
+                      child: Text('Tambah (${selected.length})'),
                     ),
                   ),
                 ],
@@ -248,42 +303,50 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       final String text = await RoomChatService.exportChat(_room.id, client: widget.httpClient);
       final String safeName = _room.name.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
       final String fileName = 'chat_$safeName.txt';
-      final Uint8List bytes = Uint8List.fromList(text.codeUnits);
+      final Uint8List bytes = Uint8List.fromList(utf8.encode(text));
       if (!mounted) return;
-      await LampiranViewer.unduhBytes(
-        context: context,
-        bytes: bytes,
-        fileName: fileName,
-        mime: 'text/plain',
-      );
+      await LampiranViewer.unduhBytes(context: context, bytes: bytes, fileName: fileName, mime: 'text/plain');
       if (mounted) AppToast.success('Chat diekspor');
     } catch (e) {
       if (mounted) AppToast.error(e.toString());
     }
   }
 
-  Future<void> _computeStorage() async {
-    int bytes = 0;
+  Future<void> _loadStorageItems() async {
+    setState(() => _loadingStorage = true);
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final List<_StorageItem> items = <_StorageItem>[];
       for (final String k in prefs.getKeys()) {
-        if (k.startsWith('room_chat_') || k.startsWith('group_sender_color_')) {
+        if (k.startsWith('room_chat_${_room.id}') || k.startsWith('room_chat_${_room.id}_')) {
           final Object? v = prefs.get(k);
-          if (v is String) bytes += v.length;
+          final int bytes = v is String ? utf8.encode(v).length : 0;
+          items.add(_StorageItem(key: k, label: 'Cache percakapan: ${k.split('_').last}', bytes: bytes));
+        } else if (k.startsWith('group_sender_color_')) {
+          final Object? v = prefs.get(k);
+          final int bytes = v is String ? utf8.encode(v).length : 4;
+          items.add(_StorageItem(key: k, label: 'Cache warna anggota', bytes: bytes));
         }
       }
-    } catch (_) {}
-    PaintingBinding.instance.imageCache.clear();
-    PaintingBinding.instance.imageCache.clearLiveImages();
-    if (mounted) setState(() => _storageBytes = bytes);
+      final int imageCacheBytes = (PaintingBinding.instance.imageCache.currentSizeBytes);
+      items.insert(0, _StorageItem(key: '__image_cache__', label: 'Cache gambar/media lokal', bytes: imageCacheBytes));
+      if (mounted) setState(() { _storageItems = items; _loadingStorage = false; });
+    } catch (_) {
+      if (mounted) setState(() { _storageItems = <_StorageItem>[]; _loadingStorage = false; });
+    }
   }
 
-  Future<void> _clearLocalMedia() async {
+  Future<void> _clearSelectedStorage() async {
+    final List<_StorageItem> selected = _storageItems.where((_StorageItem i) => i.selected).toList();
+    if (selected.isEmpty) {
+      AppToast.error('Pilih item yang ingin dihapus');
+      return;
+    }
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
-        title: const Text('Hapus Media & File Lokal'),
-        content: const Text('Ini hanya menghapus cache lokal di perangkat ini, tidak menghapus data di server.'),
+        title: const Text('Hapus Item Terpilih'),
+        content: Text('Hapus ${selected.length} item cache lokal di perangkat ini?'),
         actions: <Widget>[
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Hapus')),
@@ -292,85 +355,105 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     );
     if (ok != true || !mounted) return;
     try {
-      PaintingBinding.instance.imageCache.clear();
-      PaintingBinding.instance.imageCache.clearLiveImages();
       final SharedPreferences prefs = await SharedPreferences.getInstance();
-      final List<String> keys = prefs.getKeys().where((String k) => k.startsWith('room_chat_') || k.startsWith('group_sender_color_')).toList();
-      for (final String k in keys) {
-        await prefs.remove(k);
+      for (final _StorageItem item in selected) {
+        if (item.key == '__image_cache__') {
+          PaintingBinding.instance.imageCache.clear();
+          PaintingBinding.instance.imageCache.clearLiveImages();
+        } else {
+          await prefs.remove(item.key);
+        }
       }
       if (!mounted) return;
-      setState(() => _storageBytes = 0);
-      AppToast.success('Cache lokal dibersihkan');
+      AppToast.success('Item terpilih dihapus');
+      await _loadStorageItems();
     } catch (e) {
       if (mounted) AppToast.error(e.toString());
     }
   }
 
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final int memberCount = _members.isNotEmpty ? _members.length : (_room.memberCount ?? 0);
     return Scaffold(
       backgroundColor: AppColors.background,
       body: CustomScrollView(
         slivers: <Widget>[
           SliverAppBar(
             pinned: true,
-            expandedHeight: 270,
-            backgroundColor: AppColors.surface,
+            expandedHeight: 330,
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.white,
             foregroundColor: AppColors.textPrimary,
+            elevation: 0.5,
             leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: _popResult),
-            flexibleSpace: FlexibleSpaceBar(
-              titlePadding: const EdgeInsets.only(left: 56, bottom: 16, right: 16),
-              title: Text(
-                _room.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w800, fontSize: 16),
-              ),
-              background: SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 56, 20, 56),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      Container(
-                        width: 88, height: 88,
-                        decoration: BoxDecoration(gradient: AppColors.primaryGradient, borderRadius: BorderRadius.circular(28)),
-                        child: _room.avatarUrl.isNotEmpty
-                            ? ClipRRect(borderRadius: BorderRadius.circular(28), child: Image.network(ApiConfig.secureWebUrl(_room.avatarUrl), fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.groups_rounded, color: Colors.white, size: 44)))
-                            : const Icon(Icons.groups_rounded, color: Colors.white, size: 44),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(_room.name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
-                      const SizedBox(height: 4),
-                      Text(' Anggota', style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 8),
-                      InkWell(
-                        onTap: _editDescription,
-                        borderRadius: BorderRadius.circular(10),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            flexibleSpace: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final bool isCollapsed = constraints.biggest.height <=
+                    kToolbarHeight + MediaQuery.of(context).padding.top + 28;
+                return FlexibleSpaceBar(
+                  titlePadding: EdgeInsets.zero,
+                  title: isCollapsed
+                      ? Padding(
+                          padding: const EdgeInsets.only(left: 56, right: 16, bottom: 12),
                           child: Row(
-                            mainAxisSize: MainAxisSize.min,
                             children: <Widget>[
-                              Flexible(
+                              _groupAvatar(size: 36, radius: 18),
+                              const SizedBox(width: 10),
+                              Expanded(
                                 child: Text(
-                                  _room.description.isEmpty ? 'Tambah deskripsi grup' : _room.description,
-                                  maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-                                  style: TextStyle(color: _room.description.isEmpty ? AppColors.primary : AppColors.textSecondary, fontSize: 13),
+                                  _room.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w800, fontSize: 16),
                                 ),
                               ),
-                              const SizedBox(width: 4),
-                              const Icon(Icons.edit_outlined, size: 14, color: AppColors.primary),
                             ],
                           ),
+                        )
+                      : const SizedBox.shrink(),
+                  background: Container(
+                    color: Colors.white,
+                    child: SafeArea(
+                      bottom: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 56, 20, 16),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: <Widget>[
+                            _avatarWithCamera(),
+                            const SizedBox(height: 14),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: <Widget>[
+                                Flexible(
+                                  child: Text(
+                                    _room.name,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                                  ),
+                                ),
+                                IconButton(onPressed: _editName, icon: const Icon(Icons.edit_outlined, size: 20, color: AppColors.primary), tooltip: 'Ubah nama grup'),
+                              ],
+                            ),
+                            Text('Grup · $memberCount Anggota', style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+                            const SizedBox(height: 12),
+                            _descriptionCard(),
+                          ],
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ),
           SliverToBoxAdapter(child: _buildTabs()),
@@ -378,6 +461,81 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             sliver: SliverToBoxAdapter(child: _buildTabContent()),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _groupAvatar({required double size, required double radius}) {
+    final Widget fallback = Container(
+      width: size, height: size,
+      decoration: BoxDecoration(gradient: AppColors.primaryGradient, borderRadius: BorderRadius.circular(radius)),
+      child: Icon(Icons.groups_rounded, color: Colors.white, size: size * 0.5),
+    );
+    if (_room.avatarUrl.isEmpty) return fallback;
+    final String url = _room.avatarUrl.startsWith('data:')
+        ? _room.avatarUrl
+        : ApiConfig.secureWebUrl(_room.avatarUrl);
+    if (url.startsWith('data:')) {
+      try {
+        final String b64 = url.split(',').last;
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: Image.memory(base64Decode(b64), width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback),
+        );
+      } catch (_) {
+        return fallback;
+      }
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: Image.network(url, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback),
+    );
+  }
+
+  Widget _avatarWithCamera() {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        _groupAvatar(size: 92, radius: 46),
+        Positioned(
+          right: -2, bottom: -2,
+          child: Material(
+            color: AppColors.primary,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: _changeAvatar,
+              child: const Padding(padding: EdgeInsets.all(7), child: Icon(Icons.camera_alt_rounded, size: 18, color: Colors.white)),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _descriptionCard() {
+    final bool empty = _room.description.trim().isEmpty;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: AppColors.field,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              empty ? 'Tambahkan deskripsi grup' : _room.description,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: empty ? AppColors.textSecondary : AppColors.textPrimary, fontSize: 13, height: 1.35),
+            ),
+          ),
+          IconButton(onPressed: _editDescription, icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.primary), tooltip: 'Ubah deskripsi', visualDensity: VisualDensity.compact),
         ],
       ),
     );
@@ -395,13 +553,13 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               foregroundColor: active ? AppColors.primary : AppColors.textSecondary,
             ),
             onPressed: () => setState(() => _activeTab = t),
-            child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+            child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         ),
       );
     }
     return Container(
-      color: AppColors.surface,
+      color: Colors.white,
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       child: Row(children: <Widget>[tab('Users', _GroupTab.users), tab('Media & Links', _GroupTab.media), tab('Setting', _GroupTab.setting)]),
     );
@@ -456,7 +614,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           ),
         for (final ChatContact c in visible) _memberTile(c),
         if (!_showAllMembers && _members.length > 5)
-          TextButton(onPressed: () => setState(() => _showAllMembers = true), child: const Text('See All / Lihat Semua Anggota')),
+          TextButton(onPressed: () => setState(() => _showAllMembers = true), child: const Text('See All')),
         if (_showAllMembers && _members.length > 5)
           TextButton(onPressed: () => setState(() { _showAllMembers = false; _memberQuery = ''; _memberSearch.clear(); }), child: const Text('Tampilkan Lebih Sedikit')),
       ],
@@ -503,12 +661,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       return Expanded(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3),
-          child: ChoiceChip(
-            label: Text(label),
-            selected: active,
-            onSelected: (_) => setState(() => _mediaSub = s),
-            showCheckmark: false,
-          ),
+          child: ChoiceChip(label: Text(label), selected: active, onSelected: (_) => setState(() => _mediaSub = s), showCheckmark: false),
         ),
       );
     }
@@ -529,7 +682,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     if (links.isEmpty) return const Padding(padding: EdgeInsets.all(20), child: Text('Belum ada link.', style: TextStyle(color: AppColors.textSecondary)));
     return Column(
       children: links.map((String raw) {
-        final String href = raw.toLowerCase().startsWith('http') ? raw : 'https://';
+        final String href = raw.toLowerCase().startsWith('http') ? raw : 'https://$raw';
         return ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.link_rounded, color: AppColors.primary),
@@ -573,10 +726,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           leading: Icon(icon, color: AppColors.primary),
           title: Text(a.fileName, maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: Text(a.mime.isNotEmpty ? a.mime : 'File'),
-          trailing: IconButton(
-            icon: const Icon(Icons.open_in_new_rounded),
-            onPressed: () => LampiranViewer.buka(context, sumber: a.url, namaFile: a.fileName, mime: a.mime),
-          ),
+          trailing: IconButton(icon: const Icon(Icons.open_in_new_rounded), onPressed: () => LampiranViewer.buka(context, sumber: a.url, namaFile: a.fileName, mime: a.mime)),
         );
       }).toList(),
     );
@@ -588,45 +738,82 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         _settingTile(
           icon: Icons.storage_rounded,
           title: 'Manage Storage',
-          subtitle: _storageBytes == null ? 'Hitung penggunaan cache lokal' : 'Estimasi cache lokal: ',
-          trailing: TextButton(onPressed: _computeStorage, child: const Text('Hitung')),
+          subtitle: 'Pilih media & file lokal yang ingin dihapus dari perangkat ini',
+          onTap: () async {
+            await _loadStorageItems();
+            if (!mounted) return;
+            await _showManageStorageDialog();
+          },
         ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: _clearLocalMedia,
-              icon: const Icon(Icons.delete_sweep_outlined),
-              label: const Text('Hapus Media & File Lokal'),
-            ),
-          ),
-        ),
-        _settingTile(
-          icon: Icons.download_rounded,
-          title: 'Export Chat',
-          subtitle: 'Unduh riwayat chat grup sebagai .txt',
-          onTap: _exportChat,
-        ),
-        _settingTile(
-          icon: Icons.exit_to_app_rounded,
-          title: 'Leave Grup',
-          subtitle: 'Keluar dari grup ini',
-          danger: true,
-          onTap: _leaveGroup,
-        ),
+        _settingTile(icon: Icons.download_rounded, title: 'Export Chat', subtitle: 'Unduh riwayat chat grup sebagai .txt', onTap: _exportChat),
+        _settingTile(icon: Icons.exit_to_app_rounded, title: 'Leave Grup', subtitle: 'Keluar dari grup ini', danger: true, onTap: _leaveGroup),
       ],
     );
   }
 
-  Widget _settingTile({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    VoidCallback? onTap,
-    Widget? trailing,
-    bool danger = false,
-  }) {
+  Future<void> _showManageStorageDialog() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (BuildContext context) => StatefulBuilder(
+        builder: (BuildContext context, StateSetter setSheet) {
+          final int selectedCount = _storageItems.where((_StorageItem i) => i.selected).length;
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const Text('Manage Storage', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  const Text('Pilih item lokal yang ingin dihapus dari perangkat/akun ini.', style: TextStyle(color: AppColors.textSecondary)),
+                  const SizedBox(height: 12),
+                  if (_loadingStorage)
+                    const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()))
+                  else if (_storageItems.isEmpty)
+                    const Padding(padding: EdgeInsets.all(20), child: Text('Tidak ada item cache lokal.', style: TextStyle(color: AppColors.textSecondary)))
+                  else
+                    Flexible(
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: _storageItems.length,
+                        itemBuilder: (BuildContext context, int index) {
+                          final _StorageItem item = _storageItems[index];
+                          return CheckboxListTile(
+                            value: item.selected,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(item.label),
+                            subtitle: Text(_formatBytes(item.bytes)),
+                            onChanged: (bool? v) => setSheet(() => item.selected = v ?? false),
+                          );
+                        },
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: selectedCount == 0 ? null : () async {
+                        Navigator.pop(context);
+                        await _clearSelectedStorage();
+                      },
+                      icon: const Icon(Icons.delete_outline),
+                      label: Text('Hapus Terpilih ($selectedCount)'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _settingTile({required IconData icon, required String title, required String subtitle, VoidCallback? onTap, bool danger = false}) {
     final Color color = danger ? AppColors.danger : AppColors.textPrimary;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -637,13 +824,8 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         leading: Icon(icon, color: danger ? AppColors.danger : AppColors.primary),
         title: Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: color)),
         subtitle: Text(subtitle),
-        trailing: trailing ?? (onTap != null ? const Icon(Icons.chevron_right_rounded) : null),
+        trailing: const Icon(Icons.chevron_right_rounded),
       ),
     );
   }
 }
-
-
-
-
-
