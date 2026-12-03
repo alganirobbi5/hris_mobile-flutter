@@ -233,6 +233,40 @@ class LeaveLeaderService {
     }
   }
 
+  static Future<void> update(
+    int leaderId, {
+    required int userId,
+    required String jabatan,
+    http.Client? client,
+  }) async {
+    final String? token = await AppSession.resolveToken();
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    final http.Response response;
+    try {
+      response = await httpClient
+          .post(
+            ApiConfig.uri('leave_leaders.php'),
+            headers: ApiConfig.authHeaders(token),
+            body: jsonEncode(<String, dynamic>{
+              'action': 'update',
+              'id': leaderId,
+              'user_id': userId,
+              'jabatan': jabatan.trim(),
+            }),
+          )
+          .timeout(ApiConfig.requestTimeout);
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+    final Map<String, dynamic> envelope = _decode(response.body);
+    if (response.statusCode != 200 || envelope['success'] != true) {
+      throw LeaveLeaderException(
+        _message(envelope, 'Gagal memperbarui data SLT.'),
+      );
+    }
+  }
+
   static Future<void> remove(int leaderId, {http.Client? client}) async {
     final String? token = await AppSession.resolveToken();
     final http.Request request = http.Request(

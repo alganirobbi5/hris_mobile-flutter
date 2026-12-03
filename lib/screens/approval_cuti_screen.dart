@@ -1052,7 +1052,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                   if (_isHr)
                     const DataColumn(
                       label: Text('Aksi'),
-                      columnWidth: FixedColumnWidth(56),
+                      columnWidth: FixedColumnWidth(92),
                     ),
                 ],
                 rows: _leaders.asMap().entries.map((MapEntry<int, LeaveLeader> entry) {
@@ -1087,15 +1087,30 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                       ),
                       if (_isHr)
                         DataCell(
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            tooltip: 'Hapus SLT',
-                            icon: const Icon(
-                              Icons.delete_outline_rounded,
-                              size: 18,
-                              color: AppColors.danger,
-                            ),
-                            onPressed: () => _hapusLeader(leader),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                tooltip: 'Edit SLT',
+                                icon: const Icon(
+                                  Icons.edit_outlined,
+                                  size: 18,
+                                  color: AppColors.primary,
+                                ),
+                                onPressed: () => _editLeaderDialog(leader),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                tooltip: 'Hapus SLT',
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 18,
+                                  color: AppColors.danger,
+                                ),
+                                onPressed: () => _hapusLeader(leader),
+                              ),
+                            ],
                           ),
                         ),
                     ],
@@ -1126,6 +1141,28 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
       await _fetchLeaders();
     } on LeaveLeaderException catch (e) {
       if (mounted) _showMessage(e.message);
+    }
+  }
+
+  Future<void> _editLeaderDialog(LeaveLeader leader) async {
+    final String? jabatan = await showDialog<String>(
+      context: context,
+      builder: (BuildContext dialogContext) => _EditLeaderDialog(leader: leader),
+    );
+    if (jabatan == null || !mounted) return;
+    try {
+      await EmployeeRequest.updateSltApprover(
+        id: leader.id,
+        userId: leader.userId,
+        employeeId: leader.employeeId,
+        jabatan: jabatan,
+        client: _client,
+      );
+      if (!mounted) return;
+      _showMessage('Data SLT berhasil diperbarui');
+      await _fetchLeaders();
+    } catch (e) {
+      if (mounted) _showMessage(e.toString().replaceFirst('Exception: ', ''));
     }
   }
 
@@ -2420,6 +2457,88 @@ class _TambahLeaderDialogState extends State<_TambahLeaderDialog> {
                   _jabatanController.text.trim(),
                 ),
               );
+            }
+          },
+          child: const Text('Simpan'),
+        ),
+      ],
+    );
+  }
+}
+
+class _EditLeaderDialog extends StatefulWidget {
+  const _EditLeaderDialog({required this.leader});
+
+  final LeaveLeader leader;
+
+  @override
+  State<_EditLeaderDialog> createState() => _EditLeaderDialogState();
+}
+
+class _EditLeaderDialogState extends State<_EditLeaderDialog> {
+  late final TextEditingController _jabatanController;
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
+  @override
+  void initState() {
+    super.initState();
+    _jabatanController = TextEditingController(text: widget.leader.jabatan);
+  }
+
+  @override
+  void dispose() {
+    _jabatanController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final LeaveLeader leader = widget.leader;
+    return AlertDialog(
+      title: const Text('Edit SLT'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const FormSectionHeader(
+                title: 'Data SLT',
+                icon: Icons.supervisor_account_outlined,
+              ),
+              TextFormField(
+                initialValue: leader.nama,
+                readOnly: true,
+                decoration: const InputDecoration(
+                  labelText: 'Nama User',
+                  prefixIcon: Icon(Icons.person_outline_rounded),
+                ),
+              ),
+              const SizedBox(height: 14),
+              AppTextField(
+                label: 'Jabatan',
+                hint: 'Contoh: Kepala Bagian',
+                controller: _jabatanController,
+                prefixIcon: Icons.work_outline_rounded,
+                validator: (String? value) =>
+                    (value == null || value.trim().isEmpty)
+                        ? 'Jabatan wajib diisi'
+                        : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              Navigator.of(context).pop(_jabatanController.text.trim());
             }
           },
           child: const Text('Simpan'),

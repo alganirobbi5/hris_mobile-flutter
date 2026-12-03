@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -57,6 +58,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   bool _loading = true;
   bool _loadingMessages = true;
   bool _loadingStorage = false;
+  bool _isHr = false;
   List<ChatContact> _members = const <ChatContact>[];
   List<ChatMessage> _messages = const <ChatMessage>[];
   bool _showAllMembers = false;
@@ -64,6 +66,8 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   String _memberQuery = '';
   List<_StorageItem> _storageItems = const <_StorageItem>[];
   int? _currentUserId;
+
+  bool get _canManageGroup => _room.isCreator || _isHr;
 
   @override
   void initState() {
@@ -81,6 +85,8 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     _currentUserId ??= await AppSession.resolveUserId();
+    final String? role = await AppSession.resolveRole();
+    _isHr = AppSession.isHrRole(role);
     try {
       final Map<String, dynamic> info = await RoomChatService.fetchGroupInfo(_room.id, client: widget.httpClient);
       if (mounted && info.isNotEmpty) _applyRoomInfo(info);
@@ -274,7 +280,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                                   final String subtitle = <String>[
                                     if (c.username.isNotEmpty) '@${c.username}',
                                     if (c.role.isNotEmpty) c.role,
-                                  ].join(' ┬╖ ');
+                                  ].join(' \u2022 ');
                                   return CheckboxListTile(
                                     value: aktif,
                                     title: Text(c.name.isNotEmpty ? c.name : c.username),
@@ -313,7 +319,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   }
 
   Future<void> _confirmRemoveMember(ChatContact member) async {
-    if (!_room.isCreator) return;
+    if (!_canManageGroup) return;
     if (_currentUserId != null && member.userId == _currentUserId) return;
     final String nama = member.name.isNotEmpty ? member.name : member.username;
     final bool? ok = await showDialog<bool>(
@@ -452,85 +458,39 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   @override
   Widget build(BuildContext context) {
     final int memberCount = _members.isNotEmpty ? _members.length : (_room.memberCount ?? 0);
+    final double topPad = MediaQuery.of(context).padding.top;
+    final double minExtent = kToolbarHeight + topPad;
+    const double maxExtent = 360;
     return Scaffold(
       backgroundColor: AppColors.background,
       body: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
         slivers: <Widget>[
-          SliverAppBar(
+          SliverPersistentHeader(
             pinned: true,
-            expandedHeight: 330,
-            backgroundColor: Colors.white,
-            surfaceTintColor: Colors.white,
-            foregroundColor: AppColors.textPrimary,
-            elevation: 0.5,
-            leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: _popResult),
-            flexibleSpace: LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints constraints) {
-                final bool isCollapsed = constraints.biggest.height <=
-                    kToolbarHeight + MediaQuery.of(context).padding.top + 28;
-                return FlexibleSpaceBar(
-                  titlePadding: EdgeInsets.zero,
-                  title: isCollapsed
-                      ? Padding(
-                          padding: const EdgeInsets.only(left: 56, right: 16, bottom: 12),
-                          child: Row(
-                            children: <Widget>[
-                              _groupAvatar(size: 36, radius: 18),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  _room.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w800, fontSize: 16),
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-                  background: Container(
-                    color: Colors.white,
-                    child: SafeArea(
-                      bottom: false,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 56, 20, 16),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: <Widget>[
-                            _avatarWithCamera(),
-                            const SizedBox(height: 14),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: <Widget>[
-                                Flexible(
-                                  child: Text(
-                                    _room.name,
-                                    textAlign: TextAlign.center,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
-                                  ),
-                                ),
-                                IconButton(onPressed: _editName, icon: const Icon(Icons.edit_outlined, size: 20, color: AppColors.primary), tooltip: 'Ubah nama grup'),
-                              ],
-                            ),
-                            Text('Grup ┬╖ $memberCount Anggota', style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
-                            const SizedBox(height: 12),
-                            _descriptionCard(),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
+            delegate: _WhatsAppGroupHeaderDelegate(
+              minExtentHeight: minExtent,
+              maxExtentHeight: maxExtent,
+              topPad: topPad,
+              room: _room,
+              memberCount: memberCount,
+              onBack: _popResult,
+              onEditName: _editName,
+              onEditDescription: _editDescription,
+              onChangeAvatar: _changeAvatar,
+              avatarBuilder: _groupAvatar,
+              avatarWithCameraBuilder: _avatarWithCamera,
             ),
           ),
           SliverToBoxAdapter(child: _buildTabs()),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            sliver: SliverToBoxAdapter(child: _buildTabContent()),
+            sliver: SliverToBoxAdapter(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: MediaQuery.of(context).size.height),
+                child: _buildTabContent(),
+              ),
+            ),
           ),
         ],
       ),
@@ -582,33 +542,6 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _descriptionCard() {
-    final bool empty = _room.description.trim().isEmpty;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-      decoration: BoxDecoration(
-        color: AppColors.field,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Expanded(
-            child: Text(
-              empty ? 'Tambahkan deskripsi grup' : _room.description,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: empty ? AppColors.textSecondary : AppColors.textPrimary, fontSize: 13, height: 1.35),
-            ),
-          ),
-          IconButton(onPressed: _editDescription, icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.primary), tooltip: 'Ubah deskripsi', visualDensity: VisualDensity.compact),
-        ],
-      ),
     );
   }
 
@@ -670,7 +603,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        if (_room.isCreator)
+        if (_canManageGroup)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: SizedBox(
@@ -727,12 +660,12 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
 
   Widget _memberTile(ChatContact c) {
     final bool isCreator = _room.creatorId != null && c.userId == _room.creatorId;
-    final bool canRemove = _room.isCreator && (_currentUserId == null || c.userId != _currentUserId) && !isCreator;
+    final bool canRemove = _canManageGroup && (_currentUserId == null || c.userId != _currentUserId) && !isCreator;
     final String nama = c.name.isNotEmpty ? c.name : c.username;
     final String subtitle = <String>[
       if (c.username.isNotEmpty) '@${c.username}',
       if (c.role.isNotEmpty) c.role,
-    ].join(' ┬╖ ');
+    ].join(' \u2022 ');
     return FutureBuilder<Color>(
       future: _memberColor(c),
       builder: (BuildContext context, AsyncSnapshot<Color> snap) {
@@ -943,5 +876,200 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         trailing: const Icon(Icons.chevron_right_rounded),
       ),
     );
+  }
+}
+
+class _WhatsAppGroupHeaderDelegate extends SliverPersistentHeaderDelegate {
+  _WhatsAppGroupHeaderDelegate({
+    required this.minExtentHeight,
+    required this.maxExtentHeight,
+    required this.topPad,
+    required this.room,
+    required this.memberCount,
+    required this.onBack,
+    required this.onEditName,
+    required this.onEditDescription,
+    required this.onChangeAvatar,
+    required this.avatarBuilder,
+    required this.avatarWithCameraBuilder,
+  });
+
+  final double minExtentHeight;
+  final double maxExtentHeight;
+  final double topPad;
+  final ChatRoom room;
+  final int memberCount;
+  final VoidCallback onBack;
+  final VoidCallback onEditName;
+  final VoidCallback onEditDescription;
+  final VoidCallback onChangeAvatar;
+  final Widget Function({required double size, required double radius}) avatarBuilder;
+  final Widget Function() avatarWithCameraBuilder;
+
+  @override
+  double get minExtent => minExtentHeight;
+
+  @override
+  double get maxExtent => maxExtentHeight;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    final double t = ((shrinkOffset) / (maxExtent - minExtent)).clamp(0.0, 1.0);
+    final double width = MediaQuery.of(context).size.width;
+    final double avatarSize = lerpDouble(92, 36, t)!;
+    final double avatarRadius = avatarSize / 2;
+    final double avatarLeft = lerpDouble((width - avatarSize) / 2, 52, t)!;
+    final double avatarTop = lerpDouble(topPad + 56, topPad + 10, t)!;
+    final double nameSize = lerpDouble(20, 17, t)!;
+    final double nameLeft = lerpDouble(20, 98, t)!;
+    final double nameTop = lerpDouble(topPad + 168, topPad + 16, t)!;
+    final double nameWidth = lerpDouble(width - 40, width - 114, t)!;
+    final double fade = (1.0 - t * 2.0).clamp(0.0, 1.0);
+    final bool showExpandedDetails = fade > 0.01;
+
+    return Container(
+      color: Colors.white,
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          Positioned(
+            top: topPad + 4,
+            left: 4,
+            child: IconButton(icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary), onPressed: onBack),
+          ),
+          Positioned(
+            left: avatarLeft,
+            top: avatarTop,
+            child: SizedBox(
+              width: avatarSize,
+              height: avatarSize,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  avatarBuilder(size: avatarSize, radius: avatarRadius),
+                  Positioned(
+                    right: lerpDouble(-2, -1, t)!,
+                    bottom: lerpDouble(-2, -1, t)!,
+                    child: Opacity(
+                      opacity: (1.0 - t * 2.5).clamp(0.0, 1.0),
+                      child: IgnorePointer(
+                        ignoring: t > 0.4,
+                        child: Material(
+                          color: AppColors.primary,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: onChangeAvatar,
+                            child: Padding(
+                              padding: EdgeInsets.all(lerpDouble(7, 3, t)!),
+                              child: Icon(Icons.camera_alt_rounded, size: lerpDouble(18, 10, t)!, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            left: nameLeft,
+            top: nameTop,
+            width: nameWidth,
+            child: t < 0.35
+                ? Opacity(
+                    opacity: (1.0 - t * 3.0).clamp(0.0, 1.0),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
+                            room.name,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: nameSize, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                          ),
+                        ),
+                        IconButton(onPressed: onEditName, icon: const Icon(Icons.edit_outlined, size: 20, color: AppColors.primary), tooltip: 'Ubah nama grup'),
+                      ],
+                    ),
+                  )
+                : Text(
+                    room.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: nameSize, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                  ),
+          ),
+          if (showExpandedDetails)
+            Positioned(
+              left: 20,
+              right: 20,
+              top: topPad + 220,
+              child: IgnorePointer(
+                ignoring: fade < 0.1,
+                child: Opacity(
+                  opacity: fade,
+                  child: Column(
+                    children: <Widget>[
+                      Text(
+                        'Grup \u00B7 $memberCount Anggota',
+                        style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                      _descriptionCard(),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(height: 1, color: AppColors.border.withValues(alpha: 0.35 + 0.35 * t)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _descriptionCard() {
+    final bool empty = room.description.trim().isEmpty;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: AppColors.field,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              empty ? 'Tambahkan deskripsi grup' : room.description,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: empty ? AppColors.textSecondary : AppColors.textPrimary, fontSize: 13, height: 1.35),
+            ),
+          ),
+          IconButton(onPressed: onEditDescription, icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.primary), tooltip: 'Ubah deskripsi', visualDensity: VisualDensity.compact),
+        ],
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _WhatsAppGroupHeaderDelegate oldDelegate) {
+    return oldDelegate.room != room ||
+        oldDelegate.memberCount != memberCount ||
+        oldDelegate.minExtentHeight != minExtentHeight ||
+        oldDelegate.maxExtentHeight != maxExtentHeight ||
+        oldDelegate.topPad != topPad;
   }
 }

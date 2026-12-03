@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
 import '../config/api_config.dart';
+import 'app_session.dart';
 
 class EmployeeIdMissingException implements Exception {
   const EmployeeIdMissingException();
@@ -551,6 +554,58 @@ class EmployeeRequest {
       'id': id,
       'komentar': komentar,
     };
+  }
+
+  static Map<String, dynamic> updateSltApproverBody({
+    required int id,
+    required int userId,
+    int? employeeId,
+    required String jabatan,
+  }) {
+    return <String, dynamic>{
+      'action': 'update',
+      'id': id,
+      'user_id': userId,
+      'employee_id': ?employeeId,
+      'jabatan': jabatan.trim(),
+    };
+  }
+
+  static Future<void> updateSltApprover({
+    required int id,
+    required int userId,
+    int? employeeId,
+    required String jabatan,
+    http.Client? client,
+  }) async {
+    final String? token = await AppSession.resolveToken();
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    final http.Response response;
+    try {
+      response = await httpClient
+          .post(
+            ApiConfig.uri('leave_leaders.php'),
+            headers: ApiConfig.authHeaders(token),
+            body: jsonEncode(updateSltApproverBody(
+              id: id,
+              userId: userId,
+              employeeId: employeeId,
+              jabatan: jabatan,
+            )),
+          )
+          .timeout(ApiConfig.requestTimeout);
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+    final dynamic decoded = jsonDecode(response.body);
+    final Map<String, dynamic> envelope =
+        decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300 ||
+        envelope['success'] == false) {
+      throw Exception(responseMessage(envelope, 'Gagal memperbarui data SLT.'));
+    }
   }
 
   // ──────────────────────────────────────────────────────────────────────
