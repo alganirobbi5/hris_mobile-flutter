@@ -225,7 +225,10 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
               item.status.toLowerCase() != 'libur' &&
               _cocokTanggal(item) &&
               (_filterStatus == 'Semua' ||
-                  _statusGroup(item.status) == _filterStatus) &&
+                  (_filterStatus == 'Hadir'
+                      ? (_statusGroup(item.status) == 'Hadir' ||
+                          _statusGroup(item.status) == 'Terlambat')
+                      : _statusGroup(item.status) == _filterStatus)) &&
               (keyword.isEmpty || item.nama.toLowerCase().contains(keyword)),
         )
         .toList();
@@ -239,7 +242,7 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
       return raw.substring(0, 10) == target;
     }
     return item.tanggal ==
-        DateFormat('d MMMM yyyy', 'id_ID').format(_filterTanggal!);
+        DateFormat('EEEE, d MMM yyyy', 'id_ID').format(_filterTanggal!);
   }
 
   String _statusGroup(String status) {
@@ -329,55 +332,70 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                   ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         Row(
           children: <Widget>[
             Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _pilihTanggal,
-                icon: const Icon(Icons.calendar_month_outlined, size: 16),
-                label: Text(
-                  _filterTanggal == null
-                      ? 'Semua Tanggal'
-                      : DateFormat('dd/MM/yyyy').format(_filterTanggal!),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-            if (_filterTanggal != null)
-              IconButton(
-                tooltip: 'Hapus filter tanggal',
-                onPressed: () => setState(() => _filterTanggal = null),
-                icon: const Icon(Icons.close_rounded, size: 18),
-                color: AppColors.danger,
-              ),
-            Expanded(
-              child: DropdownButtonFormField<String>(
-                initialValue: _filterStatus,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Status',
-                  isDense: true,
-                ),
-                items: const <DropdownMenuItem<String>>[
-                  DropdownMenuItem<String>(value: 'Semua', child: Text('Semua')),
-                  DropdownMenuItem<String>(value: 'Hadir', child: Text('Hadir')),
-                  DropdownMenuItem<String>(
-                    value: 'Terlambat',
-                    child: Text('Terlambat'),
+              child: InkWell(
+                onTap: _pilihTanggal,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.field,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.border),
                   ),
-                  DropdownMenuItem<String>(
-                    value: 'Izin/Cuti',
-                    child: Text('Izin/Cuti'),
+                  child: Row(
+                    children: <Widget>[
+                      const Icon(Icons.calendar_month_outlined, size: 18, color: AppColors.textSecondary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _filterTanggal == null
+                              ? 'Pilih tanggal'
+                              : DateFormat('d MMM yyyy', 'id_ID').format(_filterTanggal!),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: _filterTanggal == null ? AppColors.textSecondary : AppColors.textPrimary,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (_filterTanggal != null)
+                        GestureDetector(
+                          onTap: () => setState(() => _filterTanggal = null),
+                          child: const Icon(Icons.close_rounded, size: 16, color: AppColors.textSecondary),
+                        ),
+                    ],
                   ),
-                  DropdownMenuItem<String>(value: 'Alpha', child: Text('Alpha')),
-                ],
-                onChanged: (String? value) {
-                  if (value != null) setState(() => _filterStatus = value);
-                },
+                ),
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <String>['Semua', 'Hadir', 'Terlambat'].map((String s) {
+            final bool selected = _filterStatus == s;
+            return ChoiceChip(
+              label: Text(s),
+              selected: selected,
+              onSelected: (_) => setState(() => _filterStatus = s),
+              selectedColor: AppColors.primary.withValues(alpha: 0.12),
+              labelStyle: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: selected ? AppColors.primary : AppColors.textSecondary,
+              ),
+              side: BorderSide(color: selected ? AppColors.primary : AppColors.border),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              showCheckmark: false,
+            );
+          }).toList(),
         ),
         const SizedBox(height: 20),
         Row(
@@ -882,10 +900,31 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                 ),
                 const SizedBox(width: 8),
                 Flexible(
-                  child: StatusBadge(
-                    label: item.status,
-                    color: _statusColor(item.status),
-                  ),
+                  child: _statusGroup(item.status) == 'Terlambat'
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: <Widget>[
+                            StatusBadge(
+                              label: 'Hadir',
+                              color: AppColors.success,
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Terlambat',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.warning,
+                              ),
+                            ),
+                          ],
+                        )
+                      : StatusBadge(
+                          label: item.status == 'Hadir'
+                              ? 'Tepat Waktu'
+                              : item.status,
+                          color: _statusColor(item.status),
+                        ),
                 ),
                 if (_isHr && item.id > 0) ...[
                   const SizedBox(width: 4),
@@ -1215,7 +1254,7 @@ class _AbsensiItem {
     final DateTime? parsed = _parseTanggal(text);
     if (parsed == null) return text;
 
-    return DateFormat('d MMMM yyyy', 'id_ID').format(parsed);
+    return DateFormat('EEEE, d MMM yyyy', 'id_ID').format(parsed);
   }
 
   static DateTime? _parseTanggal(String value) {
@@ -1240,7 +1279,7 @@ class _AbsensiItem {
     final String status = raw.toLowerCase();
 
     if (status == '1' || status == 'hadir' || status == 'tepat waktu') {
-      return 'Hadir';
+      return 'Tepat Waktu';
     }
     if (status == '0' || status == 'alpha' || status == 'tidak hadir') {
       return 'Tidak Hadir';
@@ -1253,7 +1292,7 @@ class _AbsensiItem {
     if (status.isNotEmpty) return raw;
 
     if (jamMasuk != '-' && jamKeluar == '-') return 'Belum Pulang';
-    if (jamMasuk != '-') return 'Hadir';
+    if (jamMasuk != '-') return 'Tepat Waktu';
     return 'Tidak Hadir';
   }
 }
