@@ -99,6 +99,8 @@ class KuotaCutiLogItem {
       hrName: _text(
         json['nama_hr'] ??
             json['hr_name'] ??
+            json['created_by_name'] ??
+            json['created_by_full_name'] ??
             json['approved_by_name'] ??
             json['updated_by_name'] ??
             json['actor_name'] ??
