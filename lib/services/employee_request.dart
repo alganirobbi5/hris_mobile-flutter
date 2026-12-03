@@ -599,6 +599,30 @@ class EmployeeRequest {
   static const String hrTicketCreateFileField = 'attachment';
   static const String hrTicketReplyFileField = 'reply_file';
 
+  static bool multipartSucceeded(int statusCode, dynamic decoded) {
+    if (statusCode < 200 || statusCode >= 300) return false;
+    if (decoded is! Map<String, dynamic>) return true;
+    if (decoded['success'] == false) return false;
+    final dynamic statusRaw = decoded['status'];
+    if (statusRaw == null) return true;
+    if (statusRaw is bool) return statusRaw;
+    if (statusRaw is num) return statusRaw == 1;
+    final String status = statusRaw.toString().trim().toLowerCase();
+    return status == 'true' ||
+        status == '1' ||
+        status == 'success' ||
+        status == 'ok';
+  }
+
+  static String responseMessage(dynamic decoded, String fallback) {
+    if (decoded is Map<String, dynamic>) {
+      final String message =
+          (decoded['message'] ?? decoded['error'] ?? '').toString().trim();
+      if (message.isNotEmpty && message.toLowerCase() != 'null') return message;
+    }
+    return fallback;
+  }
+
   static Future<void> attachPlatformFile(
     http.MultipartRequest request,
     PlatformFile file, {

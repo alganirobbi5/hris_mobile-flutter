@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -13,6 +14,7 @@ import '../services/karyawan_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
+import '../widgets/lampiran_preview.dart';
 import '../widgets/riwayat_news_card.dart';
 import 'riwayat_detail_screen.dart';
 
@@ -46,12 +48,12 @@ class _PaySlipScreenState extends State<PaySlipScreen> {
   }
 
   Future<void> _init() async {
-    final String? role = await AppSession.resolveRole();
-    _isHr = AppSession.isHrRole(role);
-    _employeeId = await AppSession.currentEmployeeId();
     _buildTahun();
-    if (_isHr) await _loadEmployees();
+    final String? role = await AppSession.resolveRole();
+    _employeeId = await AppSession.currentEmployeeId();
     if (!mounted) return;
+    setState(() => _isHr = AppSession.isHrRole(role));
+    if (_isHr) unawaited(_loadEmployees());
     await _fetch();
   }
 
@@ -304,32 +306,43 @@ class _PaySlipScreenState extends State<PaySlipScreen> {
   }
 
   Widget _buildBody() {
-    if (_isLoading) return const Center(child: CircularProgressIndicator());
     if (_error != null) return Center(child: Text(_error!));
     if (_slips.isEmpty) {
+      if (_isLoading) return const Center(child: CircularProgressIndicator());
       return const Center(child: Text('Belum ada slip gaji.'));
     }
-    return RefreshIndicator(
-      onRefresh: _fetch,
-      child: ListView.builder(
-        padding: const EdgeInsets.only(bottom: 24),
-        itemCount: _slips.length,
-        itemBuilder: (BuildContext context, int index) {
-          final Map<String, dynamic> slip = _slips[index];
-          return _SlipCard(
-            slip: slip,
-            isHr: _isHr,
-            periodLabel: _periodLabel(slip),
-            employeeName: _pick(slip, <String>['employee_name', 'nama_lengkap', 'nama', 'name']),
-            uploadDate: _formatDate(slip['tanggal_unggah'] ?? slip['created_at'] ?? slip['tanggal']),
-            catatan: _pick(slip, <String>['catatan', 'catatan_hr', 'deskripsi', 'judul']),
-            fileUrl: _pick(slip, <String>['file_url', 'attachment', 'url', 'file', 'path', 'dokumen']),
-            onOpen: _openFile,
-            onEdit: _isHr ? () => _openForm(slip: slip) : null,
-            onDelete: _isHr ? () => _deleteSlip(slip) : null,
-          );
-        },
-      ),
+    return Stack(
+      children: <Widget>[
+        RefreshIndicator(
+          onRefresh: _fetch,
+          child: ListView.builder(
+            padding: const EdgeInsets.only(bottom: 24),
+            itemCount: _slips.length,
+            itemBuilder: (BuildContext context, int index) {
+              final Map<String, dynamic> slip = _slips[index];
+              return _SlipCard(
+                slip: slip,
+                isHr: _isHr,
+                periodLabel: _periodLabel(slip),
+                employeeName: _pick(slip, <String>['employee_name', 'nama_lengkap', 'nama', 'name']),
+                uploadDate: _formatDate(slip['tanggal_unggah'] ?? slip['created_at'] ?? slip['tanggal']),
+                catatan: _pick(slip, <String>['catatan', 'catatan_hr', 'deskripsi', 'judul']),
+                fileUrl: _pick(slip, <String>['file_url', 'attachment', 'url', 'file', 'path', 'dokumen']),
+                onOpen: _openFile,
+                onEdit: _isHr ? () => _openForm(slip: slip) : null,
+                onDelete: _isHr ? () => _deleteSlip(slip) : null,
+              );
+            },
+          ),
+        ),
+        if (_isLoading)
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: LinearProgressIndicator(minHeight: 2),
+          ),
+      ],
     );
   }
 }
@@ -454,21 +467,6 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
     super.dispose();
   }
 
-  Future<void> _pickFiles() async {
-    try {
-      final FilePickerResult? result = await FilePicker.platform.pickFiles(
-        type: FileType.any,
-        allowMultiple: true,
-        withData: true,
-      );
-      if (result != null && result.files.isNotEmpty) {
-        setState(() => _files = <PlatformFile>[..._files, ...result.files]);
-      }
-    } catch (_) {
-      AppToast.error('Gagal memilih file');
-    }
-  }
-
   Future<void> _submit() async {
     if (_judul.text.trim().isEmpty) {
       AppToast.warning('Judul wajib diisi');
@@ -504,16 +502,15 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
               catatan: _catatan.text.trim(),
             );
       body.forEach((String k, dynamic v) => request.fields[k] = v.toString());
+      if (_files.isNotEmpty) {
+        request.fields['attachment_name'] =
+            _files.map((PlatformFile f) => f.name).join(', ');
+      }
       for (final PlatformFile file in _files) {
         await EmployeeRequest.attachPlatformFile(
           request,
           file,
-          fieldNames: const <String>[
-            'file[]',
-            'file',
-            'attachment[]',
-            'attachment',
-          ],
+          fieldNames: const <String>['file', 'attachment'],
         );
       }
       final http.StreamedResponse response =
@@ -525,24 +522,18 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
       } catch (_) {
         decoded = null;
       }
-      final Map<String, dynamic> d =
-          decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
-      final String serverMsg =
-          (d['message'] ?? d['error'] ?? '').toString().trim();
-      final dynamic statusRaw = d['status'];
-      final bool statusOk = statusRaw == true ||
-          statusRaw == 1 ||
-          statusRaw?.toString().toLowerCase() == 'true' ||
-          statusRaw?.toString().toLowerCase() == 'success';
-      final bool ok = (response.statusCode == 200 || response.statusCode == 201) &&
-          (statusRaw == null || statusOk);
+      final bool ok = EmployeeRequest.multipartSucceeded(
+        response.statusCode,
+        decoded,
+      );
       if (ok) {
         if (mounted) Navigator.pop(context, true);
       } else {
         AppToast.error(
-          serverMsg.isNotEmpty
-              ? serverMsg
-              : 'Gagal menyimpan slip (HTTP ${response.statusCode})',
+          EmployeeRequest.responseMessage(
+            decoded,
+            'Gagal menyimpan slip (HTTP ${response.statusCode})',
+          ),
         );
       }
     } catch (_) {
@@ -646,73 +637,11 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
     );
   }
 
-  IconData _fileIcon(String name) {
-    final String ext = name.split('.').last.toLowerCase();
-    if (<String>{'pdf'}.contains(ext)) return Icons.picture_as_pdf_outlined;
-    if (<String>{'xls', 'xlsx', 'csv'}.contains(ext)) return Icons.table_chart_outlined;
-    if (<String>{'doc', 'docx'}.contains(ext)) return Icons.description_outlined;
-    if (<String>{'jpg', 'jpeg', 'png', 'gif', 'webp', 'heic'}.contains(ext)) return Icons.image_outlined;
-    if (<String>{'zip', 'rar', '7z'}.contains(ext)) return Icons.folder_zip_outlined;
-    return Icons.insert_drive_file_outlined;
-  }
-
-  String _fileSize(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-  }
-
   Widget _buildFileField() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        if (_files.isNotEmpty) ...<Widget>[
-          for (int i = 0; i < _files.length; i++)
-            Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.field,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                children: <Widget>[
-                  Icon(_fileIcon(_files[i].name), size: 20, color: AppColors.primary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          _files[i].name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                        ),
-                        Text(
-                          _fileSize(_files[i].size),
-                          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 16, color: AppColors.danger),
-                    onPressed: () => setState(() => _files.removeAt(i)),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                  ),
-                ],
-              ),
-            ),
-        ],
-        OutlinedButton.icon(
-          onPressed: _pickFiles,
-          icon: const Icon(Icons.attach_file),
-          label: Text(_files.isEmpty ? 'Pilih File (Semua Jenis File)' : 'Tambah File Lain'),
-        ),
-      ],
+    return LampiranPicker(
+      label: 'Lampiran Slip Gaji (opsional)',
+      hint: 'Bisa tambah lebih dari satu file slip gaji.',
+      onChanged: (List<PlatformFile> files) => setState(() => _files = files),
     );
   }
 

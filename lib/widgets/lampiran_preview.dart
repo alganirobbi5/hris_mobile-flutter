@@ -1,5 +1,6 @@
-﻿import 'dart:typed_data';
+﻿import 'dart:convert';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -12,6 +13,7 @@ import 'lampiran_preview_io.dart'
 import '../config/api_config.dart';
 import '../models/lampiran_pengumuman.dart';
 import '../theme/app_theme.dart';
+import '../utils/platform_file_io.dart' as platform_file;
 import '../widgets/app_toast.dart';
 
 class LampiranPreview extends StatelessWidget {
@@ -747,6 +749,156 @@ class LampiranViewer {
       context,
       lampiran: lampiran,
       shareText: namaFile,
+    );
+  }
+}
+
+class _LampiranPickerDraft {
+  const _LampiranPickerDraft({required this.lampiran, required this.file});
+
+  final LampiranPengumuman lampiran;
+  final PlatformFile file;
+}
+
+class LampiranPicker extends StatefulWidget {
+  const LampiranPicker({
+    super.key,
+    required this.onChanged,
+    this.initialFiles = const <PlatformFile>[],
+    this.label = 'Lampiran (opsional)',
+    this.hint = 'Bisa tambah lebih dari satu gambar, video, atau dokumen.',
+  });
+
+  final void Function(List<PlatformFile> files) onChanged;
+  final List<PlatformFile> initialFiles;
+  final String label;
+  final String hint;
+
+  @override
+  State<LampiranPicker> createState() => _LampiranPickerState();
+}
+
+class _LampiranPickerState extends State<LampiranPicker> {
+  final List<_LampiranPickerDraft> _drafts = <_LampiranPickerDraft>[];
+  bool _picking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final PlatformFile file in widget.initialFiles) {
+      final _LampiranPickerDraft draft = _draftFromFile(file, null);
+      _drafts.add(draft);
+    }
+  }
+
+  _LampiranPickerDraft _draftFromFile(PlatformFile file, List<int>? bytes) {
+    final List<int>? source = bytes ?? file.bytes;
+    final String mime = LampiranPengumuman.mimeDariNama(file.name);
+    return _LampiranPickerDraft(
+      lampiran: LampiranPengumuman(
+        dataUrl: source == null
+            ? ''
+            : 'data:$mime;base64,${base64Encode(source)}',
+        namaFile: file.name,
+        mime: mime,
+      ),
+      file: PlatformFile(
+        name: file.name,
+        size: source?.length ?? file.size,
+        bytes: source == null ? null : Uint8List.fromList(source),
+        path: file.path,
+      ),
+    );
+  }
+
+  Future<void> _pickFiles() async {
+    if (_picking) return;
+    setState(() => _picking = true);
+    try {
+      final FilePickerResult? result = await FilePicker.platform.pickFiles(
+        type: FileType.any,
+        allowMultiple: true,
+        withData: true,
+      );
+      if (!mounted || result == null || result.files.isEmpty) return;
+      for (final PlatformFile file in result.files) {
+        List<int>? bytes = file.bytes;
+        final String? safePath = kIsWeb ? null : file.path;
+        if (bytes == null && !kIsWeb && safePath != null && safePath.isNotEmpty) {
+          bytes = await platform_file.readFileBytes(safePath);
+        }
+        if (bytes == null) {
+          AppToast.error('Gagal membaca file: ${file.name}');
+          continue;
+        }
+        _drafts.add(_draftFromFile(file, bytes));
+      }
+      setState(() {});
+      _notify();
+    } catch (e) {
+      if (mounted) AppToast.error('Gagal membuka pemilih file: $e');
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  void _notify() {
+    widget.onChanged(
+      _drafts.map((_LampiranPickerDraft d) => d.file).toList(),
+    );
+  }
+
+  void _removeAt(int index) {
+    setState(() => _drafts.removeAt(index));
+    _notify();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          widget.label,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          widget.hint,
+          style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: 8),
+        for (int i = 0; i < _drafts.length; i++) ...<Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: LampiranPreview(
+                  lampiran: _drafts[i].lampiran,
+                  height: 110,
+                  compact: true,
+                  allowPlayback: true,
+                ),
+              ),
+              IconButton(
+                onPressed: () => _removeAt(i),
+                icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+                tooltip: 'Hapus lampiran',
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+        ],
+        OutlinedButton.icon(
+          onPressed: _picking ? null : _pickFiles,
+          icon: const Icon(Icons.attach_file_rounded),
+          label: Text(
+            _drafts.isEmpty
+                ? 'Pilih File'
+                : 'Tambah Lampiran (${_drafts.length})',
+          ),
+        ),
+      ],
     );
   }
 }

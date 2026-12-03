@@ -317,7 +317,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
         await EmployeeRequest.attachPlatformFile(
           request,
           file,
-          fieldNames: const <String>['file[]', 'file', 'attachment[]', 'attachment'],
+          fieldNames: const <String>['file', 'attachment'],
         );
       }
       final http.StreamedResponse resp =
@@ -329,25 +329,19 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
       } catch (_) {
         decoded = null;
       }
-      final Map<String, dynamic> d =
-          decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
-      final String serverMsg =
-          (d['message'] ?? d['error'] ?? '').toString().trim();
-      final dynamic statusRaw = d['status'];
-      final bool statusOk = statusRaw == true ||
-          statusRaw == 1 ||
-          statusRaw?.toString().toLowerCase() == 'true' ||
-          statusRaw?.toString().toLowerCase() == 'success';
-      final bool ok = (resp.statusCode >= 200 && resp.statusCode < 300) &&
-          (statusRaw == null || statusOk);
+      final bool ok = EmployeeRequest.multipartSucceeded(
+        resp.statusCode,
+        decoded,
+      );
       if (ok) {
         AppToast.success('Revisi berhasil dikirim');
         await _loadData();
       } else {
         AppToast.error(
-          serverMsg.isNotEmpty
-              ? serverMsg
-              : 'Gagal mengirim revisi (HTTP ${resp.statusCode})',
+          EmployeeRequest.responseMessage(
+            decoded,
+            'Gagal mengirim revisi (HTTP ${resp.statusCode})',
+          ),
         );
       }
     } catch (_) {
@@ -931,22 +925,6 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
     super.dispose();
   }
 
-  Future<void> _pickFiles() async {
-    try {
-      final FilePickerResult? result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowMultiple: true,
-        allowedExtensions: const <String>['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
-        withData: true,
-      );
-      if (result != null && result.files.isNotEmpty) {
-        setState(() => _files = <PlatformFile>[..._files, ...result.files]);
-      }
-    } catch (_) {
-      AppToast.error('Gagal memilih file');
-    }
-  }
-
   Future<void> _submit() async {
     if (_judul.text.trim().isEmpty) {
       AppToast.warning('Judul laporan wajib diisi');
@@ -975,7 +953,7 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
         await EmployeeRequest.attachPlatformFile(
           request,
           file,
-          fieldNames: const <String>['file[]', 'file', 'attachment[]', 'attachment'],
+          fieldNames: const <String>['file', 'attachment'],
         );
       }
       final http.StreamedResponse response =
@@ -987,24 +965,18 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
       } catch (_) {
         decoded = null;
       }
-      final Map<String, dynamic> d =
-          decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
-      final String serverMsg =
-          (d['message'] ?? d['error'] ?? '').toString().trim();
-      final dynamic statusRaw = d['status'];
-      final bool statusOk = statusRaw == true ||
-          statusRaw == 1 ||
-          statusRaw?.toString().toLowerCase() == 'true' ||
-          statusRaw?.toString().toLowerCase() == 'success';
-      final bool ok = (response.statusCode >= 200 && response.statusCode < 300) &&
-          (statusRaw == null || statusOk);
+      final bool ok = EmployeeRequest.multipartSucceeded(
+        response.statusCode,
+        decoded,
+      );
       if (ok) {
         if (mounted) Navigator.pop(context, true);
       } else {
         AppToast.error(
-          serverMsg.isNotEmpty
-              ? serverMsg
-              : 'Gagal mengirim pengajuan (HTTP ${response.statusCode})',
+          EmployeeRequest.responseMessage(
+            decoded,
+            'Gagal mengirim pengajuan (HTTP ${response.statusCode})',
+          ),
         );
       }
     } catch (_) {
@@ -1076,44 +1048,10 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
   }
 
   Widget _buildFileField() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        if (_files.isNotEmpty)
-          for (int i = 0; i < _files.length; i++)
-            Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.field,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                children: <Widget>[
-                  const Icon(Icons.description_outlined, size: 18, color: AppColors.primary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(_files[i].name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12)),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 16, color: AppColors.danger),
-                    onPressed: () => setState(() => _files.removeAt(i)),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                  ),
-                ],
-              ),
-            ),
-        OutlinedButton.icon(
-          onPressed: _pickFiles,
-          icon: const Icon(Icons.attach_file),
-          label: Text(_files.isEmpty ? 'Lampirkan File Kinerja' : 'Tambah File Lain'),
-        ),
-      ],
+    return LampiranPicker(
+      label: 'Lampiran File Kinerja',
+      hint: 'Bisa tambah lebih dari satu dokumen pendukung.',
+      onChanged: (List<PlatformFile> files) => setState(() => _files = files),
     );
   }
 
