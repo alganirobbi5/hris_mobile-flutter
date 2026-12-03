@@ -6,7 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:url_launcher/url_launcher.dart';
+import '../widgets/lampiran_preview.dart';
 
 import '../services/app_session.dart';
 import '../services/hr_ticket_service.dart';
@@ -314,21 +314,13 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
     }
   }
 
-  Future<void> _openAttachment(HrTicketAttachment attachment) async {
-    final String url = attachment.url.trim();
-    if (!url.startsWith('http')) {
-      AppToast.info('Lampiran tersimpan sebagai data file: ${attachment.fileName}');
-      return;
-    }
-    try {
-      final Uri uri = Uri.parse(url);
-      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-        AppToast.error('Tidak dapat membuka lampiran.');
-      }
-    } catch (_) {
-      AppToast.error('Tautan lampiran tidak valid.');
-    }
-  }
+  Future<void> _openAttachment(HrTicketAttachment attachment) =>
+      LampiranViewer.buka(
+        context,
+        sumber: attachment.url,
+        namaFile: attachment.fileName,
+        mime: attachment.mime,
+      );
 
   @override
   Widget build(BuildContext context) {
