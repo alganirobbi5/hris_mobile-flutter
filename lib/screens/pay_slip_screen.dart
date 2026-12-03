@@ -4,7 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
-import '../widgets/lampiran_preview.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
@@ -150,8 +150,25 @@ class _PaySlipScreenState extends State<PaySlipScreen> {
     return raw;
   }
 
-  Future<void> _openFile(String raw) =>
-      LampiranViewer.buka(context, sumber: raw, namaFile: 'Slip Gaji');
+  Future<void> _openFile(String raw) async {
+    final String value = raw.trim();
+    if (value.isEmpty) return;
+    Uri? uri = Uri.tryParse(value);
+    if (uri == null || !uri.hasScheme) {
+      uri = Uri.tryParse(ApiConfig.secureWebUrl(value));
+    }
+    if (uri == null) {
+      if (!mounted) return;
+      AppToast.error('File slip gaji tidak valid.');
+      return;
+    }
+    try {
+      final bool ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok && mounted) AppToast.error('Gagal membuka file slip gaji.');
+    } catch (_) {
+      if (mounted) AppToast.error('Gagal membuka file slip gaji.');
+    }
+  }
 
   Future<void> _openForm({Map<String, dynamic>? slip}) async {
     if (_employees.isEmpty) await _loadEmployees();
@@ -371,7 +388,7 @@ class _SlipCard extends StatelessWidget {
               if (uploadDate.isNotEmpty) RiwayatDetailItem(label: 'Diunggah', value: uploadDate),
             ],
             actions: <Widget>[
-              if (fileUrl.isNotEmpty) OutlinedButton.icon(onPressed: () => onOpen(fileUrl), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('Buka File')),
+              if (fileUrl.isNotEmpty) OutlinedButton.icon(onPressed: () => onOpen(fileUrl), icon: const Icon(Icons.download_rounded, size: 16), label: const Text('Buka / Unduh File')),
               if (onEdit != null) OutlinedButton.icon(onPressed: () { Navigator.pop(context); onEdit!(); }, icon: const Icon(Icons.edit_outlined, size: 16), label: const Text('Edit')),
               if (onDelete != null) OutlinedButton.icon(onPressed: () { Navigator.pop(context); onDelete!(); }, icon: const Icon(Icons.delete_outline, size: 16), label: const Text('Hapus')),
             ],
@@ -440,9 +457,8 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
   Future<void> _pickFiles() async {
     try {
       final FilePickerResult? result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
+        type: FileType.any,
         allowMultiple: true,
-        allowedExtensions: const <String>['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
         withData: true,
       );
       if (result != null && result.files.isNotEmpty) {
@@ -612,6 +628,22 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
     );
   }
 
+  IconData _fileIcon(String name) {
+    final String ext = name.split('.').last.toLowerCase();
+    if (<String>{'pdf'}.contains(ext)) return Icons.picture_as_pdf_outlined;
+    if (<String>{'xls', 'xlsx', 'csv'}.contains(ext)) return Icons.table_chart_outlined;
+    if (<String>{'doc', 'docx'}.contains(ext)) return Icons.description_outlined;
+    if (<String>{'jpg', 'jpeg', 'png', 'gif', 'webp', 'heic'}.contains(ext)) return Icons.image_outlined;
+    if (<String>{'zip', 'rar', '7z'}.contains(ext)) return Icons.folder_zip_outlined;
+    return Icons.insert_drive_file_outlined;
+  }
+
+  String _fileSize(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
   Widget _buildFileField() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -628,13 +660,24 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
               ),
               child: Row(
                 children: <Widget>[
-                  const Icon(Icons.description_outlined, size: 18, color: AppColors.primary),
+                  Icon(_fileIcon(_files[i].name), size: 20, color: AppColors.primary),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(_files[i].name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          _files[i].name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          _fileSize(_files[i].size),
+                          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                        ),
+                      ],
+                    ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.close, size: 16, color: AppColors.danger),
@@ -649,7 +692,7 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
         OutlinedButton.icon(
           onPressed: _pickFiles,
           icon: const Icon(Icons.attach_file),
-          label: Text(_files.isEmpty ? 'Lampirkan File' : 'Tambah File Lain'),
+          label: Text(_files.isEmpty ? 'Pilih File (Semua Jenis File)' : 'Tambah File Lain'),
         ),
       ],
     );
