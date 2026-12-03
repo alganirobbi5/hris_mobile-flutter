@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import '../models/lampiran_pengumuman.dart';
 import '../widgets/lampiran_preview.dart';
 
 import '../config/api_config.dart';
@@ -168,6 +169,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
         .toLowerCase();
     if (raw == '2' || raw == 'approved' || raw == 'disetujui') return 'Disetujui';
     if (raw == '3' || raw == 'rejected' || raw == 'ditolak') return 'Ditolak';
+    if (raw == 'hold' || raw == 'jeda' || raw == 'ditunda') return 'Jeda';
     return 'Menunggu';
   }
 
@@ -500,62 +502,157 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
   Future<void> _proses(Map<String, dynamic> claim) async {
     final int id = int.tryParse((claim['id'] ?? '').toString()) ?? 0;
     if (id <= 0) return;
+    final String statusRaw =
+        (claim['status'] ?? '').toString().trim().toLowerCase();
+    final bool bisaJeda = statusRaw == 'pending' || statusRaw == 'menunggu';
     final TextEditingController nominalDisetujui = TextEditingController();
-    final TextEditingController catatan = TextEditingController();
-    final String? aksi = await showDialog<String>(
+    final TextEditingController catatan = TextEditingController(
+      text: (claim['hr_notes'] ?? claim['catatan_hr'] ?? '').toString(),
+    );
+    final String? aksi = await showModalBottomSheet<String>(
       context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: Text('Proses Klaim'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              TextField(
-                controller: nominalDisetujui,
-                decoration: InputDecoration(
-                  labelText: 'Nominal Disetujui',
-                  prefixText: 'Rp ',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Color(0xFFB0B0B0), width: 1),
-                  ),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                ),
-                keyboardType: TextInputType.number,
-                inputFormatters: <TextInputFormatter>[
-                  FilteringTextInputFormatter.digitsOnly,
-                  _RupiahInputFormatter(),
-                ],
-              ),
-              SizedBox(height: 14),
-              TextField(
-                controller: catatan,
-                decoration: InputDecoration(
-                  labelText: 'Catatan HR',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Color(0xFFB0B0B0), width: 1),
-                  ),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(onPressed: () => Navigator.pop(context, 'reject'), child: Text('Tolak')),
-          FilledButton(onPressed: () => Navigator.pop(context, 'approve'), child: Text('Setujui')),
-        ],
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
+      builder: (BuildContext ctx) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            16,
+            20,
+            20 + MediaQuery.of(ctx).viewInsets.bottom,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Proses Klaim Medical',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  (claim['patient_name'] ?? claim['nama_pasien'] ?? '-')
+                      .toString(),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: nominalDisetujui,
+                  decoration: InputDecoration(
+                    labelText: 'Nominal Disetujui',
+                    prefixText: 'Rp ',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 14,
+                    ),
+                  ),
+                  keyboardType: TextInputType.number,
+                  inputFormatters: <TextInputFormatter>[
+                    FilteringTextInputFormatter.digitsOnly,
+                    _RupiahInputFormatter(),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: catatan,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: 'Catatan HR',
+                    alignLabelWithHint: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 14,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(ctx, 'reject'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.danger,
+                          side: const BorderSide(color: AppColors.danger),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        child: const Text('Tolak'),
+                      ),
+                    ),
+                    if (bisaJeda) ...<Widget>[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(ctx, 'hold'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.pending,
+                            side: const BorderSide(color: AppColors.pending),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                          ),
+                          child: const Text('Jeda'),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(ctx, 'approve'),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        child: const Text('Setujui'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
     if (aksi == null) return;
     try {
       final String? token = await AppSession.resolveToken();
-      final String approved = nominalDisetujui.text.replaceAll(RegExp(r'[^0-9]'), '');
+      final String approved =
+          nominalDisetujui.text.replaceAll(RegExp(r'[^0-9]'), '');
       final Map<String, dynamic> body = <String, dynamic>{
         'action': 'review',
         'id': id,
-        'status': aksi == 'approve' ? 'approved' : 'rejected',
+        'status': aksi == 'approve'
+            ? 'approved'
+            : aksi == 'hold'
+                ? 'hold'
+                : 'rejected',
         'hr_notes': catatan.text.trim(),
       };
       if (approved.isNotEmpty) body['approved_amount'] = approved;
@@ -567,13 +664,20 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
           )
           .timeout(const Duration(seconds: 20));
       if (res.statusCode >= 200 && res.statusCode < 300) {
-        AppToast.success(aksi == 'approve' ? 'Klaim disetujui.' : 'Klaim ditolak.');
+        AppToast.success(
+          aksi == 'approve'
+              ? 'Klaim disetujui.'
+              : aksi == 'hold'
+                  ? 'Klaim dijeda.'
+                  : 'Klaim ditolak.',
+        );
       } else {
         String msg = 'Gagal memproses klaim (HTTP ${res.statusCode})';
         try {
           final dynamic d = jsonDecode(res.body);
           if (d is Map<String, dynamic>) {
-            final String m = (d['message'] ?? d['error'] ?? '').toString().trim();
+            final String m =
+                (d['message'] ?? d['error'] ?? '').toString().trim();
             if (m.isNotEmpty) msg = m;
           }
         } catch (_) {}
@@ -648,7 +752,13 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                             itemBuilder: (BuildContext context, int index) {
                               final Map<String, dynamic> claim = _claims[index];
                               final String status = _statusLabel(claim);
-                              final Color statusColor = status == 'Disetujui' ? AppColors.success : status == 'Ditolak' ? AppColors.danger : AppColors.pending;
+                              final Color statusColor = status == 'Disetujui'
+                                  ? AppColors.success
+                                  : status == 'Ditolak'
+                                      ? AppColors.danger
+                                      : status == 'Jeda'
+                                          ? Colors.orange
+                                          : AppColors.pending;
                               final String pasien = (claim['patient_name'] ?? claim['nama_pasien'] ?? '-').toString();
                               final String tanggal = (claim['claim_date'] ?? claim['tanggal'] ?? claim['created_at'] ?? '').toString();
                               final String nominal = _rupiahLabel(claim['amount'] ?? claim['nominal'] ?? claim['nominal_klaim'] ?? 0);
@@ -681,9 +791,16 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                         if ((claim['diagnosis'] ?? claim['diagnosa'] ?? '').toString().isNotEmpty) RiwayatDetailItem(label: 'Diagnosa', value: (claim['diagnosis'] ?? claim['diagnosa']).toString()),
                                         if ((claim['hospital_name'] ?? claim['nama_rs'] ?? '').toString().isNotEmpty) RiwayatDetailItem(label: 'RS/Klinik', value: (claim['hospital_name'] ?? claim['nama_rs']).toString()),
                                       ],
+                                      attachment: bukti.isNotEmpty
+                                          ? LampiranPreview(
+                                              lampiran: LampiranPengumuman.fromJsonValue(bukti, namaFileFallback: 'Bukti Klaim') ?? LampiranPengumuman(dataUrl: bukti, namaFile: 'Bukti Klaim', mime: LampiranPengumuman.mimeDariNama(bukti)),
+                                              height: 180,
+                                              allowPlayback: true,
+                                              allowOpen: true,
+                                              showShare: true,
+                                            )
+                                          : null,
                                       actions: <Widget>[
-                                        if (bukti.isNotEmpty)
-                                          OutlinedButton.icon(onPressed: () => LampiranViewer.buka(context, sumber: bukti, namaFile: 'Bukti Klaim'), icon: const Icon(Icons.attach_file, size: 16), label: const Text('Lihat Bukti')),
                                         if (_isHr)
                                           FilledButton.icon(onPressed: () { Navigator.pop(context); _proses(claim); }, icon: const Icon(Icons.fact_check_outlined, size: 16), label: const Text('Proses Klaim')),
                                       ],
