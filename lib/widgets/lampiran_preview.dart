@@ -3,6 +3,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
 import 'lampiran_preview_io.dart'
@@ -63,7 +64,14 @@ class LampiranPreview extends StatelessWidget {
     } catch (_) {}
   }
 
-  Future<void> _bukaPenuh(BuildContext context) async {
+  Future<void> _bukaPenuh(BuildContext context) =>
+      bukaLampiran(context, lampiran: lampiran, shareText: shareText);
+
+  static Future<void> bukaLampiran(
+    BuildContext context, {
+    required LampiranPengumuman lampiran,
+    String? shareText,
+  }) async {
     if (lampiran.isImage) {
       final Uint8List? bytes = lampiran.decodeBytes();
       final String? url = bytes == null ? lampiran.resolvedUrl() : null;
@@ -100,13 +108,43 @@ class LampiranPreview extends StatelessWidget {
           ),
         ),
       );
+      return;
     }
+
+    final String? url = lampiran.resolvedUrl();
+    if (url != null) {
+      try {
+        final bool dibuka = await launchUrl(
+          Uri.parse(url),
+          mode: LaunchMode.inAppWebView,
+        );
+        if (!dibuka) AppToast.error('Gagal membuka dokumen.');
+      } catch (_) {
+        AppToast.error('Tautan dokumen tidak valid.');
+      }
+      return;
+    }
+
+    final Uint8List? bytes = lampiran.decodeBytes();
+    if (bytes == null || bytes.isEmpty) {
+      AppToast.warning('Dokumen tidak tersedia.');
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => _LampiranDokumenViewer(
+          lampiran: lampiran,
+          bytes: bytes,
+          shareText: shareText,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final double tinggi = height ?? (compact ? 90 : 160);
-    final bool bisaDibuka = allowOpen && (lampiran.isImage || lampiran.isVideo);
+    final bool bisaDibuka = allowOpen;
 
     Widget preview;
     if (lampiran.isImage) {
@@ -576,6 +614,119 @@ class _VideoPreviewState extends State<_VideoPreview> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _LampiranDokumenViewer extends StatelessWidget {
+  const _LampiranDokumenViewer({
+    required this.lampiran,
+    required this.bytes,
+    this.shareText,
+  });
+
+  final LampiranPengumuman lampiran;
+  final Uint8List bytes;
+  final String? shareText;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          lampiran.namaFile,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: <Widget>[
+          IconButton(
+            onPressed: () =>
+                LampiranPreview.bagikan(lampiran, text: shareText),
+            icon: const Icon(Icons.share_outlined),
+            tooltip: 'Bagikan / Simpan dokumen',
+          ),
+        ],
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(Icons.insert_drive_file_rounded,
+                  size: 64, color: AppColors.primary),
+              const SizedBox(height: 14),
+              Text(
+                lampiran.namaFile,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${lampiran.mime} • ${(bytes.length / 1024).toStringAsFixed(0)} KB',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: () =>
+                    LampiranPreview.bagikan(lampiran, text: shareText),
+                icon: const Icon(Icons.share_outlined),
+                label: const Text('Bagikan / Simpan'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class LampiranViewer {
+  const LampiranViewer._();
+
+  static Future<void> buka(
+    BuildContext context, {
+    required String sumber,
+    String? namaFile,
+    String? mime,
+  }) async {
+    final String raw = sumber.trim();
+    if (raw.isEmpty) {
+      AppToast.warning('Lampiran tidak tersedia.');
+      return;
+    }
+    final String namaDariUrl = raw.split('/').last.trim();
+    final String nama = (namaFile ?? '').trim().isEmpty
+        ? (namaDariUrl.isEmpty ? 'lampiran' : namaDariUrl)
+        : namaFile!.trim();
+    final bool jsonAtauData = raw.startsWith('{') || raw.startsWith('data:');
+    final LampiranPengumuman? parsed = jsonAtauData
+        ? LampiranPengumuman.fromJsonValue(raw, namaFileFallback: nama)
+        : null;
+    final String mimeFinal = (mime ?? '').isNotEmpty
+        ? mime!
+        : (parsed?.mime ??
+            (raw.startsWith('data:')
+                ? 'application/octet-stream'
+                : LampiranPengumuman.mimeDariNama(nama)));
+    final LampiranPengumuman lampiran = LampiranPengumuman(
+      dataUrl: parsed?.dataUrl ?? (raw.startsWith('data:') ? raw : ''),
+      namaFile: parsed?.namaFile ?? nama,
+      mime: mimeFinal,
+      url: parsed?.url ?? (jsonAtauData ? null : raw),
+      path: parsed?.path,
+    );
+    await LampiranPreview.bukaLampiran(
+      context,
+      lampiran: lampiran,
+      shareText: namaFile,
     );
   }
 }
