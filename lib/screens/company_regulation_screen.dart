@@ -4,7 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import 'package:url_launcher/url_launcher.dart';
+import '../widgets/lampiran_preview.dart';
 
 import '../widgets/app_toast.dart';
 
@@ -648,33 +648,20 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                                     crossAxisAlignment: WrapCrossAlignment.center,
                                     children: <Widget>[
                                       OutlinedButton.icon(
-                                        onPressed: () async {
-                                          final String raw = (doc['file_url'] ??
+                                        onPressed: () => LampiranViewer.buka(
+                                          context,
+                                          sumber: (doc['file_url'] ??
                                                   doc['file'] ??
                                                   doc['lampiran'] ??
                                                   doc['url'] ??
                                                   '')
-                                              .toString()
-                                              .trim();
-                                          if (raw.isEmpty) {
-                                            AppToast.info(
-                                                'File dokumen belum tersedia.');
-                                            return;
-                                          }
-                                          final Uri uri = raw.startsWith('http')
-                                              ? Uri.parse(raw)
-                                              : ApiConfig.uri(
-                                                  raw.startsWith('/')
-                                                      ? raw.substring(1)
-                                                      : raw);
-                                          if (!await launchUrl(
-                                            uri,
-                                            mode: LaunchMode.externalApplication,
-                                          )) {
-                                            AppToast.error(
-                                                'Gagal membuka dokumen.');
-                                          }
-                                        },
+                                              .toString(),
+                                          namaFile: (doc['attachment_name'] ??
+                                                  doc['nama_file'] ??
+                                                  doc['title'] ??
+                                                  'dokumen')
+                                              .toString(),
+                                        ),
                                         icon: const Icon(
                                           Icons.open_in_new_rounded,
                                           size: 16,
