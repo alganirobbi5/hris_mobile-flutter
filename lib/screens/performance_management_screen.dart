@@ -309,7 +309,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
       final String? token = await AppSession.resolveToken();
       final http.MultipartRequest request =
           http.MultipartRequest('POST', ApiConfig.uri('performance_management.php'))
-            ..headers.addAll(ApiConfig.authHeaders(token));
+            ..headers.addAll(ApiConfig.authHeadersMultipart(token));
       final Map<String, dynamic> body =
           EmployeeRequest.performanceResubmitBody(id: id, attachmentName: files.map((PlatformFile f) => f.name).join(', '));
       body.forEach((String k, dynamic v) => request.fields[k] = v.toString());
@@ -320,12 +320,35 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
           fieldNames: const <String>['file[]', 'file', 'attachment[]', 'attachment'],
         );
       }
-      final http.StreamedResponse resp = await request.send().timeout(const Duration(seconds: 40));
-      if (resp.statusCode >= 200 && resp.statusCode < 300) {
+      final http.StreamedResponse resp =
+          await request.send().timeout(const Duration(seconds: 40));
+      final String respBody = await resp.stream.bytesToString();
+      dynamic decoded;
+      try {
+        decoded = jsonDecode(respBody);
+      } catch (_) {
+        decoded = null;
+      }
+      final Map<String, dynamic> d =
+          decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+      final String serverMsg =
+          (d['message'] ?? d['error'] ?? '').toString().trim();
+      final dynamic statusRaw = d['status'];
+      final bool statusOk = statusRaw == true ||
+          statusRaw == 1 ||
+          statusRaw?.toString().toLowerCase() == 'true' ||
+          statusRaw?.toString().toLowerCase() == 'success';
+      final bool ok = (resp.statusCode >= 200 && resp.statusCode < 300) &&
+          (statusRaw == null || statusOk);
+      if (ok) {
         AppToast.success('Revisi berhasil dikirim');
         await _loadData();
       } else {
-        AppToast.error('Gagal mengirim revisi (HTTP ${resp.statusCode})');
+        AppToast.error(
+          serverMsg.isNotEmpty
+              ? serverMsg
+              : 'Gagal mengirim revisi (HTTP ${resp.statusCode})',
+        );
       }
     } catch (_) {
       AppToast.error('Gagal terhubung ke server');
@@ -938,7 +961,7 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
       final String? token = await AppSession.resolveToken();
       final http.MultipartRequest request =
           http.MultipartRequest('POST', ApiConfig.uri('performance_management.php'))
-            ..headers.addAll(ApiConfig.authHeaders(token));
+            ..headers.addAll(ApiConfig.authHeadersMultipart(token));
       final Map<String, dynamic> body = EmployeeRequest.performanceCreateBody(
         employeeId: widget.employeeId,
         atasanTujuanId: _atasanId,
@@ -957,10 +980,32 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
       }
       final http.StreamedResponse response =
           await request.send().timeout(const Duration(seconds: 40));
-      if (response.statusCode >= 200 && response.statusCode < 300) {
+      final String respBody = await response.stream.bytesToString();
+      dynamic decoded;
+      try {
+        decoded = jsonDecode(respBody);
+      } catch (_) {
+        decoded = null;
+      }
+      final Map<String, dynamic> d =
+          decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+      final String serverMsg =
+          (d['message'] ?? d['error'] ?? '').toString().trim();
+      final dynamic statusRaw = d['status'];
+      final bool statusOk = statusRaw == true ||
+          statusRaw == 1 ||
+          statusRaw?.toString().toLowerCase() == 'true' ||
+          statusRaw?.toString().toLowerCase() == 'success';
+      final bool ok = (response.statusCode >= 200 && response.statusCode < 300) &&
+          (statusRaw == null || statusOk);
+      if (ok) {
         if (mounted) Navigator.pop(context, true);
       } else {
-        AppToast.error('Gagal mengirim pengajuan (HTTP ${response.statusCode})');
+        AppToast.error(
+          serverMsg.isNotEmpty
+              ? serverMsg
+              : 'Gagal mengirim pengajuan (HTTP ${response.statusCode})',
+        );
       }
     } catch (_) {
       AppToast.error('Gagal terhubung ke server');

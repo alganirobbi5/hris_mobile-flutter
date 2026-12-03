@@ -210,11 +210,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
       'POST',
       ApiConfig.uri('company_regulations.php'),
     );
-    if (token != null && token.trim().isNotEmpty) {
-      final String bearer = 'Bearer ${token.trim()}';
-      request.headers['Authorization'] = bearer;
-      request.headers['X-Authorization'] = bearer;
-    }
+    request.headers.addAll(ApiConfig.authHeadersMultipart(token));
     request.fields['action'] = action == 'add' ? 'create' : action;
     if (id != null) request.fields['id'] = id.toString();
     request.fields['nomor'] = nomor;
@@ -241,16 +237,29 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
     final http.StreamedResponse streamed =
         await request.send().timeout(const Duration(seconds: 30));
     final http.Response response = await http.Response.fromStream(streamed);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      String msg = 'Gagal menyimpan dokumen (HTTP ${response.statusCode})';
-      try {
-        final dynamic d = jsonDecode(response.body);
-        if (d is Map<String, dynamic>) {
-          final String m = (d['message'] ?? d['error'] ?? '').toString().trim();
-          if (m.isNotEmpty) msg = m;
-        }
-      } catch (_) {}
-      throw Exception(msg);
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(response.body);
+    } catch (_) {
+      decoded = null;
+    }
+    final Map<String, dynamic> d =
+        decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+    final String serverMsg =
+        (d['message'] ?? d['error'] ?? '').toString().trim();
+    final dynamic statusRaw = d['status'];
+    final bool statusOk = statusRaw == true ||
+        statusRaw == 1 ||
+        statusRaw?.toString().toLowerCase() == 'true' ||
+        statusRaw?.toString().toLowerCase() == 'success';
+    final bool ok = (response.statusCode >= 200 && response.statusCode < 300) &&
+        (statusRaw == null || statusOk);
+    if (!ok) {
+      throw Exception(
+        serverMsg.isNotEmpty
+            ? serverMsg
+            : 'Gagal menyimpan dokumen (HTTP ${response.statusCode})',
+      );
     }
   }
 

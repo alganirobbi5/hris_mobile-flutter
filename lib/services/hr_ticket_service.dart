@@ -738,15 +738,9 @@ class HrTicketService {
     final bool ownsClient = client == null;
     final http.Client httpClient = client ?? http.Client();
     try {
-      final Map<String, String> headers = <String, String>{};
       final String? token = await AppSession.resolveToken();
-      if (token != null && token.trim().isNotEmpty) {
-        final String bearer = 'Bearer ${token.trim()}';
-        headers['Authorization'] = bearer;
-        headers['X-Authorization'] = bearer;
-      }
       final http.MultipartRequest request = http.MultipartRequest('POST', uri)
-        ..headers.addAll(headers)
+        ..headers.addAll(ApiConfig.authHeadersMultipart(token))
         ..fields.addAll(fields);
       for (final HrTicketUpload attachment in attachments) {
         final PlatformFile pf = PlatformFile(
@@ -764,16 +758,29 @@ class HrTicketService {
           .send(request)
           .timeout(const Duration(seconds: 30));
       final http.Response response = await http.Response.fromStream(streamed);
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        String msg = 'Gagal mengirim tiket (HTTP ${response.statusCode}).';
-        try {
-          final dynamic d = jsonDecode(response.body);
-          if (d is Map<String, dynamic>) {
-            final String m = (d['message'] ?? d['error'] ?? '').toString().trim();
-            if (m.isNotEmpty) msg = m;
-          }
-        } catch (_) {}
-        throw HrTicketException(msg);
+      dynamic decoded;
+      try {
+        decoded = jsonDecode(response.body);
+      } catch (_) {
+        decoded = null;
+      }
+      final Map<String, dynamic> d =
+          decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+      final String serverMsg =
+          (d['message'] ?? d['error'] ?? '').toString().trim();
+      final dynamic statusRaw = d['status'];
+      final bool statusOk = statusRaw == true ||
+          statusRaw == 1 ||
+          statusRaw?.toString().toLowerCase() == 'true' ||
+          statusRaw?.toString().toLowerCase() == 'success';
+      final bool ok = (response.statusCode >= 200 && response.statusCode < 300) &&
+          (statusRaw == null || statusOk);
+      if (!ok) {
+        throw HrTicketException(
+          serverMsg.isNotEmpty
+              ? serverMsg
+              : 'Gagal mengirim tiket (HTTP ${response.statusCode}).',
+        );
       }
       return response;
     } finally {

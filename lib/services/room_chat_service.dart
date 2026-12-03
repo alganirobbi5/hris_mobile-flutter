@@ -848,18 +848,12 @@ class RoomChatService {
     final bool ownsClient = client == null;
     final http.Client httpClient = client ?? http.Client();
     try {
-      final Map<String, String> headers = <String, String>{};
       final String? token = await AppSession.resolveToken();
-      if (token != null && token.trim().isNotEmpty) {
-        final String bearer = 'Bearer ${token.trim()}';
-        headers['Authorization'] = bearer;
-        headers['X-Authorization'] = bearer;
-      }
       final http.MultipartRequest request = http.MultipartRequest(
         'POST',
         ApiConfig.uri(sendEndpoint),
       )
-        ..headers.addAll(headers)
+        ..headers.addAll(ApiConfig.authHeadersMultipart(token))
         ..fields.addAll(fields);
       for (final HrTicketUpload attachment in attachments) {
         final PlatformFile pf = PlatformFile(
@@ -877,9 +871,24 @@ class RoomChatService {
           .send(request)
           .timeout(const Duration(seconds: 30));
       final http.Response response = await http.Response.fromStream(streamed);
-      if (response.statusCode < 200 || response.statusCode >= 300) {
+      dynamic decoded;
+      try {
+        decoded = jsonDecode(response.body);
+      } catch (_) {
+        decoded = null;
+      }
+      final Map<String, dynamic> d =
+          _mapOrEmpty(decoded);
+      final dynamic statusRaw = d['status'];
+      final bool statusOk = statusRaw == true ||
+          statusRaw == 1 ||
+          statusRaw?.toString().toLowerCase() == 'true' ||
+          statusRaw?.toString().toLowerCase() == 'success';
+      final bool ok = (response.statusCode >= 200 && response.statusCode < 300) &&
+          (statusRaw == null || statusOk);
+      if (!ok) {
         throw RoomChatException(
-          _pesanGagal('Gagal mengirim lampiran chat', response),
+          _pesanGagal('Gagal mengirim lampiran chat', response, decoded: decoded),
         );
       }
       return response;

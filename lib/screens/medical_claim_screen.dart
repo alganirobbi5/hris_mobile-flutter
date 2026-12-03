@@ -416,7 +416,10 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                       final request =
                                           http.MultipartRequest('POST', uri)
                                             ..headers.addAll(
-                                                ApiConfig.authHeaders(token))
+                                              ApiConfig.authHeadersMultipart(
+                                                token,
+                                              ),
+                                            )
                                             ..fields['action'] = 'create'
                                             ..fields['claim_date'] =
                                                 tanggal.text.trim()
@@ -431,8 +434,6 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                             ..fields['diagnosis'] =
                                                 diagnosa.text.trim()
                                             ..fields['amount'] = nominalText;
-                                      // Jangan kirim Content-Type json untuk multipart
-                                      request.headers.remove('Content-Type');
 
                                       for (final PlatformFile file
                                           in selectedFiles) {
@@ -453,18 +454,29 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                           .bytesToString();
                                       dynamic d;
                                       try { d = jsonDecode(body); } catch (_) {}
-                                      final bool ok = response.statusCode >= 200 &&
-                                          response.statusCode < 300 &&
-                                          (d is! Map<String, dynamic> || d['success'] != false);
+                                      final Map<String, dynamic> dm =
+                                          d is Map<String, dynamic>
+                                              ? d
+                                              : <String, dynamic>{};
+                                      final dynamic statusRaw = dm['status'];
+                                      final bool statusOk = statusRaw == true ||
+                                          statusRaw == 1 ||
+                                          statusRaw?.toString().toLowerCase() == 'true' ||
+                                          statusRaw?.toString().toLowerCase() == 'success';
+                                      final bool ok = (response.statusCode >= 200 &&
+                                              response.statusCode < 300) &&
+                                          (statusRaw == null ? dm['success'] != false : statusOk);
                                       if (ok) {
                                         if (ctx.mounted) Navigator.pop(ctx, true);
                                       } else {
-                                        String msg = 'Gagal mengirim pengajuan (HTTP ${response.statusCode})';
-                                        if (d is Map<String, dynamic>) {
-                                          final String m = (d['message'] ?? d['error'] ?? '').toString().trim();
-                                          if (m.isNotEmpty) msg = m;
-                                        }
-                                        AppToast.error(msg);
+                                        final String m = (dm['message'] ?? dm['error'] ?? '')
+                                            .toString()
+                                            .trim();
+                                        AppToast.error(
+                                          m.isNotEmpty
+                                              ? m
+                                              : 'Gagal mengirim pengajuan (HTTP ${response.statusCode})',
+                                        );
                                       }
                                     } catch (e) {
                                       AppToast.error(

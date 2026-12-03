@@ -73,8 +73,8 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   String _jamAbsenTeks = '--:--';
   String _jamAbsenKeduaTeks = '--:--';
   String _jamPulangTeks = '--:--';
-  String _jamMasukKerja = '00:00';
-  String _jamKeluarKerja = '00:00';
+  String _jamMasukKerja = '08:00';
+  String _jamKeluarKerja = '17:00';
   String _waktuMasukLengkap = '';
   String _waktuKeduaLengkap = '';
   String _waktuPulangLengkap = '';
@@ -238,8 +238,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     String? jamMasuk,
     String? jamKeluar,
   }) async {
-    final String? role = await AppSession.resolveRole();
-    if (AppSession.isHrRole(role)) return;
     await AppNotificationService.scheduleAttendanceReminders(
       checkIn: jamMasuk ?? AppNotificationService.defaultCheckIn,
       checkOut: jamKeluar ?? AppNotificationService.defaultCheckOut,
@@ -274,14 +272,15 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
 
   Future<void> _syncAttendanceReminders() async {
     try {
-      final String? role = await AppSession.resolveRole();
       final bool isLoggedIn = await AppSession.resolveToken() != null;
       await AttendanceReminderService.syncDailyReminders(
-        isLoggedIn: isLoggedIn && !AppSession.isHrRole(role),
-        workStartTime:
-            _jamMasukKerja == '00:00' ? AppNotificationService.defaultCheckIn : _jamMasukKerja,
-        workEndTime:
-            _jamKeluarKerja == '00:00' ? AppNotificationService.defaultCheckOut : _jamKeluarKerja,
+        isLoggedIn: isLoggedIn,
+        workStartTime: _jamMasukKerja == '00:00'
+            ? AppNotificationService.defaultCheckIn
+            : _jamMasukKerja,
+        workEndTime: _jamKeluarKerja == '00:00'
+            ? AppNotificationService.defaultCheckOut
+            : _jamKeluarKerja,
         hasClockIn: _sudahAbsenMasuk,
         hasClockOut: _sudahAbsenPulang,
       );
@@ -587,12 +586,12 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
 
       if (!mounted) return;
       setState(() {
-        if (jamMasuk != null) _jamMasukKerja = jamMasuk;
-        if (jamKeluar != null) _jamKeluarKerja = jamKeluar;
+        _jamMasukKerja = jamMasuk ?? '08:00';
+        _jamKeluarKerja = jamKeluar ?? '17:00';
       });
       await _jadwalkanPengingatAbsen(
-        jamMasuk: jamMasuk,
-        jamKeluar: jamKeluar,
+        jamMasuk: _jamMasukKerja,
+        jamKeluar: _jamKeluarKerja,
       );
     } catch (e) {
       debugPrint('Gagal memuat jam kerja: $e');
@@ -1129,7 +1128,8 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       final String? role = await AppSession.resolveRole();
       final bool hr = AppSession.isHrRole(role);
       final int? employeeId = await AppSession.currentEmployeeId();
-      if (employeeId == null && !hr) {
+      final int? userId = await AppSession.resolveUserId();
+      if (userId == null && employeeId == null) {
         if (!mounted) return;
         _showMessage(EmployeeRequest.absenUnavailableMessage(role));
         return;
@@ -1213,6 +1213,8 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
             body: jsonEncode(
               hr
                   ? EmployeeRequest.absenMasukAdmin(
+                      userId: userId,
+                      employeeId: employeeId,
                       latitude: position.latitude,
                       longitude: position.longitude,
                       tanggalLokal: tanggalLokal,
@@ -1222,6 +1224,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                     )
                   : EmployeeRequest.absenMasuk(
                       employeeId: employeeId,
+                      userId: userId,
                       latitude: position.latitude,
                       longitude: position.longitude,
                       tanggalLokal: tanggalLokal,
@@ -1297,7 +1300,8 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       final String? role = await AppSession.resolveRole();
       final bool hr = AppSession.isHrRole(role);
       final int? employeeId = await AppSession.currentEmployeeId();
-      if (employeeId == null && !hr) {
+      final int? userId = await AppSession.resolveUserId();
+      if (userId == null && employeeId == null) {
         if (!mounted) return;
         _showMessage(EmployeeRequest.absenUnavailableMessage(role));
         return;
@@ -1378,6 +1382,8 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
             body: jsonEncode(
               hr
                   ? EmployeeRequest.absenKeduaAdmin(
+                      userId: userId,
+                      employeeId: employeeId,
                       latitude: position.latitude,
                       longitude: position.longitude,
                       tanggalLokal: tanggalLokal,
@@ -1387,6 +1393,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                     )
                   : EmployeeRequest.absenKedua(
                       employeeId: employeeId,
+                      userId: userId,
                       latitude: position.latitude,
                       longitude: position.longitude,
                       tanggalLokal: tanggalLokal,
@@ -1478,7 +1485,8 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       final String? role = await AppSession.resolveRole();
       final bool hr = AppSession.isHrRole(role);
       final int? employeeId = await AppSession.currentEmployeeId();
-      if (employeeId == null && !hr) {
+      final int? userId = await AppSession.resolveUserId();
+      if (userId == null && employeeId == null) {
         if (!mounted) return;
         _showMessage(EmployeeRequest.absenUnavailableMessage(role));
         return;
@@ -1562,6 +1570,8 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
             body: jsonEncode(
               hr
                   ? EmployeeRequest.absenPulangAdmin(
+                      userId: userId,
+                      employeeId: employeeId,
                       latitude: position.latitude,
                       longitude: position.longitude,
                       tanggalLokal: tanggalLokal,
@@ -1571,6 +1581,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                     )
                   : EmployeeRequest.absenPulang(
                       employeeId: employeeId,
+                      userId: userId,
                       latitude: position.latitude,
                       longitude: position.longitude,
                       tanggalLokal: tanggalLokal,

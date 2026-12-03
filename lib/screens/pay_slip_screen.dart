@@ -487,7 +487,7 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
       final String? token = await AppSession.resolveToken();
       final http.MultipartRequest request =
           http.MultipartRequest('POST', ApiConfig.uri('pay_slips.php'))
-            ..headers.addAll(ApiConfig.authHeaders(token));
+            ..headers.addAll(ApiConfig.authHeadersMultipart(token));
       final Map<String, dynamic> body = _isEdit
           ? EmployeeRequest.paySlipUpdateBody(
               id: int.tryParse('${widget.slip!['id']}') ?? 0,
@@ -508,24 +508,42 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
         await EmployeeRequest.attachPlatformFile(
           request,
           file,
-          fieldNames: const <String>['file[]', 'file', 'attachment[]', 'attachment'],
+          fieldNames: const <String>[
+            'file[]',
+            'file',
+            'attachment[]',
+            'attachment',
+          ],
         );
       }
       final http.StreamedResponse response =
           await request.send().timeout(const Duration(seconds: 40));
       final String respBody = await response.stream.bytesToString();
-      if (response.statusCode == 200 || response.statusCode == 201) {
+      dynamic decoded;
+      try {
+        decoded = jsonDecode(respBody);
+      } catch (_) {
+        decoded = null;
+      }
+      final Map<String, dynamic> d =
+          decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+      final String serverMsg =
+          (d['message'] ?? d['error'] ?? '').toString().trim();
+      final dynamic statusRaw = d['status'];
+      final bool statusOk = statusRaw == true ||
+          statusRaw == 1 ||
+          statusRaw?.toString().toLowerCase() == 'true' ||
+          statusRaw?.toString().toLowerCase() == 'success';
+      final bool ok = (response.statusCode == 200 || response.statusCode == 201) &&
+          (statusRaw == null || statusOk);
+      if (ok) {
         if (mounted) Navigator.pop(context, true);
       } else {
-        String msg = 'Gagal menyimpan slip (HTTP ${response.statusCode})';
-        try {
-          final dynamic d = jsonDecode(respBody);
-          if (d is Map<String, dynamic>) {
-            final String m = (d['message'] ?? d['error'] ?? '').toString().trim();
-            if (m.isNotEmpty) msg = m;
-          }
-        } catch (_) {}
-        AppToast.error(msg);
+        AppToast.error(
+          serverMsg.isNotEmpty
+              ? serverMsg
+              : 'Gagal menyimpan slip (HTTP ${response.statusCode})',
+        );
       }
     } catch (_) {
       AppToast.error('Gagal terhubung ke server');

@@ -4,7 +4,6 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
 import '../config/api_config.dart';
-import 'app_session.dart';
 
 class EmployeeIdMissingException implements Exception {
   const EmployeeIdMissingException();
@@ -23,15 +22,9 @@ class EmployeeIdMissingException implements Exception {
 class EmployeeRequest {
   const EmployeeRequest._();
 
-  /// No request is sent without an employee_id. The deployed backend has no
-  /// attendance identity for HR admins, so they get a precise explanation
-  /// instead of the generic "Data tidak lengkap" from absen.php.
+  /// Pesan fallback jika identitas sesi benar-benar tidak tersedia.
   static String absenUnavailableMessage(String? role) {
-    if (AppSession.isHrRole(role)) {
-      return 'Absensi pribadi Admin HR belum didukung backend karena akun HR '
-          'tidak memiliki data karyawan. Hubungi administrator.';
-    }
-    return 'employee_id tidak ditemukan. Silakan login ulang.';
+    return 'Sesi akun tidak lengkap. Silakan login ulang.';
   }
 
   static Uri profile(int? employeeId) =>
@@ -204,6 +197,7 @@ class EmployeeRequest {
 
   static Map<String, dynamic> absenMasuk({
     required int? employeeId,
+    int? userId,
     required double latitude,
     required double longitude,
     required String tanggalLokal,
@@ -211,9 +205,9 @@ class EmployeeRequest {
     double? accuracy,
     String? selfie,
   }) {
-    _require(employeeId);
     return <String, dynamic>{
-      'employee_id': employeeId,
+      'employee_id': ?employeeId,
+      'user_id': ?userId,
       ..._absenBody(
         latitude: latitude,
         longitude: longitude,
@@ -226,6 +220,8 @@ class EmployeeRequest {
   }
 
   static Map<String, dynamic> absenMasukAdmin({
+    int? userId,
+    int? employeeId,
     required double latitude,
     required double longitude,
     required String tanggalLokal,
@@ -233,18 +229,23 @@ class EmployeeRequest {
     double? accuracy,
     String? selfie,
   }) {
-    return _absenBody(
-      latitude: latitude,
-      longitude: longitude,
-      tanggalLokal: tanggalLokal,
-      waktuLokal: waktuLokal,
-      accuracy: accuracy,
-      selfie: selfie,
-    );
+    return <String, dynamic>{
+      'employee_id': ?employeeId,
+      'user_id': ?userId,
+      ..._absenBody(
+        latitude: latitude,
+        longitude: longitude,
+        tanggalLokal: tanggalLokal,
+        waktuLokal: waktuLokal,
+        accuracy: accuracy,
+        selfie: selfie,
+      ),
+    };
   }
 
   static Map<String, dynamic> absenPulang({
     required int? employeeId,
+    int? userId,
     required double latitude,
     required double longitude,
     required String tanggalLokal,
@@ -252,9 +253,9 @@ class EmployeeRequest {
     double? accuracy,
     String? selfie,
   }) {
-    _require(employeeId);
     return <String, dynamic>{
-      'employee_id': employeeId,
+      'employee_id': ?employeeId,
+      'user_id': ?userId,
       ..._absenBody(
         latitude: latitude,
         longitude: longitude,
@@ -267,6 +268,8 @@ class EmployeeRequest {
   }
 
   static Map<String, dynamic> absenPulangAdmin({
+    int? userId,
+    int? employeeId,
     required double latitude,
     required double longitude,
     required String tanggalLokal,
@@ -274,20 +277,25 @@ class EmployeeRequest {
     double? accuracy,
     String? selfie,
   }) {
-    return _absenBody(
-      latitude: latitude,
-      longitude: longitude,
-      tanggalLokal: tanggalLokal,
-      waktuLokal: waktuLokal,
-      accuracy: accuracy,
-      selfie: selfie,
-    );
+    return <String, dynamic>{
+      'employee_id': ?employeeId,
+      'user_id': ?userId,
+      ..._absenBody(
+        latitude: latitude,
+        longitude: longitude,
+        tanggalLokal: tanggalLokal,
+        waktuLokal: waktuLokal,
+        accuracy: accuracy,
+        selfie: selfie,
+      ),
+    };
   }
 
   static Uri selfieUri() => ApiConfig.uri('selfie.php');
 
   static Map<String, dynamic> absenKedua({
     required int? employeeId,
+    int? userId,
     required double latitude,
     required double longitude,
     required String tanggalLokal,
@@ -295,9 +303,9 @@ class EmployeeRequest {
     double? accuracy,
     String? selfie,
   }) {
-    _require(employeeId);
     return <String, dynamic>{
-      'employee_id': employeeId,
+      'employee_id': ?employeeId,
+      'user_id': ?userId,
       'type': 'second_clock_in',
       'action': 'second_clock_in',
       ..._absenBody(
@@ -312,6 +320,8 @@ class EmployeeRequest {
   }
 
   static Map<String, dynamic> absenKeduaAdmin({
+    int? userId,
+    int? employeeId,
     required double latitude,
     required double longitude,
     required String tanggalLokal,
@@ -320,6 +330,8 @@ class EmployeeRequest {
     String? selfie,
   }) {
     return <String, dynamic>{
+      'employee_id': ?employeeId,
+      'user_id': ?userId,
       'type': 'second_clock_in',
       'action': 'second_clock_in',
       ..._absenBody(
@@ -592,8 +604,9 @@ class EmployeeRequest {
     PlatformFile file, {
     List<String> fieldNames = const <String>['file', 'attachment'],
   }) async {
-    final String filename =
-        file.name.trim().isEmpty ? 'lampiran' : file.name.trim();
+    final String filename = file.name.trim().isEmpty
+        ? 'lampiran_${DateTime.now().millisecondsSinceEpoch}'
+        : file.name.trim();
     final List<int>? bytes = file.bytes;
     if (bytes != null) {
       for (final String field in fieldNames) {

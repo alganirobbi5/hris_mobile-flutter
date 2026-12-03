@@ -58,7 +58,7 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
   bool _isLoading = true;
   String? _error;
   String _query = '';
-  String? _token;
+
   String _filterStatus = 'Semua';
   DateTime? _filterTanggal;
   List<_AbsensiItem> _daftarAbsensi = const [];
@@ -94,7 +94,6 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
 
     try {
       final String? token = await AppSession.resolveToken();
-      _token = token;
 
       final http.Response response = await http
           .get(Uri.parse(_absensiUrl), headers: ApiConfig.authHeaders(token))
@@ -569,240 +568,6 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
     AppToast.show(message, type: AppToast.typeFromMessage(message));
   }
 
-  String _selfieUrl(String raw) {
-    final String trimmed = raw.trim();
-    if (trimmed.isEmpty) return '';
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-      return trimmed;
-    }
-    final String base = ApiConfig.baseUrl.endsWith('/')
-        ? ApiConfig.baseUrl.substring(0, ApiConfig.baseUrl.length - 1)
-        : ApiConfig.baseUrl;
-    final String path = trimmed.startsWith('/') ? trimmed.substring(1) : trimmed;
-    return '$base/$path';
-  }
-
-  Future<void> _showSelfieDialog(String title, String url) async {
-    if (url.isEmpty) return;
-    final String? token = await AppSession.resolveToken();
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (BuildContext context) => Dialog(
-        insetPadding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.network(
-                  ApiConfig.secureWebUrl(url),
-                  headers: ApiConfig.authHeaders(token),
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('Foto tidak dapat dimuat.'),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAbsenPertamaInfo(_AbsensiItem item) {
-    final String lokasi = item.lokasi.isNotEmpty
-        ? item.lokasi
-        : (item.latitude.isNotEmpty && item.longitude.isNotEmpty
-            ? '${item.latitude}, ${item.longitude}'
-            : '-');
-    final String url = _selfieUrl(
-      item.selfieInUrl.isNotEmpty ? item.selfieInUrl : item.selfiePath,
-    );
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: AppColors.field,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              const Icon(Icons.login_rounded,
-                  size: 14, color: AppColors.primary),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'Absen Pertama: ${item.jamMasuk}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Lokasi: $lokasi',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 11.5,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          if (url.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 6),
-            InkWell(
-              onTap: () => _showSelfieDialog('Foto Absen Masuk', url),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: Image.network(
-                      ApiConfig.secureWebUrl(url),
-                      headers: ApiConfig.authHeaders(_token),
-                      width: 44,
-                      height: 44,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        width: 44,
-                        height: 44,
-                        color: AppColors.border,
-                        child: const Icon(Icons.broken_image_outlined, size: 18),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Lihat Foto Absen 1',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAbsenKeduaInfo(_AbsensiItem item) {
-    final String koordinat = item.secondLocationName.isNotEmpty
-        ? item.secondLocationName
-        : (item.secondLatitude.isNotEmpty && item.secondLongitude.isNotEmpty
-            ? '${item.secondLatitude}, ${item.secondLongitude}'
-            : '-');
-    final String url = _selfieUrl(item.secondSelfieUrl);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: AppColors.field,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              const Icon(Icons.camera_alt_outlined,
-                  size: 14, color: AppColors.primary),
-              const SizedBox(width: 6),
-              Text(
-                'Absen Kedua: ${item.jamKedua}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Koordinat: $koordinat',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 11.5,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          if (url.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 6),
-            InkWell(
-              onTap: () => _showSelfieDialog('Foto Absen Kedua', url),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: Image.network(
-                      ApiConfig.secureWebUrl(url),
-                      headers: ApiConfig.authHeaders(_token),
-                      width: 44,
-                      height: 44,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        width: 44,
-                        height: 44,
-                        color: AppColors.border,
-                        child: const Icon(Icons.broken_image_outlined, size: 18),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Lihat Foto Absen 2',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 
   Widget _buildItem(_AbsensiItem item) {
     return InkWell(
@@ -816,11 +581,13 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
               tanggal: item.tanggal,
               jamMasuk: item.jamMasuk,
               jamKeluar: item.jamKeluar,
+              jamKedua: item.jamKedua,
               latitude: item.latitude,
               longitude: item.longitude,
               selfiePath: item.selfiePath,
               selfieInUrl: item.selfieInUrl,
               selfieOutUrl: item.selfieOutUrl,
+              secondSelfieUrl: item.secondSelfieUrl,
               jabatan: item.jabatan,
               totalWork: item.totalWork,
               recordType: item.recordType,
@@ -953,6 +720,15 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
               ],
             ),
             const Divider(height: 20, color: AppColors.border),
+            Text(
+              item.tanggal,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
@@ -967,17 +743,21 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                   child: _InfoJam(
                     icon: Icons.logout_rounded,
                     label: 'Jam Keluar',
-                    value: item.jamKeluar == '-' ? 'Belum Absen Keluar' : item.jamKeluar,
+                    value: item.jamKeluar == '-'
+                        ? 'Belum Absen Keluar'
+                        : item.jamKeluar,
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            _buildAbsenPertamaInfo(item),
-            if (item.jamKedua.isNotEmpty && item.jamKedua != '-') ...[
-              const SizedBox(height: 8),
-              _buildAbsenKeduaInfo(item),
-            ],
+            _InfoJam(
+              icon: Icons.camera_alt_outlined,
+              label: 'Jam Absen Kedua',
+              value: (item.jamKedua.isNotEmpty && item.jamKedua != '-')
+                  ? item.jamKedua
+                  : '-',
+            ),
           ],
         ),
       ),

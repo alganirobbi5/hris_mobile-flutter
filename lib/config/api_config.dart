@@ -39,10 +39,23 @@ class ApiConfig {
   static const String tokenPrefKey = 'api_token';
   static const String employeeIdPrefKey = 'employee_id';
 
-  /// Header standar untuk request API yang butuh autentikasi.
+  /// Header standar untuk request JSON yang butuh autentikasi.
   static Map<String, String> authHeaders(String? token) {
     final Map<String, String> headers = <String, String>{
       'Content-Type': 'application/json',
+    };
+    if (token != null && token.trim().isNotEmpty) {
+      final String bearer = 'Bearer ${token.trim()}';
+      headers['Authorization'] = bearer;
+      headers['X-Authorization'] = bearer;
+    }
+    return headers;
+  }
+
+  /// Header untuk MultipartRequest: jangan set Content-Type manual.
+  static Map<String, String> authHeadersMultipart(String? token) {
+    final Map<String, String> headers = <String, String>{
+      'Accept': 'application/json',
     };
     if (token != null && token.trim().isNotEmpty) {
       final String bearer = 'Bearer ${token.trim()}';

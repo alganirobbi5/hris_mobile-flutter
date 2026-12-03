@@ -30,6 +30,8 @@ class DetailAbsensiScreen extends StatefulWidget {
     required this.longitude,
     this.selfieInUrl = '',
     this.selfieOutUrl = '',
+    this.secondSelfieUrl = '',
+    this.jamKedua = '',
     this.jabatan = '',
     this.totalWork = '',
     this.recordType = '',
@@ -43,6 +45,8 @@ class DetailAbsensiScreen extends StatefulWidget {
   final String selfiePath;
   final String selfieInUrl;
   final String selfieOutUrl;
+  final String secondSelfieUrl;
+  final String jamKedua;
   final String jabatan;
   final String totalWork;
   final String recordType;
@@ -65,6 +69,7 @@ class DetailAbsensiScreen extends StatefulWidget {
 class _DetailAbsensiScreenState extends State<DetailAbsensiScreen> {
   Uint8List? _selfieInBytes;
   Uint8List? _selfieOutBytes;
+  Uint8List? _selfieSecondBytes;
   bool _isLoadingSelfie = false;
   String? _token;
   String? _namaLokasi;
@@ -125,15 +130,25 @@ class _DetailAbsensiScreenState extends State<DetailAbsensiScreen> {
     return WorkDuration.normalize(widget.totalWork);
   }
 
+  bool get _hasSecondClockIn {
+    final String jam = widget.jamKedua.trim();
+    final bool jamAda = jam.isNotEmpty && jam != '-' && jam != '--:--';
+    return jamAda || widget.secondSelfieUrl.trim().isNotEmpty;
+  }
+
   Future<void> _fetchSelfieFallback() async {
     if (widget.absensiId <= 0) return;
     final bool butuhMasuk = widget.selfieInUrl.trim().isEmpty &&
         (widget.selfiePath.trim().isNotEmpty ||
-            widget.selfieOutUrl.trim().isNotEmpty);
+            widget.selfieOutUrl.trim().isNotEmpty ||
+            widget.secondSelfieUrl.trim().isNotEmpty);
     final bool butuhPulang = widget.selfieOutUrl.trim().isEmpty &&
         (widget.selfiePath.trim().isNotEmpty ||
-            widget.selfieInUrl.trim().isNotEmpty);
-    if (!butuhMasuk && !butuhPulang) return;
+            widget.selfieInUrl.trim().isNotEmpty ||
+            widget.secondSelfieUrl.trim().isNotEmpty);
+    final bool butuhKedua =
+        _hasSecondClockIn && widget.secondSelfieUrl.trim().isEmpty;
+    if (!butuhMasuk && !butuhPulang && !butuhKedua) return;
 
     setState(() => _isLoadingSelfie = true);
     final Map<String, String> params = <String, String>{
@@ -176,6 +191,23 @@ class _DetailAbsensiScreenState extends State<DetailAbsensiScreen> {
         if (!mounted) return;
         if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
           setState(() => _selfieOutBytes = response.bodyBytes);
+        }
+      }
+      if (butuhKedua) {
+        final http.Response response = await http
+            .get(
+              ApiConfig.uri('selfie.php').replace(
+                queryParameters: <String, String>{
+                  ...params,
+                  'type': 'second_clock_in',
+                },
+              ),
+              headers: ApiConfig.authHeaders(token),
+            )
+            .timeout(const Duration(seconds: 20));
+        if (!mounted) return;
+        if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+          setState(() => _selfieSecondBytes = response.bodyBytes);
         }
       }
     } catch (_) {
@@ -460,34 +492,92 @@ class _DetailAbsensiScreenState extends State<DetailAbsensiScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Expanded(
-                          child: _buildSelfieWindow(
-                            judul: 'Absen Masuk',
-                            jam: widget.jamMasuk,
-                            url: _resolveSelfieUrl(widget.selfieInUrl),
-                            fallbackBytes: _selfieInBytes,
-                            placeholder: 'Belum ada foto masuk',
-                            loading: _isLoadingSelfie &&
-                                widget.selfieInUrl.trim().isEmpty,
+                    if (_hasSecondClockIn)
+                      LayoutBuilder(
+                        builder: (BuildContext context, BoxConstraints constraints) {
+                          final bool narrow = constraints.maxWidth < 420;
+                          final List<Widget> photos = <Widget>[
+                            _buildSelfieWindow(
+                              judul: 'Absen Masuk',
+                              jam: widget.jamMasuk,
+                              url: _resolveSelfieUrl(widget.selfieInUrl),
+                              fallbackBytes: _selfieInBytes,
+                              placeholder: 'Belum ada foto masuk',
+                              loading: _isLoadingSelfie &&
+                                  widget.selfieInUrl.trim().isEmpty,
+                            ),
+                            _buildSelfieWindow(
+                              judul: 'Absen Kedua',
+                              jam: widget.jamKedua,
+                              url: _resolveSelfieUrl(widget.secondSelfieUrl),
+                              fallbackBytes: _selfieSecondBytes,
+                              placeholder: 'Belum ada foto absen kedua',
+                              loading: _isLoadingSelfie &&
+                                  widget.secondSelfieUrl.trim().isEmpty,
+                            ),
+                            _buildSelfieWindow(
+                              judul: 'Absen Pulang',
+                              jam: widget.jamKeluar,
+                              url: _resolveSelfieUrl(widget.selfieOutUrl),
+                              fallbackBytes: _selfieOutBytes,
+                              placeholder: 'Belum ada foto pulang',
+                              loading: _isLoadingSelfie &&
+                                  widget.selfieOutUrl.trim().isEmpty,
+                            ),
+                          ];
+                          if (narrow) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                photos[0],
+                                const SizedBox(height: 12),
+                                photos[1],
+                                const SizedBox(height: 12),
+                                photos[2],
+                              ],
+                            );
+                          }
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Expanded(child: photos[0]),
+                              const SizedBox(width: 10),
+                              Expanded(child: photos[1]),
+                              const SizedBox(width: 10),
+                              Expanded(child: photos[2]),
+                            ],
+                          );
+                        },
+                      )
+                    else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Expanded(
+                            child: _buildSelfieWindow(
+                              judul: 'Absen Masuk',
+                              jam: widget.jamMasuk,
+                              url: _resolveSelfieUrl(widget.selfieInUrl),
+                              fallbackBytes: _selfieInBytes,
+                              placeholder: 'Belum ada foto masuk',
+                              loading: _isLoadingSelfie &&
+                                  widget.selfieInUrl.trim().isEmpty,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _buildSelfieWindow(
-                            judul: 'Absen Pulang',
-                            jam: widget.jamKeluar,
-                            url: _resolveSelfieUrl(widget.selfieOutUrl),
-                            fallbackBytes: _selfieOutBytes,
-                            placeholder: 'Belum ada foto pulang',
-                            loading: _isLoadingSelfie &&
-                                widget.selfieOutUrl.trim().isEmpty,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _buildSelfieWindow(
+                              judul: 'Absen Pulang',
+                              jam: widget.jamKeluar,
+                              url: _resolveSelfieUrl(widget.selfieOutUrl),
+                              fallbackBytes: _selfieOutBytes,
+                              placeholder: 'Belum ada foto pulang',
+                              loading: _isLoadingSelfie &&
+                                  widget.selfieOutUrl.trim().isEmpty,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
                   ],
                 ),
               ),
@@ -607,10 +697,9 @@ class _DetailAbsensiScreenState extends State<DetailAbsensiScreen> {
                 child: GestureDetector(
                   onTap: () => SelfieFullScreenViewer.show(
                     context,
-                    title: judul.startsWith('Absen Masuk')
-                        ? 'Foto Absen Masuk'
-                        : 'Foto Absen Pulang',
-                    subtitle: '$widget.nama${jamTeks.isEmpty ? '' : ' • $jamTeks'}',
+                    title: 'Foto $judul',
+                    subtitle:
+                        '$widget.nama${jamTeks.isEmpty ? '' : ' • $jamTeks'}',
                     networkUrl: alamat.isEmpty ? null : alamat,
                     headers: ApiConfig.authHeaders(_token),
                     bytes: alamat.isEmpty ? fallbackBytes : null,
