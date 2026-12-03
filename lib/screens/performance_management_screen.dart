@@ -269,7 +269,10 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
 
   Future<void> _openAjukan() async {
     if (_employeeId == null || _employeeId! <= 0) {
-      AppToast.warning('Employee id tidak ditemukan. Login ulang.');
+      _employeeId = await AppSession.currentEmployeeId();
+    }
+    if (_employeeId == null || _employeeId! <= 0) {
+      AppToast.warning('Identitas karyawan tidak ditemukan. Pastikan akun terhubung ke data karyawan.');
       return;
     }
     List<LeaveLeader> leaders = <LeaveLeader>[];
@@ -353,9 +356,8 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
   Future<List<PlatformFile>> _pickFiles() async {
     try {
       final FilePickerResult? result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
+        type: FileType.any,
         allowMultiple: true,
-        allowedExtensions: const <String>['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
         withData: true,
       );
       if (result != null && result.files.isNotEmpty) return result.files;
@@ -425,13 +427,11 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const GlassAppBar(title: Text('Performance Management')),
-      floatingActionButton: !_isHr
-          ? FloatingActionButton.extended(
-              onPressed: _openAjukan,
-              icon: const Icon(Icons.add),
-              label: const Text('Ajukan Performance'),
-            )
-          : null,
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _openAjukan,
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Ajukan Performance'),
+      ),
       body: SafeArea(
         top: false,
         child: Column(
