@@ -972,6 +972,199 @@ class RoomChatService {
     }
   }
 
+  static Future<Map<String, dynamic>> fetchGroupInfo(
+    String roomId, {
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final String roomIdNumerik = await resolusiRoomId(roomId, client: httpClient);
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(sendEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(<String, dynamic>{
+              'action': 'group_info',
+              'room_id': roomIdNumerik,
+            }),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw RoomChatException(_pesanGagal('Gagal memuat info grup', response));
+      }
+      final dynamic payload = _payload(response.body);
+      if (payload is Map<String, dynamic>) {
+        final dynamic data = payload['data'];
+        if (data is Map<String, dynamic>) return data;
+        return payload;
+      }
+      return <String, dynamic>{};
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static Future<List<ChatContact>> fetchGroupMembers(
+    String roomId, {
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final String roomIdNumerik = await resolusiRoomId(roomId, client: httpClient);
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(sendEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(<String, dynamic>{
+              'action': 'group_members',
+              'room_id': roomIdNumerik,
+            }),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw RoomChatException(_pesanGagal('Gagal memuat anggota grup', response));
+      }
+      final dynamic payload = _payload(response.body);
+      dynamic list = payload;
+      if (payload is Map<String, dynamic>) {
+        list = payload['members'] ?? payload['users'] ?? payload['data'] ?? payload;
+        if (list is Map<String, dynamic>) {
+          list = list['members'] ?? list['users'] ?? list['data'];
+        }
+      }
+      if (list is! List) return const <ChatContact>[];
+      return list.whereType<Map<String, dynamic>>().map(ChatContact.fromJson).toList();
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static Future<void> addGroupMembers(
+    String roomId,
+    List<int> memberUserIds, {
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final String roomIdNumerik = await resolusiRoomId(roomId, client: httpClient);
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(sendEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(<String, dynamic>{
+              'action': 'add_group_members',
+              'room_id': roomIdNumerik,
+              'member_user_ids': memberUserIds,
+            }),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw RoomChatException(_pesanGagal('Gagal menambah anggota', response));
+      }
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static Future<void> updateGroupInfo(
+    String roomId, {
+    String? name,
+    String? description,
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final String roomIdNumerik = await resolusiRoomId(roomId, client: httpClient);
+      final Map<String, dynamic> body = <String, dynamic>{
+        'action': 'update_group_info',
+        'room_id': roomIdNumerik,
+      };
+      if (name != null) body['name'] = name.trim();
+      if (description != null) body['description'] = description.trim();
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(sendEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(body),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw RoomChatException(_pesanGagal('Gagal memperbarui info grup', response));
+      }
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static Future<void> leaveGroup(
+    String roomId, {
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final String roomIdNumerik = await resolusiRoomId(roomId, client: httpClient);
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(sendEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(<String, dynamic>{
+              'action': 'leave_group',
+              'room_id': roomIdNumerik,
+            }),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw RoomChatException(_pesanGagal('Gagal keluar dari grup', response));
+      }
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static Future<String> exportChat(
+    String roomId, {
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final String roomIdNumerik = await resolusiRoomId(roomId, client: httpClient);
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(sendEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(<String, dynamic>{
+              'action': 'export_chat',
+              'room_id': roomIdNumerik,
+            }),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw RoomChatException(_pesanGagal('Gagal mengekspor chat', response));
+      }
+      final String body = response.body.trim();
+      try {
+        final dynamic decoded = jsonDecode(body);
+        if (decoded is Map<String, dynamic>) {
+          final dynamic data = decoded['data'] ?? decoded;
+          if (data is String) return data;
+          if (data is Map<String, dynamic>) {
+            final dynamic text = data['text'] ?? data['content'] ?? data['export'] ?? data['chat'];
+            if (text is String) return text;
+          }
+        }
+      } catch (_) {}
+      return body;
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
   static Future<void> removeConversation(String roomId) async {
     try {
       final List<ChatConversation> existing = await getConversations();

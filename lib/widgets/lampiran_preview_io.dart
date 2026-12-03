@@ -35,3 +35,23 @@ Future<VideoPlayerController> buatControllerVideo({
   }
   return VideoPlayerController.networkUrl(Uri.parse(url!));
 }
+
+Future<String?> simpanLampiranBytes(
+  Uint8List bytes,
+  String name, {
+  String? mime,
+}) async {
+  await shareLampiran(bytes, name, mime: mime);
+  return name;
+}
+
+Future<String?> unduhLampiranBytes(
+  Uint8List bytes,
+  String name, {
+  String? mime,
+}) async {
+  final Directory baseDir = (await getDownloadsDirectory()) ?? await getTemporaryDirectory();
+  final File file = File('${baseDir.path}/$name');
+  await file.writeAsBytes(bytes, flush: true);
+  return file.path;
+}

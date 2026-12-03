@@ -1,10 +1,14 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../widgets/lampiran_preview.dart';
 
 import '../models/chat_conversation.dart';
@@ -18,6 +22,7 @@ import '../widgets/app_refresh_indicator.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/ticket_attachment_preview.dart';
+import 'group_info_screen.dart';
 
 typedef ChatMessageLoader = Future<List<ChatMessage>> Function(String roomId);
 typedef ChatMessageSender = Future<ChatMessage> Function(
@@ -54,10 +59,28 @@ class ChatDetailScreen extends StatefulWidget {
 
 class _ChatDetailScreenState extends State<ChatDetailScreen> {
   static const Color _selectionBlue = Color(0xFF0284C7);
+  static const List<Color> _senderPalette = <Color>[
+    Color(0xFF0F766E),
+    Color(0xFF4338CA),
+    Color(0xFFEA580C),
+    Color(0xFF7E22CE),
+    Color(0xFF059669),
+    Color(0xFF991B1B),
+    Color(0xFF1D4ED8),
+    Color(0xFF92400E),
+    Color(0xFFBE185D),
+    Color(0xFF0E7490),
+    Color(0xFF4D7C0F),
+    Color(0xFF6D28D9),
+    Color(0xFFB45309),
+    Color(0xFF0F766E),
+  ];
 
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final FocusNode _inputFocusNode = FocusNode();
   final Map<int, GlobalKey> _messageKeys = <int, GlobalKey>{};
+  final Map<String, Color> _senderColors = <String, Color>{};
   List<ChatMessage> _messages = const <ChatMessage>[];
   List<PlatformFile> _attachments = const <PlatformFile>[];
   bool _isLoading = true;
@@ -67,10 +90,15 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   ChatMessage? _selectedMessage;
   ChatMessage? _replyToMessage;
   int? _highlightedMessageId;
+  bool _hasLeftGroup = false;
+  DateTime? _leftGroupAt;
+  late ChatRoom _room;
 
   @override
   void initState() {
     super.initState();
+    _room = widget.room;
+    _loadSenderColors();
     _load();
     final Duration interval = widget.pollInterval ?? const Duration(seconds: 4);
     _pollingTimer = Timer.periodic(interval, (_) => _load(silent: true));
@@ -80,8 +108,64 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   void dispose() {
     _pollingTimer?.cancel();
     _scrollController.dispose();
+    _inputFocusNode.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadSenderColors() async {
+    if (!_room.isGroup) return;
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final Set<String> keys = prefs.getKeys();
+      final Map<String, Color> loaded = <String, Color>{};
+      for (final String k in keys) {
+        if (!k.startsWith('group_sender_color_')) continue;
+        final int? v = prefs.getInt(k);
+        if (v != null) loaded[k.replaceFirst('group_sender_color_', '')] = Color(v);
+      }
+      if (mounted) setState(() => _senderColors.addAll(loaded));
+    } catch (_) {}
+  }
+
+  String _senderColorKey(ChatMessage message) {
+    final int? sid = message.senderId;
+    if (sid != null && sid > 0) return sid.toString();
+    final String name = message.senderName.trim().toLowerCase();
+    return name.isNotEmpty ? 'name:$name' : 'msg:${message.id}';
+  }
+
+  Future<Color> _colorForMessage(ChatMessage message) async {
+    if (_isMine(message) || !_room.isGroup) return const Color(0xFF128C7E);
+    final String key = _senderColorKey(message);
+    final Color? cached = _senderColors[key];
+    if (cached != null) return cached;
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final String prefKey = 'group_sender_color_$key';
+    final int? stored = prefs.getInt(prefKey);
+    if (stored != null) {
+      final Color c = Color(stored);
+      if (mounted) setState(() => _senderColors[key] = c);
+      return c;
+    }
+    final Set<int> used = _senderColors.values.map((Color c) => c.toARGB32()).toSet();
+    Color picked = _senderPalette[key.hashCode.abs() % _senderPalette.length];
+    for (final Color c in _senderPalette) {
+      if (!used.contains(c.toARGB32())) {
+        picked = c;
+        break;
+      }
+    }
+    await prefs.setInt(prefKey, picked.toARGB32());
+    if (mounted) setState(() => _senderColors[key] = picked);
+    return picked;
+  }
+
+  void _ensureSenderColor(ChatMessage message) {
+    if (_isMine(message) || !_room.isGroup) return;
+    final String key = _senderColorKey(message);
+    if (_senderColors.containsKey(key)) return;
+    _colorForMessage(message);
   }
 
   Future<void> _load({bool silent = false}) async {
@@ -89,9 +173,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     if (!silent) setState(() => _isLoading = true);
     try {
       final List<ChatMessage> messages = widget.messageLoader != null
-          ? await widget.messageLoader!(widget.room.id)
+          ? await widget.messageLoader!(_room.id)
           : await RoomChatService.fetchMessages(
-              widget.room.id,
+              _room.id,
               client: widget.httpClient,
             );
       if (!mounted) return;
@@ -104,7 +188,16 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           if (m.id == 0) return true;
           return !serverIds.contains(m.id);
         }).toList();
-        _messages = <ChatMessage>[...messages, ...lokalBelumAda];
+        List<ChatMessage> merged = <ChatMessage>[...messages, ...lokalBelumAda];
+        if (_hasLeftGroup && _leftGroupAt != null) {
+          merged = merged.where((ChatMessage m) {
+            if (_isMine(m)) return true;
+            final DateTime? dt = _messageDate(m);
+            if (dt == null) return false;
+            return !dt.isAfter(_leftGroupAt!);
+          }).toList();
+        }
+        _messages = merged;
         _isLoading = false;
       });
       if (_messages.isNotEmpty) {
@@ -144,6 +237,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   }
 
   Future<void> _send() async {
+    if (_hasLeftGroup) return;
     final String text = _controller.text.trim();
     final bool adaLampiran = _attachments.isNotEmpty;
     if ((text.isEmpty && !adaLampiran) || _isSending) return;
@@ -153,9 +247,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       late ChatMessage message;
       if (!adaLampiran) {
         message = widget.messageSender != null
-            ? await widget.messageSender!(widget.room.id, text)
+            ? await widget.messageSender!(_room.id, text)
             : await RoomChatService.sendMessage(
-                widget.room.id,
+                _room.id,
                 text,
                 replyToId: replyTo?.id,
                 client: widget.httpClient,
@@ -166,9 +260,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           uploads.add(await toTicketUpload(file));
         }
         message = widget.attachmentSender != null
-            ? await widget.attachmentSender!(widget.room.id, text, uploads)
+            ? await widget.attachmentSender!(_room.id, text, uploads)
             : await RoomChatService.sendMessageWithAttachments(
-                widget.room.id,
+                _room.id,
                 text,
                 uploads,
                 replyToId: replyTo?.id,
@@ -229,13 +323,18 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       final DateTime now = DateTime.now();
 
       final ChatRoom updatedRoom = ChatRoom(
-        id: widget.room.id,
-        name: widget.room.name,
-        peerName: widget.room.peerName,
-        peerRole: widget.room.peerRole,
-        peerEmployeeId: widget.room.peerEmployeeId,
+        id: _room.id,
+        name: _room.name,
+        peerName: _room.peerName,
+        peerRole: _room.peerRole,
+        peerEmployeeId: _room.peerEmployeeId,
         lastMessage: text,
-        isGroup: widget.room.isGroup,
+        isGroup: _room.isGroup,
+        description: _room.description,
+        memberCount: _room.memberCount,
+        isCreator: _room.isCreator,
+        avatarUrl: _room.avatarUrl,
+        creatorId: _room.creatorId,
       );
 
       final ChatConversation conversation =
@@ -248,7 +347,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       if (isMine) {
         await RoomChatService.saveConversation(conversation);
       } else {
-        await RoomChatService.incrementUnread(widget.room.id);
+        await RoomChatService.incrementUnread(_room.id);
         await RoomChatService.saveConversation(conversation);
       }
       if (mounted) setState(() {});
@@ -374,6 +473,18 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     });
   }
 
+  void _startReplyFor(ChatMessage message) {
+    setState(() {
+      _replyToMessage = message;
+      _selectedMessage = null;
+    });
+  }
+
+  Future<void> _forwardMessageDirect(ChatMessage message) async {
+    _selectedMessage = message;
+    await _forwardSelected();
+  }
+
   Future<void> _scrollToMessage(int messageId) async {
     final GlobalKey? key = _messageKeys[messageId];
     final BuildContext? ctx = key?.currentContext;
@@ -427,7 +538,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     if (ok != true || !mounted) return;
     try {
       await RoomChatService.deleteMessage(
-        widget.room.id,
+        _room.id,
         selected.id,
         client: widget.httpClient,
       );
@@ -451,14 +562,14 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     _exitSelection();
     try {
       final ChatMessageInfo info = await RoomChatService.fetchMessageInfo(
-        widget.room.id,
+        _room.id,
         msg.id,
         client: widget.httpClient,
       );
       if (!mounted) return;
       final int readCount = info.readCount > 0 ? info.readCount : info.readers.length;
       final int total = info.totalRecipients;
-      final String ringkasan = widget.room.isGroup
+      final String ringkasan = _room.isGroup
           ? 'Dibaca oleh $readCount${total > 0 ? ' dari $total' : ''} karyawan'
           : (readCount >= 1 ? 'Dibaca' : 'Terkirim');
       await showModalBottomSheet<void>(
@@ -546,7 +657,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       final List<ChatRoom> targets = <ChatRoom>[];
       final Set<String> seen = <String>{};
       for (final ChatRoom r in rooms) {
-        if (r.id == widget.room.id) continue;
+        if (r.id == _room.id) continue;
         if (seen.add(r.id)) targets.add(r);
       }
       if (targets.isEmpty) {
@@ -637,7 +748,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       );
       if (sent != true || !mounted) return;
       await RoomChatService.forwardMessage(
-        widget.room.id,
+        _room.id,
         msg.id,
         selectedIds.toList(),
         client: widget.httpClient,
@@ -650,11 +761,31 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     }
   }
 
+  Future<void> _openGroupInfo() async {
+    if (!_room.isGroup) return;
+    final GroupInfoResult? result = await Navigator.of(context).push<GroupInfoResult>(
+      MaterialPageRoute<GroupInfoResult>(
+        builder: (_) => GroupInfoScreen(
+          room: _room,
+          httpClient: widget.httpClient,
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      if (result.room != null) _room = result.room!;
+      if (result.leftGroup) {
+        _hasLeftGroup = true;
+        _leftGroupAt = DateTime.now();
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final String title = widget.room.isGroup
-        ? widget.room.name
-        : (widget.room.peerName.isEmpty ? widget.room.name : widget.room.peerName);
+    final String title = _room.isGroup
+        ? _room.name
+        : (_room.peerName.isEmpty ? _room.name : _room.peerName);
     final bool selecting = _selectedMessage != null;
     return Scaffold(
       backgroundColor: const Color(0xFFEFEAE2),
@@ -667,7 +798,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 icon: const Icon(Icons.close),
                 onPressed: _exitSelection,
               ),
-              title: Text('1'),
+              title: const Text('1'),
               actions: <Widget>[
                 IconButton(
                   tooltip: 'Balas',
@@ -711,45 +842,53 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               ],
             )
           : GlassAppBar(
-              title: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Row(
+              title: InkWell(
+                onTap: _room.isGroup ? _openGroupInfo : null,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      Flexible(
-                        child: Text(
-                          title,
-                          style: const TextStyle(
-                              fontSize: 17, fontWeight: FontWeight.w800),
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Flexible(
+                            child: Text(
+                              title,
+                              style: const TextStyle(
+                                  fontSize: 17, fontWeight: FontWeight.w800),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: AppColors.success,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: AppColors.success,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2),
+                      Text(
+                        _room.isGroup
+                            ? 'Ketuk untuk info grup'
+                            : _room.peerRole,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ],
                   ),
-                  if (widget.room.peerRole.isNotEmpty)
-                    Text(
-                      widget.room.peerRole,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                ],
+                ),
               ),
               leading: _GroupAvatar(
-                room: widget.room,
+                room: _room,
                 size: 34,
               ),
             ),
@@ -773,7 +912,22 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                       ),
               ),
             ),
-            _buildInputArea(),
+            if (_hasLeftGroup)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+                color: AppColors.surface,
+                child: const Text(
+                  'Anda telah keluar dari grup ini',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              )
+            else
+              _buildInputArea(),
           ],
         ),
       ),
@@ -784,6 +938,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     final List<Widget> items = <Widget>[];
     String? lastSeparator;
     for (final ChatMessage message in _messages) {
+      _ensureSenderColor(message);
       final DateTime? messageTime = _messageDate(message);
       final String? separator = _dateSeparator(messageTime);
       if (separator != null && separator != lastSeparator) {
@@ -795,23 +950,33 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         () => GlobalKey(),
       );
       final int msgKeyId = message.id > 0 ? message.id : message.hashCode;
+      final bool mine = _isMine(message);
+      final Color senderColor = mine
+          ? Theme.of(context).colorScheme.primary
+          : (_senderColors[_senderColorKey(message)] ?? const Color(0xFF128C7E));
       items.add(
         KeyedSubtree(
           key: key,
-          child: _ChatBubble(
-            message: message,
-            mine: _isMine(message),
-            time: _formatTime(message),
-            isGroup: widget.room.isGroup,
-            selected: _selectedMessage?.id == message.id && message.id != 0,
-            highlighted: _highlightedMessageId == msgKeyId,
-            onLongPress: () => _enterSelection(message),
-            onTap: () {
-              if (_selectedMessage != null) {
-                _exitSelection();
-              }
-            },
-            onReplyTap: (int id) => _scrollToMessage(id),
+          child: _SwipeActionBubble(
+            mine: mine,
+            onReply: () => _startReplyFor(message),
+            onForward: () => _forwardMessageDirect(message),
+            child: _ChatBubble(
+              message: message,
+              mine: mine,
+              time: _formatTime(message),
+              isGroup: _room.isGroup,
+              selected: _selectedMessage?.id == message.id && message.id != 0,
+              highlighted: _highlightedMessageId == msgKeyId,
+              senderColor: senderColor,
+              onLongPress: () => _enterSelection(message),
+              onTap: () {
+                if (_selectedMessage != null) {
+                  _exitSelection();
+                }
+              },
+              onReplyTap: (int id) => _scrollToMessage(id),
+            ),
           ),
         ),
       );
@@ -931,21 +1096,43 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 color: AppColors.textSecondary,
               ),
               Expanded(
-                child: TextField(
-                  controller: _controller,
-                  minLines: 1,
-                  maxLines: 4,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _send(),
-                  decoration: InputDecoration(
-                    hintText: 'Ketik pesan...',
-                    filled: true,
-                    fillColor: AppColors.field,
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(24),
-                      borderSide: BorderSide.none,
+                child: Focus(
+                  onKeyEvent: (FocusNode node, KeyEvent event) {
+                    if (event is KeyDownEvent &&
+                        event.logicalKey == LogicalKeyboardKey.enter) {
+                      if (HardwareKeyboard.instance.isShiftPressed) {
+                        final TextEditingValue v = _controller.value;
+                        final int start = v.selection.start < 0 ? v.text.length : v.selection.start;
+                        final int end = v.selection.end < 0 ? v.text.length : v.selection.end;
+                        final String next = v.text.replaceRange(start, end, '\n');
+                        _controller.value = v.copyWith(
+                          text: next,
+                          selection: TextSelection.collapsed(offset: start + 1),
+                        );
+                        return KeyEventResult.handled;
+                      }
+                      _send();
+                      return KeyEventResult.handled;
+                    }
+                    return KeyEventResult.ignored;
+                  },
+                  child: TextField(
+                    controller: _controller,
+                    focusNode: _inputFocusNode,
+                    minLines: 1,
+                    maxLines: 5,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    decoration: InputDecoration(
+                      hintText: 'Ketik pesan...',
+                      filled: true,
+                      fillColor: AppColors.field,
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide.none,
+                      ),
                     ),
                   ),
                 ),
@@ -1018,6 +1205,7 @@ class _ChatBubble extends StatelessWidget {
     required this.mine,
     required this.time,
     required this.isGroup,
+    required this.senderColor,
     this.selected = false,
     this.highlighted = false,
     this.onLongPress,
@@ -1029,18 +1217,21 @@ class _ChatBubble extends StatelessWidget {
   final bool mine;
   final String time;
   final bool isGroup;
+  final Color senderColor;
   final bool selected;
   final bool highlighted;
   final VoidCallback? onLongPress;
   final VoidCallback? onTap;
   final ValueChanged<int>? onReplyTap;
 
-  static const Color _senderColor = Color(0xFFDCF8C6);
   static const Color _checkBlue = Color(0xFF0284C7);
 
   @override
   Widget build(BuildContext context) {
     final double maxW = MediaQuery.of(context).size.width * 0.75;
+    final Color bubbleColor = mine ? Theme.of(context).colorScheme.primary : Colors.white;
+    final Color textColor = mine ? Colors.white : AppColors.textPrimary;
+    final Color timeColor = mine ? Colors.white.withValues(alpha: 0.88) : AppColors.textSecondary.withValues(alpha: 0.85);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Align(
@@ -1054,18 +1245,14 @@ class _ChatBubble extends StatelessWidget {
               duration: const Duration(milliseconds: 180),
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
               decoration: BoxDecoration(
-                color: highlighted
-                    ? const Color(0xFFFFF59D)
-                    : (mine ? _senderColor : Colors.white),
+                color: highlighted ? const Color(0xFFFFF59D) : bubbleColor,
                 borderRadius: BorderRadius.only(
                   topLeft: const Radius.circular(14),
                   topRight: const Radius.circular(14),
                   bottomLeft: mine ? const Radius.circular(14) : Radius.zero,
                   bottomRight: mine ? Radius.zero : const Radius.circular(14),
                 ),
-                border: selected
-                    ? Border.all(color: _checkBlue, width: 1.2)
-                    : null,
+                border: selected ? Border.all(color: _checkBlue, width: 1.2) : null,
                 boxShadow: <BoxShadow>[
                   BoxShadow(
                     color: Colors.black.withValues(alpha: selected ? 0.08 : 0.05),
@@ -1080,62 +1267,64 @@ class _ChatBubble extends StatelessWidget {
                       borderRadius: BorderRadius.only(
                         topLeft: const Radius.circular(14),
                         topRight: const Radius.circular(14),
-                        bottomLeft:
-                            mine ? const Radius.circular(14) : Radius.zero,
-                        bottomRight:
-                            mine ? Radius.zero : const Radius.circular(14),
+                        bottomLeft: mine ? const Radius.circular(14) : Radius.zero,
+                        bottomRight: mine ? Radius.zero : const Radius.circular(14),
                       ),
                     )
                   : null,
               child: Column(
-                crossAxisAlignment:
-                    mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
                 children: <Widget>[
                   if (!mine && message.senderName.isNotEmpty && isGroup)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 2),
                       child: Text(
                         message.senderName,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF128C7E),
+                          color: senderColor,
                         ),
                       ),
                     ),
                   if (message.replyPreview != null || message.replyToId != null)
                     _replyQuote(context),
                   if (message.message.isNotEmpty)
-                    Text(
-                      message.message,
-                      style: const TextStyle(
+                    _LinkedText(
+                      text: message.message,
+                      style: TextStyle(fontSize: 14.5, color: textColor, height: 1.35),
+                      linkStyle: TextStyle(
                         fontSize: 14.5,
-                        color: AppColors.textPrimary,
+                        color: mine ? Colors.white : AppColors.primary,
                         height: 1.35,
+                        decoration: TextDecoration.underline,
+                        decorationColor: mine ? Colors.white : AppColors.primary,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   if (message.attachment != null) ...<Widget>[
                     const SizedBox(height: 6),
-                    _attachmentCard(context, message.attachment!),
+                    _attachmentCard(context, message.attachment!, mine: mine),
                   ],
                   const SizedBox(height: 2),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: <Widget>[
-                      Text(
-                        time,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          color: AppColors.textSecondary.withValues(alpha: 0.85),
-                        ),
-                      ),
+                      Text(time, style: TextStyle(fontSize: 10.5, color: timeColor)),
                       if (mine) ...<Widget>[
                         const SizedBox(width: 4),
-                        Icon(
-                          message.isReadByAll ? Icons.done_all : Icons.done,
-                          size: 15,
-                          color: _checkBlue,
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(
+                            message.isReadByAll ? Icons.done_all : Icons.done,
+                            size: 14,
+                            color: _checkBlue,
+                          ),
                         ),
                       ],
                     ],
@@ -1151,10 +1340,11 @@ class _ChatBubble extends StatelessWidget {
 
   Widget _replyQuote(BuildContext context) {
     final ChatReplyPreview? preview = message.replyPreview;
-    final String name = preview?.senderName.isNotEmpty == true
-        ? preview!.senderName
-        : 'Pesan';
+    final String name = preview?.senderName.isNotEmpty == true ? preview!.senderName : 'Pesan';
     final String text = preview?.previewText ?? 'Pesan';
+    final Color bg = mine ? Colors.white.withValues(alpha: 0.16) : Colors.black.withValues(alpha: 0.04);
+    final Color nameColor = mine ? Colors.white : _checkBlue;
+    final Color textColor = mine ? Colors.white.withValues(alpha: 0.9) : AppColors.textSecondary;
     return GestureDetector(
       onTap: message.replyToId != null ? () => onReplyTap?.call(message.replyToId!) : null,
       child: Container(
@@ -1162,9 +1352,9 @@ class _ChatBubble extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.04),
+          color: bg,
           borderRadius: BorderRadius.circular(8),
-          border: const Border(left: BorderSide(color: _checkBlue, width: 3)),
+          border: Border(left: BorderSide(color: mine ? Colors.white70 : _checkBlue, width: 3)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1173,21 +1363,14 @@ class _ChatBubble extends StatelessWidget {
               name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: _checkBlue,
-              ),
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: nameColor),
             ),
             const SizedBox(height: 2),
             Text(
               text,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-              ),
+              style: TextStyle(fontSize: 12, color: textColor),
             ),
           ],
         ),
@@ -1195,15 +1378,12 @@ class _ChatBubble extends StatelessWidget {
     );
   }
 
-  Widget _attachmentCard(BuildContext context, ChatAttachment attachment) {
+  Widget _attachmentCard(BuildContext context, ChatAttachment attachment, {required bool mine}) {
     final String mime = attachment.mime.isNotEmpty
         ? attachment.mime
-        : HrTicketService.mimeFromExtension(
-            attachment.fileName.split('.').last.toLowerCase(),
-          );
+        : HrTicketService.mimeFromExtension(attachment.fileName.split('.').last.toLowerCase());
     final bool isImage = mime.startsWith('image/');
     final bool bisaDibuka = attachment.url.trim().isNotEmpty;
-
     if (isImage && bisaDibuka) {
       return GestureDetector(
         onTap: () => LampiranViewer.buka(
@@ -1230,42 +1410,38 @@ class _ChatBubble extends StatelessWidget {
                 child: const CircularProgressIndicator(strokeWidth: 2),
               );
             },
-              errorBuilder: (_, _, _) => _fileCard(context, attachment, bisaDibuka),
+            errorBuilder: (_, _, _) => _fileCard(context, attachment, bisaDibuka, mine: mine),
           ),
         ),
       );
     }
-    return _fileCard(context, attachment, bisaDibuka);
+    return _fileCard(context, attachment, bisaDibuka, mine: mine);
   }
 
-  Widget _fileCard(BuildContext context, ChatAttachment attachment, bool bisaDibuka) {
+  Widget _fileCard(BuildContext context, ChatAttachment attachment, bool bisaDibuka, {required bool mine}) {
     final String mime = attachment.mime.isNotEmpty
         ? attachment.mime
-        : HrTicketService.mimeFromExtension(
-            attachment.fileName.split('.').last.toLowerCase(),
-          );
+        : HrTicketService.mimeFromExtension(attachment.fileName.split('.').last.toLowerCase());
     final bool isVideo = mime.startsWith('video/');
     final bool isImage = mime.startsWith('image/');
+    final Color fg = mine ? Colors.white : AppColors.textPrimary;
+    final Color sub = mine ? Colors.white.withValues(alpha: 0.85) : AppColors.textSecondary;
     return InkWell(
       onTap: bisaDibuka ? () => _openAttachment(context, attachment) : null,
       borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.55),
+          color: mine ? Colors.white.withValues(alpha: 0.16) : Colors.white.withValues(alpha: 0.55),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: mine ? Colors.white24 : AppColors.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Icon(
-              isVideo
-                  ? Icons.video_file_rounded
-                  : isImage
-                      ? Icons.image_outlined
-                      : Icons.insert_drive_file_rounded,
-              color: AppColors.primary,
+              isVideo ? Icons.video_file_rounded : isImage ? Icons.image_outlined : Icons.insert_drive_file_rounded,
+              color: mine ? Colors.white : AppColors.primary,
               size: 30,
             ),
             const SizedBox(width: 10),
@@ -1278,27 +1454,19 @@ class _ChatBubble extends StatelessWidget {
                     attachment.fileName,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: fg),
                   ),
                   Text(
                     isVideo ? 'Video' : isImage ? 'Foto' : 'Dokumen',
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      color: AppColors.textSecondary,
-                    ),
+                    style: TextStyle(fontSize: 10.5, color: sub),
                   ),
                 ],
               ),
             ),
             if (bisaDibuka)
-              const Padding(
-                padding: EdgeInsets.only(left: 6),
-                child: Icon(Icons.open_in_new_rounded,
-                    size: 16, color: AppColors.primary),
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: Icon(Icons.open_in_new_rounded, size: 16, color: mine ? Colors.white : AppColors.primary),
               ),
           ],
         ),
@@ -1317,3 +1485,151 @@ class _ChatBubble extends StatelessWidget {
         mime: attachment.mime,
       );
 }
+
+class _SwipeActionBubble extends StatefulWidget {
+  const _SwipeActionBubble({
+    required this.mine,
+    required this.onReply,
+    required this.onForward,
+    required this.child,
+  });
+
+  final bool mine;
+  final VoidCallback onReply;
+  final VoidCallback onForward;
+  final Widget child;
+
+  @override
+  State<_SwipeActionBubble> createState() => _SwipeActionBubbleState();
+}
+
+class _SwipeActionBubbleState extends State<_SwipeActionBubble> {
+  static const double _threshold = 56;
+  double _dragDx = 0;
+  bool _triggered = false;
+
+  void _onUpdate(DragUpdateDetails d) {
+    final double next = (_dragDx + d.delta.dx).clamp(-90.0, 90.0);
+    if (!_triggered && next.abs() >= _threshold) {
+      _triggered = true;
+      if (!kIsWeb) HapticFeedback.lightImpact();
+    }
+    if (_triggered && next.abs() < _threshold) _triggered = false;
+    setState(() => _dragDx = next);
+  }
+
+  void _onEnd(DragEndDetails _) {
+    final double dx = _dragDx;
+    setState(() {
+      _dragDx = 0;
+      _triggered = false;
+    });
+    if (dx.abs() < _threshold) return;
+    if (widget.mine) {
+      if (dx < 0) {
+        widget.onReply();
+      } else {
+        widget.onForward();
+      }
+    } else {
+      if (dx > 0) {
+        widget.onReply();
+      } else {
+        widget.onForward();
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool showReply = widget.mine ? _dragDx < -8 : _dragDx > 8;
+    final Alignment iconAlign = showReply
+        ? (widget.mine ? Alignment.centerRight : Alignment.centerLeft)
+        : (widget.mine ? Alignment.centerLeft : Alignment.centerRight);
+    return Stack(
+      alignment: Alignment.center,
+      children: <Widget>[
+        if (_dragDx.abs() > 8)
+          Align(
+            alignment: iconAlign,
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 10),
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                showReply ? Icons.reply_rounded : Icons.shortcut_rounded,
+                size: 18,
+                color: AppColors.primary,
+              ),
+            ),
+          ),
+        Transform.translate(
+          offset: Offset(_dragDx, 0),
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragUpdate: _onUpdate,
+            onHorizontalDragEnd: _onEnd,
+            child: widget.child,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LinkedText extends StatelessWidget {
+  const _LinkedText({
+    required this.text,
+    required this.style,
+    required this.linkStyle,
+  });
+
+  final String text;
+  final TextStyle style;
+  final TextStyle linkStyle;
+
+  static final RegExp _urlRegex = RegExp(
+    r'((?:https?:\/\/|www\.)[^\s]+)',
+    caseSensitive: false,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final List<InlineSpan> spans = <InlineSpan>[];
+    int start = 0;
+    for (final RegExpMatch m in _urlRegex.allMatches(text)) {
+      if (m.start > start) {
+        spans.add(TextSpan(text: text.substring(start, m.start), style: style));
+      }
+      final String raw = m.group(0)!;
+      final String href = raw.toLowerCase().startsWith('http') ? raw : 'https://';
+      spans.add(TextSpan(
+        text: raw,
+        style: linkStyle,
+        recognizer: TapGestureRecognizer()
+          ..onTap = () async {
+            final Uri? uri = Uri.tryParse(href);
+            if (uri == null) return;
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+          },
+      ));
+      start = m.end;
+    }
+    if (start < text.length) {
+      spans.add(TextSpan(text: text.substring(start), style: style));
+    }
+    if (spans.isEmpty) return Text(text, style: style);
+    return RichText(text: TextSpan(children: spans));
+  }
+}
+
+
+
+
+
+
+

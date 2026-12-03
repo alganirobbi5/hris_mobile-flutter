@@ -1,3 +1,5 @@
+﻿// ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
+import 'dart:html' as html;
 import 'dart:typed_data';
 
 import 'package:share_plus/share_plus.dart';
@@ -27,3 +29,38 @@ Future<VideoPlayerController> buatControllerVideo({
   }
   return VideoPlayerController.networkUrl(Uri.parse(url!));
 }
+
+Future<String?> simpanLampiranBytes(
+  Uint8List bytes,
+  String name, {
+  String? mime,
+}) async {
+  final String type = (mime == null || mime.isEmpty) ? 'application/octet-stream' : mime;
+  await SharePlus.instance.share(
+    ShareParams(
+      files: <XFile>[XFile.fromData(bytes, name: name, mimeType: type)],
+    ),
+  );
+  return name;
+}
+
+Future<String?> unduhLampiranBytes(
+  Uint8List bytes,
+  String name, {
+  String? mime,
+}) async {
+  final String type = (mime == null || mime.isEmpty) ? 'application/octet-stream' : mime;
+  final html.Blob blob = html.Blob(<dynamic>[bytes], type);
+  final String url = html.Url.createObjectUrlFromBlob(blob);
+  final html.AnchorElement anchor = html.AnchorElement(href: url)
+    ..download = name
+    ..style.display = 'none';
+  html.document.body?.children.add(anchor);
+  anchor.click();
+  anchor.remove();
+  html.Url.revokeObjectUrl(url);
+  return name;
+}
+
+
+

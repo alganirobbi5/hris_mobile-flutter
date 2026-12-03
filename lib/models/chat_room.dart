@@ -7,6 +7,11 @@ class ChatRoom {
     this.peerEmployeeId,
     this.lastMessage = '',
     this.isGroup = false,
+    this.description = '',
+    this.memberCount,
+    this.isCreator = false,
+    this.avatarUrl = '',
+    this.creatorId,
   });
 
   final String id;
@@ -16,6 +21,11 @@ class ChatRoom {
   final int? peerEmployeeId;
   final String lastMessage;
   final bool isGroup;
+  final String description;
+  final int? memberCount;
+  final bool isCreator;
+  final String avatarUrl;
+  final int? creatorId;
 
   factory ChatRoom.fromJson(Map<String, dynamic> json) {
     final String id = textOrFallback(json['room_id'] ?? json['id'], '');
@@ -25,6 +35,12 @@ class ChatRoom {
         roomType == 'group' ||
         roomType == 'company_general' ||
         id == 'company';
+    final dynamic mc = json['member_count'] ?? json['jumlah_anggota'] ?? json['members_count'] ?? json['total_members'];
+    final int? memberCount = intOrNull(mc);
+    final bool isCreator = json['is_creator'] == true ||
+        json['isCreator'] == true ||
+        json['creator'] == true ||
+        json['is_owner'] == true;
     return ChatRoom(
       id: id,
       name: textOrFallback(json['room_name'] ?? json['name'] ?? json['nama'], ''),
@@ -38,6 +54,17 @@ class ChatRoom {
       ),
       lastMessage: textOrFallback(json['last_message'] ?? json['pesan_terakhir'], ''),
       isGroup: group,
+      description: textOrFallback(
+        json['description'] ?? json['deskripsi'] ?? json['group_description'],
+        '',
+      ),
+      memberCount: memberCount,
+      isCreator: isCreator,
+      avatarUrl: textOrFallback(
+        json['avatar_url'] ?? json['avatar'] ?? json['photo'] ?? json['foto_grup'] ?? json['group_photo'],
+        '',
+      ),
+      creatorId: intOrNull(json['creator_id'] ?? json['created_by'] ?? json['owner_id']),
     );
   }
 }

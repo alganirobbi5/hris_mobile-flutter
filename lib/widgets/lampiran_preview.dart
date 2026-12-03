@@ -693,6 +693,24 @@ class _LampiranDokumenViewer extends StatelessWidget {
 class LampiranViewer {
   const LampiranViewer._();
 
+  static Future<String?> simpanBytes({
+    required BuildContext context,
+    required Uint8List bytes,
+    required String fileName,
+    String? mime,
+  }) {
+    return impl.simpanLampiranBytes(bytes, fileName, mime: mime);
+  }
+
+  static Future<String?> unduhBytes({
+    required BuildContext context,
+    required Uint8List bytes,
+    required String fileName,
+    String? mime,
+  }) {
+    return impl.unduhLampiranBytes(bytes, fileName, mime: mime);
+  }
+
   static Future<void> buka(
     BuildContext context, {
     required String sumber,
