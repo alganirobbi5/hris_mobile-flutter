@@ -29,6 +29,8 @@ class UbahLokasiScreen extends StatefulWidget {
 
 class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
   bool _isLoading = true;
+  bool _locationRequired = true;
+  bool _savingSetting = false;
   String? _error;
   List<LocationItem> _locations = const <LocationItem>[];
 
@@ -73,6 +75,12 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
             decoded['lokasi'] ??
             decoded['data'] ??
             decoded['result'];
+        if (decoded['location_required'] is bool) {
+          _locationRequired = decoded['location_required'] as bool;
+        } else if (decoded['location_required'] != null) {
+          final String v = decoded['location_required'].toString().toLowerCase();
+          _locationRequired = !(v == '0' || v == 'false' || v == 'off');
+        }
       }
       final List<LocationItem> items = <LocationItem>[];
       if (raw is List) {
@@ -112,6 +120,30 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
       throw LocationException(
         (decoded['message'] ?? 'Gagal menyimpan lokasi.').toString(),
       );
+    }
+  }
+
+  Future<void> _toggleLocationRequired(bool value) async {
+    if (_savingSetting) return;
+    setState(() => _savingSetting = true);
+    try {
+      final Map<String, dynamic> body = <String, dynamic>{
+        'action': 'set_location_required',
+        'location_required': value,
+      };
+      if (_effectiveCompanyId != null) body['company_id'] = _effectiveCompanyId;
+      await _post(body);
+      if (!mounted) return;
+      setState(() => _locationRequired = value);
+      AppToast.success(value
+          ? 'Lokasi perusahaan diaktifkan'
+          : 'Lokasi perusahaan dinonaktifkan');
+    } on LocationException catch (e) {
+      if (mounted) AppToast.error(e.message);
+    } catch (_) {
+      if (mounted) AppToast.error('Gagal memperbarui pengaturan lokasi');
+    } finally {
+      if (mounted) setState(() => _savingSetting = false);
     }
   }
 
@@ -276,65 +308,124 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
                 ? Center(child: Text(_error!))
                 : RefreshIndicator(
                     onRefresh: _fetch,
-                    child: ListView.builder(
+                    child: ListView(
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
-                      itemCount: _locations.length,
-                      itemBuilder: (BuildContext context, int index) {
-                        final LocationItem lokasi = _locations[index];
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: SectionCard(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Text(
-                                  lokasi.name,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'Koordinat: ${lokasi.koordinat}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Radius Absensi: ${lokasi.radiusMeter} meter',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
+                      children: <Widget>[
+                        SectionCard(
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: <Widget>[
-                                    OutlinedButton.icon(
-                                      onPressed: () => _tambahAtauEdit(existing: lokasi),
-                                      icon: const Icon(Icons.edit_outlined, size: 16),
-                                      label: const Text('Edit'),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    OutlinedButton.icon(
-                                      onPressed: () => _hapus(lokasi),
-                                      icon: const Icon(Icons.delete_outline, size: 16),
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor: AppColors.danger,
+                                    const Text(
+                                      'Lokasi Perusahaan',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.textPrimary,
                                       ),
-                                      label: const Text('Hapus'),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      _locationRequired
+                                          ? 'Aktif: absen wajib mengikuti lokasi perusahaan yang terdaftar.'
+                                          : 'Off: absen bebas, tidak perlu mengikuti lokasi yang tertera.',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary,
+                                      ),
                                     ),
                                   ],
                                 ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(width: 12),
+                              Column(
+                                children: <Widget>[
+                                  Switch.adaptive(
+                                    value: _locationRequired,
+                                    onChanged: _savingSetting ? null : _toggleLocationRequired,
+                                  ),
+                                  Text(
+                                    _locationRequired ? 'Aktif' : 'Off',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: _locationRequired ? AppColors.success : AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
-                        );
-                      },
+                        ),
+                        const SizedBox(height: 12),
+                        if (_locations.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 24),
+                            child: Center(
+                              child: Text(
+                                'Belum ada lokasi terdaftar.',
+                                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                              ),
+                            ),
+                          )
+                        else
+                          for (final LocationItem lokasi in _locations)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: SectionCard(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      lokasi.name,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Koordinat: ${lokasi.koordinat}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Radius Absensi: ${lokasi.radiusMeter} meter',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      children: <Widget>[
+                                        OutlinedButton.icon(
+                                          onPressed: () => _tambahAtauEdit(existing: lokasi),
+                                          icon: const Icon(Icons.edit_outlined, size: 16),
+                                          label: const Text('Edit'),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        OutlinedButton.icon(
+                                          onPressed: () => _hapus(lokasi),
+                                          icon: const Icon(Icons.delete_outline, size: 16),
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor: AppColors.danger,
+                                          ),
+                                          label: const Text('Hapus'),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                      ],
                     ),
                   ),
       ),
