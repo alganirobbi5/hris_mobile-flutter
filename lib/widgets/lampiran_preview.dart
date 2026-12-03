@@ -10,6 +10,7 @@ import 'lampiran_preview_io.dart'
 
 import '../models/lampiran_pengumuman.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_toast.dart';
 
 class LampiranPreview extends StatelessWidget {
   const LampiranPreview({
@@ -17,6 +18,7 @@ class LampiranPreview extends StatelessWidget {
     required this.lampiran,
     this.compact = false,
     this.allowPlayback = false,
+    this.allowOpen = false,
     this.height,
     this.showShare = false,
     this.shareText,
@@ -25,6 +27,7 @@ class LampiranPreview extends StatelessWidget {
   final LampiranPengumuman lampiran;
   final bool compact;
   final bool allowPlayback;
+  final bool allowOpen;
   final double? height;
   final bool showShare;
   final String? shareText;
@@ -60,20 +63,71 @@ class LampiranPreview extends StatelessWidget {
     } catch (_) {}
   }
 
+  Future<void> _bukaPenuh(BuildContext context) async {
+    if (lampiran.isImage) {
+      final Uint8List? bytes = lampiran.decodeBytes();
+      final String? url = bytes == null ? lampiran.resolvedUrl() : null;
+      if (bytes == null && url == null) {
+        AppToast.warning('Pratinjau gambar tidak tersedia.');
+        return;
+      }
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => _LampiranImageViewer(
+            lampiran: lampiran,
+            bytes: bytes,
+            url: url,
+            shareText: shareText,
+          ),
+        ),
+      );
+      return;
+    }
+    if (lampiran.isVideo) {
+      final String? url = lampiran.resolvedUrl();
+      final Uint8List? bytes = url == null ? lampiran.decodeBytes() : null;
+      if (url == null && (bytes == null || bytes.isEmpty)) {
+        AppToast.warning('Pratinjau video tidak tersedia.');
+        return;
+      }
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => _LampiranVideoViewer(
+            lampiran: lampiran,
+            url: url,
+            bytes: bytes,
+            shareText: shareText,
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final double tinggi = height ?? (compact ? 90 : 160);
+    final bool bisaDibuka = allowOpen && (lampiran.isImage || lampiran.isVideo);
+
+    Widget preview;
+    if (lampiran.isImage) {
+      preview = _buildGambar(tinggi);
+    } else if (lampiran.isVideo && allowPlayback) {
+      preview = _VideoPreview(lampiran: lampiran, height: tinggi);
+    } else {
+      preview = _buildIkonVideoAtauFile();
+    }
+    if (bisaDibuka) {
+      preview = GestureDetector(
+        onTap: () => _bukaPenuh(context),
+        child: preview,
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (lampiran.isImage)
-          _buildGambar(tinggi)
-        else if (lampiran.isVideo && allowPlayback)
-          _VideoPreview(lampiran: lampiran, height: tinggi)
-        else
-          _buildIkonVideoAtauFile(),
+        preview,
         const SizedBox(height: 6),
         Row(
           children: [
@@ -97,9 +151,21 @@ class LampiranPreview extends StatelessWidget {
                 ),
               ),
             ),
+            if (bisaDibuka && !compact)
+              IconButton(
+                onPressed: () => _bukaPenuh(context),
+                icon: const Icon(Icons.fullscreen_rounded, size: 18),
+                color: AppColors.primary,
+                tooltip: 'Lihat lebih besar',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(
+                  minWidth: 32,
+                  minHeight: 32,
+                ),
+              ),
             if (showShare)
               IconButton(
-                onPressed: () => bagikan(lampiran, text: shareText),
+                onPressed: () => LampiranPreview.bagikan(lampiran, text: shareText),
                 icon: const Icon(Icons.share_outlined, size: 18),
                 color: AppColors.primary,
                 tooltip: 'Buka / Bagikan Lampiran',
@@ -193,6 +259,201 @@ class LampiranPreview extends StatelessWidget {
   }
 }
 
+
+class _LampiranImageViewer extends StatelessWidget {
+  const _LampiranImageViewer({
+    required this.lampiran,
+    this.bytes,
+    this.url,
+    this.shareText,
+  });
+
+  final LampiranPengumuman lampiran;
+  final Uint8List? bytes;
+  final String? url;
+  final String? shareText;
+
+  @override
+  Widget build(BuildContext context) {
+    const Widget fallback = Center(
+      child: Text(
+        'Gambar tidak dapat ditampilkan',
+        style: TextStyle(color: Colors.white),
+      ),
+    );
+    final Widget image = bytes != null
+        ? Image.memory(bytes!, fit: BoxFit.contain, errorBuilder: (_, _, _) => fallback)
+        : Image.network(
+            url!,
+            fit: BoxFit.contain,
+            loadingBuilder: (BuildContext context, Widget child, ImageChunkEvent? progress) {
+              if (progress == null) return child;
+              return const Center(
+                child: CircularProgressIndicator(color: Colors.white),
+              );
+            },
+            errorBuilder: (_, _, _) => fallback,
+          );
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text(
+          lampiran.namaFile,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 14),
+        ),
+        actions: <Widget>[
+          IconButton(
+            onPressed: () => LampiranPreview.bagikan(lampiran, text: shareText),
+            icon: const Icon(Icons.share_outlined),
+            tooltip: 'Bagikan gambar',
+          ),
+        ],
+      ),
+      body: Center(
+        child: InteractiveViewer(
+          minScale: 0.5,
+          maxScale: 6,
+          child: image,
+        ),
+      ),
+    );
+  }
+}
+
+class _LampiranVideoViewer extends StatefulWidget {
+  const _LampiranVideoViewer({
+    required this.lampiran,
+    this.url,
+    this.bytes,
+    this.shareText,
+  });
+
+  final LampiranPengumuman lampiran;
+  final String? url;
+  final Uint8List? bytes;
+  final String? shareText;
+
+  @override
+  State<_LampiranVideoViewer> createState() => _LampiranVideoViewerState();
+}
+
+class _LampiranVideoViewerState extends State<_LampiranVideoViewer> {
+  VideoPlayerController? _controller;
+  bool _gagal = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _siapkan();
+  }
+
+  Future<void> _siapkan() async {
+    VideoPlayerController? controller;
+    try {
+      controller = await impl.buatControllerVideo(
+        url: widget.url,
+        bytes: widget.bytes,
+        namaFile: widget.lampiran.namaFile,
+      );
+      await controller.initialize();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      controller.setLooping(true);
+      setState(() => _controller = controller);
+      await controller.play();
+    } catch (_) {
+      await controller?.dispose();
+      if (mounted) setState(() => _gagal = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  void _togglePlay() {
+    final VideoPlayerController? controller = _controller;
+    if (controller == null) return;
+    if (controller.value.isPlaying) {
+      controller.pause();
+    } else {
+      controller.play();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text(
+          widget.lampiran.namaFile,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 14),
+        ),
+        actions: <Widget>[
+          IconButton(
+            onPressed: () =>
+                LampiranPreview.bagikan(widget.lampiran, text: widget.shareText),
+            icon: const Icon(Icons.share_outlined),
+            tooltip: 'Bagikan video',
+          ),
+        ],
+      ),
+      body: _gagal
+          ? const Center(
+              child: Text(
+                'Video tidak dapat diputar',
+                style: TextStyle(color: Colors.white),
+              ),
+            )
+          : _controller == null
+              ? const Center(
+                  child: CircularProgressIndicator(color: Colors.white),
+                )
+              : Center(
+                  child: AspectRatio(
+                    aspectRatio: _controller!.value.aspectRatio == 0
+                        ? 16 / 9
+                        : _controller!.value.aspectRatio,
+                    child: GestureDetector(
+                      onTap: _togglePlay,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: <Widget>[
+                          VideoPlayer(_controller!),
+                          ValueListenableBuilder<VideoPlayerValue>(
+                            valueListenable: _controller!,
+                            builder: (_, VideoPlayerValue value, _) {
+                              if (value.isPlaying) return const SizedBox.shrink();
+                              return const Icon(
+                                Icons.play_circle_fill,
+                                size: 64,
+                                color: Colors.white,
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+    );
+  }
+}
+
 class _VideoPreview extends StatefulWidget {
   const _VideoPreview({required this.lampiran, required this.height});
 
@@ -216,13 +477,24 @@ class _VideoPreviewState extends State<_VideoPreview> {
   Future<void> _siapkan() async {
     try {
       final String? url = widget.lampiran.resolvedUrl();
-      if (url == null || url.isEmpty) {
+      final Uint8List? bytes = (url == null || url.isEmpty)
+          ? widget.lampiran.decodeBytes()
+          : null;
+      if ((url == null || url.isEmpty) && (bytes == null || bytes.isEmpty)) {
         if (mounted) setState(() => _gagal = true);
         return;
       }
-      final VideoPlayerController controller =
-          VideoPlayerController.networkUrl(Uri.parse(url));
-      await controller.initialize();
+      final VideoPlayerController controller = await impl.buatControllerVideo(
+        url: url,
+        bytes: bytes,
+        namaFile: widget.lampiran.namaFile,
+      );
+      try {
+        await controller.initialize();
+      } catch (_) {
+        await controller.dispose();
+        rethrow;
+      }
       if (!mounted) {
         await controller.dispose();
         return;

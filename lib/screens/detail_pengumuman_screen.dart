@@ -187,6 +187,7 @@ class DetailPengumumanScreen extends StatelessWidget {
                 LampiranPreview(
                   lampiran: lampiranData,
                   allowPlayback: true,
+                  allowOpen: true,
                   showShare: true,
                   shareText: judul,
                 ),
