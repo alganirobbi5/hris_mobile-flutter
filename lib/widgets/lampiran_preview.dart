@@ -121,10 +121,6 @@ class LampiranPreview extends StatelessWidget {
         AppToast.warning('Pratinjau video tidak tersedia.');
         return;
       }
-      if (resolvedUrl != null && resolvedUrl.isNotEmpty) {
-        await _bukaDokumenEksternal(resolvedUrl);
-        return;
-      }
       await nav.push<void>(
         MaterialPageRoute<void>(
           builder: (_) => _LampiranVideoViewer(
@@ -218,7 +214,7 @@ class LampiranPreview extends StatelessWidget {
     } else {
       preview = _buildIkonVideoAtauFile();
     }
-    if (bisaDibuka) {
+    if (bisaDibuka && !lampiran.isVideo) {
       preview = GestureDetector(
         onTap: () => _bukaPenuh(context),
         child: preview,
@@ -253,7 +249,7 @@ class LampiranPreview extends StatelessWidget {
                 ),
               ),
             ),
-            if (bisaDibuka && !compact)
+            if (bisaDibuka && (!compact || lampiran.isVideo))
               IconButton(
                 onPressed: () => _bukaPenuh(context),
                 icon: const Icon(Icons.fullscreen_rounded, size: 18),
@@ -598,6 +594,13 @@ class _LampiranVideoViewerState extends State<_LampiranVideoViewer> {
           style: const TextStyle(fontSize: 14),
         ),
         actions: <Widget>[
+          if ((widget.url ?? '').trim().isNotEmpty)
+            IconButton(
+              onPressed: () =>
+                  LampiranPreview._bukaDokumenEksternal(widget.url!.trim()),
+              icon: const Icon(Icons.open_in_new),
+              tooltip: 'Buka di aplikasi lain',
+            ),
           IconButton(
             onPressed: () => LampiranPreview.bagikan(
               widget.lampiran,
