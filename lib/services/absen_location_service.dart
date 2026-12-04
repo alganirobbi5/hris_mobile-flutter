@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 
@@ -38,10 +39,13 @@ class AbsenLocationService {
           accuracy: LocationAccuracy.high,
           timeLimit: Duration(seconds: 10),
         ),
-      );
+      ).timeout(const Duration(seconds: 12));
     } catch (_) {
-      final Position? lastKnown = await Geolocator.getLastKnownPosition();
-      if (lastKnown != null) return lastKnown;
+      if (!kIsWeb) {
+        final Position? lastKnown = await Geolocator.getLastKnownPosition()
+            .timeout(const Duration(seconds: 6));
+        if (lastKnown != null) return lastKnown;
+      }
       rethrow;
     }
   }
