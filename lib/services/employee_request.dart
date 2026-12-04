@@ -503,15 +503,20 @@ class EmployeeRequest {
     required int employeeId,
     required int atasanTujuanId,
     required String periode,
+    required String periodLabel,
     required String judul,
     required String deskripsi,
     required String attachmentName,
   }) {
+    final String p = periode.trim();
+    final String pl = periodLabel.trim().isEmpty ? p : periodLabel.trim();
     return <String, dynamic>{
       'action': 'create',
       'employee_id': employeeId,
       'atasan_tujuan_id': atasanTujuanId,
-      'periode': periode,
+      'periode': p,
+      'period': p,
+      'period_label': pl,
       'judul': judul,
       'deskripsi': deskripsi,
       'attachment_name': attachmentName,
@@ -738,6 +743,27 @@ class EmployeeRequest {
     } finally {
       if (ownsClient) httpClient.close();
     }
+  }
+
+  static String resolveServerFileUrl(String rawUrl) {
+    final String raw = rawUrl.trim();
+    if (raw.isEmpty) return '';
+    final String normalized = raw.replaceAll('\\', '/');
+    final Uri? parsed = Uri.tryParse(normalized);
+    if (parsed != null && parsed.hasScheme) {
+      final String scheme = parsed.scheme.toLowerCase();
+      if (scheme == 'http' || scheme == 'https') {
+        return Uri.encodeFull(normalized);
+      }
+    }
+    final int uploadsIdx = normalized.toLowerCase().indexOf('uploads/');
+    final String relative = uploadsIdx >= 0
+        ? normalized.substring(uploadsIdx)
+        : normalized.replaceFirst(RegExp(r'^/+'), '');
+    final String base = ApiConfig.baseUrl.endsWith('/')
+        ? ApiConfig.baseUrl
+        : '${ApiConfig.baseUrl}/';
+    return Uri.encodeFull(Uri.parse(base).resolve(relative).toString());
   }
 
   static Future<void> attachPlatformFile(

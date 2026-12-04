@@ -885,6 +885,14 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
               ),
             ),
           ],
+          if (_isHrReadOnlyCutiIzin)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                'Mode Lihat Riwayat (Persetujuan oleh SLT)',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary.withValues(alpha: 0.9)),
+              ),
+            ),
           if (bisaApprove) ...[
             const SizedBox(height: 14),
             Row(
@@ -1669,10 +1677,13 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
     }
   }
 
+  bool get _isHrReadOnlyCutiIzin => _isHr && !_isLeaveLeader;
+
   @override
   Widget build(BuildContext context) {
+    final String title = _isHrReadOnlyCutiIzin ? 'Riwayat Cuti & Izin' : 'Persetujuan';
     return Scaffold(
-      appBar: GlassAppBar(title: const Text('Persetujuan')),
+      appBar: GlassAppBar(title: Text(title)),
       body: SafeArea(
         top: false,
         child: AppRefreshIndicator(
@@ -1688,9 +1699,9 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Text(
-                  'Persetujuan',
-                  style: TextStyle(
+                Text(
+                  title,
+                  style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.4,
@@ -1698,13 +1709,30 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'Tinjau dan proses pengajuan cuti serta izin keluar karyawan.',
-                  style: TextStyle(
+                Text(
+                  _isHrReadOnlyCutiIzin
+                      ? 'Lihat seluruh riwayat pengajuan cuti dan izin keluar karyawan.'
+                      : 'Tinjau dan proses pengajuan cuti serta izin keluar karyawan.',
+                  style: const TextStyle(
                     fontSize: 13.5,
                     color: AppColors.textSecondary,
                   ),
                 ),
+                if (_isHrReadOnlyCutiIzin) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                    ),
+                    child: const Text(
+                      'Mode Lihat Riwayat (Persetujuan oleh SLT)',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.primary),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 20),
                 _buildLeaderCard(),
                 const SizedBox(height: 16),
@@ -2157,6 +2185,14 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
               ),
             ],
           ],
+          if (_isHrReadOnlyCutiIzin)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                'Mode Lihat Riwayat (Persetujuan oleh SLT)',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary.withValues(alpha: 0.9)),
+              ),
+            ),
           if (bisaApprove) ...[
             const SizedBox(height: 14),
             Row(

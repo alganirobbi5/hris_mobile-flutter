@@ -934,6 +934,7 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
   }
 
   Future<void> _submit() async {
+    final String periode = _periode.text.trim();
     if (_judul.text.trim().isEmpty) {
       AppToast.warning('Judul laporan wajib diisi');
       return;
@@ -951,7 +952,8 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
       final Map<String, dynamic> body = EmployeeRequest.performanceCreateBody(
         employeeId: widget.employeeId,
         atasanTujuanId: _atasanId,
-        periode: _periode.text.trim(),
+        periode: periode,
+        periodLabel: periode,
         judul: _judul.text.trim(),
         deskripsi: _deskripsi.text.trim(),
         attachmentName: _files.map((PlatformFile f) => f.name).join(', '),

@@ -922,15 +922,22 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       Position position;
       try {
         position = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.high,
-            timeLimit: Duration(seconds: 10),
+          locationSettings: LocationSettings(
+            accuracy: kIsWeb ? LocationAccuracy.medium : LocationAccuracy.high,
+            timeLimit: const Duration(seconds: 8),
           ),
         );
-      } catch (_) {
-        final Position? lastKnown = await Geolocator.getLastKnownPosition();
-        if (lastKnown == null) rethrow;
-        position = lastKnown;
+      } catch (e) {
+        if (!kIsWeb) {
+          final Position? lastKnown = await Geolocator.getLastKnownPosition();
+          if (lastKnown != null) {
+            position = lastKnown;
+          } else {
+            rethrow;
+          }
+        } else {
+          rethrow;
+        }
       }
 
       if (!mounted) return;
@@ -983,20 +990,18 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       }
     } catch (e) {
       if (!mounted) return;
-      if (kIsWeb && !dariTombol) {
+      if (kIsWeb) {
         setState(() {
           _lokasiPerluIzin = true;
-          _lokasiTeks = 'Klik tombol di bawah untuk mengizinkan akses lokasi';
-          _koordinatTeks = '';
+          _lokasiTeks = dariTombol
+              ? 'Gagal mendapatkan lokasi. Muat ulang lokasi.'
+              : 'Klik tombol di bawah untuk mengizinkan akses lokasi';
+          _koordinatTeks = 'Pastikan izin lokasi situs diizinkan di Safari/Chrome iPhone.';
         });
       } else {
         setState(() {
-          _lokasiTeks = kIsWeb
-              ? 'Gagal mendapatkan lokasi'
-              : 'Gagal Mendapatkan Lokasi';
-          _koordinatTeks = kIsWeb
-              ? 'Pastikan izin lokasi situs diizinkan'
-              : 'Pastikan Anda di area terbuka';
+          _lokasiTeks = 'Gagal Mendapatkan Lokasi';
+          _koordinatTeks = 'Pastikan Anda di area terbuka';
         });
       }
     } finally {

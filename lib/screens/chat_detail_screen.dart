@@ -16,6 +16,7 @@ import '../models/chat_conversation.dart';
 import '../models/chat_room.dart';
 import '../config/api_config.dart';
 import '../services/app_session.dart';
+import '../services/employee_request.dart';
 import '../services/hr_ticket_service.dart';
 import '../services/room_chat_service.dart';
 import '../theme/app_theme.dart';
@@ -712,89 +713,120 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
       final List<ChatRoom> rooms = widget.httpClient == null
           ? await RoomChatService.fetchRooms()
           : await RoomChatService.fetchRooms(client: widget.httpClient);
+      final List<ChatContact> contacts = widget.httpClient == null
+          ? await RoomChatService.fetchContacts()
+          : await RoomChatService.fetchContacts(client: widget.httpClient);
       if (!mounted) return;
-      final List<ChatRoom> targets = <ChatRoom>[];
+
+      final List<ChatRoom> groupTargets = <ChatRoom>[];
+      final List<_ForwardTarget> personalTargets = <_ForwardTarget>[];
       final Set<String> seen = <String>{};
+      final Set<int> seenUsers = <int>{};
+
       for (final ChatRoom r in rooms) {
         if (r.id == _room.id) continue;
-        if (seen.add(r.id)) targets.add(r);
+        final String name = r.isGroup ? r.name : (r.peerName.isNotEmpty ? r.peerName : r.name);
+        final String key = r.isGroup ? 'g:${r.id}' : 'u:${r.peerEmployeeId ?? name}';
+        if (!seen.add(key)) continue;
+        if (r.isGroup) {
+          groupTargets.add(r);
+        } else {
+          final int? uid = r.peerEmployeeId;
+          if (uid != null) seenUsers.add(uid);
+          personalTargets.add(_ForwardTarget(roomId: r.id, name: name, subtitle: r.peerRole, isGroup: false, userId: uid));
+        }
       }
-      if (targets.isEmpty) {
+      for (final ChatContact c in contacts) {
+        if (seenUsers.contains(c.userId)) continue;
+        seenUsers.add(c.userId);
+        personalTargets.add(_ForwardTarget(
+          roomId: '',
+          name: c.name.isNotEmpty ? c.name : c.username,
+          subtitle: c.role.isNotEmpty ? c.role : (c.username.isNotEmpty ? '@${c.username}' : 'Kontak'),
+          isGroup: false,
+          userId: c.userId,
+        ));
+      }
+
+      if (groupTargets.isEmpty && personalTargets.isEmpty) {
         AppToast.error('Tidak ada tujuan penerusan.');
         return;
       }
-      final Set<String> selectedIds = <String>{};
+
+      final Set<String> selectedGroupIds = <String>{};
+      final Set<String> selectedPersonalKeys = <String>{};
       String query = '';
       final bool? sent = await showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
         backgroundColor: AppColors.surface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
         builder: (BuildContext context) => StatefulBuilder(
           builder: (BuildContext context, StateSetter setSheet) {
-            final List<ChatRoom> filtered = targets.where((ChatRoom r) {
-              if (query.isEmpty) return true;
-              final String name = r.isGroup
-                  ? r.name
-                  : (r.peerName.isNotEmpty ? r.peerName : r.name);
-              return name.toLowerCase().contains(query.toLowerCase());
-            }).toList();
+            final String q = query.trim().toLowerCase();
+            final List<ChatRoom> filteredGroups = groupTargets.where((ChatRoom r) => q.isEmpty || r.name.toLowerCase().contains(q)).toList();
+            final List<_ForwardTarget> filteredPersonal = personalTargets.where((_ForwardTarget t) => q.isEmpty || t.name.toLowerCase().contains(q) || t.subtitle.toLowerCase().contains(q)).toList();
+            final int totalSelected = selectedGroupIds.length + selectedPersonalKeys.length;
             return SafeArea(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                    20, 16, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+                padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
                 child: SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.65,
+                  height: MediaQuery.of(context).size.height * 0.72,
                   child: Column(
                     children: <Widget>[
-                      const Text('Teruskan Pesan',
-                          style: TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.w800)),
+                      const Text('Teruskan Pesan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 12),
                       TextField(
-                        decoration: const InputDecoration(
-                          hintText: 'Cari...',
-                          prefixIcon: Icon(Icons.search),
-                          isDense: true,
-                        ),
+                        decoration: const InputDecoration(hintText: 'Cari grup atau kontak...', prefixIcon: Icon(Icons.search), isDense: true),
                         onChanged: (String v) => setSheet(() => query = v),
                       ),
                       const SizedBox(height: 8),
                       Expanded(
-                        child: ListView.builder(
-                          itemCount: filtered.length,
-                          itemBuilder: (BuildContext context, int index) {
-                            final ChatRoom r = filtered[index];
-                            final String name = r.isGroup
-                                ? r.name
-                                : (r.peerName.isNotEmpty ? r.peerName : r.name);
-                            final bool checked = selectedIds.contains(r.id);
-                            return CheckboxListTile(
-                              value: checked,
-                              title: Text(name),
-                              subtitle: Text(r.isGroup
-                                  ? 'Ruang Obrolan Karyawan'
-                                  : r.peerRole),
-                              onChanged: (bool? v) => setSheet(() {
-                                if (v == true) {
-                                  selectedIds.add(r.id);
-                                } else {
-                                  selectedIds.remove(r.id);
-                                }
-                              }),
-                            );
-                          },
+                        child: ListView(
+                          children: <Widget>[
+                            if (filteredGroups.isNotEmpty) ...<Widget>[
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 6),
+                                child: Text('Grup', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.textSecondary)),
+                              ),
+                              for (final ChatRoom r in filteredGroups)
+                                CheckboxListTile(
+                                  value: selectedGroupIds.contains(r.id),
+                                  title: Text(r.name),
+                                  subtitle: const Text('Ruang Obrolan Karyawan'),
+                                  onChanged: (bool? v) => setSheet(() {
+                                    if (v == true) { selectedGroupIds.add(r.id); } else { selectedGroupIds.remove(r.id); }
+                                  }),
+                                ),
+                            ],
+                            if (filteredPersonal.isNotEmpty) ...<Widget>[
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 6),
+                                child: Text('Obrolan & Kontak', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.textSecondary)),
+                              ),
+                              for (final _ForwardTarget t in filteredPersonal)
+                                CheckboxListTile(
+                                  value: selectedPersonalKeys.contains(t.key),
+                                  title: Text(t.name),
+                                  subtitle: Text(t.subtitle),
+                                  onChanged: (bool? v) => setSheet(() {
+                                    if (v == true) { selectedPersonalKeys.add(t.key); } else { selectedPersonalKeys.remove(t.key); }
+                                  }),
+                                ),
+                            ],
+                            if (filteredGroups.isEmpty && filteredPersonal.isEmpty)
+                              const Padding(
+                                padding: EdgeInsets.all(16),
+                                child: Text('Tidak ada hasil.', style: TextStyle(color: AppColors.textSecondary)),
+                              ),
+                          ],
                         ),
                       ),
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton(
-                          onPressed: selectedIds.isEmpty
-                              ? null
-                              : () => Navigator.pop(context, true),
-                          child: Text('Kirim (${selectedIds.length})'),
+                          onPressed: totalSelected == 0 ? null : () => Navigator.pop(context, true),
+                          child: Text('Kirim ($totalSelected)'),
                         ),
                       ),
                     ],
@@ -806,12 +838,22 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
         ),
       );
       if (sent != true || !mounted) return;
-      await RoomChatService.forwardMessage(
-        _room.id,
-        msg.id,
-        selectedIds.toList(),
-        client: widget.httpClient,
-      );
+
+      final Set<String> targetRoomIds = <String>{...selectedGroupIds};
+      for (final _ForwardTarget t in personalTargets) {
+        if (!selectedPersonalKeys.contains(t.key)) continue;
+        if (t.roomId.isNotEmpty) {
+          targetRoomIds.add(t.roomId);
+        } else if (t.userId != null) {
+          final ChatRoom dm = await RoomChatService.openDirectRoom(t.userId!, client: widget.httpClient);
+          targetRoomIds.add(dm.id);
+        }
+      }
+      if (targetRoomIds.isEmpty) {
+        AppToast.error('Tidak ada tujuan penerusan.');
+        return;
+      }
+      await RoomChatService.forwardMessage(_room.id, msg.id, targetRoomIds.toList(), client: widget.httpClient);
       if (!mounted) return;
       AppToast.success('Pesan diteruskan');
     } catch (e) {
@@ -1481,18 +1523,19 @@ class _ChatBubble extends StatelessWidget {
         : HrTicketService.mimeFromExtension(attachment.fileName.split('.').last.toLowerCase());
     final bool isImage = mime.startsWith('image/');
     final bool bisaDibuka = attachment.url.trim().isNotEmpty;
-    if (isImage && bisaDibuka) {
+    final String resolvedUrl = EmployeeRequest.resolveServerFileUrl(attachment.url);
+    if (isImage && resolvedUrl.isNotEmpty) {
       return GestureDetector(
         onTap: () => LampiranViewer.buka(
           context,
-          sumber: attachment.url,
+          sumber: resolvedUrl,
           namaFile: attachment.fileName,
           mime: mime,
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(10),
           child: Image.network(
-            ApiConfig.secureWebUrl(attachment.url),
+            resolvedUrl,
             width: 220,
             height: 160,
             fit: BoxFit.cover,
@@ -1507,7 +1550,7 @@ class _ChatBubble extends StatelessWidget {
                 child: const CircularProgressIndicator(strokeWidth: 2),
               );
             },
-            errorBuilder: (_, _, _) => _fileCard(context, attachment, bisaDibuka, mine: mine),
+            errorBuilder: (_, _, _) => _fileCard(context, attachment, resolvedUrl.isNotEmpty, mine: mine),
           ),
         ),
       );
@@ -1581,6 +1624,24 @@ class _ChatBubble extends StatelessWidget {
         namaFile: attachment.fileName,
         mime: attachment.mime,
       );
+}
+
+class _ForwardTarget {
+  const _ForwardTarget({
+    required this.roomId,
+    required this.name,
+    required this.subtitle,
+    required this.isGroup,
+    this.userId,
+  });
+
+  final String roomId;
+  final String name;
+  final String subtitle;
+  final bool isGroup;
+  final int? userId;
+
+  String get key => isGroup ? 'g:$roomId' : 'u:${userId ?? roomId}';
 }
 
 class _SwipeActionBubble extends StatefulWidget {

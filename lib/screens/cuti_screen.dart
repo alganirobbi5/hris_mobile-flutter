@@ -78,6 +78,8 @@ class _CutiScreenState extends State<CutiScreen>
   bool _isHr = false;
   bool _isLoadingEmployees = true;
   bool _isSubmitting = false;
+  MyLeaveQuota? _myQuota;
+  bool _isQuotaLoading = false;
   int _formResetToken = 0;
   bool _isLoadingRiwayat = true;
   String? _riwayatError;
@@ -168,9 +170,29 @@ class _CutiScreenState extends State<CutiScreen>
     if (!mounted) return;
     setState(() => _isHr = AppSession.isHrRole(role));
     await Future.wait<void>(<Future<void>>[
+      _fetchMyQuota(),
       _fetchRiwayatCuti(),
       _fetchEmployees(),
     ]);
+  }
+
+  Future<void> _fetchMyQuota() async {
+    if (!mounted) return;
+    setState(() => _isQuotaLoading = true);
+    try {
+      final MyLeaveQuota? quota = await LeaveBalanceService.fetchMine();
+      if (!mounted) return;
+      setState(() {
+        _myQuota = quota ?? LeaveBalanceService.lastQuota;
+        _isQuotaLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _myQuota = LeaveBalanceService.lastQuota;
+        _isQuotaLoading = false;
+      });
+    }
   }
 
   Future<void> _fetchEmployees() async {
@@ -256,6 +278,60 @@ class _CutiScreenState extends State<CutiScreen>
 
   bool get _isSetengahHari => CutiKategori.isSetengahHari(_kategori);
 
+  static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  static DateTime _nextWorkingDay(DateTime date) {
+    DateTime d = _dateOnly(date);
+    while (d.weekday == DateTime.saturday || d.weekday == DateTime.sunday) {
+      d = d.add(const Duration(days: 1));
+    }
+    return d;
+  }
+
+  static bool _isWorkingDay(DateTime day) =>
+      day.weekday != DateTime.saturday && day.weekday != DateTime.sunday;
+
+  static int _calculateWorkingDays(DateTime start, DateTime end) {
+    DateTime s = _dateOnly(start);
+    final DateTime e = _dateOnly(end);
+    if (e.isBefore(s)) return 0;
+    int count = 0;
+    while (!s.isAfter(e)) {
+      if (_isWorkingDay(s)) count++;
+      s = s.add(const Duration(days: 1));
+    }
+    return count;
+  }
+
+  static DateTime _addWorkingDays(DateTime start, int workingDays) {
+    DateTime d = _nextWorkingDay(start);
+    int remaining = workingDays <= 0 ? 1 : workingDays;
+    while (remaining > 1) {
+      d = d.add(const Duration(days: 1));
+      if (_isWorkingDay(d)) remaining--;
+    }
+    return d;
+  }
+
+  double? get _remainingLeaveQuota {
+    final double? sisa = _myQuota?.remainingDays ?? LeaveBalanceService.lastQuota?.remainingDays;
+    if (sisa == null) return null;
+    return sisa < 0 ? 0 : sisa;
+  }
+
+  double get _requestedWorkingDays {
+    if (_isSetengahHari) return 0.5;
+    final double? parsed = double.tryParse(_daysController.text.trim().replaceAll(',', '.'));
+    return parsed ?? 0;
+  }
+
+  bool get _exceedsLeaveQuota {
+    if (_isHr) return false;
+    final double? sisa = _remainingLeaveQuota;
+    if (sisa == null) return false;
+    return _requestedWorkingDays > sisa;
+  }
+
   void _updateDuration() {
     if (_isSetengahHari) {
       _daysController.text = '0.5';
@@ -264,8 +340,7 @@ class _CutiScreenState extends State<CutiScreen>
     final DateTime? start = _startDate;
     final DateTime? end = _endDate;
     if (start == null || end == null) return;
-
-    final int days = end.difference(start).inDays + 1;
+    final int days = _calculateWorkingDays(start, end);
     if (days > 0) {
       _daysController.text = days.toString();
     }
@@ -307,38 +382,44 @@ class _CutiScreenState extends State<CutiScreen>
   }
 
   Future<void> _pickDate({required bool isStart}) async {
-    final DateTime now = DateTime.now();
-    final DateTime firstDate = DateTime(now.year - 1);
-    final DateTime lastDate = DateTime(now.year + 2);
+    final DateTime now = _nextWorkingDay(DateTime.now());
+    final DateTime firstDate = _nextWorkingDay(DateTime(now.year - 1, 1, 1));
+    final DateTime lastDate = _nextWorkingDay(DateTime(now.year + 2, 12, 31));
 
-    final DateTime initialDate = isStart
-        ? (_startDate ?? now)
-        : (_endDate ?? _startDate ?? now);
+    DateTime initialDate = isStart
+        ? _nextWorkingDay(_startDate ?? now)
+        : _nextWorkingDay(_endDate ?? _startDate ?? now);
+    final DateTime minDate = isStart ? firstDate : _nextWorkingDay(_startDate ?? firstDate);
+    if (initialDate.isBefore(minDate)) initialDate = minDate;
+    if (initialDate.isAfter(lastDate)) initialDate = lastDate;
 
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: initialDate.isBefore(firstDate) ? firstDate : initialDate,
-      firstDate: isStart ? firstDate : (_startDate ?? firstDate),
+      initialDate: initialDate,
+      firstDate: minDate,
       lastDate: lastDate,
+      selectableDayPredicate: (DateTime day) =>
+          day.weekday != DateTime.saturday && day.weekday != DateTime.sunday,
       helpText: isStart ? 'Pilih tanggal mulai' : 'Pilih tanggal selesai',
     );
 
     if (picked == null) return;
 
     setState(() {
+      final DateTime selected = _nextWorkingDay(picked);
       if (isStart) {
-        _startDate = picked;
-        _startDateController.text = _formatDate(picked);
+        _startDate = selected;
+        _startDateController.text = _formatDate(selected);
         if (_isSetengahHari) {
-          _endDate = picked;
-          _endDateController.text = _formatDate(picked);
-        } else if (_endDate != null && _endDate!.isBefore(picked)) {
-          _endDate = null;
-          _endDateController.clear();
+          _endDate = selected;
+          _endDateController.text = _formatDate(selected);
+        } else if (_endDate != null && _endDate!.isBefore(selected)) {
+          _endDate = _addWorkingDays(selected, _requestedWorkingDays > 0 ? _requestedWorkingDays.round() : 1);
+          _endDateController.text = _formatDate(_endDate!);
         }
       } else if (!_isSetengahHari) {
-        _endDate = picked;
-        _endDateController.text = _formatDate(picked);
+        _endDate = selected;
+        _endDateController.text = _formatDate(selected);
       }
       _updateDuration();
     });
@@ -404,14 +485,12 @@ class _CutiScreenState extends State<CutiScreen>
     }
 
     if (!akunHr) {
-      final MyLeaveQuota? kuota = LeaveBalanceService.lastQuota ??
-          await LeaveBalanceService.fetchMine();
+      final MyLeaveQuota? kuota = _myQuota ?? LeaveBalanceService.lastQuota ?? await LeaveBalanceService.fetchMine();
       final double? sisa = kuota?.remainingDays;
-      final num? diajukan = num.tryParse(_daysController.text.trim());
-      if (sisa != null && diajukan != null && diajukan > sisa) {
+      final double diajukan = _requestedWorkingDays;
+      if (sisa != null && diajukan > sisa) {
         _showMessage(
-          'Pengajuan ${MyLeaveQuota.formatHari(diajukan)} melebihi '
-          'sisa kuota ${MyLeaveQuota.formatHari(sisa)}',
+          'Melebihi sisa kuota cuti Anda (${MyLeaveQuota.formatHari(sisa)})',
         );
         return;
       }
@@ -1256,6 +1335,26 @@ class _CutiScreenState extends State<CutiScreen>
                         onChanged: _onKategoriChanged,
                       ),
                       const SizedBox(height: 18),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppColors.primary.withValues(alpha: 0.18)),
+                        ),
+                        child: Text(
+                          _isQuotaLoading
+                              ? 'Sisa Kuota Cuti: Memuat...'
+                              : 'Sisa Kuota Cuti: ${_remainingLeaveQuota == null ? 'Belum tersedia' : MyLeaveQuota.formatHari(_remainingLeaveQuota!)}',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1302,6 +1401,17 @@ class _CutiScreenState extends State<CutiScreen>
                           ),
                         ],
                       ),
+                      if (_exceedsLeaveQuota) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'Melebihi sisa kuota cuti Anda (${MyLeaveQuota.formatHari(_remainingLeaveQuota ?? 0)})',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.danger,
+                          ),
+                        ),
+                      ],
                       if (_isSetengahHari) ...[
                         const SizedBox(height: 14),
                         Container(
@@ -1429,7 +1539,7 @@ class _CutiScreenState extends State<CutiScreen>
                         ),
                       const SizedBox(height: 18),
                       AppTextField(
-                        label: 'Jumlah Hari',
+                        label: 'Jumlah Hari Kerja',
                         hint: 'Terisi otomatis',
                         controller: _daysController,
                         keyboardType: TextInputType.number,
@@ -1453,6 +1563,15 @@ class _CutiScreenState extends State<CutiScreen>
                           }
                           return null;
                         },
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Durasi Cuti: ${_requestedWorkingDays == 0 ? '-' : MyLeaveQuota.formatHari(_requestedWorkingDays)} Hari Kerja (Sabtu & Minggu tidak dihitung)',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       const SizedBox(height: 18),
                       const Text(

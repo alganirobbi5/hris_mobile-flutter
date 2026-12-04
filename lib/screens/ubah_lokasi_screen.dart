@@ -1,5 +1,6 @@
 ﻿import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
@@ -49,6 +50,7 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
       _error = null;
     });
     try {
+      await AppSession.ensureLoaded();
       final String? token = await AppSession.resolveToken();
       final Map<String, String> params = <String, String>{};
       if (_effectiveCompanyId != null) params['company_id'] = '$_effectiveCompanyId';
@@ -64,7 +66,6 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
       if (response.statusCode != 200) {
         setState(() {
           _error = 'Gagal memuat lokasi';
-          _isLoading = false;
         });
         return;
       }
@@ -92,14 +93,14 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
       }
       setState(() {
         _locations = items;
-        _isLoading = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _error = 'Gagal terhubung ke server';
-        _isLoading = false;
       });
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -157,11 +158,30 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
 
     Future<void> gunakanGps() async {
       try {
-        final Position pos = await Geolocator.getCurrentPosition();
+        final bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+        if (!serviceEnabled) {
+          if (mounted) AppToast.warning('Aktifkan layanan lokasi terlebih dahulu.');
+          return;
+        }
+        LocationPermission permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) {
+          permission = await Geolocator.requestPermission();
+        }
+        if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+          if (mounted) AppToast.warning('Izin lokasi diperlukan untuk mengambil GPS.');
+          return;
+        }
+        final Position pos = await Geolocator.getCurrentPosition(
+          locationSettings: LocationSettings(
+            accuracy: kIsWeb ? LocationAccuracy.medium : LocationAccuracy.high,
+            timeLimit: const Duration(seconds: 8),
+          ),
+        );
         lat.text = pos.latitude.toString();
         lng.text = pos.longitude.toString();
+        if (mounted) AppToast.success('Lokasi GPS berhasil diambil.');
       } catch (_) {
-        if (mounted) AppToast.error('Gagal mengambil lokasi GPS');
+        if (mounted) AppToast.error('Gagal mengambil lokasi GPS. Coba muat ulang lokasi.');
       }
     }
 

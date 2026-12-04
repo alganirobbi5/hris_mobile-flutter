@@ -13,6 +13,7 @@ import 'lampiran_preview_io.dart'
 
 import '../config/api_config.dart';
 import '../models/lampiran_pengumuman.dart';
+import '../services/employee_request.dart';
 import '../theme/app_theme.dart';
 import '../utils/platform_file_io.dart' as platform_file;
 import '../widgets/app_toast.dart';
@@ -47,9 +48,11 @@ class LampiranPreview extends StatelessWidget {
     if (bytes != null) return bytes;
     final String? url = lampiran.resolvedUrl();
     if (url == null) return null;
+    final String resolved = EmployeeRequest.resolveServerFileUrl(url);
+    if (resolved.isEmpty) return null;
     try {
       final http.Response resp =
-          await http.get(Uri.parse(url)).timeout(const Duration(seconds: 120));
+          await http.get(Uri.parse(resolved)).timeout(const Duration(seconds: 120));
       if (resp.statusCode >= 200 && resp.statusCode < 300) return resp.bodyBytes;
     } catch (_) {}
     return null;
@@ -81,10 +84,13 @@ class LampiranPreview extends StatelessWidget {
     required LampiranPengumuman lampiran,
     String? shareText,
   }) async {
+    final String? resolvedUrl = lampiran.resolvedUrl() == null
+        ? null
+        : EmployeeRequest.resolveServerFileUrl(lampiran.resolvedUrl()!);
+    final Uint8List? decodedBytes = lampiran.decodeBytes();
+
     if (lampiran.isImage) {
-      final Uint8List? bytes = lampiran.decodeBytes();
-      final String? url = bytes == null ? lampiran.resolvedUrl() : null;
-      if (bytes == null && url == null) {
+      if (decodedBytes == null && (resolvedUrl == null || resolvedUrl.isEmpty)) {
         AppToast.warning('Pratinjau gambar tidak tersedia.');
         return;
       }
@@ -92,8 +98,8 @@ class LampiranPreview extends StatelessWidget {
         MaterialPageRoute<void>(
           builder: (_) => _LampiranImageViewer(
             lampiran: lampiran,
-            bytes: bytes,
-            url: url,
+            bytes: decodedBytes,
+            url: resolvedUrl,
             shareText: shareText,
           ),
         ),
@@ -101,18 +107,20 @@ class LampiranPreview extends StatelessWidget {
       return;
     }
     if (lampiran.isVideo) {
-      final String? url = lampiran.resolvedUrl();
-      final Uint8List? bytes = url == null ? lampiran.decodeBytes() : null;
-      if (url == null && (bytes == null || bytes.isEmpty)) {
+      if ((resolvedUrl == null || resolvedUrl.isEmpty) && (decodedBytes == null || decodedBytes.isEmpty)) {
         AppToast.warning('Pratinjau video tidak tersedia.');
+        return;
+      }
+      if (resolvedUrl != null && resolvedUrl.isNotEmpty) {
+        await _bukaDokumenEksternal(resolvedUrl);
         return;
       }
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
           builder: (_) => _LampiranVideoViewer(
             lampiran: lampiran,
-            url: url,
-            bytes: bytes,
+            url: resolvedUrl,
+            bytes: decodedBytes,
             shareText: shareText,
           ),
         ),
@@ -120,21 +128,39 @@ class LampiranPreview extends StatelessWidget {
       return;
     }
 
-    final String? url = lampiran.resolvedUrl();
-    final Uint8List? bytes = lampiran.decodeBytes();
-    if ((url == null || url.isEmpty) && (bytes == null || bytes.isEmpty)) {
+    if ((resolvedUrl == null || resolvedUrl.isEmpty) && (decodedBytes == null || decodedBytes.isEmpty)) {
       AppToast.warning('Dokumen tidak tersedia.');
+      return;
+    }
+    if (resolvedUrl != null && resolvedUrl.isNotEmpty) {
+      await _bukaDokumenEksternal(resolvedUrl);
       return;
     }
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => _LampiranDokumenViewer(
           lampiran: lampiran,
-          bytes: bytes,
+          bytes: decodedBytes,
           shareText: shareText,
         ),
       ),
     );
+  }
+
+  static Future<void> _bukaDokumenEksternal(String url) async {
+    final Uri? uri = Uri.tryParse(url);
+    if (uri == null) {
+      AppToast.error('URL lampiran tidak valid.');
+      return;
+    }
+    final bool dibuka = await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication,
+      webOnlyWindowName: '_blank',
+    );
+    if (!dibuka) {
+      AppToast.error('Gagal membuka lampiran.');
+    }
   }
 
   @override
@@ -217,13 +243,10 @@ class LampiranPreview extends StatelessWidget {
 
   Widget _buildGambar(double tinggi) {
     final Uint8List? bytes = lampiran.decodeBytes();
-    final String? url = bytes == null ? lampiran.resolvedUrl() : null;
-    final Widget fallback = Container(
-      height: tinggi,
-      alignment: Alignment.center,
-      color: Colors.grey.shade200,
-      child: const Text('Pratinjau tidak tersedia'),
-    );
+    final String? resolvedUrl = lampiran.resolvedUrl() == null
+        ? null
+        : EmployeeRequest.resolveServerFileUrl(lampiran.resolvedUrl()!);
+    final Widget fallback = _gambarFallback(tinggi, resolvedUrl);
     return ClipRRect(
       borderRadius: BorderRadius.circular(compact ? 10 : 12),
       child: bytes != null
@@ -234,9 +257,9 @@ class LampiranPreview extends StatelessWidget {
               fit: compact ? BoxFit.cover : BoxFit.contain,
               errorBuilder: (_, _, _) => fallback,
             )
-          : (ApiConfig.resolveFileUrl(url).isNotEmpty
+          : (resolvedUrl != null && resolvedUrl.isNotEmpty
               ? Image.network(
-                  ApiConfig.resolveFileUrl(url),
+                  resolvedUrl,
                   height: tinggi,
                   width: double.infinity,
                   fit: compact ? BoxFit.cover : BoxFit.contain,
@@ -258,6 +281,40 @@ class LampiranPreview extends StatelessWidget {
                   errorBuilder: (_, _, _) => fallback,
                 )
               : fallback),
+    );
+  }
+
+  Widget _gambarFallback(double tinggi, String? resolvedUrl) {
+    return Container(
+      height: tinggi,
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      color: Colors.grey.shade100,
+      alignment: Alignment.center,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(
+            lampiran.isImage ? Icons.broken_image_outlined : Icons.insert_drive_file_outlined,
+            color: AppColors.textSecondary,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            lampiran.namaFile,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+          ),
+          if (resolvedUrl != null && resolvedUrl.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            TextButton(
+              onPressed: () => LampiranPreview._bukaDokumenEksternal(resolvedUrl),
+              child: const Text('Buka / Unduh File'),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -309,26 +366,49 @@ class _LampiranImageViewer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const Widget fallback = Center(
-      child: Text(
-        'Gambar tidak dapat ditampilkan',
-        style: TextStyle(color: Colors.white),
+    final String resolved = (url ?? '').trim().isNotEmpty
+        ? EmployeeRequest.resolveServerFileUrl(url!)
+        : '';
+    final Widget fallback = Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Icon(Icons.broken_image_outlined, color: Colors.white70, size: 42),
+            const SizedBox(height: 10),
+            Text(
+              lampiran.namaFile,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white),
+            ),
+            if (resolved.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: () => LampiranPreview._bukaDokumenEksternal(resolved),
+                icon: const Icon(Icons.open_in_new),
+                label: const Text('Buka / Unduh File'),
+              ),
+            ],
+          ],
+        ),
       ),
     );
-    final String secureUrl = ApiConfig.resolveFileUrl(url);
     final Widget image = bytes != null
         ? Image.memory(bytes!, fit: BoxFit.contain, errorBuilder: (_, _, _) => fallback)
-        : Image.network(
-            secureUrl,
-            fit: BoxFit.contain,
-            loadingBuilder: (BuildContext context, Widget child, ImageChunkEvent? progress) {
-              if (progress == null) return child;
-              return const Center(
-                child: CircularProgressIndicator(color: Colors.white),
-              );
-            },
-            errorBuilder: (_, _, _) => fallback,
-          );
+        : resolved.isNotEmpty
+            ? Image.network(
+                resolved,
+                fit: BoxFit.contain,
+                loadingBuilder: (BuildContext context, Widget child, ImageChunkEvent? progress) {
+                  if (progress == null) return child;
+                  return const Center(
+                    child: CircularProgressIndicator(color: Colors.white),
+                  );
+                },
+                errorBuilder: (_, _, _) => fallback,
+              )
+            : fallback;
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -342,6 +422,12 @@ class _LampiranImageViewer extends StatelessWidget {
           style: const TextStyle(fontSize: 14),
         ),
         actions: <Widget>[
+          if (resolved.isNotEmpty)
+            IconButton(
+              onPressed: () => LampiranPreview._bukaDokumenEksternal(resolved),
+              icon: const Icon(Icons.open_in_browser),
+              tooltip: 'Buka di Browser',
+            ),
           IconButton(
             onPressed: () => LampiranPreview.bagikan(lampiran, text: shareText),
             icon: const Icon(Icons.share_outlined),
@@ -1034,6 +1120,92 @@ class _LampiranPickerState extends State<LampiranPicker> {
     _notify();
   }
 
+  Widget _buildPickerPreview(_LampiranPickerDraft draft) {
+    final LampiranPengumuman lampiran = draft.lampiran;
+    final Uint8List? bytes = draft.file.bytes ?? lampiran.decodeBytes();
+    final bool isImage = lampiran.isImage || lampiran.mime.toLowerCase().startsWith('image/');
+    final bool isVideo = lampiran.isVideo || lampiran.mime.toLowerCase().startsWith('video/');
+    final Widget icon = Icon(
+      isImage
+          ? Icons.image_outlined
+          : isVideo
+              ? Icons.videocam_outlined
+              : Icons.insert_drive_file_outlined,
+      size: 22,
+      color: AppColors.primary,
+    );
+    Widget preview;
+    if (isImage && bytes != null && bytes.isNotEmpty) {
+      preview = ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Image.memory(
+          bytes,
+          height: 110,
+          width: double.infinity,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => _pickerFallback(icon, lampiran.namaFile),
+        ),
+      );
+    } else if (isImage && !kIsWeb && (draft.file.path ?? '').isNotEmpty) {
+      final Widget? fileImage = platform_file.fileImage(
+        draft.file.path!,
+        height: 110,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _pickerFallback(icon, lampiran.namaFile),
+      );
+      preview = ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: fileImage ?? _pickerFallback(icon, lampiran.namaFile),
+      );
+    } else {
+      preview = _pickerFallback(icon, lampiran.namaFile);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        preview,
+        const SizedBox(height: 6),
+        Text(
+          lampiran.namaFile,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _pickerFallback(Widget icon, String name) {
+    return Container(
+      height: 110,
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.18)),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          icon,
+          const SizedBox(height: 8),
+          Text(
+            name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -1054,12 +1226,7 @@ class _LampiranPickerState extends State<LampiranPicker> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Expanded(
-                child: LampiranPreview(
-                  lampiran: _drafts[i].lampiran,
-                  height: 110,
-                  compact: true,
-                  allowPlayback: true,
-                ),
+                child: _buildPickerPreview(_drafts[i]),
               ),
               IconButton(
                 onPressed: () => _removeAt(i),
