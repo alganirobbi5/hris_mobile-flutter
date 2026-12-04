@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../utils/platform_file_io.dart' as platform_file;
@@ -197,6 +198,13 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
     final String? alamat = url?.trim();
     final String secure = ApiConfig.secureWebUrl(alamat);
     if (secure.isNotEmpty) {
+      if (kIsWeb) {
+        return _SelfieJaringan(
+          url: secure,
+          headers: widget.headers,
+          fallback: _buildFotoLokal(lokal),
+        );
+      }
       return Image.network(
         secure,
         headers: widget.headers,
@@ -366,5 +374,66 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
         ),
       ),
     );
+  }
+}
+
+class _SelfieJaringan extends StatefulWidget {
+  const _SelfieJaringan({
+    required this.url,
+    required this.headers,
+    required this.fallback,
+  });
+
+  final String url;
+  final Map<String, String> headers;
+  final Widget fallback;
+
+  @override
+  State<_SelfieJaringan> createState() => _SelfieJaringanState();
+}
+
+class _SelfieJaringanState extends State<_SelfieJaringan> {
+  Uint8List? _bytes;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _muat();
+  }
+
+  Future<void> _muat() async {
+    try {
+      final http.Response response = await http
+          .get(Uri.parse(widget.url), headers: widget.headers)
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+        if (!mounted) return;
+        setState(() {
+          _bytes = response.bodyBytes;
+          _loading = false;
+        });
+        return;
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _loading = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_bytes != null && _bytes!.isNotEmpty) {
+      return Image.memory(
+        _bytes!,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+      );
+    }
+    if (_loading) {
+      return const Center(
+        child: CircularProgressIndicator(color: Colors.white),
+      );
+    }
+    return widget.fallback;
   }
 }
