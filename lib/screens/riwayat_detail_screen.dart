@@ -314,11 +314,6 @@ class RiwayatDetailScreen extends StatelessWidget {
     return normalized.contains('tolak') || normalized.contains('reject');
   }
 
-  String _sltLabel(String? name) {
-    final String v = (name ?? '').trim();
-    return v.isEmpty ? 'SLT' : 'SLT $v';
-  }
-
   Widget _buildProcessTimeline(String status, String? reason) {
     final bool isRejected = _isRejectedStatus(status);
     final bool isApproved =
@@ -333,11 +328,12 @@ class RiwayatDetailScreen extends StatelessWidget {
     final String waktu = (processSubmissionTime ?? '').trim().isNotEmpty
         ? processSubmissionTime!.trim()
         : dateLabel;
-    final String actor = _sltLabel(
-      (processApproverName ?? '').trim().isNotEmpty
-          ? processApproverName
-          : processLeaderName,
-    );
+    final String approver =
+        ((processApproverName ?? '').trim().isNotEmpty
+                ? processApproverName
+                : processLeaderName)!
+            .trim();
+    final String actor = approver.isEmpty ? 'SLT' : approver;
 
     return Column(
       children: <Widget>[

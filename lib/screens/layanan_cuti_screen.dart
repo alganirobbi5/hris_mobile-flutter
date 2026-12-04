@@ -12,7 +12,6 @@ import '../services/leave_balance.dart';
 import '../services/leave_leader_service.dart';
 import '../services/riwayat_cuti_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/kuota_cuti_log_card.dart';
 import '../widgets/riwayat_cuti_izin_keluar.dart';
 import '../widgets/riwayat_cuti_paginated.dart';
 import '../widgets/section_card.dart';
@@ -54,7 +53,6 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   List<KuotaCutiLogItem> _log = const <KuotaCutiLogItem>[];
   bool _isLogLoading = true;
   String? _logError;
-  bool _tampilSemuaLog = false;
   MyLeaveQuota? _quota;
   bool _isQuotaLoading = true;
 
@@ -209,43 +207,11 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   List<HolidayItem> get _upcomingHolidays {
     final DateTime now = DateTime.now();
     final DateTime today = DateTime(now.year, now.month, now.day);
-    final List<HolidayItem> upcoming = _holidays
-        .where((HolidayItem item) {
-          final DateTime? date = item.dateTime;
-          return date != null && !date.isBefore(today);
-        })
-        .toList()
-      ..sort(HolidayItem.compareByDate);
+    final List<HolidayItem> upcoming = _holidays.where((HolidayItem item) {
+      final DateTime? date = item.dateTime;
+      return date != null && !date.isBefore(today);
+    }).toList()..sort(HolidayItem.compareByDate);
     return upcoming.take(4).toList();
-  }
-
-  String _countdownLabel(DateTime? date) {
-    if (date == null) return '-';
-    final DateTime now = DateTime.now();
-    final DateTime today = DateTime(now.year, now.month, now.day);
-    final DateTime target = DateTime(date.year, date.month, date.day);
-    final int hari = target.difference(today).inDays;
-    if (hari <= 0) return 'Hari Ini';
-    if (hari == 1) return 'Besok';
-    return 'H-$hari';
-  }
-
-  Widget _buildCountdownBadge(DateTime? date) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        _countdownLabel(date),
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: AppColors.primary,
-        ),
-      ),
-    );
   }
 
   Future<void> _onRefresh() async {
@@ -280,10 +246,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
               SizedBox(height: 2),
               Text(
                 'Senior Leadership Team',
-                style: TextStyle(
-                  fontSize: 10,
-                  color: AppColors.textSecondary,
-                ),
+                style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
               ),
             ],
           ),
@@ -327,7 +290,10 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 'Belum ada SLT terdaftar.',
-                style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.textSecondary,
+                ),
               ),
             )
           else
@@ -336,8 +302,9 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
               child: DataTable(
                 horizontalMargin: 0,
                 columnSpacing: 12,
-                headingRowColor:
-                    WidgetStateProperty.all<Color>(AppColors.field),
+                headingRowColor: WidgetStateProperty.all<Color>(
+                  AppColors.field,
+                ),
                 columns: const <DataColumn>[
                   DataColumn(
                     label: Text('No'),
@@ -352,7 +319,10 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
                     columnWidth: FixedColumnWidth(170),
                   ),
                 ],
-                rows: _leaders.asMap().entries.map(
+                rows: _leaders
+                    .asMap()
+                    .entries
+                    .map(
                       (MapEntry<int, LeaveLeader> e) => DataRow(
                         cells: <DataCell>[
                           DataCell(
@@ -382,7 +352,8 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
                           ),
                         ],
                       ),
-                    ).toList(),
+                    )
+                    .toList(),
               ),
             ),
         ],
@@ -451,8 +422,6 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    _buildCountdownBadge(item.dateTime),
                   ],
                 ),
               ),
@@ -552,31 +521,209 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   }
 
   Widget _buildLogCard() {
-    final List<KuotaCutiLogItem> tampil =
-        _tampilSemuaLog ? _log : _log.take(3).toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        KuotaCutiLogCard(
-          items: tampil,
-          isLoading: _isLogLoading,
-          error: _logError,
-          onRefresh: _fetchLog,
-          showEmployeeName: false,
-        ),
-        if (!_isLogLoading && _logError == null && _log.length > 3)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: () =>
-                  setState(() => _tampilSemuaLog = !_tampilSemuaLog),
+    final bool showScroll =
+        !_isLogLoading && _logError == null && _log.length > 3;
+    return SectionCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(
+                Icons.history_rounded,
+                size: 17,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Log Perubahan Kuota Cuti',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: _fetchLog,
+                tooltip: 'Muat ulang log kuota',
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                color: AppColors.primary,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (_isLogLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_logError != null)
+            Column(
+              children: <Widget>[
+                Text(
+                  _logError!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: _fetchLog,
+                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                  label: const Text('Coba lagi'),
+                ),
+              ],
+            )
+          else if (_log.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
               child: Text(
-                _tampilSemuaLog ? 'Tampilkan Lebih Sedikit' : 'Lihat Semua Log',
+                'Belum ada log perubahan kuota cuti',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            )
+          else
+            SizedBox(
+              height: 280,
+              child: Scrollbar(
+                thumbVisibility: showScroll,
+                child: ListView.separated(
+                  primary: false,
+                  padding: EdgeInsets.zero,
+                  itemCount: _log.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (BuildContext context, int index) =>
+                      _buildLogItem(_log[index]),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLogItem(KuotaCutiLogItem item) {
+    final Color warna = item.isTambah ? AppColors.success : AppColors.danger;
+    final String badge = '${item.isTambah ? '+' : '-'}${item.days} Hari';
+    final String nama = item.employeeName.isNotEmpty
+        ? item.employeeName
+        : 'Karyawan';
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.field,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  nama,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: warna.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  badge,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: warna,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              'Alasan: ${item.reason}',
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
               ),
             ),
           ),
-      ],
+          const SizedBox(height: 8),
+          Row(
+            children: <Widget>[
+              const Icon(
+                Icons.person_outline_rounded,
+                size: 13,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  item.hrName.isEmpty ? 'Oleh: -' : 'Oleh: ${item.hrName}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.schedule_rounded,
+                size: 13,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                _formatWaktuLog(item.tanggal),
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
+  }
+
+  static String _formatWaktuLog(String value) {
+    final String trimmed = value.trim();
+    if (trimmed.isEmpty || trimmed == '-') return '-';
+    final DateTime? parsed = DateTime.tryParse(trimmed);
+    if (parsed == null) return trimmed;
+    final String day = parsed.day.toString().padLeft(2, '0');
+    final String month = parsed.month.toString().padLeft(2, '0');
+    final String jam =
+        '${parsed.hour.toString().padLeft(2, '0')}:${parsed.minute.toString().padLeft(2, '0')}';
+    return '$day/$month/${parsed.year} $jam';
   }
 
   Widget _buildActionCard({
@@ -587,9 +734,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 1,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
