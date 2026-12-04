@@ -5,7 +5,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../config/api_config.dart';
 import '../models/lampiran_pengumuman.dart';
@@ -155,22 +154,8 @@ class _PaySlipScreenState extends State<PaySlipScreen> {
 
   Future<void> _openFile(String raw) async {
     final String value = raw.trim();
-    if (value.isEmpty) return;
-    Uri? uri = Uri.tryParse(value);
-    if (uri == null || !uri.hasScheme) {
-      uri = Uri.tryParse(ApiConfig.secureWebUrl(value));
-    }
-    if (uri == null) {
-      if (!mounted) return;
-      AppToast.error('File slip gaji tidak valid.');
-      return;
-    }
-    try {
-      final bool ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!ok && mounted) AppToast.error('Gagal membuka file slip gaji.');
-    } catch (_) {
-      if (mounted) AppToast.error('Gagal membuka file slip gaji.');
-    }
+    if (value.isEmpty || !mounted) return;
+    await LampiranViewer.buka(context, sumber: value);
   }
 
   Future<void> _openForm({Map<String, dynamic>? slip}) async {
@@ -517,11 +502,11 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
         await EmployeeRequest.attachPlatformFile(
           request,
           file,
-          fieldNames: const <String>['file', 'attachment'],
+          fieldNames: const <String>['file[]'],
         );
       }
       final http.StreamedResponse response =
-          await request.send().timeout(const Duration(seconds: 40));
+          await request.send().timeout(const Duration(seconds: 120));
       final String respBody = await response.stream.bytesToString();
       dynamic decoded;
       try {

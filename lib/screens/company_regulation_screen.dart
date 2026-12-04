@@ -252,14 +252,14 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
       await EmployeeRequest.attachPlatformFile(
         request,
         file,
-        fieldNames: const <String>['attachment'],
+          fieldNames: const <String>['attachment[]'],
       );
     }
     if (lampiran.isNotEmpty) {
       request.fields['attachment_name'] = lampiran.map((PlatformFile f) => f.name).join(', ');
     }
     final http.StreamedResponse streamed =
-        await request.send().timeout(const Duration(seconds: 30));
+        await request.send().timeout(const Duration(seconds: 120));
     final http.Response response = await http.Response.fromStream(streamed);
     dynamic decoded;
     try {

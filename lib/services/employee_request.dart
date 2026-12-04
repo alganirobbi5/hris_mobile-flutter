@@ -681,7 +681,7 @@ class EmployeeRequest {
   static Future<void> attachPlatformFile(
     http.MultipartRequest request,
     PlatformFile file, {
-    List<String> fieldNames = const <String>['file', 'attachment'],
+    List<String> fieldNames = const <String>['file[]'],
   }) async {
     final String filename = file.name.trim().isEmpty
         ? 'lampiran_${DateTime.now().millisecondsSinceEpoch}'

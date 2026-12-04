@@ -322,7 +322,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
         await EmployeeRequest.attachPlatformFile(
           request,
           file,
-          fieldNames: const <String>['file'],
+          fieldNames: const <String>['file[]'],
         );
       }
       final http.StreamedResponse resp =
@@ -961,7 +961,7 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
         await EmployeeRequest.attachPlatformFile(
           request,
           file,
-          fieldNames: const <String>['file'],
+          fieldNames: const <String>['file[]'],
         );
       }
       final http.StreamedResponse response =
