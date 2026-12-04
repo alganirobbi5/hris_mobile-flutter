@@ -104,15 +104,22 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _initGpsStatus();
+    if (!kIsWeb) {
+      _initGpsStatus();
+      _dapatkanLokasi();
+    } else {
+      _lokasiTeks = 'Ketuk tombol di bawah untuk mengizinkan lokasi';
+      _koordinatTeks = '';
+      _lokasiPerluIzin = true;
+    }
     _muatDataAwal();
-    _dapatkanLokasi();
     _bannerTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (mounted) setState(() {});
     });
   }
 
   Future<void> _initGpsStatus() async {
+    if (kIsWeb) return;
     final bool enabled = await Geolocator.isLocationServiceEnabled();
     if (!mounted) return;
     setState(() => _isGpsEnabled = enabled);
