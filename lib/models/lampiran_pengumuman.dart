@@ -38,10 +38,7 @@ class LampiranPengumuman {
     final int indeks = uri.path.indexOf('/uploads/');
     if (indeks < 0) return resolved;
     final String relative = uri.path.substring(indeks + 1);
-    final String base = ApiConfig.baseUrl.endsWith('/')
-        ? ApiConfig.baseUrl
-        : '${ApiConfig.baseUrl}/';
-    return '$base${'lampiran_file.php'}?path=${Uri.encodeComponent(relative)}';
+    return ApiConfig.lampiranProxyUrl(relative);
   }
 
   Uint8List? decodeBytes() {

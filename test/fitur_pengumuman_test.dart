@@ -84,6 +84,11 @@ void main() {
       'https://hris.deswaintegragroup.id/HRM/uploads/pengumuman/foto.png',
     );
     expect(LampiranPengumuman.mimeDariNama('panduan.svg'), 'image/svg+xml');
+    final String proxy = ApiConfig.lampiranProxyUrl(
+      'uploads/pengumuman/foto.png',
+    );
+    expect(proxy, contains('lampiran_file.php?path='));
+    expect(proxy, contains('uploads%2Fpengumuman%2Ffoto.png'));
   });
 
   test('nomor pengumuman punya fallback dari id', () {

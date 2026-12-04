@@ -77,6 +77,12 @@ class ApiConfig {
 
   static String get storageBaseUrl => 'https://hris.deswaintegragroup.id/HRM';
 
+  static String lampiranProxyUrl(String relativePath) {
+    final String base = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/';
+    final String clean = relativePath.replaceAll('\\', '/').replaceFirst(RegExp(r'^/+'), '');
+    return '${base}lampiran_file.php?path=${Uri.encodeComponent(clean)}';
+  }
+
   static String resolveFileUrl(String? rawValue) {
     final String raw = (rawValue ?? '').trim();
     if (raw.isEmpty) return '';
