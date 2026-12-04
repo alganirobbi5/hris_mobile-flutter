@@ -62,5 +62,14 @@ Future<String?> unduhLampiranBytes(
   return name;
 }
 
+Future<String> uriSementara(
+  Uint8List bytes,
+  String name, {
+  String? mime,
+}) async {
+  final String type = (mime == null || mime.isEmpty) ? 'application/octet-stream' : mime;
+  return Uri.dataFromBytes(bytes, mimeType: type).toString();
+}
+
 
 

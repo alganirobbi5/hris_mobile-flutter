@@ -55,3 +55,14 @@ Future<String?> unduhLampiranBytes(
   await file.writeAsBytes(bytes, flush: true);
   return file.path;
 }
+
+Future<String> uriSementara(
+  Uint8List bytes,
+  String name, {
+  String? mime,
+}) async {
+  final Directory dir = await getTemporaryDirectory();
+  final File file = File('${dir.path}/$name');
+  await file.writeAsBytes(bytes, flush: true);
+  return Uri.file(file.path).toString();
+}
