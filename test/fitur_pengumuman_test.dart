@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hris_mobile/config/api_config.dart';
 import 'package:hris_mobile/models/lampiran_pengumuman.dart';
 import 'package:hris_mobile/services/app_session.dart';
 import 'package:hris_mobile/services/pengumuman_service.dart';
@@ -37,6 +38,52 @@ void main() {
     expect(lampiran!.namaFile, 'pengumuman-libur.png');
     expect(lampiran.isImage, isTrue);
     expect(lampiran.isVideo, isFalse);
+  });
+
+  test('lampiran array JSON dari server dibaca semua', () {
+    final String raw = jsonEncode(<dynamic>[
+      <String, dynamic>{
+        'url': 'https://hris.deswaintegragroup.id/HRM/uploads/pengumuman/foto.png',
+        'path': 'uploads/pengumuman/foto.png',
+        'namaFile': 'foto.png',
+        'mime': 'image/png',
+        'has_attachment': true,
+      },
+      <String, dynamic>{
+        'url': 'https://hris.deswaintegragroup.id/HRM/uploads/pengumuman/video.mp4',
+        'path': 'uploads/pengumuman/video.mp4',
+        'namaFile': 'video.mp4',
+        'mime': 'video/mp4',
+        'has_attachment': true,
+      },
+    ]);
+    final List<LampiranPengumuman> items =
+        LampiranPengumuman.listFromJsonValue(raw);
+    expect(items.length, 2);
+    expect(items[0].isImage, isTrue);
+    expect(items[1].isVideo, isTrue);
+    expect(items[0].resolvedUrl, isNotNull);
+  });
+
+  test('lampiran tanpa pratinjau tetap dikenali sebagai lampiran', () {
+    final LampiranPengumuman? item = LampiranPengumuman.fromJsonValue(
+      <String, dynamic>{
+        'namaFile': 'laporan-besar.png',
+        'mime': 'image/png',
+        'preview_unavailable': true,
+        'has_attachment': true,
+      },
+    );
+    expect(item, isNotNull);
+    expect(item!.namaFile, 'laporan-besar.png');
+  });
+
+  test('path lampiran relatif diresolve ke storage base', () {
+    expect(
+      ApiConfig.resolveFileUrl('uploads/pengumuman/foto.png'),
+      'https://hris.deswaintegragroup.id/HRM/uploads/pengumuman/foto.png',
+    );
+    expect(LampiranPengumuman.mimeDariNama('panduan.svg'), 'image/svg+xml');
   });
 
   test('nomor pengumuman punya fallback dari id', () {

@@ -25,7 +25,18 @@ Future<VideoPlayerController> buatControllerVideo({
   required String namaFile,
 }) async {
   if (bytes != null && bytes.isNotEmpty) {
-    throw const FormatException('Video tersimpan sebagai data tidak dapat diputar di web');
+    final String ext = namaFile.toLowerCase().split('.').last;
+    String mime = 'video/mp4';
+    if (ext == 'webm') {
+      mime = 'video/webm';
+    } else if (ext == 'mov') {
+      mime = 'video/quicktime';
+    } else if (ext == 'ogv' || ext == 'ogg') {
+      mime = 'video/ogg';
+    }
+    final html.Blob blob = html.Blob(<dynamic>[bytes], mime);
+    final String objectUrl = html.Url.createObjectUrlFromBlob(blob);
+    return VideoPlayerController.networkUrl(Uri.parse(objectUrl));
   }
   return VideoPlayerController.networkUrl(Uri.parse(url!));
 }

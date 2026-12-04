@@ -14,7 +14,6 @@ import 'lampiran_preview_io.dart'
 
 import '../config/api_config.dart';
 import '../models/lampiran_pengumuman.dart';
-import '../services/employee_request.dart';
 import '../theme/app_theme.dart';
 import '../utils/platform_file_io.dart' as platform_file;
 import '../widgets/app_toast.dart';
@@ -49,7 +48,7 @@ class LampiranPreview extends StatelessWidget {
     if (bytes != null) return bytes;
     final String? url = lampiran.resolvedUrl();
     if (url == null) return null;
-    final String resolved = EmployeeRequest.resolveServerFileUrl(url);
+    final String resolved = ApiConfig.resolveFileUrl(url);
     if (resolved.isEmpty) return null;
     try {
       final http.Response resp = await http
@@ -94,7 +93,7 @@ class LampiranPreview extends StatelessWidget {
     final NavigatorState nav = navigator ?? Navigator.of(context!);
     final String? resolvedUrl = lampiran.resolvedUrl() == null
         ? null
-        : EmployeeRequest.resolveServerFileUrl(lampiran.resolvedUrl()!);
+        : ApiConfig.resolveFileUrl(lampiran.resolvedUrl());
     final Uint8List? decodedBytes = lampiran.decodeBytes();
 
     if (lampiran.isImage) {
@@ -119,10 +118,6 @@ class LampiranPreview extends StatelessWidget {
       if ((resolvedUrl == null || resolvedUrl.isEmpty) &&
           (decodedBytes == null || decodedBytes.isEmpty)) {
         AppToast.warning('Pratinjau video tidak tersedia.');
-        return;
-      }
-      if (resolvedUrl != null && resolvedUrl.isNotEmpty) {
-        await _bukaDokumenEksternal(resolvedUrl);
         return;
       }
       await nav.push<void>(
@@ -218,7 +213,7 @@ class LampiranPreview extends StatelessWidget {
     } else {
       preview = _buildIkonVideoAtauFile();
     }
-    if (bisaDibuka) {
+    if (bisaDibuka && !lampiran.isVideo) {
       preview = GestureDetector(
         onTap: () => _bukaPenuh(context),
         child: preview,
@@ -253,7 +248,7 @@ class LampiranPreview extends StatelessWidget {
                 ),
               ),
             ),
-            if (bisaDibuka && !compact)
+            if (bisaDibuka && (!compact || lampiran.isVideo))
               IconButton(
                 onPressed: () => _bukaPenuh(context),
                 icon: const Icon(Icons.fullscreen_rounded, size: 18),
@@ -282,7 +277,7 @@ class LampiranPreview extends StatelessWidget {
     final Uint8List? bytes = lampiran.decodeBytes();
     final String? resolvedUrl = lampiran.resolvedUrl() == null
         ? null
-        : EmployeeRequest.resolveServerFileUrl(lampiran.resolvedUrl()!);
+        : ApiConfig.resolveFileUrl(lampiran.resolvedUrl());
     final Widget fallback = _gambarFallback(tinggi, resolvedUrl);
     return ClipRRect(
       borderRadius: BorderRadius.circular(compact ? 10 : 12),
@@ -415,7 +410,7 @@ class _LampiranImageViewer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String resolved = (url ?? '').trim().isNotEmpty
-        ? EmployeeRequest.resolveServerFileUrl(url!)
+        ? ApiConfig.resolveFileUrl(url!)
         : '';
     final Widget fallback = Center(
       child: Padding(
@@ -598,6 +593,13 @@ class _LampiranVideoViewerState extends State<_LampiranVideoViewer> {
           style: const TextStyle(fontSize: 14),
         ),
         actions: <Widget>[
+          if ((widget.url ?? '').trim().isNotEmpty)
+            IconButton(
+              onPressed: () =>
+                  LampiranPreview._bukaDokumenEksternal(widget.url!.trim()),
+              icon: const Icon(Icons.open_in_new),
+              tooltip: 'Buka di aplikasi lain',
+            ),
           IconButton(
             onPressed: () => LampiranPreview.bagikan(
               widget.lampiran,
@@ -1071,16 +1073,24 @@ class LampiranViewer {
     final String nama = (namaFile ?? '').trim().isEmpty
         ? (namaDariUrl.isEmpty ? 'lampiran' : namaDariUrl)
         : namaFile!.trim();
-    final bool jsonAtauData = raw.startsWith('{') || raw.startsWith('data:');
+    final bool jsonAtauData =
+        raw.startsWith('{') || raw.startsWith('[') || raw.startsWith('data:');
     final LampiranPengumuman? parsed = jsonAtauData
         ? LampiranPengumuman.fromJsonValue(raw, namaFileFallback: nama)
         : null;
-    final String mimeFinal = (mime ?? '').isNotEmpty
-        ? mime!
+    String mimeDariData = '';
+    if (raw.startsWith('data:')) {
+      final int comma = raw.indexOf(',');
+      if (comma > 5) mimeDariData = raw.substring(5, comma).split(';').first;
+    }
+    final String mimeDiberikan = (mime ?? '').trim();
+    final String mimeFinal = mimeDariData.isNotEmpty
+        ? mimeDariData
         : (parsed?.mime ??
-              (raw.startsWith('data:')
-                  ? 'application/octet-stream'
-                  : LampiranPengumuman.mimeDariNama(nama)));
+            (mimeDiberikan.isNotEmpty &&
+                    mimeDiberikan != 'application/octet-stream'
+                ? mimeDiberikan
+                : LampiranPengumuman.mimeDariNama(nama)));
     final LampiranPengumuman lampiran = LampiranPengumuman(
       dataUrl: parsed?.dataUrl ?? (raw.startsWith('data:') ? raw : ''),
       namaFile: parsed?.namaFile ?? nama,
