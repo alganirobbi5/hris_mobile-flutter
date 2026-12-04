@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../widgets/lampiran_preview.dart';
@@ -321,11 +322,11 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
         await EmployeeRequest.attachPlatformFile(
           request,
           file,
-          fieldNames: const <String>['file', 'attachment'],
+          fieldNames: const <String>['file'],
         );
       }
       final http.StreamedResponse resp =
-          await request.send().timeout(const Duration(seconds: 40));
+          await request.send().timeout(const Duration(seconds: 120));
       final String respBody = await resp.stream.bytesToString();
       dynamic decoded;
       try {
@@ -358,7 +359,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
       final FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.any,
         allowMultiple: true,
-        withData: true,
+        withData: kIsWeb,
       );
       if (result != null && result.files.isNotEmpty) return result.files;
     } catch (_) {
@@ -960,11 +961,11 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
         await EmployeeRequest.attachPlatformFile(
           request,
           file,
-          fieldNames: const <String>['file', 'attachment'],
+          fieldNames: const <String>['file'],
         );
       }
       final http.StreamedResponse response =
-          await request.send().timeout(const Duration(seconds: 40));
+          await request.send().timeout(const Duration(seconds: 120));
       final String respBody = await response.stream.bytesToString();
       dynamic decoded;
       try {

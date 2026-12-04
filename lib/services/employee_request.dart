@@ -719,7 +719,7 @@ class EmployeeRequest {
     throw Exception('Gagal membaca file lampiran: $filename');
   }
 
-  static MediaType? _mediaTypeFromName(String name) {
+  static MediaType _mediaTypeFromName(String name) {
     final String ext = name.split('.').last.toLowerCase();
     const Map<String, String> map = <String, String>{
       'jpg': 'image/jpeg',
@@ -727,21 +727,38 @@ class EmployeeRequest {
       'png': 'image/png',
       'gif': 'image/gif',
       'webp': 'image/webp',
+      'bmp': 'image/bmp',
+      'heic': 'image/heic',
+      'svg': 'image/svg+xml',
       'pdf': 'application/pdf',
       'doc': 'application/msword',
       'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       'xls': 'application/vnd.ms-excel',
       'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'ppt': 'application/vnd.ms-powerpoint',
+      'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
       'csv': 'text/csv',
       'txt': 'text/plain',
+      'rtf': 'application/rtf',
+      'json': 'application/json',
+      'xml': 'application/xml',
       'mp4': 'video/mp4',
+      'm4v': 'video/x-m4v',
       'mov': 'video/quicktime',
+      'webm': 'video/webm',
+      'mkv': 'video/x-matroska',
+      'avi': 'video/x-msvideo',
+      '3gp': 'video/3gpp',
+      'mpg': 'video/mpeg',
+      'mpeg': 'video/mpeg',
+      'ogg': 'video/ogg',
       'zip': 'application/zip',
+      'rar': 'application/vnd.rar',
+      '7z': 'application/x-7z-compressed',
     };
-    final String? mime = map[ext];
-    if (mime == null) return null;
+    final String mime = map[ext] ?? 'application/octet-stream';
     final List<String> parts = mime.split('/');
-    if (parts.length != 2) return null;
+    if (parts.length != 2) return MediaType('application', 'octet-stream');
     return MediaType(parts[0], parts[1]);
   }
 }
