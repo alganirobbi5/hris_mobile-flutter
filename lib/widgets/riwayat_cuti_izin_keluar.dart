@@ -26,8 +26,7 @@ class RiwayatCutiIzinKeluar extends StatefulWidget {
   final VoidCallback? onHistory;
 
   @override
-  State<RiwayatCutiIzinKeluar> createState() =>
-      _RiwayatCutiIzinKeluarState();
+  State<RiwayatCutiIzinKeluar> createState() => _RiwayatCutiIzinKeluarState();
 }
 
 class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
@@ -100,10 +99,10 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
       _ownUserId = await AppSession.resolveUserId();
       final Future<List<RiwayatCutiItem>> cutiFuture =
           (widget.cutiLoader ??
-              () => RiwayatCutiService.fetch(scope: 'personal'))();
+          () => RiwayatCutiService.fetch(scope: 'personal'))();
       final Future<List<IzinKeluarItem>> izinFuture =
           (widget.izinLoader ??
-              () => IzinKeluarService.fetch(scope: 'personal'))();
+          () => IzinKeluarService.fetch(scope: 'personal'))();
       final List<dynamic> results = await Future.wait<dynamic>(
         <Future<dynamic>>[cutiFuture, izinFuture],
       );
@@ -124,8 +123,7 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
               ),
             )
             .map(_dariIzin),
-      ]..sort((_RiwayatItem a, _RiwayatItem b) =>
-          b.urutan.compareTo(a.urutan));
+      ]..sort((_RiwayatItem a, _RiwayatItem b) => b.urutan.compareTo(a.urutan));
       if (!mounted) return;
       setState(() {
         _items = merged;
@@ -151,7 +149,8 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
   bool _milikSendiri({required int? employeeId, required int? userId}) {
     final bool matchUser =
         _ownUserId != null && userId != null && userId == _ownUserId;
-    final bool matchEmployee = _ownEmployeeId != null &&
+    final bool matchEmployee =
+        _ownEmployeeId != null &&
         _ownEmployeeId! > 0 &&
         employeeId != null &&
         employeeId == _ownEmployeeId;
@@ -166,13 +165,14 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
         : 0;
     final String waktu = durasi > 0
         ? '${_formatTanggal(item.leavFrom)} - '
-            '${_formatTanggal(item.leavTo)} • $durasi hari'
+              '${_formatTanggal(item.leavTo)} • $durasi hari'
         : '${_formatTanggal(item.leavFrom)} - ${_formatTanggal(item.leavTo)}';
     final String status = _statusLabel(item.status);
     final String keputusan = item.approvedByName.isEmpty
         ? ''
         : '$status oleh ${item.approvedByName}';
-    final String jam = CutiKategori.isSetengahHari(item.category) &&
+    final String jam =
+        CutiKategori.isSetengahHari(item.category) &&
             item.startTime.isNotEmpty &&
             item.endTime.isNotEmpty
         ? '${_formatJam(item.startTime)} - ${_formatJam(item.endTime)}'
@@ -268,14 +268,12 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
     final List<_RiwayatItem> terfilter = _items.where((_RiwayatItem item) {
       if (_selectedFilterType == 'cuti') {
         if (item.jenis != 'Cuti') return false;
-        if (_tipeCuti != 'Semua Tipe Cuti' &&
-            item.kategoriCuti != _tipeCuti) {
+        if (_tipeCuti != 'Semua Tipe Cuti' && item.kategoriCuti != _tipeCuti) {
           return false;
         }
       } else if (_selectedFilterType == 'izin') {
         if (item.jenis != 'Izin Keluar') return false;
-        if (_tipeIzin != 'Semua Tipe Izin' &&
-            item.keterangan != _tipeIzin) {
+        if (_tipeIzin != 'Semua Tipe Izin' && item.keterangan != _tipeIzin) {
           return false;
         }
       }
@@ -460,34 +458,54 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
   Widget _buildCard(_RiwayatItem item) {
     final Color statusColor = _statusColor(item.status);
     final String subtitle = item.alasan.isNotEmpty ? item.alasan : item.waktu;
+    final String ditujukanKe = item.tujuan.isNotEmpty ? item.tujuan : '-';
+    final String dateLabel = item.urutan.millisecondsSinceEpoch > 0
+        ? RiwayatDetailScreen.formatDate(item.urutan.toIso8601String())
+        : '-';
     return RiwayatNewsCard(
       category: item.jenis.toUpperCase(),
       title: item.judul,
       subtitle: subtitle,
-      dateLabel: item.urutan.millisecondsSinceEpoch > 0 ? RiwayatDetailScreen.formatDate(item.urutan.toIso8601String()) : '-',
+      dateLabel: dateLabel,
       statusLabel: item.status,
       statusColor: statusColor,
-      author: item.jenis,
+      author: 'Ditujukan ke $ditujukanKe',
+      authorIcon: Icons.person_outline_rounded,
       onTap: () {
-        Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RiwayatDetailScreen(
-          title: item.judul,
-          category: item.jenis,
-          dateLabel: item.urutan.millisecondsSinceEpoch > 0 ? RiwayatDetailScreen.formatDate(item.urutan.toIso8601String()) : '-',
-          statusLabel: item.status,
-          statusColor: statusColor,
-          author: item.jenis,
-          description: item.alasan,
-          items: <RiwayatDetailItem>[
-            RiwayatDetailItem(label: 'Waktu', value: item.waktu),
-            if (item.kategoriCuti.isNotEmpty) RiwayatDetailItem(label: 'Kategori Cuti', value: item.kategoriCuti),
-            if (item.jamCuti.isNotEmpty) RiwayatDetailItem(label: 'Jam Cuti', value: item.jamCuti),
-            if (item.keterangan.isNotEmpty && item.keterangan != item.judul) RiwayatDetailItem(label: 'Kategori', value: item.keterangan),
-            if (item.tujuan.isNotEmpty) RiwayatDetailItem(label: 'Ditujukan Ke', value: item.tujuan),
-            if (item.keputusan.isNotEmpty) RiwayatDetailItem(label: 'Keputusan', value: item.keputusan),
-            if (item.catatan.isNotEmpty) RiwayatDetailItem(label: 'Catatan', value: item.catatan),
-            RiwayatDetailItem(label: 'Status', value: item.status),
-          ],
-        )));
+        Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => RiwayatDetailScreen(
+              title: item.judul,
+              category: item.jenis,
+              dateLabel: dateLabel,
+              statusLabel: item.status,
+              statusColor: statusColor,
+              author: 'Ditujukan ke $ditujukanKe',
+              authorIcon: Icons.person_outline_rounded,
+              description: item.alasan,
+              showStatusBadge: false,
+              processStatus: item.status,
+              processReason: item.catatan,
+              items: <RiwayatDetailItem>[
+                RiwayatDetailItem(label: 'Waktu', value: item.waktu),
+                if (item.kategoriCuti.isNotEmpty)
+                  RiwayatDetailItem(
+                    label: 'Kategori Cuti',
+                    value: item.kategoriCuti,
+                  ),
+                if (item.jamCuti.isNotEmpty)
+                  RiwayatDetailItem(label: 'Jam Cuti', value: item.jamCuti),
+                if (item.keterangan.isNotEmpty && item.keterangan != item.judul)
+                  RiwayatDetailItem(label: 'Kategori', value: item.keterangan),
+                RiwayatDetailItem(label: 'Ditujukan Ke', value: ditujukanKe),
+                if (item.keputusan.isNotEmpty)
+                  RiwayatDetailItem(label: 'Keputusan', value: item.keputusan),
+                RiwayatDetailItem(label: 'Status', value: item.status),
+              ],
+            ),
+          ),
+        );
       },
     );
   }

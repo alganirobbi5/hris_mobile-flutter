@@ -13,6 +13,7 @@ class RiwayatNewsCard extends StatelessWidget {
     this.statusLabel,
     this.statusColor,
     this.author,
+    this.authorIcon,
     this.featured = false,
     this.trailing,
   });
@@ -25,12 +26,15 @@ class RiwayatNewsCard extends StatelessWidget {
   final String? statusLabel;
   final Color? statusColor;
   final String? author;
+  final IconData? authorIcon;
   final bool featured;
   final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
-    final String authorName = (author ?? '').trim().isEmpty ? '-' : author!.trim();
+    final String authorName = (author ?? '').trim().isEmpty
+        ? '-'
+        : author!.trim();
     final Widget content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -39,7 +43,12 @@ class RiwayatNewsCard extends StatelessWidget {
             padding: EdgeInsets.only(bottom: 8),
             child: Text(
               'RIWAYAT TERBARU',
-              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: AppColors.textPrimary),
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.4,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
         Row(
@@ -49,15 +58,28 @@ class RiwayatNewsCard extends StatelessWidget {
                 category.toUpperCase(),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1, color: AppColors.textPrimary),
+                style: const TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ),
             const SizedBox(width: 8),
             Text(
               dateLabel.toUpperCase(),
-              style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, letterSpacing: 0.4, color: AppColors.textSecondary),
+              style: const TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.4,
+                color: AppColors.textSecondary,
+              ),
             ),
-            if (trailing != null) ...<Widget>[const SizedBox(width: 4), trailing!],
+            if (trailing != null) ...<Widget>[
+              const SizedBox(width: 4),
+              trailing!,
+            ],
           ],
         ),
         const SizedBox(height: 10),
@@ -67,7 +89,13 @@ class RiwayatNewsCard extends StatelessWidget {
           title,
           maxLines: featured ? 3 : 2,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: featured ? 21 : 16, fontWeight: FontWeight.w800, height: 1.25, letterSpacing: -0.3, color: AppColors.textPrimary),
+          style: TextStyle(
+            fontSize: featured ? 21 : 16,
+            fontWeight: FontWeight.w800,
+            height: 1.25,
+            letterSpacing: -0.3,
+            color: AppColors.textPrimary,
+          ),
         ),
         if (statusLabel != null && statusLabel!.trim().isNotEmpty) ...<Widget>[
           const SizedBox(height: 8),
@@ -79,7 +107,11 @@ class RiwayatNewsCard extends StatelessWidget {
             ),
             child: Text(
               statusLabel!,
-              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: statusColor ?? AppColors.primary),
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: statusColor ?? AppColors.primary,
+              ),
             ),
           ),
         ],
@@ -88,21 +120,62 @@ class RiwayatNewsCard extends StatelessWidget {
           subtitle,
           maxLines: featured ? 3 : 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 12.5, height: 1.55, color: AppColors.textSecondary),
+          style: const TextStyle(
+            fontSize: 12.5,
+            height: 1.55,
+            color: AppColors.textSecondary,
+          ),
         ),
         const SizedBox(height: 14),
         Row(
           children: <Widget>[
             Container(
-              width: 24, height: 24, alignment: Alignment.center,
-              decoration: BoxDecoration(border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(50)),
-              child: Text(authorName.substring(0, 1).toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+              width: 24,
+              height: 24,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.border),
+                borderRadius: BorderRadius.circular(50),
+              ),
+              child: authorIcon != null
+                  ? Icon(authorIcon, size: 13, color: AppColors.textPrimary)
+                  : Text(
+                      authorName.substring(0, 1).toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
             ),
             const SizedBox(width: 8),
-            Expanded(child: Text(authorName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.textSecondary))),
-            const Text('LIHAT DETAIL', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: AppColors.textPrimary)),
+            Expanded(
+              child: Text(
+                authorName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+            const Text(
+              'LIHAT DETAIL',
+              style: TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1,
+                color: AppColors.textPrimary,
+              ),
+            ),
             const SizedBox(width: 4),
-            const Icon(Icons.arrow_forward_rounded, size: 14, color: AppColors.textPrimary),
+            const Icon(
+              Icons.arrow_forward_rounded,
+              size: 14,
+              color: AppColors.textPrimary,
+            ),
           ],
         ),
       ],
@@ -125,7 +198,11 @@ class RiwayatNewsCard extends StatelessWidget {
                 : Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Container(width: 2, constraints: const BoxConstraints(minHeight: 96), color: AppColors.textPrimary),
+                      Container(
+                        width: 2,
+                        constraints: const BoxConstraints(minHeight: 96),
+                        color: AppColors.textPrimary,
+                      ),
                       const SizedBox(width: 14),
                       Expanded(child: content),
                     ],

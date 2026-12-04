@@ -79,17 +79,18 @@ class _RiwayatCutiIzinSemuaScreenState
     });
     try {
       final Future<List<RiwayatCutiItem>> cutiFuture =
-          (widget.cutiLoader ?? (() => RiwayatCutiService.fetch(scope: 'all')))();
+          (widget.cutiLoader ??
+          (() => RiwayatCutiService.fetch(scope: 'all')))();
       final Future<List<IzinKeluarItem>> izinFuture =
-          (widget.izinLoader ?? (() => IzinKeluarService.fetch(scope: 'all')))();
+          (widget.izinLoader ??
+          (() => IzinKeluarService.fetch(scope: 'all')))();
       final List<dynamic> results = await Future.wait<dynamic>(
         <Future<dynamic>>[cutiFuture, izinFuture],
       );
       final List<_SemuaItem> merged = <_SemuaItem>[
         ...(results[0] as List<RiwayatCutiItem>).map(_dariCuti),
         ...(results[1] as List<IzinKeluarItem>).map(_dariIzin),
-      ]..sort((_SemuaItem a, _SemuaItem b) =>
-          b.urutan.compareTo(a.urutan));
+      ]..sort((_SemuaItem a, _SemuaItem b) => b.urutan.compareTo(a.urutan));
       if (!mounted) return;
       setState(() {
         _items = merged;
@@ -105,32 +106,40 @@ class _RiwayatCutiIzinSemuaScreenState
   }
 
   _SemuaItem _dariCuti(RiwayatCutiItem item) => _SemuaItem(
-        jenis: 'Cuti',
-        judul: item.type,
-        namaKaryawan: item.employeeName,
-        departemen: item.department,
-        status: _statusLabel(item.status),
-        tanggal: _parseTanggal(item.leavFrom) ?? _parseTanggal(item.createdAt),
-        kategori: item.category,
-        alasan: item.alasan,
-        urutan: DateTime.tryParse(item.createdAt) ??
-            _parseTanggal(item.leavFrom) ??
-            DateTime.fromMillisecondsSinceEpoch(0),
-      );
+    jenis: 'Cuti',
+    judul: item.type,
+    namaKaryawan: item.employeeName,
+    departemen: item.department,
+    status: _statusLabel(item.status),
+    tanggal: _parseTanggal(item.leavFrom) ?? _parseTanggal(item.createdAt),
+    kategori: item.category,
+    alasan: item.alasan,
+        tujuan: item.targetLeaderName,
+        keputusan: item.approvedByName,
+        catatan: item.catatanLeader,
+    urutan:
+        DateTime.tryParse(item.createdAt) ??
+        _parseTanggal(item.leavFrom) ??
+        DateTime.fromMillisecondsSinceEpoch(0),
+  );
 
   _SemuaItem _dariIzin(IzinKeluarItem item) => _SemuaItem(
-        jenis: 'Izin Keluar',
-        judul: item.kategori,
-        namaKaryawan: item.namaKaryawan,
-        departemen: '',
-        status: _statusLabel(item.status),
-        tanggal: _parseTanggal(item.tanggal) ?? _parseTanggal(item.createdAt),
-        kategori: item.kategori,
-        alasan: item.alasan,
-        urutan: DateTime.tryParse(item.createdAt) ??
-            _parseTanggal(item.tanggal) ??
-            DateTime.fromMillisecondsSinceEpoch(0),
-      );
+    jenis: 'Izin Keluar',
+    judul: item.kategori,
+    namaKaryawan: item.namaKaryawan,
+    departemen: '',
+    status: _statusLabel(item.status),
+    tanggal: _parseTanggal(item.tanggal) ?? _parseTanggal(item.createdAt),
+    kategori: item.kategori,
+    alasan: item.alasan,
+        tujuan: item.targetLeaderName,
+        keputusan: item.approvedByName,
+        catatan: item.catatanHr,
+    urutan:
+        DateTime.tryParse(item.createdAt) ??
+        _parseTanggal(item.tanggal) ??
+        DateTime.fromMillisecondsSinceEpoch(0),
+  );
 
   static DateTime? _parseTanggal(String value) {
     final String text = value.trim();
@@ -206,8 +215,7 @@ class _RiwayatCutiIzinSemuaScreenState
 
   void _pilihJenis(String value) {
     setState(() {
-      _selectedFilterType =
-          _selectedFilterType == value ? null : value;
+      _selectedFilterType = _selectedFilterType == value ? null : value;
       if (value == 'cuti') _tipeCuti = 'Semua Tipe Cuti';
       if (value == 'izin') _tipeIzin = 'Semua Tipe Izin';
     });
@@ -235,26 +243,27 @@ class _RiwayatCutiIzinSemuaScreenState
   }
 
   List<_SemuaItem> get _terfilter => _items.where((_SemuaItem item) {
-        if (!_cocokTanggal(item) || !_cocokPencarian(item)) return false;
-        if (_selectedFilterType == 'cuti') {
-          if (item.jenis != 'Cuti') return false;
-          if (_tipeCuti != 'Semua Tipe Cuti' && item.kategori != _tipeCuti) {
-            return false;
-          }
-        } else if (_selectedFilterType == 'izin') {
-          if (item.jenis != 'Izin Keluar') return false;
-          if (_tipeIzin != 'Semua Tipe Izin' && item.kategori != _tipeIzin) {
-            return false;
-          }
-        }
-        return true;
-      }).toList();
+    if (!_cocokTanggal(item) || !_cocokPencarian(item)) return false;
+    if (_selectedFilterType == 'cuti') {
+      if (item.jenis != 'Cuti') return false;
+      if (_tipeCuti != 'Semua Tipe Cuti' && item.kategori != _tipeCuti) {
+        return false;
+      }
+    } else if (_selectedFilterType == 'izin') {
+      if (item.jenis != 'Izin Keluar') return false;
+      if (_tipeIzin != 'Semua Tipe Izin' && item.kategori != _tipeIzin) {
+        return false;
+      }
+    }
+    return true;
+  }).toList();
 
   @override
   Widget build(BuildContext context) {
     final List<_SemuaItem> terfilter = _terfilter;
-    final List<_SemuaItem> tampil =
-        _modeHistory ? terfilter : terfilter.take(10).toList();
+    final List<_SemuaItem> tampil = _modeHistory
+        ? terfilter
+        : terfilter.take(10).toList();
 
     return Scaffold(
       appBar: GlassAppBar(
@@ -328,8 +337,7 @@ class _RiwayatCutiIzinSemuaScreenState
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: () =>
-                      setState(() => _modeHistory = true),
+                  onPressed: () => setState(() => _modeHistory = true),
                   icon: const Icon(Icons.history_rounded, size: 18),
                   label: const Text('History'),
                   style: OutlinedButton.styleFrom(
@@ -340,8 +348,7 @@ class _RiwayatCutiIzinSemuaScreenState
                   ),
                 ),
               ),
-            ]
-            else
+            ] else
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
@@ -378,7 +385,9 @@ class _RiwayatCutiIzinSemuaScreenState
                   onPressed: _pickTanggal,
                   icon: const Icon(Icons.date_range_rounded, size: 17),
                   label: Text(
-                    _tanggal == null ? 'Pilih Tanggal' : _formatTanggal(_tanggal!),
+                    _tanggal == null
+                        ? 'Pilih Tanggal'
+                        : _formatTanggal(_tanggal!),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -418,10 +427,12 @@ class _RiwayatCutiIzinSemuaScreenState
   }
 
   Widget _buildFilterJenis() {
-    final List<String> cutiItems =
-        _daftarCuti.isEmpty ? <String>['Semua Tipe Cuti'] : _daftarCuti;
-    final List<String> izinItems =
-        _daftarIzin.isEmpty ? <String>['Semua Tipe Izin'] : _daftarIzin;
+    final List<String> cutiItems = _daftarCuti.isEmpty
+        ? <String>['Semua Tipe Cuti']
+        : _daftarCuti;
+    final List<String> izinItems = _daftarIzin.isEmpty
+        ? <String>['Semua Tipe Izin']
+        : _daftarIzin;
     return SectionCard(
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -528,8 +539,18 @@ class _RiwayatCutiIzinSemuaScreenState
 
   Widget _buildItem(_SemuaItem item) {
     final Color statusColor = _statusColor(item.status);
-    final String dateLabel = item.tanggal != null ? _formatTanggal(item.tanggal!) : '-';
-    final String subtitle = item.alasan.isNotEmpty ? item.alasan : (item.departemen.isNotEmpty ? 'Departemen: ${item.departemen}' : item.judul);
+    final String dateLabel = item.tanggal != null
+        ? _formatTanggal(item.tanggal!)
+        : '-';
+    final String subtitle = item.alasan.isNotEmpty
+        ? item.alasan
+        : (item.departemen.isNotEmpty
+              ? 'Departemen: ${item.departemen}'
+              : item.judul);
+    final String ditujukanKe = item.tujuan.isNotEmpty ? item.tujuan : '-';
+    final String author = item.namaKaryawan.isNotEmpty
+        ? '${item.namaKaryawan} • Ditujukan ke $ditujukanKe'
+        : 'Ditujukan ke $ditujukanKe';
     return RiwayatNewsCard(
       category: item.jenis.toUpperCase(),
       title: item.judul,
@@ -537,24 +558,49 @@ class _RiwayatCutiIzinSemuaScreenState
       dateLabel: dateLabel,
       statusLabel: item.status,
       statusColor: statusColor,
-      author: item.namaKaryawan.isNotEmpty ? item.namaKaryawan : item.jenis,
+      author: author,
+      authorIcon: Icons.person_outline_rounded,
       onTap: () {
-        Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RiwayatDetailScreen(
-          title: item.judul,
-          category: item.jenis,
-          dateLabel: dateLabel,
-          statusLabel: item.status,
-          statusColor: statusColor,
-          author: item.namaKaryawan.isNotEmpty ? item.namaKaryawan : item.jenis,
-          description: item.alasan,
-          items: <RiwayatDetailItem>[
-            if (item.namaKaryawan.isNotEmpty) RiwayatDetailItem(label: 'Karyawan', value: item.namaKaryawan),
-            if (item.departemen.isNotEmpty) RiwayatDetailItem(label: 'Departemen', value: item.departemen),
-            if (item.kategori.isNotEmpty) RiwayatDetailItem(label: 'Kategori', value: item.kategori),
-            RiwayatDetailItem(label: 'Status', value: item.status),
-            if (item.tanggal != null) RiwayatDetailItem(label: 'Tanggal', value: dateLabel),
-          ],
-        )));
+        Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => RiwayatDetailScreen(
+              title: item.judul,
+              category: item.jenis,
+              dateLabel: dateLabel,
+              statusLabel: item.status,
+              statusColor: statusColor,
+              author: 'Ditujukan ke $ditujukanKe',
+              authorIcon: Icons.person_outline_rounded,
+              description: item.alasan,
+              showStatusBadge: false,
+              processStatus: item.status,
+              processReason: item.catatan,
+              items: <RiwayatDetailItem>[
+                if (item.namaKaryawan.isNotEmpty)
+                  RiwayatDetailItem(
+                    label: 'Karyawan',
+                    value: item.namaKaryawan,
+                  ),
+                if (item.departemen.isNotEmpty)
+                  RiwayatDetailItem(
+                    label: 'Departemen',
+                    value: item.departemen,
+                  ),
+                if (item.kategori.isNotEmpty)
+                  RiwayatDetailItem(label: 'Kategori', value: item.kategori),
+                RiwayatDetailItem(label: 'Ditujukan Ke', value: ditujukanKe),
+                if (item.keputusan.isNotEmpty)
+                  RiwayatDetailItem(
+                    label: 'Keputusan Oleh',
+                    value: item.keputusan,
+                  ),
+                if (item.tanggal != null)
+                  RiwayatDetailItem(label: 'Tanggal', value: dateLabel),
+              ],
+            ),
+          ),
+        );
       },
     );
   }
@@ -570,6 +616,9 @@ class _SemuaItem {
     required this.kategori,
     required this.alasan,
     required this.urutan,
+    this.tujuan = '',
+    this.keputusan = '',
+    this.catatan = '',
     this.tanggal,
   });
 
@@ -581,5 +630,8 @@ class _SemuaItem {
   final String kategori;
   final String alasan;
   final DateTime urutan;
+  final String tujuan;
+  final String keputusan;
+  final String catatan;
   final DateTime? tanggal;
 }
