@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../widgets/lampiran_preview.dart';
+import 'main_screen.dart';
 
 import '../models/chat_conversation.dart';
 import '../models/chat_room.dart';
@@ -57,7 +58,7 @@ class ChatDetailScreen extends StatefulWidget {
   State<ChatDetailScreen> createState() => _ChatDetailScreenState();
 }
 
-class _ChatDetailScreenState extends State<ChatDetailScreen> {
+class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBindingObserver {
   static const Color _selectionBlue = Color(0xFF0284C7);
   static const List<Color> _senderPalette = <Color>[
     Color(0xFF0F766E),
@@ -97,15 +98,26 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _room = widget.room;
     _loadSenderColors();
     _load();
+    _refreshGroupInfo(silent: true);
     final Duration interval = widget.pollInterval ?? const Duration(seconds: 4);
     _pollingTimer = Timer.periodic(interval, (_) => _load(silent: true));
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _load(silent: true);
+      _refreshGroupInfo(silent: true);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pollingTimer?.cancel();
     _scrollController.dispose();
     _inputFocusNode.dispose();
@@ -168,6 +180,44 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     _colorForMessage(message);
   }
 
+  Future<void> _refreshGroupInfo({bool silent = false}) async {
+    if (!_room.isGroup) return;
+    try {
+      final Map<String, dynamic> info = await RoomChatService.fetchGroupInfo(
+        _room.id,
+        client: widget.httpClient,
+      );
+      if (!mounted || info.isEmpty) return;
+      final ChatRoom latest = ChatRoom.fromJson(info);
+      final ChatRoom merged = _room.copyWith(
+        name: latest.name.trim().isNotEmpty ? latest.name : _room.name,
+        description: latest.description.trim().isNotEmpty
+            ? latest.description
+            : _room.description,
+        avatarUrl:
+            latest.avatarUrl.trim().isNotEmpty ? latest.avatarUrl : _room.avatarUrl,
+        memberCount: latest.memberCount ?? _room.memberCount,
+        isCreator: latest.isCreator || _room.isCreator,
+        creatorId: latest.creatorId ?? _room.creatorId,
+      );
+      final bool berubah = merged.name != _room.name ||
+          merged.description != _room.description ||
+          merged.avatarUrl != _room.avatarUrl ||
+          merged.memberCount != _room.memberCount ||
+          merged.isCreator != _room.isCreator ||
+          merged.creatorId != _room.creatorId;
+      if (!berubah) return;
+      setState(() => _room = merged);
+      await RoomChatService.saveConversation(
+        ChatConversation.fromRoom(merged, lastMessageAt: DateTime.now(), unreadCount: 0),
+      );
+    } catch (_) {
+      if (!silent && mounted) {
+        AppToast.error('Gagal memuat info grup terbaru.');
+      }
+    }
+  }
+
   Future<void> _load({bool silent = false}) async {
     if (!mounted) return;
     if (!silent) setState(() => _isLoading = true);
@@ -178,6 +228,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               _room.id,
               client: widget.httpClient,
             );
+      if (_room.isGroup) {
+        await _refreshGroupInfo(silent: true);
+      }
       if (!mounted) return;
       setState(() {
         final Set<int> serverIds = messages
@@ -777,14 +830,17 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         ),
       ),
     );
-    if (!mounted || result == null) return;
-    setState(() {
-      if (result.room != null) _room = result.room!;
-      if (result.leftGroup) {
-        _hasLeftGroup = true;
-        _leftGroupAt = DateTime.now();
-      }
-    });
+    if (!mounted) return;
+    if (result != null) {
+      setState(() {
+        if (result.room != null) _room = result.room!;
+        if (result.leftGroup) {
+          _hasLeftGroup = true;
+          _leftGroupAt = DateTime.now();
+        }
+      });
+    }
+    await _refreshGroupInfo(silent: true);
   }
 
   @override
@@ -848,6 +904,31 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               ],
             )
           : GlassAppBar(
+              leading: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  IconButton(
+                    tooltip: 'Keluar',
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    onPressed: () {
+                      if (Navigator.of(context).canPop()) {
+                        Navigator.of(context).pop();
+                      } else {
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const MainScreen(initialIndex: 3),
+                          ),
+                          (Route<dynamic> _) => false,
+                        );
+                      }
+                    },
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: _GroupAvatar(room: _room, size: 34),
+                  ),
+                ],
+              ),
               title: InkWell(
                 onTap: _room.isGroup ? _openGroupInfo : null,
                 borderRadius: BorderRadius.circular(8),
@@ -882,8 +963,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                       ),
                       Text(
                         _room.isGroup
-                            ? 'Ketuk untuk info grup'
+                            ? (_room.description.trim().isNotEmpty
+                                ? _room.description
+                                : 'Ketuk untuk info grup')
                             : _room.peerRole,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 11,
                           color: AppColors.textSecondary,
@@ -893,10 +978,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   ),
                 ),
               ),
-              leading: _GroupAvatar(
-                room: _room,
-                size: 34,
-              ),
+              showBackButton: false,
             ),
       body: SafeArea(
         top: false,
@@ -1181,26 +1263,35 @@ class _GroupAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String resolvedAvatar = ApiConfig.resolveFileUrl(room.avatarUrl);
+    final Widget fallback = Center(
+      child: room.isGroup
+          ? Icon(Icons.groups_rounded, color: Colors.white, size: size * 0.55)
+          : Text(
+              _initials,
+              style: TextStyle(
+                fontSize: size * 0.55,
+                fontWeight: FontWeight.w800,
+                color: AppColors.primary,
+              ),
+            ),
+    );
     return Container(
       width: size,
       height: size,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         gradient: room.isGroup ? AppColors.primaryGradient : null,
         color: room.isGroup ? null : AppColors.primary.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Center(
-        child: room.isGroup
-            ? Icon(Icons.groups_rounded, color: Colors.white, size: size * 0.55)
-            : Text(
-                _initials,
-                style: TextStyle(
-                  fontSize: size * 0.55,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
-                ),
-              ),
-      ),
+      child: resolvedAvatar.isNotEmpty
+          ? Image.network(
+              resolvedAvatar,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => fallback,
+            )
+          : fallback,
     );
   }
 }

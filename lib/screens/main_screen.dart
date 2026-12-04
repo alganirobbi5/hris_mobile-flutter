@@ -20,7 +20,9 @@ import 'room_chat_screen.dart';
 import 'settings_screen.dart';
 
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
+  const MainScreen({super.key, this.initialIndex = 2});
+
+  final int initialIndex;
 
   static void pindahKePengumuman(BuildContext context) {
     context.findAncestorStateOfType<_MainScreenState>()?._goToPengumuman();
@@ -46,6 +48,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _currentIndex = widget.initialIndex.clamp(0, 4);
     WidgetsBinding.instance.addObserver(this);
     _aksesFuture = _loadAkses();
     _startPolling();

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
@@ -32,10 +34,11 @@ class RoomChatScreen extends StatefulWidget {
 
 enum _ChatFilter { semua, grup, obrolan }
 
-class _RoomChatScreenState extends State<RoomChatScreen> {
+class _RoomChatScreenState extends State<RoomChatScreen> with WidgetsBindingObserver {
+  static const String _groupFallbackName = 'Ruang Obrolan Karyawan';
   static const ChatRoom _groupRoom = ChatRoom(
     id: RoomChatService.groupRoomId,
-    name: 'Ruang Obrolan Karyawan',
+    name: _groupFallbackName,
     isGroup: true,
   );
 
@@ -46,16 +49,31 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
   _ChatFilter _filter = _ChatFilter.semua;
+  Timer? _pollingTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadRecent();
     _load();
+    _pollingTimer = Timer.periodic(const Duration(seconds: 8), (_) {
+      if (mounted) _load(silent: true);
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _loadRecent();
+      _load(silent: true);
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pollingTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -68,29 +86,66 @@ class _RoomChatScreenState extends State<RoomChatScreen> {
     } catch (_) {}
   }
 
-  Future<void> _load() async {
+  List<ChatRoom> _mergeGroupInfo(List<ChatRoom> rooms) {
+    final Map<String, ChatRoom> existing = <String, ChatRoom>{
+      for (final ChatRoom room in _rooms) room.id: room,
+    };
+    final List<ChatRoom> merged = <ChatRoom>[];
+    bool hasGroup = false;
+    for (final ChatRoom room in rooms) {
+      final ChatRoom? old = existing[room.id];
+      ChatRoom next = room;
+      if (old != null) {
+        next = room.copyWith(
+          name: room.name.trim().isEmpty ? old.name : room.name,
+          description:
+              room.description.trim().isEmpty ? old.description : room.description,
+          avatarUrl:
+              room.avatarUrl.trim().isEmpty ? old.avatarUrl : room.avatarUrl,
+          memberCount: room.memberCount ?? old.memberCount,
+          isCreator: room.isCreator || old.isCreator,
+          creatorId: room.creatorId ?? old.creatorId,
+          lastMessage:
+              room.lastMessage.trim().isEmpty ? old.lastMessage : room.lastMessage,
+        );
+      }
+      if (next.isGroup) {
+        hasGroup = true;
+        if (next.name.trim().isEmpty) {
+          next = next.copyWith(name: _groupFallbackName);
+        }
+      }
+      merged.add(next);
+    }
+    if (!hasGroup) merged.insert(0, _groupRoom);
+    return merged;
+  }
+
+  Future<void> _load({bool silent = false}) async {
     if (!mounted) return;
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+    }
     try {
       final List<ChatRoom> rooms = widget.roomLoader != null
           ? await widget.roomLoader!()
           : await RoomChatService.fetchRooms(client: widget.httpClient);
       if (!mounted) return;
-      final bool hasGroup = rooms.any((ChatRoom room) => room.isGroup);
       setState(() {
-        _rooms = <ChatRoom>[
-          if (!hasGroup) _groupRoom,
-          ...rooms,
-        ];
+        _rooms = _mergeGroupInfo(rooms);
         _isLoading = false;
+        _error = null;
       });
     } catch (error, stack) {
       debugPrint('Gagal memuat room chat: $error');
       debugPrint('$stack');
       if (!mounted) return;
+      if (silent && (_conversations.isNotEmpty || _rooms.isNotEmpty)) {
+        return;
+      }
       if (_conversations.isNotEmpty) {
         setState(() => _isLoading = false);
         return;

@@ -678,6 +678,68 @@ class EmployeeRequest {
     return fallback;
   }
 
+  static Future<Map<String, String>> authHeaders() async {
+    await AppSession.ensureLoaded();
+    final String? token = await AppSession.resolveToken();
+    return ApiConfig.authHeaders(token);
+  }
+
+  static Future<Map<String, String>> authMultipartHeaders() async {
+    await AppSession.ensureLoaded();
+    final String? token = await AppSession.resolveToken();
+    return ApiConfig.authHeadersMultipart(token);
+  }
+
+  static Future<http.Response> getWithAuth(
+    Uri uri, {
+    http.Client? client,
+    Duration timeout = const Duration(seconds: 25),
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      return await httpClient
+          .get(uri, headers: await authHeaders())
+          .timeout(timeout);
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static Future<http.Response> postJsonWithAuth(
+    Uri uri,
+    Object body, {
+    http.Client? client,
+    Duration timeout = const Duration(seconds: 25),
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      return await httpClient
+          .post(uri, headers: await authHeaders(), body: jsonEncode(body))
+          .timeout(timeout);
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static Future<http.Response> sendMultipartWithAuth(
+    http.MultipartRequest request, {
+    http.Client? client,
+    Duration timeout = const Duration(seconds: 25),
+  }) async {
+    request.headers.addAll(await authMultipartHeaders());
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final http.StreamedResponse streamed =
+          await httpClient.send(request).timeout(timeout);
+      return await http.Response.fromStream(streamed).timeout(timeout);
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
   static Future<void> attachPlatformFile(
     http.MultipartRequest request,
     PlatformFile file, {

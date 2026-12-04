@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/api_config.dart';
+import '../models/chat_conversation.dart';
 import '../models/chat_room.dart';
 import '../services/app_session.dart';
 import '../services/room_chat_service.dart';
@@ -87,38 +88,49 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     _currentUserId ??= await AppSession.resolveUserId();
     final String? role = await AppSession.resolveRole();
     _isHr = AppSession.isHrRole(role);
-    try {
-      final Map<String, dynamic> info = await RoomChatService.fetchGroupInfo(_room.id, client: widget.httpClient);
-      if (mounted && info.isNotEmpty) _applyRoomInfo(info);
-    } catch (_) {}
-    try {
-      final List<ChatContact> members = await RoomChatService.fetchGroupMembers(_room.id, client: widget.httpClient);
-      if (mounted) {
-        setState(() {
-          _members = members;
-          _room = _copyRoom(memberCount: members.length);
-          _loading = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
-    }
+    await _refreshGroupInfoFromServer();
+    await _refreshMembersFromServer();
+    if (mounted) setState(() => _loading = false);
     _loadMessages();
+  }
+
+  Future<void> _refreshGroupInfoFromServer() async {
+    final Map<String, dynamic> info =
+        await RoomChatService.fetchGroupInfo(_room.id, client: widget.httpClient);
+    if (!mounted || info.isEmpty) return;
+    _applyRoomInfo(info);
+    await _syncConversation();
+  }
+
+  Future<void> _refreshMembersFromServer() async {
+    final List<ChatContact> members =
+        await RoomChatService.fetchGroupMembers(_room.id, client: widget.httpClient);
+    if (!mounted) return;
+    setState(() {
+      _members = members;
+      _room = _copyRoom(memberCount: members.length);
+    });
+    await _syncConversation();
+  }
+
+  Future<void> _syncConversation() async {
+    await RoomChatService.saveConversation(
+      ChatConversation.fromRoom(_room, lastMessageAt: DateTime.now(), unreadCount: 0),
+    );
   }
 
   void _applyRoomInfo(Map<String, dynamic> info) {
     final ChatRoom p = ChatRoom.fromJson(info);
     setState(() {
-      _room = ChatRoom(
+      _room = _room.copyWith(
         id: p.id.isNotEmpty ? p.id : _room.id,
-        name: p.name.isNotEmpty ? p.name : _room.name,
-        peerName: _room.peerName, peerRole: _room.peerRole, peerEmployeeId: _room.peerEmployeeId,
-        lastMessage: _room.lastMessage, isGroup: true,
-        description: p.description.isNotEmpty ? p.description : _room.description,
+        name: p.name.trim().isNotEmpty ? p.name : _room.name,
+        description: p.description,
         memberCount: p.memberCount ?? _room.memberCount,
         isCreator: p.isCreator || _room.isCreator,
-        avatarUrl: p.avatarUrl.isNotEmpty ? p.avatarUrl : _room.avatarUrl,
+        avatarUrl: p.avatarUrl,
         creatorId: p.creatorId ?? _room.creatorId,
+        isGroup: true,
       );
     });
   }
@@ -170,8 +182,8 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     if (result == null || result.isEmpty || !mounted) return;
     try {
       await RoomChatService.updateGroupInfo(_room.id, name: result, client: widget.httpClient);
+      await _refreshGroupInfoFromServer();
       if (!mounted) return;
-      setState(() => _room = _copyRoom(name: result));
       AppToast.success('Nama grup diperbarui');
     } catch (e) {
       if (mounted) AppToast.error(e.toString());
@@ -194,8 +206,8 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     if (result == null || !mounted) return;
     try {
       await RoomChatService.updateGroupInfo(_room.id, description: result, client: widget.httpClient);
+      await _refreshGroupInfoFromServer();
       if (!mounted) return;
-      setState(() => _room = _copyRoom(description: result));
       AppToast.success('Deskripsi grup diperbarui');
     } catch (e) {
       if (mounted) AppToast.error(e.toString());
@@ -209,10 +221,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       final Uint8List bytes = await file.readAsBytes();
       final String b64 = base64Encode(bytes);
       await RoomChatService.updateGroupInfo(_room.id, avatarBase64: b64, client: widget.httpClient);
+      await _refreshGroupInfoFromServer();
       if (!mounted) return;
-      setState(() => _room = _copyRoom(avatarUrl: 'data:image/jpeg;base64,$b64'));
       AppToast.success('Foto grup diperbarui');
-      _load();
     } catch (e) {
       if (mounted) AppToast.error(e.toString());
     }
@@ -310,9 +321,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       );
       if (ok != true || !mounted) return;
       await RoomChatService.addGroupMembers(_room.id, selected.toList(), client: widget.httpClient);
+      await _refreshMembersFromServer();
+      await _refreshGroupInfoFromServer();
       if (!mounted) return;
       AppToast.success('Anggota ditambahkan');
-      await _load();
     } catch (e) {
       if (mounted) AppToast.error(e.toString());
     }
@@ -340,11 +352,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     if (ok != true || !mounted) return;
     try {
       await RoomChatService.removeGroupMember(_room.id, member.userId, client: widget.httpClient);
+      await _refreshMembersFromServer();
+      await _refreshGroupInfoFromServer();
       if (!mounted) return;
-      setState(() {
-        _members = _members.where((ChatContact c) => c.userId != member.userId).toList();
-        _room = _copyRoom(memberCount: _members.length);
-      });
       AppToast.success('$nama dikeluarkan dari grup');
     } catch (e) {
       if (mounted) AppToast.error(e.toString());

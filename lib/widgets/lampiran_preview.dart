@@ -234,9 +234,9 @@ class LampiranPreview extends StatelessWidget {
               fit: compact ? BoxFit.cover : BoxFit.contain,
               errorBuilder: (_, _, _) => fallback,
             )
-          : (ApiConfig.secureWebUrl(url).isNotEmpty
+          : (ApiConfig.resolveFileUrl(url).isNotEmpty
               ? Image.network(
-                  ApiConfig.secureWebUrl(url),
+                  ApiConfig.resolveFileUrl(url),
                   height: tinggi,
                   width: double.infinity,
                   fit: compact ? BoxFit.cover : BoxFit.contain,
@@ -315,7 +315,7 @@ class _LampiranImageViewer extends StatelessWidget {
         style: TextStyle(color: Colors.white),
       ),
     );
-    final String secureUrl = ApiConfig.secureWebUrl(url);
+    final String secureUrl = ApiConfig.resolveFileUrl(url);
     final Widget image = bytes != null
         ? Image.memory(bytes!, fit: BoxFit.contain, errorBuilder: (_, _, _) => fallback)
         : Image.network(
@@ -395,7 +395,7 @@ class _LampiranVideoViewerState extends State<_LampiranVideoViewer> {
     });
     VideoPlayerController? controller;
     try {
-      final String url = ApiConfig.secureWebUrl(widget.url);
+      final String url = ApiConfig.resolveFileUrl(widget.url);
       controller = await impl.buatControllerVideo(
         url: url.isEmpty ? null : url,
         bytes: widget.bytes,
@@ -547,7 +547,7 @@ class _VideoPreviewState extends State<_VideoPreview> {
     });
     VideoPlayerController? controller;
     try {
-      final String url = ApiConfig.secureWebUrl(widget.lampiran.resolvedUrl());
+      final String url = ApiConfig.resolveFileUrl(widget.lampiran.resolvedUrl());
       final Uint8List? bytes = url.isEmpty ? widget.lampiran.decodeBytes() : null;
       if (url.isEmpty && (bytes == null || bytes.isEmpty)) {
         if (mounted) {
@@ -721,7 +721,7 @@ class _LampiranDokumenViewerState extends State<_LampiranDokumenViewer> {
 
   Future<void> _siapkan() async {
     try {
-      String sumber = ApiConfig.secureWebUrl(widget.lampiran.resolvedUrl());
+      String sumber = ApiConfig.resolveFileUrl(widget.lampiran.resolvedUrl());
       if (sumber.isEmpty) {
         final Uint8List? bytes = widget.bytes;
         if (bytes == null || bytes.isEmpty) {

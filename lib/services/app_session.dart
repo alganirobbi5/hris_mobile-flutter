@@ -211,6 +211,20 @@ class AppSession {
     companyName = _text(store.getString(companyNamePrefKey));
   }
 
+  /// Pastikan sesi penting terhidrasi dari SharedPreferences, terutama saat
+  /// web di-refresh dan static in-memory masih kosong.
+  static Future<void> ensureLoaded([SharedPreferences? prefs]) async {
+    final bool perluMuat = userId == null ||
+        employeeId == null ||
+        token == null ||
+        token!.trim().isEmpty ||
+        role == null ||
+        role!.trim().isEmpty ||
+        companyId == null;
+    if (!perluMuat) return;
+    await restore(prefs);
+  }
+
   /// Single source of truth for the Bearer token. Falls back to the same
   /// SharedPreferences key used by [setFromLogin] so a valid persisted session
   /// is never rejected just because the statics were not restored.

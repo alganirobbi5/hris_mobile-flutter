@@ -30,14 +30,20 @@ class AbsenLocationService {
 
   static Future<Position> ambilPosisiTerbaru({
     AbsenPositionProvider? provider,
-  }) {
-    final AbsenPositionProvider resolve = provider ??
-        () => Geolocator.getCurrentPosition(
-              locationSettings: const LocationSettings(
-                accuracy: LocationAccuracy.high,
-              ),
-            );
-    return resolve();
+  }) async {
+    if (provider != null) return provider();
+    try {
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+    } catch (_) {
+      final Position? lastKnown = await Geolocator.getLastKnownPosition();
+      if (lastKnown != null) return lastKnown;
+      rethrow;
+    }
   }
 
   static Future<List<LocationItem>> muatLokasiKantor({

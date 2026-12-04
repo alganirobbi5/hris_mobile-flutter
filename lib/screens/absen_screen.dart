@@ -143,6 +143,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _muatDataAwal() async {
+    await AppSession.ensureLoaded();
     final String hariIni = _kunciTanggalHariIni();
     await _muatPathSelfieLokal();
     if (_tanggalDataAbsen.isNotEmpty && _tanggalDataAbsen != hariIni) {
@@ -555,13 +556,14 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
 
   Future<void> _fetchJamKerja() async {
     try {
+      await AppSession.ensureLoaded();
       final String? token = await AppSession.resolveToken();
       final response = await _httpClient
           .get(
             Uri.parse('${ApiConfig.baseUrl}/get_jam_kerja.php'),
             headers: ApiConfig.authHeaders(token),
           )
-          .timeout(const Duration(seconds: 20));
+          .timeout(const Duration(seconds: 25));
 
       if (response.statusCode != 200) return;
 
@@ -645,6 +647,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _cekStatusAbsen() async {
+    await AppSession.ensureLoaded();
     final int? employeeId = await AppSession.currentEmployeeId();
     final Uri statusUri = ApiConfig.uri('status_absen.php').replace(
       queryParameters: employeeId == null
@@ -657,10 +660,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     setState(() => _token = token);
 
     try {
-      final response = await _httpClient.get(
-        statusUri,
-        headers: ApiConfig.authHeaders(token),
-      );
+      final response = await _httpClient
+          .get(statusUri, headers: ApiConfig.authHeaders(token))
+          .timeout(const Duration(seconds: 25));
       if (response.statusCode == 200) {
         final dynamic decoded = jsonDecode(response.body);
         dynamic data = decoded;
@@ -787,6 +789,8 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
           await _bersihkanSelfieLokalSesuaiServer();
           await _syncAttendanceReminders();
         }
+      } else if (response.statusCode == 401) {
+        await _handleUnauthorized();
       }
     } catch (e) {
       debugPrint('Gagal cek status absen: $e');
@@ -915,12 +919,19 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         return;
       }
 
-      final Position position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 12),
-        ),
-      );
+      Position position;
+      try {
+        position = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 10),
+          ),
+        );
+      } catch (_) {
+        final Position? lastKnown = await Geolocator.getLastKnownPosition();
+        if (lastKnown == null) rethrow;
+        position = lastKnown;
+      }
 
       if (!mounted) return;
       setState(() {
@@ -1114,17 +1125,17 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
 
   Future<void> _handleAbsenMasuk() async {
     if (_isProcessing) return;
-    final bool gpsEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!gpsEnabled) {
-      if (mounted) {
-        setState(() => _isGpsEnabled = false);
-        _showGpsWarning();
-      }
-      return;
-    }
     setState(() => _isProcessing = true);
-
     try {
+      await AppSession.ensureLoaded();
+      final bool gpsEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!gpsEnabled) {
+        if (mounted) {
+          setState(() => _isGpsEnabled = false);
+          _showGpsWarning();
+        }
+        return;
+      }
       final String? role = await AppSession.resolveRole();
       final bool hr = AppSession.isHrRole(role);
       final int? employeeId = await AppSession.currentEmployeeId();
@@ -1203,38 +1214,33 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       }
       final String selfieDataUrl =
           'data:image/jpeg;base64,${base64Encode(selfieBytes)}';
-      final String? token = await AppSession.resolveToken();
-      final http.Response response = await http
-          .post(
-            Uri.parse(
-              '${ApiConfig.baseUrl}/${hr ? 'absen_admin.php' : 'absen.php'}',
-            ),
-            headers: ApiConfig.authHeaders(token),
-            body: jsonEncode(
-              hr
-                  ? EmployeeRequest.absenMasukAdmin(
-                      userId: userId,
-                      employeeId: employeeId,
-                      latitude: position.latitude,
-                      longitude: position.longitude,
-                      tanggalLokal: tanggalLokal,
-                      waktuLokal: waktuLokal,
-                      accuracy: position.accuracy,
-                      selfie: selfieDataUrl,
-                    )
-                  : EmployeeRequest.absenMasuk(
-                      employeeId: employeeId,
-                      userId: userId,
-                      latitude: position.latitude,
-                      longitude: position.longitude,
-                      tanggalLokal: tanggalLokal,
-                      waktuLokal: waktuLokal,
-                      accuracy: position.accuracy,
-                      selfie: selfieDataUrl,
-                    ),
-            ),
-          )
-          .timeout(ApiConfig.requestTimeout);
+      final http.Response response = await EmployeeRequest.postJsonWithAuth(
+        Uri.parse(
+          '${ApiConfig.baseUrl}/${hr ? 'absen_admin.php' : 'absen.php'}',
+        ),
+        hr
+            ? EmployeeRequest.absenMasukAdmin(
+                userId: userId,
+                employeeId: employeeId,
+                latitude: position.latitude,
+                longitude: position.longitude,
+                tanggalLokal: tanggalLokal,
+                waktuLokal: waktuLokal,
+                accuracy: position.accuracy,
+                selfie: selfieDataUrl,
+              )
+            : EmployeeRequest.absenMasuk(
+                employeeId: employeeId,
+                userId: userId,
+                latitude: position.latitude,
+                longitude: position.longitude,
+                tanggalLokal: tanggalLokal,
+                waktuLokal: waktuLokal,
+                accuracy: position.accuracy,
+                selfie: selfieDataUrl,
+              ),
+        client: _httpClient,
+      );
 
       if (!mounted) return;
       if (response.statusCode == 401) {
@@ -1286,17 +1292,17 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
 
   Future<void> _handleAbsenKedua() async {
     if (_isProcessing) return;
-    final bool gpsEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!gpsEnabled) {
-      if (mounted) {
-        setState(() => _isGpsEnabled = false);
-        _showGpsWarning();
-      }
-      return;
-    }
     setState(() => _isProcessing = true);
-
     try {
+      await AppSession.ensureLoaded();
+      final bool gpsEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!gpsEnabled) {
+        if (mounted) {
+          setState(() => _isGpsEnabled = false);
+          _showGpsWarning();
+        }
+        return;
+      }
       final String? role = await AppSession.resolveRole();
       final bool hr = AppSession.isHrRole(role);
       final int? employeeId = await AppSession.currentEmployeeId();
@@ -1374,36 +1380,31 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       }
       final String selfieDataUrl =
           'data:image/jpeg;base64,${base64Encode(selfieBytes)}';
-      final String? token = await AppSession.resolveToken();
-      final http.Response response = await http
-          .post(
-            EmployeeRequest.selfieUri(),
-            headers: ApiConfig.authHeaders(token),
-            body: jsonEncode(
-              hr
-                  ? EmployeeRequest.absenKeduaAdmin(
-                      userId: userId,
-                      employeeId: employeeId,
-                      latitude: position.latitude,
-                      longitude: position.longitude,
-                      tanggalLokal: tanggalLokal,
-                      waktuLokal: waktuLokal,
-                      accuracy: position.accuracy,
-                      selfie: selfieDataUrl,
-                    )
-                  : EmployeeRequest.absenKedua(
-                      employeeId: employeeId,
-                      userId: userId,
-                      latitude: position.latitude,
-                      longitude: position.longitude,
-                      tanggalLokal: tanggalLokal,
-                      waktuLokal: waktuLokal,
-                      accuracy: position.accuracy,
-                      selfie: selfieDataUrl,
-                    ),
-            ),
-          )
-          .timeout(ApiConfig.requestTimeout);
+      final http.Response response = await EmployeeRequest.postJsonWithAuth(
+        EmployeeRequest.selfieUri(),
+        hr
+            ? EmployeeRequest.absenKeduaAdmin(
+                userId: userId,
+                employeeId: employeeId,
+                latitude: position.latitude,
+                longitude: position.longitude,
+                tanggalLokal: tanggalLokal,
+                waktuLokal: waktuLokal,
+                accuracy: position.accuracy,
+                selfie: selfieDataUrl,
+              )
+            : EmployeeRequest.absenKedua(
+                employeeId: employeeId,
+                userId: userId,
+                latitude: position.latitude,
+                longitude: position.longitude,
+                tanggalLokal: tanggalLokal,
+                waktuLokal: waktuLokal,
+                accuracy: position.accuracy,
+                selfie: selfieDataUrl,
+              ),
+        client: _httpClient,
+      );
 
       if (!mounted) return;
       if (response.statusCode == 401) {
@@ -1471,17 +1472,17 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
 
   Future<void> _handleAbsenPulang() async {
     if (_isProcessing) return;
-    final bool gpsEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!gpsEnabled) {
-      if (mounted) {
-        setState(() => _isGpsEnabled = false);
-        _showGpsWarning();
-      }
-      return;
-    }
     setState(() => _isProcessing = true);
-
     try {
+      await AppSession.ensureLoaded();
+      final bool gpsEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!gpsEnabled) {
+        if (mounted) {
+          setState(() => _isGpsEnabled = false);
+          _showGpsWarning();
+        }
+        return;
+      }
       final String? role = await AppSession.resolveRole();
       final bool hr = AppSession.isHrRole(role);
       final int? employeeId = await AppSession.currentEmployeeId();
@@ -1560,38 +1561,33 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       }
       final String selfieDataUrl =
           'data:image/jpeg;base64,${base64Encode(selfieBytes)}';
-      final String? token = await AppSession.resolveToken();
-      final http.Response response = await http
-          .post(
-            Uri.parse(
-              '${ApiConfig.baseUrl}/${hr ? 'absen_pulang_admin.php' : 'absen_pulang.php'}',
-            ),
-            headers: ApiConfig.authHeaders(token),
-            body: jsonEncode(
-              hr
-                  ? EmployeeRequest.absenPulangAdmin(
-                      userId: userId,
-                      employeeId: employeeId,
-                      latitude: position.latitude,
-                      longitude: position.longitude,
-                      tanggalLokal: tanggalLokal,
-                      waktuLokal: waktuLokal,
-                      accuracy: position.accuracy,
-                      selfie: selfieDataUrl,
-                    )
-                  : EmployeeRequest.absenPulang(
-                      employeeId: employeeId,
-                      userId: userId,
-                      latitude: position.latitude,
-                      longitude: position.longitude,
-                      tanggalLokal: tanggalLokal,
-                      waktuLokal: waktuLokal,
-                      accuracy: position.accuracy,
-                      selfie: selfieDataUrl,
-                    ),
-            ),
-          )
-          .timeout(ApiConfig.requestTimeout);
+      final http.Response response = await EmployeeRequest.postJsonWithAuth(
+        Uri.parse(
+          '${ApiConfig.baseUrl}/${hr ? 'absen_pulang_admin.php' : 'absen_pulang.php'}',
+        ),
+        hr
+            ? EmployeeRequest.absenPulangAdmin(
+                userId: userId,
+                employeeId: employeeId,
+                latitude: position.latitude,
+                longitude: position.longitude,
+                tanggalLokal: tanggalLokal,
+                waktuLokal: waktuLokal,
+                accuracy: position.accuracy,
+                selfie: selfieDataUrl,
+              )
+            : EmployeeRequest.absenPulang(
+                employeeId: employeeId,
+                userId: userId,
+                latitude: position.latitude,
+                longitude: position.longitude,
+                tanggalLokal: tanggalLokal,
+                waktuLokal: waktuLokal,
+                accuracy: position.accuracy,
+                selfie: selfieDataUrl,
+              ),
+        client: _httpClient,
+      );
 
       if (!mounted) return;
       if (response.statusCode == 401) {
@@ -1645,8 +1641,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _handleUnauthorized() async {
+    if (mounted) setState(() => _isProcessing = false);
     await AppSession.handleSessionExpired(
-      message: 'Sesi login berakhir. Silakan login kembali.',
+      message: 'Sesi login berakhir, silakan masuk kembali',
     );
   }
 

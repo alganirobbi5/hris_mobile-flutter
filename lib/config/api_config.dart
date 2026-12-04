@@ -75,23 +75,57 @@ class ApiConfig {
     return Uri.parse('$normalizedBase/$normalizedPath');
   }
 
+  static String get storageBaseUrl => 'https://hris.deswaintegragroup.id/HRM';
+
+  static String resolveFileUrl(String? rawValue) {
+    final String raw = (rawValue ?? '').trim();
+    if (raw.isEmpty) return '';
+    if (raw.startsWith('data:') || raw.startsWith('blob:')) return raw;
+    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+      return secureWebUrl(raw);
+    }
+    String clean = raw.replaceAll('\\', '/');
+    while (clean.startsWith('../')) {
+      clean = clean.substring(3);
+    }
+    if (clean.startsWith('/')) clean = clean.substring(1);
+    if (clean.startsWith('HRM/')) clean = clean.substring(4);
+    if (clean.startsWith('src/api/')) clean = clean.substring('src/api/'.length);
+    return '$storageBaseUrl/$clean';
+  }
+
   static String secureWebUrl(String? url) {
     final String raw = (url ?? '').trim();
     if (raw.isEmpty) return '';
-    if (!kIsWeb) return raw;
     final Uri? parsed = Uri.tryParse(raw);
-    if (parsed == null) return raw;
-    if (parsed.scheme != 'http') return raw;
-    final String host = parsed.host.toLowerCase();
-    if (host == 'hris.deswaintegragroup.id' ||
-        host == '31.97.199.58' ||
-        host == 'www.hris.deswaintegragroup.id') {
-      final Uri secure = parsed.replace(
-        scheme: 'https',
-        host: 'hris.deswaintegragroup.id',
-      );
-      return secure.toString();
+    if (parsed == null) return resolveFileUrl(raw);
+    if (parsed.scheme != 'http' && parsed.scheme != 'https') {
+      return resolveFileUrl(raw);
     }
-    return parsed.replace(scheme: 'https').toString();
+    if (!kIsWeb) {
+      if (parsed.scheme == 'http') {
+        final String host = parsed.host.toLowerCase();
+        if (host == 'hris.deswaintegragroup.id' ||
+            host == '31.97.199.58' ||
+            host == 'www.hris.deswaintegragroup.id') {
+          return parsed
+              .replace(scheme: 'https', host: 'hris.deswaintegragroup.id')
+              .toString();
+        }
+      }
+      return raw;
+    }
+    if (parsed.scheme == 'http') {
+      final String host = parsed.host.toLowerCase();
+      if (host == 'hris.deswaintegragroup.id' ||
+          host == '31.97.199.58' ||
+          host == 'www.hris.deswaintegragroup.id') {
+        return parsed
+            .replace(scheme: 'https', host: 'hris.deswaintegragroup.id')
+            .toString();
+      }
+      return parsed.replace(scheme: 'https').toString();
+    }
+    return raw;
   }
 }

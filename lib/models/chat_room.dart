@@ -81,6 +81,36 @@ class ChatRoom {
       ),
     );
   }
+
+  ChatRoom copyWith({
+    String? id,
+    String? name,
+    String? peerName,
+    String? peerRole,
+    int? peerEmployeeId,
+    String? lastMessage,
+    bool? isGroup,
+    String? description,
+    int? memberCount,
+    bool? isCreator,
+    String? avatarUrl,
+    int? creatorId,
+  }) {
+    return ChatRoom(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      peerName: peerName ?? this.peerName,
+      peerRole: peerRole ?? this.peerRole,
+      peerEmployeeId: peerEmployeeId ?? this.peerEmployeeId,
+      lastMessage: lastMessage ?? this.lastMessage,
+      isGroup: isGroup ?? this.isGroup,
+      description: description ?? this.description,
+      memberCount: memberCount ?? this.memberCount,
+      isCreator: isCreator ?? this.isCreator,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+      creatorId: creatorId ?? this.creatorId,
+    );
+  }
 }
 
 String textOrFallback(dynamic value, String fallback) {

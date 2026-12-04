@@ -25,17 +25,8 @@ class LampiranPengumuman {
   String? resolvedUrl() {
     final String raw = (url ?? '').isNotEmpty ? url!.trim() : (path ?? '').trim();
     if (raw.isEmpty) return null;
-    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
-    // baseUrl: .../HRM/src/api -> root .../HRM
-    String base = ApiConfig.baseUrl;
-    if (base.endsWith('/src/api')) base = base.substring(0, base.length - '/src/api'.length);
-    if (base.endsWith('/')) base = base.substring(0, base.length - 1);
-    String clean = raw;
-    while (clean.startsWith('../')) {
-      clean = clean.substring(3);
-    }
-    if (clean.startsWith('/')) clean = clean.substring(1);
-    return '$base/$clean';
+    final String resolved = ApiConfig.resolveFileUrl(raw);
+    return resolved.isEmpty ? null : resolved;
   }
 
   Uint8List? decodeBytes() {
