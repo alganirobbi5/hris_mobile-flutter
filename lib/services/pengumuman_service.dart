@@ -241,7 +241,10 @@ class PengumumanItem {
 
   static String? _lampiranDari(Map<String, dynamic> json) {
     final String value = _textOf(
-      json['attachment'] ?? json['lampiran'] ?? json['file'],
+      json['attachment'] ??
+          json['attachments'] ??
+          json['lampiran'] ??
+          json['file'],
       '',
     );
     return value.isEmpty ? null : value;
