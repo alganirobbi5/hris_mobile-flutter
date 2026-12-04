@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/app_session.dart';
 import '../services/company_option_service.dart';
 import '../services/izin_keluar_service.dart';
 import '../services/pengajuan_kategori_service.dart';
@@ -114,9 +115,9 @@ class _RiwayatCutiIzinSemuaScreenState
     tanggal: _parseTanggal(item.leavFrom) ?? _parseTanggal(item.createdAt),
     kategori: item.category,
     alasan: item.alasan,
-        tujuan: item.targetLeaderName,
-        keputusan: item.approvedByName,
-        catatan: item.catatanLeader,
+    tujuan: item.targetLeaderName,
+    keputusan: item.approvedByName,
+    catatan: item.catatanLeader,
     urutan:
         DateTime.tryParse(item.createdAt) ??
         _parseTanggal(item.leavFrom) ??
@@ -132,9 +133,9 @@ class _RiwayatCutiIzinSemuaScreenState
     tanggal: _parseTanggal(item.tanggal) ?? _parseTanggal(item.createdAt),
     kategori: item.kategori,
     alasan: item.alasan,
-        tujuan: item.targetLeaderName,
-        keputusan: item.approvedByName,
-        catatan: item.catatanHr,
+    tujuan: item.targetLeaderName,
+    keputusan: item.approvedByName,
+    catatan: item.catatanHr,
     urutan:
         DateTime.tryParse(item.createdAt) ??
         _parseTanggal(item.tanggal) ??
@@ -551,6 +552,8 @@ class _RiwayatCutiIzinSemuaScreenState
     final String author = item.namaKaryawan.isNotEmpty
         ? '${item.namaKaryawan} • Ditujukan ke $ditujukanKe'
         : 'Ditujukan ke $ditujukanKe';
+    final bool bisaLihatAlasan =
+        AppSession.isHr || AppSession.isLeader || AppSession.isSuperAdmin;
     return RiwayatNewsCard(
       category: item.jenis.toUpperCase(),
       title: item.judul,
@@ -572,32 +575,15 @@ class _RiwayatCutiIzinSemuaScreenState
               statusColor: statusColor,
               author: 'Ditujukan ke $ditujukanKe',
               authorIcon: Icons.person_outline_rounded,
-              description: item.alasan,
               showStatusBadge: false,
               processStatus: item.status,
               processReason: item.catatan,
-              items: <RiwayatDetailItem>[
-                if (item.namaKaryawan.isNotEmpty)
-                  RiwayatDetailItem(
-                    label: 'Karyawan',
-                    value: item.namaKaryawan,
-                  ),
-                if (item.departemen.isNotEmpty)
-                  RiwayatDetailItem(
-                    label: 'Departemen',
-                    value: item.departemen,
-                  ),
-                if (item.kategori.isNotEmpty)
-                  RiwayatDetailItem(label: 'Kategori', value: item.kategori),
-                RiwayatDetailItem(label: 'Ditujukan Ke', value: ditujukanKe),
-                if (item.keputusan.isNotEmpty)
-                  RiwayatDetailItem(
-                    label: 'Keputusan Oleh',
-                    value: item.keputusan,
-                  ),
-                if (item.tanggal != null)
-                  RiwayatDetailItem(label: 'Tanggal', value: dateLabel),
-              ],
+              processSubmissionTime: dateLabel,
+              processLeaderName: item.tujuan,
+              processApproverName: item.keputusan,
+              applicantReason: item.alasan,
+              showApplicantReason: bisaLihatAlasan,
+              items: const <RiwayatDetailItem>[],
             ),
           ),
         );

@@ -188,6 +188,7 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
       alasan: item.alasan,
       tujuan: item.targetLeaderName,
       keputusan: keputusan,
+      approvedByName: item.approvedByName,
       catatan: item.catatanLeader.isNotEmpty
           ? item.catatanLeader
           : item.komentar,
@@ -210,6 +211,7 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
       alasan: item.alasan,
       tujuan: item.targetLeaderName,
       keputusan: keputusan,
+      approvedByName: item.approvedByName,
       catatan: item.catatanHr,
       urutan: _waktuUrutan(item.createdAt, item.tanggal),
     );
@@ -462,6 +464,8 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
     final String dateLabel = item.urutan.millisecondsSinceEpoch > 0
         ? RiwayatDetailScreen.formatDate(item.urutan.toIso8601String())
         : '-';
+    final bool bisaLihatAlasan =
+        AppSession.isHr || AppSession.isLeader || AppSession.isSuperAdmin;
     return RiwayatNewsCard(
       category: item.jenis.toUpperCase(),
       title: item.judul,
@@ -483,26 +487,15 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
               statusColor: statusColor,
               author: 'Ditujukan ke $ditujukanKe',
               authorIcon: Icons.person_outline_rounded,
-              description: item.alasan,
               showStatusBadge: false,
               processStatus: item.status,
               processReason: item.catatan,
-              items: <RiwayatDetailItem>[
-                RiwayatDetailItem(label: 'Waktu', value: item.waktu),
-                if (item.kategoriCuti.isNotEmpty)
-                  RiwayatDetailItem(
-                    label: 'Kategori Cuti',
-                    value: item.kategoriCuti,
-                  ),
-                if (item.jamCuti.isNotEmpty)
-                  RiwayatDetailItem(label: 'Jam Cuti', value: item.jamCuti),
-                if (item.keterangan.isNotEmpty && item.keterangan != item.judul)
-                  RiwayatDetailItem(label: 'Kategori', value: item.keterangan),
-                RiwayatDetailItem(label: 'Ditujukan Ke', value: ditujukanKe),
-                if (item.keputusan.isNotEmpty)
-                  RiwayatDetailItem(label: 'Keputusan', value: item.keputusan),
-                RiwayatDetailItem(label: 'Status', value: item.status),
-              ],
+              processSubmissionTime: item.waktu,
+              processLeaderName: item.tujuan,
+              processApproverName: item.approvedByName,
+              applicantReason: item.alasan,
+              showApplicantReason: bisaLihatAlasan,
+              items: const <RiwayatDetailItem>[],
             ),
           ),
         );
@@ -523,6 +516,7 @@ class _RiwayatItem {
     required this.keputusan,
     required this.catatan,
     required this.urutan,
+    this.approvedByName = '',
     this.kategoriCuti = '',
     this.jamCuti = '',
   });
@@ -535,6 +529,7 @@ class _RiwayatItem {
   final String alasan;
   final String tujuan;
   final String keputusan;
+  final String approvedByName;
   final String catatan;
   final DateTime urutan;
   final String kategoriCuti;

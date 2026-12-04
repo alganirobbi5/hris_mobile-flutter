@@ -27,6 +27,11 @@ class RiwayatDetailScreen extends StatelessWidget {
     this.authorIcon,
     this.processStatus,
     this.processReason,
+    this.processSubmissionTime,
+    this.processLeaderName,
+    this.processApproverName,
+    this.applicantReason,
+    this.showApplicantReason = false,
   });
 
   final String title;
@@ -43,6 +48,11 @@ class RiwayatDetailScreen extends StatelessWidget {
   final IconData? authorIcon;
   final String? processStatus;
   final String? processReason;
+  final String? processSubmissionTime;
+  final String? processLeaderName;
+  final String? processApproverName;
+  final String? applicantReason;
+  final bool showApplicantReason;
 
   @override
   Widget build(BuildContext context) {
@@ -181,48 +191,52 @@ class RiwayatDetailScreen extends StatelessWidget {
                 const Divider(height: 1, color: AppColors.border),
                 const SizedBox(height: 16),
               ],
-              const Text(
-                'DETAIL',
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.6,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              for (final RiwayatDetailItem item in items)
-                if (item.value.trim().isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          item.label,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          item.value,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            height: 1.5,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
+              if (items.any(
+                (RiwayatDetailItem item) => item.value.trim().isNotEmpty,
+              )) ...<Widget>[
+                const Text(
+                  'DETAIL',
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.6,
+                    color: AppColors.textSecondary,
                   ),
-              if (processStatus != null &&
-                  processStatus!.trim().isNotEmpty) ...<Widget>[
-                const SizedBox(height: 20),
+                ),
+                const SizedBox(height: 12),
+                for (final RiwayatDetailItem item in items)
+                  if (item.value.trim().isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            item.label,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            item.value,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              height: 1.5,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                const SizedBox(height: 8),
                 const Divider(height: 1, color: AppColors.border),
                 const SizedBox(height: 16),
+              ],
+              if (processStatus != null &&
+                  processStatus!.trim().isNotEmpty) ...<Widget>[
                 const Text(
                   'PROSES',
                   style: TextStyle(
@@ -234,6 +248,31 @@ class RiwayatDetailScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 _buildProcessTimeline(processStatus!, processReason),
+              ],
+              if (showApplicantReason &&
+                  (applicantReason ?? '').trim().isNotEmpty) ...<Widget>[
+                const SizedBox(height: 20),
+                _buildReasonCard(
+                  title: 'ALASAN PENGAJUAN',
+                  icon: Icons.notes_rounded,
+                  color: AppColors.primary,
+                  body: applicantReason!.trim(),
+                  subtitle: 'Alasan dari karyawan pengaju',
+                ),
+              ],
+              if ((processReason ?? '').trim().isNotEmpty) ...<Widget>[
+                const SizedBox(height: 12),
+                _buildReasonCard(
+                  title: 'BALASAN SLT',
+                  icon: Icons.mark_chat_unread_outlined,
+                  color: _isRejectedStatus(processStatus ?? '')
+                      ? AppColors.danger
+                      : AppColors.success,
+                  body: processReason!.trim(),
+                  subtitle: _isRejectedStatus(processStatus ?? '')
+                      ? 'Catatan penolakan dari SLT'
+                      : 'Catatan persetujuan dari SLT',
+                ),
               ],
               if (attachment != null) ...<Widget>[
                 const SizedBox(height: 20),
@@ -270,25 +309,41 @@ class RiwayatDetailScreen extends StatelessWidget {
     return DateFormat('d MMMM yyyy', 'id_ID').format(date);
   }
 
-  Widget _buildProcessTimeline(String status, String? reason) {
+  bool _isRejectedStatus(String status) {
     final String normalized = status.trim().toLowerCase();
-    final bool isRejected =
-        normalized.contains('tolak') || normalized.contains('reject');
+    return normalized.contains('tolak') || normalized.contains('reject');
+  }
+
+  String _sltLabel(String? name) {
+    final String v = (name ?? '').trim();
+    return v.isEmpty ? 'SLT' : 'SLT $v';
+  }
+
+  Widget _buildProcessTimeline(String status, String? reason) {
+    final bool isRejected = _isRejectedStatus(status);
     final bool isApproved =
-        normalized.contains('setuju') || normalized.contains('approve');
+        status.trim().toLowerCase().contains('setuju') ||
+        status.trim().toLowerCase().contains('approve');
     final bool isDone = isRejected || isApproved;
     final Color finalColor = isRejected ? AppColors.danger : AppColors.success;
     final String finalLabel = isRejected ? 'Ditolak' : 'Disetujui';
     final IconData finalIcon = isRejected
         ? Icons.cancel_rounded
         : Icons.check_circle_rounded;
-    final String reasonText = (reason ?? '').trim();
+    final String waktu = (processSubmissionTime ?? '').trim().isNotEmpty
+        ? processSubmissionTime!.trim()
+        : dateLabel;
+    final String actor = _sltLabel(
+      (processApproverName ?? '').trim().isNotEmpty
+          ? processApproverName
+          : processLeaderName,
+    );
 
     return Column(
       children: <Widget>[
         _processStep(
           title: 'Pengajuan',
-          subtitle: 'Pengajuan berhasil dikirim',
+          subtitle: waktu.isEmpty ? '-' : waktu,
           color: AppColors.success,
           icon: Icons.check_circle_rounded,
           isLast: false,
@@ -296,9 +351,7 @@ class RiwayatDetailScreen extends StatelessWidget {
         ),
         _processStep(
           title: 'Menunggu',
-          subtitle: isDone
-              ? 'Pengajuan sudah diproses'
-              : 'Menunggu persetujuan SLT',
+          subtitle: 'Menunggu persetujuan SLT',
           color: isDone ? AppColors.success : AppColors.warning,
           icon: isDone
               ? Icons.check_circle_rounded
@@ -309,13 +362,14 @@ class RiwayatDetailScreen extends StatelessWidget {
         _processStep(
           title: finalLabel,
           subtitle: isDone
-              ? (isRejected ? 'Pengajuan ditolak' : 'Pengajuan disetujui')
+              ? (isRejected
+                    ? 'Ditolak oleh $actor'
+                    : 'Telah disetujui oleh $actor')
               : 'Menunggu keputusan',
           color: isDone ? finalColor : AppColors.border,
           icon: isDone ? finalIcon : Icons.radio_button_unchecked_rounded,
           isLast: true,
           isActive: isDone,
-          reason: isDone && reasonText.isNotEmpty ? reasonText : null,
         ),
       ],
     );
@@ -328,7 +382,6 @@ class RiwayatDetailScreen extends StatelessWidget {
     required IconData icon,
     required bool isLast,
     required bool isActive,
-    String? reason,
   }) {
     final Color textColor = isActive
         ? AppColors.textPrimary
@@ -370,34 +423,84 @@ class RiwayatDetailScreen extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 12,
                       height: 1.4,
                       color: AppColors.textSecondary,
                     ),
                   ),
-                  if (reason != null && reason.trim().isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.06),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: color.withValues(alpha: 0.2)),
-                      ),
-                      child: Text(
-                        'Reason : ${reason.trim()}',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          height: 1.5,
-                          color: textColor,
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReasonCard({
+    required String title,
+    required IconData icon,
+    required Color color,
+    required String body,
+    String? subtitle,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.18)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, size: 15, color: color),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.1,
+                        color: color,
+                      ),
+                    ),
+                    if ((subtitle ?? '').trim().isNotEmpty)
+                      Text(
+                        subtitle!,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            body,
+            style: const TextStyle(
+              fontSize: 13.5,
+              height: 1.6,
+              color: AppColors.textPrimary,
             ),
           ),
         ],
