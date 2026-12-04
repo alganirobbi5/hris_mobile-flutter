@@ -864,7 +864,7 @@ class RoomChatService {
         await EmployeeRequest.attachPlatformFile(
           request,
           pf,
-          fieldNames: const <String>['attachments[]', 'attachment'],
+          fieldNames: const <String>['attachments[]'],
         );
       }
       final http.StreamedResponse streamed = await httpClient

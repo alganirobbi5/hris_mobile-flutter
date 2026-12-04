@@ -751,7 +751,7 @@ class HrTicketService {
         await EmployeeRequest.attachPlatformFile(
           request,
           pf,
-          fieldNames: <String>[fileField, 'file', 'attachment'],
+          fieldNames: <String>[fileField.endsWith('[]') ? fileField : '$fileField[]'],
         );
       }
       final http.StreamedResponse streamed = await httpClient

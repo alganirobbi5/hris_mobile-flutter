@@ -440,11 +440,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                         await EmployeeRequest.attachPlatformFile(
                                           request,
                                           file,
-                                          fieldNames: const <String>[
-                                            'receipt',
-                                            'file',
-                                            'attachment',
-                                          ],
+                                          fieldNames: const <String>['receipt[]'],
                                         );
                                       }
 
