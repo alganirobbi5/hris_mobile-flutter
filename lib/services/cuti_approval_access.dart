@@ -17,7 +17,7 @@ class CutiApprovalAccess {
         (leaderUserId == 0 || leaderUserId == currentUserId);
     if (isHrReadOnly(isHr: isHr, isSltAssigned: sltAssigned)) return false;
     if (!(isHr || isLeaveLeader || isSlt) || !isPending) return false;
-    if (isHr) return true;
+    if (isHr) return sltAssigned;
     return sltAssigned;
   }
 }
