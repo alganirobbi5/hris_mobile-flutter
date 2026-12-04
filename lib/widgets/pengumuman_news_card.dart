@@ -32,9 +32,9 @@ class PengumumanNewsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final List<LampiranPengumuman> lampiranList =
         LampiranPengumuman.listFromJsonValue(
-      item.lampiran,
-      namaFileFallback: item.namaLampiran,
-    );
+          item.lampiran,
+          namaFileFallback: item.namaLampiran,
+        );
 
     final Widget content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -123,7 +123,8 @@ class PengumumanNewsCard extends StatelessWidget {
             color: AppColors.textPrimary,
           ),
         ),
-        if (isHr || (item.targetType ?? item.targetPenerima ?? 'all').toLowerCase() != 'all') ...<Widget>[
+        if ((item.targetType ?? item.targetPenerima ?? 'all').toLowerCase() !=
+            'all') ...<Widget>[
           const SizedBox(height: 6),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -228,10 +229,7 @@ class PengumumanNewsCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border.all(
-          color: AppColors.border,
-          width: featured ? 1.4 : 1,
-        ),
+        border: Border.all(color: AppColors.border, width: featured ? 1.4 : 1),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Material(

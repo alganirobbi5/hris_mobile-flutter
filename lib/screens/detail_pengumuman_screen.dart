@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../models/lampiran_pengumuman.dart';
-import '../services/app_session.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/lampiran_preview.dart';
@@ -33,9 +32,9 @@ class DetailPengumumanScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final List<LampiranPengumuman> lampiranList =
         LampiranPengumuman.listFromJsonValue(
-      lampiran,
-      namaFileFallback: namaLampiran,
-    );
+          lampiran,
+          namaFileFallback: namaLampiran,
+        );
     final String namaPembuat = (pembuat ?? '').trim().isEmpty
         ? 'HR'
         : pembuat!.trim();
@@ -73,7 +72,11 @@ class DetailPengumumanScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              const Divider(height: 1, thickness: 2, color: AppColors.textPrimary),
+              const Divider(
+                height: 1,
+                thickness: 2,
+                color: AppColors.textPrimary,
+              ),
               const SizedBox(height: 18),
               Text(
                 judul,
@@ -86,33 +89,45 @@ class DetailPengumumanScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              Builder(builder: (BuildContext context) {
-                final String raw = (targetPenerima ?? '').trim().toLowerCase();
-                final bool isAll = raw.isEmpty || raw == 'all' || raw == 'semua' || raw == 'semua karyawan';
-                final bool isHr = const <String>['hr', 'admin', 'super_admin'].contains(AppSession.role?.toLowerCase());
-                if (isAll && !isHr) return const SizedBox.shrink();
-                final String label = (targetPenerima ?? '').trim();
-                if (label.isEmpty) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-                    ),
-                    child: Text(
-                      'Target: $label',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
+              Builder(
+                builder: (BuildContext context) {
+                  final String raw = (targetPenerima ?? '')
+                      .trim()
+                      .toLowerCase();
+                  final bool isAll =
+                      raw.isEmpty ||
+                      raw == 'all' ||
+                      raw == 'semua' ||
+                      raw == 'semua karyawan';
+                  if (isAll) return const SizedBox.shrink();
+                  final String label = (targetPenerima ?? '').trim();
+                  if (label.isEmpty) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Text(
+                        'Target: $label',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
                       ),
                     ),
-                  ),
-                );
-              }),
+                  );
+                },
+              ),
               Row(
                 children: <Widget>[
                   Container(
@@ -176,7 +191,9 @@ class DetailPengumumanScreen extends StatelessWidget {
                 const Divider(height: 1, color: AppColors.border),
                 const SizedBox(height: 16),
                 Text(
-                  lampiranList.length > 1 ? 'LAMPIRAN (${lampiranList.length})' : 'LAMPIRAN',
+                  lampiranList.length > 1
+                      ? 'LAMPIRAN (${lampiranList.length})'
+                      : 'LAMPIRAN',
                   style: const TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w800,
