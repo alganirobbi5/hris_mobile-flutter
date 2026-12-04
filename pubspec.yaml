@@ -27,6 +27,8 @@ dependencies:
   shared_preferences: ^2.3.3
   
   url_launcher: ^6.3.0
+  # Pratinjau dokumen (PDF/Office) di dalam aplikasi tanpa download paksa.
+  webview_flutter: ^4.14.1
   # Library untuk export laporan Excel
   excel: ^4.0.6
   path_provider: ^2.1.6
