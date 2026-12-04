@@ -72,7 +72,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     _pollingTimer?.cancel();
     _pollingTimer = Timer.periodic(
-      const Duration(seconds: 2),
+      const Duration(seconds: 15),
       (_) => AbsenPollingService.pollOnce(),
     );
     AbsenPollingService.pollOnce();
