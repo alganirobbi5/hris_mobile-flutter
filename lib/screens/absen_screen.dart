@@ -28,6 +28,7 @@ import '../widgets/glass_app_bar.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
 import '../widgets/selfie_preview_card.dart';
+import '../widgets/web_camera_capture.dart';
 import '../widgets/status_badge.dart';
 import 'absen_success_screen.dart';
 import '../widgets/app_refresh_indicator.dart';
@@ -466,7 +467,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
 
   Future<void> _simpanSelfieLokal(
     String jenis,
-    XFile photo,
+    XFile? photo,
     Uint8List bytes,
   ) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -479,8 +480,14 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         'kedua' => _prefSelfieKedua,
         _ => _prefSelfiePulang,
       };
-      path = await SelfieStorage.save(photo, jenis: jenis, takenAt: DateTime.now());
-      await prefs.setString(key, path);
+      if (photo != null) {
+        path = await SelfieStorage.save(
+          photo,
+          jenis: jenis,
+          takenAt: DateTime.now(),
+        );
+      }
+      if (path != null) await prefs.setString(key, path);
     }
     if (!mounted) return;
     setState(() {
@@ -1110,44 +1117,73 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
 
   Future<Uint8List?> _siapkanSelfieBytes(XFile photo) async {
     try {
-      final Uint8List rawBytes = await photo.readAsBytes();
-      if (rawBytes.isEmpty) return null;
-
-      final img.Image? decoded = img.decodeImage(rawBytes);
-      if (decoded == null) {
-        if (rawBytes.length > 2 * 1024 * 1024) return null;
-        return rawBytes;
-      }
-      List<int> bytes;
-      int width = decoded.width;
-      int height = decoded.height;
-      if (width > _selfieDimensiMaksimal || height > _selfieDimensiMaksimal) {
-        final double skala =
-            _selfieDimensiMaksimal / (width > height ? width : height);
-        width = (width * skala).round();
-        height = (height * skala).round();
-        final img.Image resized = img.copyResize(
-          decoded,
-          width: width,
-          height: height,
-        );
-        bytes = img.encodeJpg(resized, quality: _selfieKualitasJpeg);
-      } else {
-        bytes = img.encodeJpg(decoded, quality: _selfieKualitasJpeg);
-      }
-      final Uint8List out = Uint8List.fromList(bytes);
-      if (out.isEmpty || out.length > 2 * 1024 * 1024) return null;
-      return out;
+      final Uint8List rawBytes = await photo.readAsBytes().timeout(
+        const Duration(seconds: 60),
+      );
+      final Uint8List? hasil = _kompresSelfieBytes(rawBytes);
+      if (hasil != null) return hasil;
     } catch (e) {
       debugPrint('Gagal memproses selfie: $e');
-      try {
-        final Uint8List fallback = await photo.readAsBytes();
-        if (fallback.isEmpty || fallback.length > 2 * 1024 * 1024) return null;
-        return fallback;
-      } catch (_) {
-        return null;
-      }
     }
+    try {
+      final Uint8List fallback = await photo.readAsBytes().timeout(
+        const Duration(seconds: 60),
+      );
+      if (fallback.isEmpty || fallback.length > 2 * 1024 * 1024) return null;
+      return fallback;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Uint8List? _kompresSelfieBytes(Uint8List rawBytes) {
+    if (rawBytes.isEmpty) return null;
+    final img.Image? decoded = img.decodeImage(rawBytes);
+    if (decoded == null) {
+      if (rawBytes.length > 2 * 1024 * 1024) return null;
+      return rawBytes;
+    }
+    List<int> bytes;
+    int width = decoded.width;
+    int height = decoded.height;
+    if (width > _selfieDimensiMaksimal || height > _selfieDimensiMaksimal) {
+      final double skala =
+          _selfieDimensiMaksimal / (width > height ? width : height);
+      width = (width * skala).round();
+      height = (height * skala).round();
+      final img.Image resized = img.copyResize(
+        decoded,
+        width: width,
+        height: height,
+      );
+      bytes = img.encodeJpg(resized, quality: _selfieKualitasJpeg);
+    } else {
+      bytes = img.encodeJpg(decoded, quality: _selfieKualitasJpeg);
+    }
+    final Uint8List out = Uint8List.fromList(bytes);
+    if (out.isEmpty || out.length > 2 * 1024 * 1024) return null;
+    return out;
+  }
+
+  Future<Uint8List?> _ambilSelfieUntukAbsen() async {
+    if (kIsWeb) {
+      final Uint8List? dariKamera = await ambilFotoKameraWeb(context);
+      if (dariKamera != null && dariKamera.isNotEmpty) {
+        return _kompresSelfieBytes(dariKamera);
+      }
+      return null;
+    }
+    final XFile? photo = await _imagePicker
+        .pickImage(
+          source: ImageSource.camera,
+          preferredCameraDevice: CameraDevice.front,
+          imageQuality: _selfieKualitasJpeg,
+          maxWidth: _selfieDimensiMaksimal.toDouble(),
+          maxHeight: _selfieDimensiMaksimal.toDouble(),
+        )
+        .timeout(const Duration(seconds: 90));
+    if (photo == null) return null;
+    return _siapkanSelfieBytes(photo);
   }
 
   Future<void> _handleAbsenMasuk() async {
@@ -1215,15 +1251,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       });
       unawaited(_tandaiLokasiTerdekat(position));
 
-      final XFile? photo = await _imagePicker.pickImage(
-        source: ImageSource.camera,
-        preferredCameraDevice: CameraDevice.front,
-        imageQuality: _selfieKualitasJpeg,
-        maxWidth: _selfieDimensiMaksimal.toDouble(),
-        maxHeight: _selfieDimensiMaksimal.toDouble(),
-      );
+      final Uint8List? selfieBytes = await _ambilSelfieUntukAbsen();
       if (!mounted) return;
-      if (photo == null) {
+      if (selfieBytes == null) {
         _showMessage('Pengambilan foto dibatalkan.');
         return;
       }
@@ -1234,11 +1264,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       final String waktuLokal =
           "${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}";
 
-      final Uint8List? selfieBytes = await _siapkanSelfieBytes(photo);
-      if (selfieBytes == null) {
-        if (mounted) _showMessage('Gagal memproses foto selfie.');
-        return;
-      }
       final String selfieDataUrl =
           'data:image/jpeg;base64,${base64Encode(selfieBytes)}';
       final http.Response response = await EmployeeRequest.postJsonWithAuth(
@@ -1282,7 +1307,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       }
 
       if (response.statusCode == 201) {
-        await _simpanSelfieLokal('masuk', photo, selfieBytes);
+        await _simpanSelfieLokal('masuk', null, selfieBytes);
         await _simpanWaktuLokal('masuk', now);
         await _cekStatusAbsen();
         await _syncAttendanceReminders();
@@ -1381,15 +1406,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         _lokasiTeks = 'Lokasi absen kedua terverifikasi';
       });
 
-      final XFile? photo = await _imagePicker.pickImage(
-        source: ImageSource.camera,
-        preferredCameraDevice: CameraDevice.front,
-        imageQuality: _selfieKualitasJpeg,
-        maxWidth: _selfieDimensiMaksimal.toDouble(),
-        maxHeight: _selfieDimensiMaksimal.toDouble(),
-      );
+      final Uint8List? selfieBytes = await _ambilSelfieUntukAbsen();
       if (!mounted) return;
-      if (photo == null) {
+      if (selfieBytes == null) {
         _showMessage('Pengambilan foto dibatalkan.');
         return;
       }
@@ -1400,11 +1419,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       final String waktuLokal =
           "${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}";
 
-      final Uint8List? selfieBytes = await _siapkanSelfieBytes(photo);
-      if (selfieBytes == null) {
-        if (mounted) _showMessage('Gagal memproses foto selfie.');
-        return;
-      }
       final String selfieDataUrl =
           'data:image/jpeg;base64,${base64Encode(selfieBytes)}';
       final http.Response response = await EmployeeRequest.postJsonWithAuth(
@@ -1444,7 +1458,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       }
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        await _simpanSelfieLokal('kedua', photo, selfieBytes);
+        await _simpanSelfieLokal('kedua', null, selfieBytes);
         await _simpanWaktuLokal('kedua', now);
         final Map<String, dynamic> data = _mapDataRespons(response.body);
         final String jamKeduaResp = _formatJamDenganDetik(
@@ -1562,15 +1576,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       });
       unawaited(_tandaiLokasiTerdekat(position));
 
-      final XFile? photo = await _imagePicker.pickImage(
-        source: ImageSource.camera,
-        preferredCameraDevice: CameraDevice.front,
-        imageQuality: _selfieKualitasJpeg,
-        maxWidth: _selfieDimensiMaksimal.toDouble(),
-        maxHeight: _selfieDimensiMaksimal.toDouble(),
-      );
+      final Uint8List? selfieBytes = await _ambilSelfieUntukAbsen();
       if (!mounted) return;
-      if (photo == null) {
+      if (selfieBytes == null) {
         _showMessage('Pengambilan foto dibatalkan.');
         return;
       }
@@ -1581,11 +1589,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       final String waktuLokal =
           "$tanggalLokal ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}";
 
-      final Uint8List? selfieBytes = await _siapkanSelfieBytes(photo);
-      if (selfieBytes == null) {
-        if (mounted) _showMessage('Gagal memproses foto selfie.');
-        return;
-      }
       final String selfieDataUrl =
           'data:image/jpeg;base64,${base64Encode(selfieBytes)}';
       final http.Response response = await EmployeeRequest.postJsonWithAuth(
@@ -1629,7 +1632,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       }
 
       if (response.statusCode == 200) {
-        await _simpanSelfieLokal('pulang', photo, selfieBytes);
+        await _simpanSelfieLokal('pulang', null, selfieBytes);
         await _simpanWaktuLokal('pulang', now);
         _terapkanWaktuPulangDariRespons(response.body);
         await _cekStatusAbsen();
