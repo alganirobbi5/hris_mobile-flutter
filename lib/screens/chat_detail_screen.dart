@@ -138,8 +138,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen>
       for (final String k in keys) {
         if (!k.startsWith('group_sender_color_')) continue;
         final int? v = prefs.getInt(k);
-        if (v != null)
+        if (v != null) {
           loaded[k.replaceFirst('group_sender_color_', '')] = Color(v);
+        }
       }
       if (mounted) setState(() => _senderColors.addAll(loaded));
     } catch (_) {}

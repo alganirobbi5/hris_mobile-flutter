@@ -150,8 +150,9 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
         final String name = _toText(
           m['name'] ?? m['nama'] ?? m['division'] ?? m['divisi'],
         );
-        if (id > 0 && name.isNotEmpty)
+        if (id > 0 && name.isNotEmpty) {
           out.add(_DivisionOption(id: id, name: name));
+        }
       }
       if (!mounted) return;
       setState(() => _divisiOptions = out);
@@ -494,15 +495,19 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
     final String jabatan = _filterJabatanController.text.trim().toLowerCase();
     final String nama = _filterNamaController.text.trim().toLowerCase();
     return _karyawan.where((KaryawanItem item) {
-      if (divisi.isNotEmpty && !item.divisi.toLowerCase().contains(divisi))
+      if (divisi.isNotEmpty && !item.divisi.toLowerCase().contains(divisi)) {
         return false;
+      }
       if (departemen.isNotEmpty &&
-          !item.departemen.toLowerCase().contains(departemen))
+          !item.departemen.toLowerCase().contains(departemen)) {
         return false;
-      if (posisi.isNotEmpty && !item.posisi.toLowerCase().contains(posisi))
+      }
+      if (posisi.isNotEmpty && !item.posisi.toLowerCase().contains(posisi)) {
         return false;
-      if (jabatan.isNotEmpty && !item.jabatan.toLowerCase().contains(jabatan))
+      }
+      if (jabatan.isNotEmpty && !item.jabatan.toLowerCase().contains(jabatan)) {
         return false;
+      }
       if (nama.isNotEmpty &&
           !item.namaLengkap.toLowerCase().contains(nama) &&
           !item.username.toLowerCase().contains(nama)) {

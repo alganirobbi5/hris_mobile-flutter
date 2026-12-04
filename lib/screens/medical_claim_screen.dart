@@ -174,8 +174,9 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
         .toString()
         .trim()
         .toLowerCase();
-    if (raw == '2' || raw == 'approved' || raw == 'disetujui')
+    if (raw == '2' || raw == 'approved' || raw == 'disetujui') {
       return 'Disetujui';
+    }
     if (raw == '3' || raw == 'rejected' || raw == 'ditolak') return 'Ditolak';
     if (raw == 'hold' || raw == 'jeda' || raw == 'ditunda') return 'Jeda';
     return 'Menunggu';
@@ -538,8 +539,9 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                               ? dm['success'] != false
                                               : statusOk);
                                       if (ok) {
-                                        if (ctx.mounted)
+                                        if (ctx.mounted) {
                                           Navigator.pop(ctx, true);
+                                        }
                                       } else {
                                         final String m =
                                             (dm['message'] ?? dm['error'] ?? '')
