@@ -161,7 +161,8 @@ class LampiranPengumuman {
     // Plain URL/path string
     if (raw.startsWith('http://') ||
         raw.startsWith('https://') ||
-        raw.contains('uploads/pengumuman/')) {
+        raw.startsWith('uploads/') ||
+        raw.contains('/uploads/')) {
       final String nama = namaFileFallback ?? raw.split('/').last;
       return LampiranPengumuman(
         dataUrl: '',
