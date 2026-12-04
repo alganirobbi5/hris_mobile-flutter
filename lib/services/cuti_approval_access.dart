@@ -9,8 +9,9 @@ class CutiApprovalAccess {
     required int leaderUserId,
     int? currentUserId,
   }) {
-    if (!(isHr || isLeaveLeader || isSlt) || !isPending) return false;
-    if (isHr) return true;
+    // HR hanya read-only; persetujuan cuti/izin hanya oleh SLT/Leader.
+    if (isHr) return false;
+    if (!(isLeaveLeader || isSlt) || !isPending) return false;
     return leaderUserId == 0 || leaderUserId == currentUserId;
   }
 }
