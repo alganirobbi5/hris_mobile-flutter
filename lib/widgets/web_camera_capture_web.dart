@@ -2,11 +2,12 @@
 import 'dart:convert';
 import 'dart:html' as html;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
+import 'dart:ui_web' as ui_web;
 
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/app_toast.dart';
 
 int _kameraCounter = 0;
 
@@ -37,8 +38,7 @@ Future<Uint8List?> ambilFotoKameraWeb(BuildContext context) async {
     video = videoElement;
 
     final String viewType = 'hris_web_camera_${++_kameraCounter}';
-    // ignore: undefined_prefixed_name
-    ui.platformViewRegistry.registerViewFactory(
+    ui_web.platformViewRegistry.registerViewFactory(
       viewType,
       (int id) => videoElement,
     );
@@ -115,6 +115,9 @@ Future<Uint8List?> ambilFotoKameraWeb(BuildContext context) async {
       ),
     );
   } catch (_) {
+    AppToast.error(
+      'Kamera tidak dapat diakses. Izinkan kamera di browser lalu coba lagi.',
+    );
     return null;
   } finally {
     stream?.getTracks().forEach((html.MediaStreamTrack track) => track.stop());
