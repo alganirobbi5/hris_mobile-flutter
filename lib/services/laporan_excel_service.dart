@@ -198,7 +198,7 @@ class LaporanAbsensiRow {
 
   String get jamKeluarTampil => _jam(jamKeluar);
 
-  String get jamKeduaTampil => _jam(jamKedua);
+  String get jamKeduaTampil => extractClockTime(jamKedua);
 
   String get koordinatKeduaTampil {
     final String lat = secondLatitude.trim();
@@ -214,7 +214,24 @@ class LaporanAbsensiRow {
     final String batas = jamMasukKerja.trim().isEmpty
         ? '08:00:00'
         : jamMasukKerja.trim();
+    final DateTime? masukDate = _parseJamKeHariIni(masuk);
+    final DateTime? batasDate = _parseJamKeHariIni(batas);
+    if (masukDate != null && batasDate != null) {
+      return masukDate.isAfter(batasDate);
+    }
     return masuk.compareTo(batas) > 0;
+  }
+
+  static DateTime? _parseJamKeHariIni(String raw) {
+    final String jam = extractClockTime(raw);
+    if (jam == '-' || !jam.contains(':')) return null;
+    final List<String> parts = jam.split(':');
+    if (parts.length < 2) return null;
+    final int? h = int.tryParse(parts[0]);
+    final int? m = int.tryParse(parts[1]);
+    if (h == null || m == null) return null;
+    final DateTime now = DateTime.now();
+    return DateTime(now.year, now.month, now.day, h, m);
   }
 
   String get statusTampil {
@@ -241,12 +258,29 @@ class LaporanAbsensiRow {
 
   String get fotoTampil => fotoUrl.trim().isEmpty ? '-' : 'Lihat Foto';
 
-  static String _jam(String raw) {
-    final String value = raw.trim();
-    if (value.isEmpty || value.startsWith('00:00:00')) return '-';
-    final List<String> parts = value.split(':');
-    if (parts.length >= 2) return '${parts[0]}:${parts[1]}';
-    return value;
+  static String _jam(String raw) => extractClockTime(raw);
+
+  static String extractClockTime(dynamic raw) {
+    if (raw == null) return '-';
+    final String value = raw.toString().trim();
+    if (value.isEmpty || value == '-' || value.toLowerCase() == 'null') {
+      return '-';
+    }
+    if (value.startsWith('00:00:00')) return '-';
+    final DateTime? parsed = DateTime.tryParse(value);
+    if (parsed != null) {
+      final String hh = parsed.hour.toString().padLeft(2, '0');
+      final String mm = parsed.minute.toString().padLeft(2, '0');
+      return '$hh:$mm';
+    }
+    final RegExpMatch? match =
+        RegExp(r'(\d{1,2}):(\d{2})(?::\d{2})?').firstMatch(value);
+    if (match != null) {
+      final String hh = match.group(1)!.padLeft(2, '0');
+      final String mm = match.group(2)!;
+      return '$hh:$mm';
+    }
+    return value.length >= 5 ? value.substring(0, 5) : value;
   }
 
   static String _duaDigit(int value) => value.toString().padLeft(2, '0');

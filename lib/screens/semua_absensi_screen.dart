@@ -7,8 +7,9 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
 import '../config/api_config.dart';
-import '../services/laporan_absensi_admin_service.dart';
 import '../services/app_session.dart';
+import '../services/laporan_absensi_admin_service.dart';
+import '../services/laporan_excel_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/section_card.dart';
@@ -225,9 +226,9 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
               _cocokTanggal(item) &&
               (_filterStatus == 'Semua' ||
                   (_filterStatus == 'Hadir'
-                      ? (_statusGroup(item.status) == 'Hadir' ||
-                          _statusGroup(item.status) == 'Terlambat')
-                      : _statusGroup(item.status) == _filterStatus)) &&
+                      ? (_statusGroup(item) == 'Hadir' ||
+                          _statusGroup(item) == 'Terlambat')
+                      : _statusGroup(item) == _filterStatus)) &&
               (keyword.isEmpty || item.nama.toLowerCase().contains(keyword)),
         )
         .toList();
@@ -244,8 +245,9 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
         DateFormat('EEEE, d MMM yyyy', 'id_ID').format(_filterTanggal!);
   }
 
-  String _statusGroup(String status) {
-    final String value = status.trim().toLowerCase();
+  String _statusGroup(_AbsensiItem item) {
+    final String value = item.status.trim().toLowerCase();
+    if (item.isTerlambat) return 'Terlambat';
     if (value == 'hadir' || value == 'tepat waktu' || value == 'belum pulang') {
       return 'Hadir';
     }
@@ -594,6 +596,9 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
               jamMasukLengkap: item.jamMasukLengkap,
               jamPulangLengkap: item.jamPulangLengkap,
               noHp: item.noHp,
+              isTerlambat: item.isTerlambat,
+              lateMinutes: item.lateMinutes,
+              hasSecondClockIn: item.hasSecondClockIn,
             ),
           ),
         );
@@ -648,16 +653,19 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                 const SizedBox(width: 8),
                 Flexible(
                   child: () {
-                    final String group = _statusGroup(item.status);
+                    final String group = _statusGroup(item);
                     if (group == 'Hadir' || group == 'Terlambat') {
                       final String raw = item.status.trim().toLowerCase();
-                      final String sub = group == 'Terlambat' || raw == 'terlambat'
-                          ? 'Terlambat'
+                      final bool telat = group == 'Terlambat';
+                      final String sub = telat
+                          ? (item.lateMinutes > 0
+                              ? 'Terlambat (${item.lateMinutes} mnt)'
+                              : 'Terlambat')
                           : (raw == 'belum pulang'
                               ? 'Belum Pulang'
                               : 'Tepat Waktu');
-                      final Color subColor = sub == 'Terlambat'
-                          ? AppColors.warning
+                      final Color subColor = telat
+                          ? AppColors.danger
                           : sub == 'Belum Pulang'
                               ? AppColors.warning
                               : AppColors.success;
@@ -845,6 +853,9 @@ class _AbsensiItem {
     this.secondLatitude = '',
     this.secondLongitude = '',
     this.secondLocationName = '',
+    this.isTerlambat = false,
+    this.lateMinutes = 0,
+    this.hasSecondClockIn = false,
   });
 
   final int id;
@@ -872,6 +883,9 @@ class _AbsensiItem {
   final String secondLatitude;
   final String secondLongitude;
   final String secondLocationName;
+  final bool isTerlambat;
+  final int lateMinutes;
+  final bool hasSecondClockIn;
 
   factory _AbsensiItem.fromJson(Map<String, dynamic> json) {
     final String firstName = _textOf(json['first_name'], '');
@@ -906,6 +920,34 @@ class _AbsensiItem {
       '',
     );
 
+    final String jamMasukKerja = _textOf(
+      json['jam_masuk_kerja'] ?? json['jam_masuk_kantor'] ?? json['scheduled_start_time'],
+      '',
+    );
+    final int lateMinutes = _lateMinutesOf(json);
+    final bool isTerlambat = _isTerlambatOf(
+      json,
+      jamMasuk: jamMasuk,
+      jamMasukKerja: jamMasukKerja,
+      lateMinutes: lateMinutes,
+    );
+    final String jamKeduaRaw = _textOf(
+      json['second_clock_in'] ?? json['jam_kedua'] ?? json['clock_in_2'],
+      '',
+    );
+    final String secondSelfie = _textOf(
+      json['second_selfie_url'] ??
+          json['selfie_second_url'] ??
+          json['selfie_kedua_url'] ??
+          json['second_selfie'] ??
+          json['foto_absen_kedua'],
+      '',
+    );
+    final bool hasSecond = json['has_second_clock_in'] == true ||
+        json['has_second_clock_in']?.toString() == '1' ||
+        _formatJam(jamKeduaRaw) != '-' ||
+        secondSelfie.isNotEmpty;
+
     return _AbsensiItem(
       id: json['id'] is int
           ? json['id'] as int
@@ -919,6 +961,7 @@ class _AbsensiItem {
         json['status'] ?? json['kehadiran'] ?? json['keterangan'],
         jamMasuk: jamMasuk,
         jamKeluar: jamKeluar,
+        isTerlambat: isTerlambat,
       ),
       latitude: _textOf(json['latitude'] ?? json['lat'], ''),
       longitude: _textOf(json['longitude'] ?? json['lng'] ?? json['lon'], ''),
@@ -975,16 +1018,8 @@ class _AbsensiItem {
         json['mobile_no'] ?? json['no_hp'] ?? json['phone'] ?? json['whatsapp'],
         '',
       ),
-      jamKedua: _formatJam(
-        json['second_clock_in'] ?? json['jam_kedua'] ?? json['clock_in_2'],
-      ),
-      secondSelfieUrl: _textOf(
-        json['second_selfie_url'] ??
-            json['selfie_second_url'] ??
-            json['selfie_kedua_url'] ??
-            json['second_selfie'],
-        '',
-      ),
+      jamKedua: _formatJam(jamKeduaRaw),
+      secondSelfieUrl: secondSelfie,
       secondLatitude: _textOf(
         json['second_latitude'] ?? json['latitude_kedua'] ?? json['lat_kedua'],
         '',
@@ -1002,6 +1037,9 @@ class _AbsensiItem {
             json['second_location'],
         '',
       ),
+      isTerlambat: isTerlambat,
+      lateMinutes: lateMinutes,
+      hasSecondClockIn: hasSecond,
     );
   }
 
@@ -1012,10 +1050,7 @@ class _AbsensiItem {
   }
 
   static String _formatJam(dynamic value) {
-    if (value == null) return '-';
-    final String text = value.toString().trim();
-    if (text.isEmpty) return '-';
-    return text.length >= 5 ? text.substring(0, 5) : text;
+    return LaporanAbsensiRow.extractClockTime(value);
   }
 
   static String _formatTanggal(dynamic value) {
@@ -1047,25 +1082,95 @@ class _AbsensiItem {
     dynamic value, {
     required String jamMasuk,
     required String jamKeluar,
+    bool isTerlambat = false,
   }) {
     final String raw = _textOf(value, '');
     final String status = raw.toLowerCase();
 
-    if (status == '1' || status == 'hadir' || status == 'tepat waktu') {
-      return 'Tepat Waktu';
-    }
-    if (status == '0' || status == 'alpha' || status == 'tidak hadir') {
-      return 'Tidak Hadir';
-    }
-    if (status == 'terlambat') return 'Terlambat';
     if (status == 'libur' || status == 'holiday') return 'Libur';
     if (status == 'izin') return 'Izin';
     if (status == 'sakit') return 'Sakit';
     if (status == 'cuti') return 'Cuti';
+    if (status == '0' || status == 'alpha' || status == 'tidak hadir') {
+      return 'Tidak Hadir';
+    }
+    if (isTerlambat || status == 'terlambat') return 'Terlambat';
+    if (status == '1' || status == 'hadir' || status == 'tepat waktu') {
+      return 'Tepat Waktu';
+    }
     if (status.isNotEmpty) return raw;
 
     if (jamMasuk != '-' && jamKeluar == '-') return 'Belum Pulang';
     if (jamMasuk != '-') return 'Tepat Waktu';
     return 'Tidak Hadir';
+  }
+
+  static bool _isTerlambatOf(
+    Map<String, dynamic> json, {
+    required String jamMasuk,
+    required String jamMasukKerja,
+    required int lateMinutes,
+  }) {
+    final dynamic rawLate = json['is_late'] ?? json['terlambat'];
+    if (rawLate is bool) {
+      if (rawLate) return true;
+    } else if (rawLate != null) {
+      final String v = rawLate.toString().trim().toLowerCase();
+      if (v == '1' || v == 'true' || v == 'ya' || v == 'yes') return true;
+    }
+    final String punctuality = _textOf(
+      json['punctuality_status'] ?? json['status_ketepatan'] ?? json['ketepatan'],
+      '',
+    ).toLowerCase();
+    if (punctuality.contains('terlambat') || punctuality.contains('late')) {
+      return true;
+    }
+    if (lateMinutes > 0) return true;
+
+    final DateTime? masuk = _parseClockToToday(jamMasuk);
+    final DateTime? batas = _parseClockToToday(
+      jamMasukKerja.isEmpty ? '08:00' : jamMasukKerja,
+    );
+    if (masuk != null && batas != null) {
+      final int toleransi = _intOf(
+        json['toleransi_menit'] ?? json['late_tolerance'] ?? json['tolerance_minutes'],
+      );
+      return masuk.isAfter(batas.add(Duration(minutes: toleransi)));
+    }
+    return false;
+  }
+
+  static int _intOf(dynamic raw) {
+    if (raw is int) return raw < 0 ? 0 : raw;
+    if (raw is num) return raw < 0 ? 0 : raw.round();
+    final String text = _textOf(raw, '');
+    if (text.isEmpty) return 0;
+    final int? parsed = int.tryParse(text);
+    return parsed == null || parsed < 0 ? 0 : parsed;
+  }
+
+  static int _lateMinutesOf(Map<String, dynamic> json) {
+    final dynamic raw =
+        json['late_minutes'] ?? json['menit_terlambat'] ?? json['terlambat_menit'];
+    if (raw is int) return raw < 0 ? 0 : raw;
+    if (raw is num) return raw < 0 ? 0 : raw.round();
+    final String text = _textOf(raw, '');
+    if (text.isEmpty) return 0;
+    final int? parsed = int.tryParse(text);
+    if (parsed != null) return parsed < 0 ? 0 : parsed;
+    final double? d = double.tryParse(text.replaceAll(',', '.'));
+    return d == null || d < 0 ? 0 : d.round();
+  }
+
+  static DateTime? _parseClockToToday(String raw) {
+    final String jam = LaporanAbsensiRow.extractClockTime(raw);
+    if (jam == '-' || !jam.contains(':')) return null;
+    final List<String> parts = jam.split(':');
+    if (parts.length < 2) return null;
+    final int? h = int.tryParse(parts[0]);
+    final int? m = int.tryParse(parts[1]);
+    if (h == null || m == null) return null;
+    final DateTime now = DateTime.now();
+    return DateTime(now.year, now.month, now.day, h, m);
   }
 }

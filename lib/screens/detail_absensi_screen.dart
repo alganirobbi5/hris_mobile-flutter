@@ -8,6 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
+import '../services/employee_request.dart';
+import '../services/laporan_excel_service.dart';
 import '../services/location_name_service.dart';
 import '../services/work_duration.dart';
 import '../theme/app_theme.dart';
@@ -39,6 +41,9 @@ class DetailAbsensiScreen extends StatefulWidget {
     this.jamPulangLengkap = '',
     this.noHp = '',
     this.namaLokasiResolver,
+    this.isTerlambat = false,
+    this.lateMinutes = 0,
+    this.hasSecondClockIn = false,
   });
 
   final int absensiId;
@@ -61,6 +66,9 @@ class DetailAbsensiScreen extends StatefulWidget {
   final String longitude;
   final Future<String> Function(double latitude, double longitude)?
       namaLokasiResolver;
+  final bool isTerlambat;
+  final int lateMinutes;
+  final bool hasSecondClockIn;
 
   @override
   State<DetailAbsensiScreen> createState() => _DetailAbsensiScreenState();
@@ -130,11 +138,30 @@ class _DetailAbsensiScreenState extends State<DetailAbsensiScreen> {
     return WorkDuration.normalize(widget.totalWork);
   }
 
+  String get _jamMasukTampil => LaporanAbsensiRow.extractClockTime(widget.jamMasuk);
+  String get _jamKeluarTampil => LaporanAbsensiRow.extractClockTime(widget.jamKeluar);
+  String get _jamKeduaTampil => LaporanAbsensiRow.extractClockTime(widget.jamKedua);
+
   bool get _hasSecondClockIn {
-    final String jam = widget.jamKedua.trim();
-    final bool jamAda = jam.isNotEmpty && jam != '-' && jam != '--:--';
-    return jamAda || widget.secondSelfieUrl.trim().isNotEmpty;
+    final String secondTime = _jamKeduaTampil;
+    final String secondPhotoUrl = _resolveSelfieUrl(widget.secondSelfieUrl);
+    final bool hasSecondFlag = widget.hasSecondClockIn;
+    return hasSecondFlag || secondTime != '-' || secondPhotoUrl.isNotEmpty;
   }
+
+  String get _statusKetepatan {
+    if (widget.isTerlambat) {
+      return widget.lateMinutes > 0
+          ? 'Terlambat (${widget.lateMinutes} mnt)'
+          : 'Terlambat';
+    }
+    final String masuk = _jamMasukTampil;
+    if (masuk == '-' || masuk.isEmpty) return '-';
+    return 'Tepat Waktu';
+  }
+
+  Color get _statusKetepatanColor =>
+      widget.isTerlambat ? AppColors.danger : AppColors.success;
 
   Future<void> _fetchSelfieFallback() async {
     if (widget.absensiId <= 0) return;
@@ -218,16 +245,7 @@ class _DetailAbsensiScreenState extends State<DetailAbsensiScreen> {
   }
 
   static String _resolveSelfieUrl(String value) {
-    final String trimmed = value.trim();
-    if (trimmed.isEmpty) return '';
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-      return trimmed;
-    }
-    final String base = ApiConfig.baseUrl.endsWith('/')
-        ? ApiConfig.baseUrl.substring(0, ApiConfig.baseUrl.length - 1)
-        : ApiConfig.baseUrl;
-    final String path = trimmed.startsWith('/') ? trimmed.substring(1) : trimmed;
-    return '$base/$path';
+    return EmployeeRequest.resolveServerFileUrl(value);
   }
 
   static String _teksKoordinat(String value) {
@@ -331,13 +349,26 @@ class _DetailAbsensiScreenState extends State<DetailAbsensiScreen> {
                     _DetailRow(
                       icon: Icons.login_rounded,
                       label: 'Jam Masuk',
-                      value: widget.jamMasuk,
+                      value: _jamMasukTampil,
+                    ),
+                    const SizedBox(height: 14),
+                    _DetailRow(
+                      icon: Icons.fact_check_outlined,
+                      label: 'Status',
+                      value: _statusKetepatan,
+                      valueColor: _statusKetepatanColor,
+                    ),
+                    const SizedBox(height: 14),
+                    _DetailRow(
+                      icon: Icons.history_toggle_off_rounded,
+                      label: 'Absen Kedua',
+                      value: _jamKeduaTampil,
                     ),
                     const SizedBox(height: 14),
                     _DetailRow(
                       icon: Icons.logout_rounded,
                       label: 'Jam Keluar',
-                      value: widget.jamKeluar,
+                      value: _jamKeluarTampil,
                     ),
                     if (widget.jabatan.isNotEmpty) ...<Widget>[
                       const SizedBox(height: 14),
@@ -499,7 +530,7 @@ class _DetailAbsensiScreenState extends State<DetailAbsensiScreen> {
                           final List<Widget> photos = <Widget>[
                             _buildSelfieWindow(
                               judul: 'Absen Masuk',
-                              jam: widget.jamMasuk,
+                              jam: _jamMasukTampil,
                               url: _resolveSelfieUrl(widget.selfieInUrl),
                               fallbackBytes: _selfieInBytes,
                               placeholder: 'Belum ada foto masuk',
@@ -508,7 +539,7 @@ class _DetailAbsensiScreenState extends State<DetailAbsensiScreen> {
                             ),
                             _buildSelfieWindow(
                               judul: 'Absen Kedua',
-                              jam: widget.jamKedua,
+                              jam: _jamKeduaTampil,
                               url: _resolveSelfieUrl(widget.secondSelfieUrl),
                               fallbackBytes: _selfieSecondBytes,
                               placeholder: 'Belum ada foto absen kedua',
@@ -517,7 +548,7 @@ class _DetailAbsensiScreenState extends State<DetailAbsensiScreen> {
                             ),
                             _buildSelfieWindow(
                               judul: 'Absen Pulang',
-                              jam: widget.jamKeluar,
+                              jam: _jamKeluarTampil,
                               url: _resolveSelfieUrl(widget.selfieOutUrl),
                               fallbackBytes: _selfieOutBytes,
                               placeholder: 'Belum ada foto pulang',
@@ -556,7 +587,7 @@ class _DetailAbsensiScreenState extends State<DetailAbsensiScreen> {
                           Expanded(
                             child: _buildSelfieWindow(
                               judul: 'Absen Masuk',
-                              jam: widget.jamMasuk,
+                              jam: _jamMasukTampil,
                               url: _resolveSelfieUrl(widget.selfieInUrl),
                               fallbackBytes: _selfieInBytes,
                               placeholder: 'Belum ada foto masuk',
@@ -568,7 +599,7 @@ class _DetailAbsensiScreenState extends State<DetailAbsensiScreen> {
                           Expanded(
                             child: _buildSelfieWindow(
                               judul: 'Absen Pulang',
-                              jam: widget.jamKeluar,
+                              jam: _jamKeluarTampil,
                               url: _resolveSelfieUrl(widget.selfieOutUrl),
                               fallbackBytes: _selfieOutBytes,
                               placeholder: 'Belum ada foto pulang',
@@ -748,11 +779,13 @@ class _DetailRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.valueColor,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
@@ -776,10 +809,10 @@ class _DetailRow extends StatelessWidget {
           child: Text(
             value,
             textAlign: TextAlign.right,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: valueColor ?? AppColors.textPrimary,
             ),
           ),
         ),
