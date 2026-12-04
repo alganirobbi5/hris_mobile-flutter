@@ -158,7 +158,9 @@ class PengumumanNewsCard extends StatelessWidget {
           LampiranPreview(
             lampiran: lampiranList.first,
             compact: true,
+            allowPlayback: true,
             allowOpen: true,
+            showShare: true,
           ),
           if (lampiranList.length > 1)
             Padding(
