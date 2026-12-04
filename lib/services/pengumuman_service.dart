@@ -297,7 +297,7 @@ class PengumumanService {
 
   static void notifyPerubahan() => perubahan.value++;
 
-  static const Duration timeout = Duration(seconds: 12);
+  static const Duration timeout = Duration(seconds: 30);
 
   static Future<String> cacheKey() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -347,7 +347,7 @@ class PengumumanService {
     final http.Client httpClient = client ?? http.Client();
     try {
       final String? token = await AppSession.resolveToken();
-      final Uri url = Uri.parse('${ApiConfig.baseUrl}/pengumuman.php');
+      final Uri url = ApiConfig.uri('pengumuman.php');
       final http.Response response = await httpClient
           .get(url, headers: ApiConfig.authHeaders(token))
           .timeout(timeout);
@@ -367,9 +367,9 @@ class PengumumanService {
       throw const PengumumanServiceException(
         'Format data pengumuman tidak valid.',
       );
-    } catch (e) {
-      throw PengumumanServiceException(
-        'Gagal terhubung ke server. Periksa koneksi lalu coba lagi. ($e)',
+    } catch (_) {
+      throw const PengumumanServiceException(
+        'Gagal terhubung ke server. Periksa koneksi lalu coba lagi.',
       );
     }
   }
