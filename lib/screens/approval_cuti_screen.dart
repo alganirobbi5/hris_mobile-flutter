@@ -1158,6 +1158,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
         jabatan: jabatan,
         client: _client,
       );
+      LeaveLeaderService.notifyChanged();
       if (!mounted) return;
       _showMessage('Data SLT berhasil diperbarui');
       await _fetchLeaders();

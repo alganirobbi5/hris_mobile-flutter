@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
@@ -137,6 +138,12 @@ class LeaveLeaderException implements Exception {
 class LeaveLeaderService {
   const LeaveLeaderService._();
 
+  static final ValueNotifier<int> revision = ValueNotifier<int>(0);
+
+  static void notifyChanged() {
+    revision.value = revision.value + 1;
+  }
+
   static List<LeaveLeader> tanpaDiriSendiri(
     List<LeaveLeader> leaders,
     int? currentUserId,
@@ -231,6 +238,7 @@ class LeaveLeaderService {
         _message(envelope, 'Gagal menambahkan SLT.'),
       );
     }
+    notifyChanged();
   }
 
   static Future<void> update(
@@ -265,6 +273,7 @@ class LeaveLeaderService {
         _message(envelope, 'Gagal memperbarui data SLT.'),
       );
     }
+    notifyChanged();
   }
 
   static Future<void> remove(int leaderId, {http.Client? client}) async {
@@ -292,6 +301,7 @@ class LeaveLeaderService {
         _message(envelope, 'Gagal menghapus SLT.'),
       );
     }
+    notifyChanged();
   }
 
   static List<dynamic> _extractList(

@@ -91,9 +91,15 @@ class _CutiScreenState extends State<CutiScreen>
     WidgetsBinding.instance.addObserver(this);
     CutiRefresh.revision.addListener(_onCutiChanged);
     CompanyOptionService.revision.addListener(_onOptionsChanged);
+    LeaveLeaderService.revision.addListener(_onLeadersChanged);
     _loadRole();
     _muatKategori();
     if (!widget.onlyHistory) _fetchLeaders();
+  }
+
+  void _onLeadersChanged() {
+    if (!mounted || widget.onlyHistory) return;
+    _fetchLeaders();
   }
 
   void _onOptionsChanged() => _muatKategori();
@@ -218,6 +224,7 @@ class _CutiScreenState extends State<CutiScreen>
     WidgetsBinding.instance.removeObserver(this);
     CutiRefresh.revision.removeListener(_onCutiChanged);
     CompanyOptionService.revision.removeListener(_onOptionsChanged);
+    LeaveLeaderService.revision.removeListener(_onLeadersChanged);
     _titleController.dispose();
     _reasonController.dispose();
     _startDateController.dispose();

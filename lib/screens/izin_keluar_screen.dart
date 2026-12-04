@@ -53,12 +53,17 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
   void initState() {
     super.initState();
     CompanyOptionService.revision.addListener(_onOptionsChanged);
+    LeaveLeaderService.revision.addListener(_onLeadersChanged);
     _fetchLeaders();
     _fetchData();
     _muatKategori();
   }
 
   void _onOptionsChanged() => _muatKategori();
+
+  void _onLeadersChanged() {
+    if (mounted) _fetchLeaders();
+  }
 
   Future<void> _muatKategori() async {
     final List<String> daftar = await PengajuanKategoriService.izin();
@@ -121,6 +126,7 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
   @override
   void dispose() {
     CompanyOptionService.revision.removeListener(_onOptionsChanged);
+    LeaveLeaderService.revision.removeListener(_onLeadersChanged);
     _alasanController.dispose();
     super.dispose();
   }

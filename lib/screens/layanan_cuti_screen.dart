@@ -62,6 +62,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   void initState() {
     super.initState();
     LeaveBalanceService.quotaRevision.addListener(_onQuotaRevision);
+    LeaveLeaderService.revision.addListener(_onLeadersChanged);
     _fetchLeaders();
     _fetchHolidays();
     _fetchLog();
@@ -71,7 +72,12 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   @override
   void dispose() {
     LeaveBalanceService.quotaRevision.removeListener(_onQuotaRevision);
+    LeaveLeaderService.revision.removeListener(_onLeadersChanged);
     super.dispose();
+  }
+
+  void _onLeadersChanged() {
+    if (mounted) _fetchLeaders();
   }
 
   void _onQuotaRevision() => _fetchQuota();
