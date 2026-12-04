@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
+import '../services/employee_request.dart';
 import '../services/karyawan_service.dart';
 import '../models/lampiran_pengumuman.dart';
 import '../theme/app_theme.dart';
@@ -161,33 +162,36 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
       final FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.any,
         allowMultiple: true,
-        withData: true,
+        withData: kIsWeb,
       );
       if (!mounted || result == null || result.files.isEmpty) return;
       for (final PlatformFile file in result.files) {
-        List<int>? bytes = file.bytes;
         final String? safePath = kIsWeb ? null : file.path;
-        if (bytes == null && !kIsWeb && safePath != null && safePath.isNotEmpty) {
-          bytes = await platform_file.readFileBytes(safePath);
-        }
-        if (bytes == null) {
+        if (!kIsWeb && (safePath == null || safePath.isEmpty)) {
           AppToast.error('Gagal membaca file: ${file.name}');
           continue;
         }
-        final List<int> isiFile = bytes;
+        final bool perluPratinjau = kIsWeb || file.size <= 4 * 1024 * 1024;
+        List<int>? bytes = perluPratinjau ? file.bytes : null;
+        if (perluPratinjau && bytes == null && !kIsWeb && safePath != null) {
+          bytes = await platform_file.readFileBytes(safePath);
+        }
+        final List<int>? isiFile = bytes;
         final String ext = (file.extension ?? '').toLowerCase();
         final String mime = _mimeFromExtension(ext);
         final PlatformFile picked = PlatformFile(
           name: file.name,
-          size: isiFile.length,
-          bytes: Uint8List.fromList(isiFile),
+          size: isiFile?.length ?? file.size,
+          bytes: isiFile == null ? null : Uint8List.fromList(isiFile),
           path: safePath,
         );
         setState(() {
           _lampiranDrafts.add(
             _LampiranDraft(
               lampiran: LampiranPengumuman(
-                dataUrl: 'data:$mime;base64,${base64Encode(isiFile)}',
+                dataUrl: isiFile == null
+                    ? ''
+                    : 'data:$mime;base64,${base64Encode(isiFile)}',
                 namaFile: file.name,
                 mime: mime,
               ),
@@ -284,7 +288,12 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
       if (_targetType == 'division') 'target_division_id': _targetDivisionId,
       if (_targetType == 'division') 'division_id': _targetDivisionId,
     };
+    final List<PlatformFile> fileBaru = _lampiranDrafts
+        .where((_LampiranDraft d) => d.file != null)
+        .map((_LampiranDraft d) => d.file!)
+        .toList();
     final List<Map<String, String>> lampiranJson = _lampiranDrafts
+        .where((_LampiranDraft d) => d.file == null)
         .map((_LampiranDraft d) => d.lampiran.toJsonMap())
         .toList();
     if (lampiranJson.isNotEmpty) {
@@ -306,6 +315,7 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
         endpoint: endpoint,
         token: token,
         body: body,
+        files: fileBaru,
       );
       if (decoded == null) {
         serverBerhasil = false;
@@ -323,8 +333,8 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
               'Gagal menyimpan pengumuman.';
         }
       }
-    } catch (e) {
-      pesanError = 'Gagal terhubung ke server: $e';
+    } catch (_) {
+      pesanError = 'Gagal terhubung ke server. Periksa koneksi lalu coba lagi.';
     }
 
     if (!mounted) return;
@@ -355,15 +365,36 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
     required Uri endpoint,
     required String? token,
     required Map<String, dynamic> body,
+    required List<PlatformFile> files,
   }) async {
-
-    final http.Response response = await http
-        .post(
-          endpoint,
-          headers: ApiConfig.authHeaders(token),
-          body: jsonEncode(body),
-        )
-        .timeout(const Duration(seconds: 60));
+    late final http.Response response;
+    if (files.isEmpty) {
+      response = await http
+          .post(
+            endpoint,
+            headers: ApiConfig.authHeaders(token),
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 60));
+    } else {
+      final http.MultipartRequest request = http.MultipartRequest(
+        'POST',
+        endpoint,
+      )..headers.addAll(ApiConfig.authHeadersMultipart(token));
+      body.forEach((String key, dynamic value) {
+        request.fields[key] = value is List ? jsonEncode(value) : value.toString();
+      });
+      for (final PlatformFile file in files) {
+        await EmployeeRequest.attachPlatformFile(
+          request,
+          file,
+          fieldNames: const <String>['file[]'],
+        );
+      }
+      final http.StreamedResponse streamed =
+          await request.send().timeout(const Duration(seconds: 120));
+      response = await http.Response.fromStream(streamed);
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       try {
         final dynamic decoded = jsonDecode(response.body);

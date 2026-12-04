@@ -818,18 +818,19 @@ class _LampiranPickerState extends State<LampiranPicker> {
       final FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.any,
         allowMultiple: true,
-        withData: true,
+        withData: kIsWeb,
       );
       if (!mounted || result == null || result.files.isEmpty) return;
       for (final PlatformFile file in result.files) {
-        List<int>? bytes = file.bytes;
         final String? safePath = kIsWeb ? null : file.path;
-        if (bytes == null && !kIsWeb && safePath != null && safePath.isNotEmpty) {
-          bytes = await platform_file.readFileBytes(safePath);
-        }
-        if (bytes == null) {
+        if (!kIsWeb && (safePath == null || safePath.isEmpty)) {
           AppToast.error('Gagal membaca file: ${file.name}');
           continue;
+        }
+        final bool perluPratinjau = kIsWeb || file.size <= 4 * 1024 * 1024;
+        List<int>? bytes = perluPratinjau ? file.bytes : null;
+        if (perluPratinjau && bytes == null && !kIsWeb && safePath != null) {
+          bytes = await platform_file.readFileBytes(safePath);
         }
         _drafts.add(_draftFromFile(file, bytes));
       }
