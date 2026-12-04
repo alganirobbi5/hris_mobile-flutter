@@ -1289,7 +1289,7 @@ class _GroupAvatar extends StatelessWidget {
           ? Image.network(
               resolvedAvatar,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => fallback,
+              errorBuilder: (_, _, _) => fallback,
             )
           : fallback,
     );
