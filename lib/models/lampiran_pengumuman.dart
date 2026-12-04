@@ -1,5 +1,6 @@
 import 'dart:convert';
-import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 
 import '../config/api_config.dart';
 
@@ -27,6 +28,20 @@ class LampiranPengumuman {
     if (raw.isEmpty) return null;
     final String resolved = ApiConfig.resolveFileUrl(raw);
     return resolved.isEmpty ? null : resolved;
+  }
+
+  String? previewUrl() {
+    final String? resolved = resolvedUrl();
+    if (resolved == null || resolved.isEmpty || !kIsWeb) return resolved;
+    final Uri? uri = Uri.tryParse(resolved);
+    if (uri == null) return resolved;
+    final int indeks = uri.path.indexOf('/uploads/');
+    if (indeks < 0) return resolved;
+    final String relative = uri.path.substring(indeks + 1);
+    final String base = ApiConfig.baseUrl.endsWith('/')
+        ? ApiConfig.baseUrl
+        : '${ApiConfig.baseUrl}/';
+    return '$base${'lampiran_file.php'}?path=${Uri.encodeComponent(relative)}';
   }
 
   Uint8List? decodeBytes() {

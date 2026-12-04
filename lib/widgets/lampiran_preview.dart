@@ -46,7 +46,7 @@ class LampiranPreview extends StatelessWidget {
   static Future<Uint8List?> _bytesLampiran(LampiranPengumuman lampiran) async {
     final Uint8List? bytes = lampiran.decodeBytes();
     if (bytes != null) return bytes;
-    final String? url = lampiran.resolvedUrl();
+    final String? url = lampiran.previewUrl();
     if (url == null) return null;
     final String resolved = ApiConfig.resolveFileUrl(url);
     if (resolved.isEmpty) return null;
@@ -91,9 +91,9 @@ class LampiranPreview extends StatelessWidget {
     NavigatorState? navigator,
   }) async {
     final NavigatorState nav = navigator ?? Navigator.of(context!);
-    final String? resolvedUrl = lampiran.resolvedUrl() == null
+    final String? resolvedUrl = lampiran.previewUrl() == null
         ? null
-        : ApiConfig.resolveFileUrl(lampiran.resolvedUrl());
+        : ApiConfig.resolveFileUrl(lampiran.previewUrl());
     final Uint8List? decodedBytes = lampiran.decodeBytes();
 
     if (lampiran.isImage) {
@@ -275,9 +275,9 @@ class LampiranPreview extends StatelessWidget {
 
   Widget _buildGambar(double tinggi) {
     final Uint8List? bytes = lampiran.decodeBytes();
-    final String? resolvedUrl = lampiran.resolvedUrl() == null
+    final String? resolvedUrl = lampiran.previewUrl() == null
         ? null
-        : ApiConfig.resolveFileUrl(lampiran.resolvedUrl());
+        : ApiConfig.resolveFileUrl(lampiran.previewUrl());
     final Widget fallback = _gambarFallback(tinggi, resolvedUrl);
     return ClipRRect(
       borderRadius: BorderRadius.circular(compact ? 10 : 12),
@@ -694,7 +694,7 @@ class _VideoPreviewState extends State<_VideoPreview> {
     VideoPlayerController? controller;
     try {
       final String url = ApiConfig.resolveFileUrl(
-        widget.lampiran.resolvedUrl(),
+        widget.lampiran.previewUrl(),
       );
       final Uint8List? bytes = url.isEmpty
           ? widget.lampiran.decodeBytes()
@@ -878,7 +878,7 @@ class _LampiranDokumenViewerState extends State<_LampiranDokumenViewer> {
 
   Future<void> _siapkan() async {
     try {
-      String sumber = ApiConfig.resolveFileUrl(widget.lampiran.resolvedUrl());
+      String sumber = ApiConfig.resolveFileUrl(widget.lampiran.previewUrl());
       if (sumber.isEmpty) {
         final Uint8List? bytes = widget.bytes;
         if (bytes == null || bytes.isEmpty) {
