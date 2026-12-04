@@ -9,10 +9,12 @@ import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../widgets/lampiran_preview.dart';
 import 'main_screen.dart';
 
 import '../models/chat_conversation.dart';
+import '../models/lampiran_pengumuman.dart';
 import '../models/chat_room.dart';
 import '../config/api_config.dart';
 import '../services/app_session.dart';
@@ -59,7 +61,8 @@ class ChatDetailScreen extends StatefulWidget {
   State<ChatDetailScreen> createState() => _ChatDetailScreenState();
 }
 
-class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBindingObserver {
+class _ChatDetailScreenState extends State<ChatDetailScreen>
+    with WidgetsBindingObserver {
   static const Color _selectionBlue = Color(0xFF0284C7);
   static const List<Color> _senderPalette = <Color>[
     Color(0xFF0F766E),
@@ -135,7 +138,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
       for (final String k in keys) {
         if (!k.startsWith('group_sender_color_')) continue;
         final int? v = prefs.getInt(k);
-        if (v != null) loaded[k.replaceFirst('group_sender_color_', '')] = Color(v);
+        if (v != null)
+          loaded[k.replaceFirst('group_sender_color_', '')] = Color(v);
       }
       if (mounted) setState(() => _senderColors.addAll(loaded));
     } catch (_) {}
@@ -161,7 +165,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
       if (mounted) setState(() => _senderColors[key] = c);
       return c;
     }
-    final Set<int> used = _senderColors.values.map((Color c) => c.toARGB32()).toSet();
+    final Set<int> used = _senderColors.values
+        .map((Color c) => c.toARGB32())
+        .toSet();
     Color picked = _senderPalette[key.hashCode.abs() % _senderPalette.length];
     for (final Color c in _senderPalette) {
       if (!used.contains(c.toARGB32())) {
@@ -195,13 +201,15 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
         description: latest.description.trim().isNotEmpty
             ? latest.description
             : _room.description,
-        avatarUrl:
-            latest.avatarUrl.trim().isNotEmpty ? latest.avatarUrl : _room.avatarUrl,
+        avatarUrl: latest.avatarUrl.trim().isNotEmpty
+            ? latest.avatarUrl
+            : _room.avatarUrl,
         memberCount: latest.memberCount ?? _room.memberCount,
         isCreator: latest.isCreator || _room.isCreator,
         creatorId: latest.creatorId ?? _room.creatorId,
       );
-      final bool berubah = merged.name != _room.name ||
+      final bool berubah =
+          merged.name != _room.name ||
           merged.description != _room.description ||
           merged.avatarUrl != _room.avatarUrl ||
           merged.memberCount != _room.memberCount ||
@@ -210,7 +218,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
       if (!berubah) return;
       setState(() => _room = merged);
       await RoomChatService.saveConversation(
-        ChatConversation.fromRoom(merged, lastMessageAt: DateTime.now(), unreadCount: 0),
+        ChatConversation.fromRoom(
+          merged,
+          lastMessageAt: DateTime.now(),
+          unreadCount: 0,
+        ),
       );
     } catch (_) {
       if (!silent && mounted) {
@@ -238,7 +250,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
             .where((ChatMessage m) => m.id > 0)
             .map((ChatMessage m) => m.id)
             .toSet();
-        final List<ChatMessage> lokalBelumAda = _messages.where((ChatMessage m) {
+        final List<ChatMessage> lokalBelumAda = _messages.where((
+          ChatMessage m,
+        ) {
           if (m.id == 0) return true;
           return !serverIds.contains(m.id);
         }).toList();
@@ -371,7 +385,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
   }
 
   Future<void> _updateConversationHistory(
-      ChatMessage message, String text) async {
+    ChatMessage message,
+    String text,
+  ) async {
     try {
       final bool isMine = _isMine(message);
       final DateTime now = DateTime.now();
@@ -391,12 +407,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
         creatorId: _room.creatorId,
       );
 
-      final ChatConversation conversation =
-          ChatConversation.fromRoom(
-            updatedRoom,
-            lastMessageAt: now,
-            unreadCount: isMine ? 0 : 1,
-          );
+      final ChatConversation conversation = ChatConversation.fromRoom(
+        updatedRoom,
+        lastMessageAt: now,
+        unreadCount: isMine ? 0 : 1,
+      );
 
       if (isMine) {
         await RoomChatService.saveConversation(conversation);
@@ -431,7 +446,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
         : message.createdAt;
     if (iso.trim().isEmpty) return null;
     final String normalized = iso.trim();
-    final bool hasOffset = normalized.endsWith('Z') ||
+    final bool hasOffset =
+        normalized.endsWith('Z') ||
         normalized.endsWith('z') ||
         RegExp(r'[+-]\d{2}:?\d{2}$').hasMatch(normalized);
     try {
@@ -444,7 +460,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
     } catch (_) {}
     try {
       final String fallback = normalized.replaceFirst(' ', 'T');
-      final bool fbOffset = fallback.endsWith('Z') ||
+      final bool fbOffset =
+          fallback.endsWith('Z') ||
           fallback.endsWith('z') ||
           RegExp(r'[+-]\d{2}:?\d{2}$').hasMatch(fallback);
       final DateTime? parsed = DateTime.tryParse(fallback);
@@ -625,7 +642,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
         client: widget.httpClient,
       );
       if (!mounted) return;
-      final int readCount = info.readCount > 0 ? info.readCount : info.readers.length;
+      final int readCount = info.readCount > 0
+          ? info.readCount
+          : info.readers.length;
       final int total = info.totalRecipients;
       final String ringkasan = _room.isGroup
           ? 'Dibaca oleh $readCount${total > 0 ? ' dari $total' : ''} karyawan'
@@ -659,15 +678,21 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
                   child: Text(_previewText(info.message)),
                 ),
                 const SizedBox(height: 10),
-                Text('Waktu kirim: ${_formatTime(info.message)}',
-                    style: const TextStyle(color: AppColors.textSecondary)),
+                Text(
+                  'Waktu kirim: ${_formatTime(info.message)}',
+                  style: const TextStyle(color: AppColors.textSecondary),
+                ),
                 const SizedBox(height: 4),
-                Text(ringkasan,
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(
+                  ringkasan,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
                 const SizedBox(height: 12),
                 if (info.readers.isEmpty)
-                  const Text('Belum ada data pembaca.',
-                      style: TextStyle(color: AppColors.textSecondary))
+                  const Text(
+                    'Belum ada data pembaca.',
+                    style: TextStyle(color: AppColors.textSecondary),
+                  )
                 else
                   Flexible(
                     child: ListView.builder(
@@ -679,16 +704,22 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
                         try {
                           final DateTime? parsed = DateTime.tryParse(r.readAt);
                           if (parsed != null) {
-                            jam = DateFormat('HH:mm', 'id_ID').format(parsed.toLocal());
+                            jam = DateFormat(
+                              'HH:mm',
+                              'id_ID',
+                            ).format(parsed.toLocal());
                           }
                         } catch (_) {}
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(r.name),
                           subtitle: Text(r.role.isEmpty ? '-' : r.role),
-                          trailing: Text(jam,
-                              style: const TextStyle(
-                                  color: AppColors.textSecondary)),
+                          trailing: Text(
+                            jam,
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
                         );
                       },
                     ),
@@ -725,27 +756,43 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
 
       for (final ChatRoom r in rooms) {
         if (r.id == _room.id) continue;
-        final String name = r.isGroup ? r.name : (r.peerName.isNotEmpty ? r.peerName : r.name);
-        final String key = r.isGroup ? 'g:${r.id}' : 'u:${r.peerEmployeeId ?? name}';
+        final String name = r.isGroup
+            ? r.name
+            : (r.peerName.isNotEmpty ? r.peerName : r.name);
+        final String key = r.isGroup
+            ? 'g:${r.id}'
+            : 'u:${r.peerEmployeeId ?? name}';
         if (!seen.add(key)) continue;
         if (r.isGroup) {
           groupTargets.add(r);
         } else {
           final int? uid = r.peerEmployeeId;
           if (uid != null) seenUsers.add(uid);
-          personalTargets.add(_ForwardTarget(roomId: r.id, name: name, subtitle: r.peerRole, isGroup: false, userId: uid));
+          personalTargets.add(
+            _ForwardTarget(
+              roomId: r.id,
+              name: name,
+              subtitle: r.peerRole,
+              isGroup: false,
+              userId: uid,
+            ),
+          );
         }
       }
       for (final ChatContact c in contacts) {
         if (seenUsers.contains(c.userId)) continue;
         seenUsers.add(c.userId);
-        personalTargets.add(_ForwardTarget(
-          roomId: '',
-          name: c.name.isNotEmpty ? c.name : c.username,
-          subtitle: c.role.isNotEmpty ? c.role : (c.username.isNotEmpty ? '@${c.username}' : 'Kontak'),
-          isGroup: false,
-          userId: c.userId,
-        ));
+        personalTargets.add(
+          _ForwardTarget(
+            roomId: '',
+            name: c.name.isNotEmpty ? c.name : c.username,
+            subtitle: c.role.isNotEmpty
+                ? c.role
+                : (c.username.isNotEmpty ? '@${c.username}' : 'Kontak'),
+            isGroup: false,
+            userId: c.userId,
+          ),
+        );
       }
 
       if (groupTargets.isEmpty && personalTargets.isEmpty) {
@@ -760,24 +807,53 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
         context: context,
         isScrollControlled: true,
         backgroundColor: AppColors.surface,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
         builder: (BuildContext context) => StatefulBuilder(
           builder: (BuildContext context, StateSetter setSheet) {
             final String q = query.trim().toLowerCase();
-            final List<ChatRoom> filteredGroups = groupTargets.where((ChatRoom r) => q.isEmpty || r.name.toLowerCase().contains(q)).toList();
-            final List<_ForwardTarget> filteredPersonal = personalTargets.where((_ForwardTarget t) => q.isEmpty || t.name.toLowerCase().contains(q) || t.subtitle.toLowerCase().contains(q)).toList();
-            final int totalSelected = selectedGroupIds.length + selectedPersonalKeys.length;
+            final List<ChatRoom> filteredGroups = groupTargets
+                .where(
+                  (ChatRoom r) => q.isEmpty || r.name.toLowerCase().contains(q),
+                )
+                .toList();
+            final List<_ForwardTarget> filteredPersonal = personalTargets
+                .where(
+                  (_ForwardTarget t) =>
+                      q.isEmpty ||
+                      t.name.toLowerCase().contains(q) ||
+                      t.subtitle.toLowerCase().contains(q),
+                )
+                .toList();
+            final int totalSelected =
+                selectedGroupIds.length + selectedPersonalKeys.length;
             return SafeArea(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  16,
+                  20,
+                  20 + MediaQuery.of(context).viewInsets.bottom,
+                ),
                 child: SizedBox(
                   height: MediaQuery.of(context).size.height * 0.72,
                   child: Column(
                     children: <Widget>[
-                      const Text('Teruskan Pesan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      const Text(
+                        'Teruskan Pesan',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                       const SizedBox(height: 12),
                       TextField(
-                        decoration: const InputDecoration(hintText: 'Cari grup atau kontak...', prefixIcon: Icon(Icons.search), isDense: true),
+                        decoration: const InputDecoration(
+                          hintText: 'Cari grup atau kontak...',
+                          prefixIcon: Icon(Icons.search),
+                          isDense: true,
+                        ),
                         onChanged: (String v) => setSheet(() => query = v),
                       ),
                       const SizedBox(height: 8),
@@ -787,22 +863,40 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
                             if (filteredGroups.isNotEmpty) ...<Widget>[
                               const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 6),
-                                child: Text('Grup', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.textSecondary)),
+                                child: Text(
+                                  'Grup',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
                               ),
                               for (final ChatRoom r in filteredGroups)
                                 CheckboxListTile(
                                   value: selectedGroupIds.contains(r.id),
                                   title: Text(r.name),
-                                  subtitle: const Text('Ruang Obrolan Karyawan'),
+                                  subtitle: const Text(
+                                    'Ruang Obrolan Karyawan',
+                                  ),
                                   onChanged: (bool? v) => setSheet(() {
-                                    if (v == true) { selectedGroupIds.add(r.id); } else { selectedGroupIds.remove(r.id); }
+                                    if (v == true) {
+                                      selectedGroupIds.add(r.id);
+                                    } else {
+                                      selectedGroupIds.remove(r.id);
+                                    }
                                   }),
                                 ),
                             ],
                             if (filteredPersonal.isNotEmpty) ...<Widget>[
                               const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 6),
-                                child: Text('Obrolan & Kontak', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.textSecondary)),
+                                child: Text(
+                                  'Obrolan & Kontak',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
                               ),
                               for (final _ForwardTarget t in filteredPersonal)
                                 CheckboxListTile(
@@ -810,14 +904,24 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
                                   title: Text(t.name),
                                   subtitle: Text(t.subtitle),
                                   onChanged: (bool? v) => setSheet(() {
-                                    if (v == true) { selectedPersonalKeys.add(t.key); } else { selectedPersonalKeys.remove(t.key); }
+                                    if (v == true) {
+                                      selectedPersonalKeys.add(t.key);
+                                    } else {
+                                      selectedPersonalKeys.remove(t.key);
+                                    }
                                   }),
                                 ),
                             ],
-                            if (filteredGroups.isEmpty && filteredPersonal.isEmpty)
+                            if (filteredGroups.isEmpty &&
+                                filteredPersonal.isEmpty)
                               const Padding(
                                 padding: EdgeInsets.all(16),
-                                child: Text('Tidak ada hasil.', style: TextStyle(color: AppColors.textSecondary)),
+                                child: Text(
+                                  'Tidak ada hasil.',
+                                  style: TextStyle(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
                               ),
                           ],
                         ),
@@ -825,7 +929,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton(
-                          onPressed: totalSelected == 0 ? null : () => Navigator.pop(context, true),
+                          onPressed: totalSelected == 0
+                              ? null
+                              : () => Navigator.pop(context, true),
                           child: Text('Kirim ($totalSelected)'),
                         ),
                       ),
@@ -845,7 +951,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
         if (t.roomId.isNotEmpty) {
           targetRoomIds.add(t.roomId);
         } else if (t.userId != null) {
-          final ChatRoom dm = await RoomChatService.openDirectRoom(t.userId!, client: widget.httpClient);
+          final ChatRoom dm = await RoomChatService.openDirectRoom(
+            t.userId!,
+            client: widget.httpClient,
+          );
           targetRoomIds.add(dm.id);
         }
       }
@@ -853,7 +962,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
         AppToast.error('Tidak ada tujuan penerusan.');
         return;
       }
-      await RoomChatService.forwardMessage(_room.id, msg.id, targetRoomIds.toList(), client: widget.httpClient);
+      await RoomChatService.forwardMessage(
+        _room.id,
+        msg.id,
+        targetRoomIds.toList(),
+        client: widget.httpClient,
+      );
       if (!mounted) return;
       AppToast.success('Pesan diteruskan');
     } catch (e) {
@@ -864,14 +978,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
 
   Future<void> _openGroupInfo() async {
     if (!_room.isGroup) return;
-    final GroupInfoResult? result = await Navigator.of(context).push<GroupInfoResult>(
-      MaterialPageRoute<GroupInfoResult>(
-        builder: (_) => GroupInfoScreen(
-          room: _room,
-          httpClient: widget.httpClient,
-        ),
-      ),
-    );
+    final GroupInfoResult? result = await Navigator.of(context)
+        .push<GroupInfoResult>(
+          MaterialPageRoute<GroupInfoResult>(
+            builder: (_) =>
+                GroupInfoScreen(room: _room, httpClient: widget.httpClient),
+          ),
+        );
     if (!mounted) return;
     if (result != null) {
       setState(() {
@@ -931,17 +1044,18 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
                   onSelected: (String value) {
                     if (value == 'copy') _copySelected();
                   },
-                  itemBuilder: (BuildContext context) => const <PopupMenuEntry<String>>[
-                    PopupMenuItem<String>(
-                      value: 'copy',
-                      child: ListTile(
-                        leading: Icon(Icons.copy),
-                        title: Text('Salin'),
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                      ),
-                    ),
-                  ],
+                  itemBuilder: (BuildContext context) =>
+                      const <PopupMenuEntry<String>>[
+                        PopupMenuItem<String>(
+                          value: 'copy',
+                          child: ListTile(
+                            leading: Icon(Icons.copy),
+                            title: Text('Salin'),
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                          ),
+                        ),
+                      ],
                 ),
               ],
             )
@@ -987,7 +1101,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
                             child: Text(
                               title,
                               style: const TextStyle(
-                                  fontSize: 17, fontWeight: FontWeight.w800),
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                              ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -1006,8 +1122,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
                       Text(
                         _room.isGroup
                             ? (_room.description.trim().isNotEmpty
-                                ? _room.description
-                                : 'Ketuk untuk info grup')
+                                  ? _room.description
+                                  : 'Ketuk untuk info grup')
                             : _room.peerRole,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -1083,7 +1199,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
       final bool mine = _isMine(message);
       final Color senderColor = mine
           ? Theme.of(context).colorScheme.primary
-          : (_senderColors[_senderColorKey(message)] ?? const Color(0xFF128C7E));
+          : (_senderColors[_senderColorKey(message)] ??
+                const Color(0xFF128C7E));
       items.add(
         KeyedSubtree(
           key: key,
@@ -1146,9 +1263,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
       decoration: const BoxDecoration(
         color: AppColors.surface,
-        border: Border(
-          top: BorderSide(color: AppColors.border),
-        ),
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1183,7 +1298,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
                           _previewText(_replyToMessage!),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: AppColors.textSecondary),
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ],
                     ),
@@ -1207,9 +1324,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
                     () => _attachments = _attachments
                         .asMap()
                         .entries
-                        .where(
-                          (MapEntry<int, PlatformFile> e) => e.key != i,
-                        )
+                        .where((MapEntry<int, PlatformFile> e) => e.key != i)
                         .map((MapEntry<int, PlatformFile> e) => e.value)
                         .toList(),
                   ),
@@ -1232,9 +1347,17 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
                         event.logicalKey == LogicalKeyboardKey.enter) {
                       if (HardwareKeyboard.instance.isShiftPressed) {
                         final TextEditingValue v = _controller.value;
-                        final int start = v.selection.start < 0 ? v.text.length : v.selection.start;
-                        final int end = v.selection.end < 0 ? v.text.length : v.selection.end;
-                        final String next = v.text.replaceRange(start, end, '\n');
+                        final int start = v.selection.start < 0
+                            ? v.text.length
+                            : v.selection.start;
+                        final int end = v.selection.end < 0
+                            ? v.text.length
+                            : v.selection.end;
+                        final String next = v.text.replaceRange(
+                          start,
+                          end,
+                          '\n',
+                        );
                         _controller.value = v.copyWith(
                           text: next,
                           selection: TextSelection.collapsed(offset: start + 1),
@@ -1257,8 +1380,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
                       hintText: 'Ketik pesan...',
                       filled: true,
                       fillColor: AppColors.field,
-                      contentPadding:
-                          const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(24),
                         borderSide: BorderSide.none,
@@ -1282,10 +1407,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> with WidgetsBinding
 }
 
 class _GroupAvatar extends StatelessWidget {
-  const _GroupAvatar({
-    required this.room,
-    this.size = 34,
-  });
+  const _GroupAvatar({required this.room, this.size = 34});
 
   final ChatRoom room;
   final double size;
@@ -1368,9 +1490,13 @@ class _ChatBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final double maxW = MediaQuery.of(context).size.width * 0.75;
-    final Color bubbleColor = mine ? Theme.of(context).colorScheme.primary : Colors.white;
+    final Color bubbleColor = mine
+        ? Theme.of(context).colorScheme.primary
+        : Colors.white;
     final Color textColor = mine ? Colors.white : AppColors.textPrimary;
-    final Color timeColor = mine ? Colors.white.withValues(alpha: 0.88) : AppColors.textSecondary.withValues(alpha: 0.85);
+    final Color timeColor = mine
+        ? Colors.white.withValues(alpha: 0.88)
+        : AppColors.textSecondary.withValues(alpha: 0.85);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Align(
@@ -1391,10 +1517,14 @@ class _ChatBubble extends StatelessWidget {
                   bottomLeft: mine ? const Radius.circular(14) : Radius.zero,
                   bottomRight: mine ? Radius.zero : const Radius.circular(14),
                 ),
-                border: selected ? Border.all(color: _checkBlue, width: 1.2) : null,
+                border: selected
+                    ? Border.all(color: _checkBlue, width: 1.2)
+                    : null,
                 boxShadow: <BoxShadow>[
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: selected ? 0.08 : 0.05),
+                    color: Colors.black.withValues(
+                      alpha: selected ? 0.08 : 0.05,
+                    ),
                     blurRadius: 4,
                     offset: const Offset(0, 1),
                   ),
@@ -1406,13 +1536,19 @@ class _ChatBubble extends StatelessWidget {
                       borderRadius: BorderRadius.only(
                         topLeft: const Radius.circular(14),
                         topRight: const Radius.circular(14),
-                        bottomLeft: mine ? const Radius.circular(14) : Radius.zero,
-                        bottomRight: mine ? Radius.zero : const Radius.circular(14),
+                        bottomLeft: mine
+                            ? const Radius.circular(14)
+                            : Radius.zero,
+                        bottomRight: mine
+                            ? Radius.zero
+                            : const Radius.circular(14),
                       ),
                     )
                   : null,
               child: Column(
-                crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                crossAxisAlignment: mine
+                    ? CrossAxisAlignment.end
+                    : CrossAxisAlignment.start,
                 children: <Widget>[
                   if (!mine && message.senderName.isNotEmpty && isGroup)
                     Padding(
@@ -1431,13 +1567,19 @@ class _ChatBubble extends StatelessWidget {
                   if (message.message.isNotEmpty)
                     _LinkedText(
                       text: message.message,
-                      style: TextStyle(fontSize: 14.5, color: textColor, height: 1.35),
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        color: textColor,
+                        height: 1.35,
+                      ),
                       linkStyle: TextStyle(
                         fontSize: 14.5,
                         color: mine ? Colors.white : AppColors.primary,
                         height: 1.35,
                         decoration: TextDecoration.underline,
-                        decorationColor: mine ? Colors.white : AppColors.primary,
+                        decorationColor: mine
+                            ? Colors.white
+                            : AppColors.primary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -1450,11 +1592,17 @@ class _ChatBubble extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: <Widget>[
-                      Text(time, style: TextStyle(fontSize: 10.5, color: timeColor)),
+                      Text(
+                        time,
+                        style: TextStyle(fontSize: 10.5, color: timeColor),
+                      ),
                       if (mine) ...<Widget>[
                         const SizedBox(width: 4),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 3,
+                            vertical: 1,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.92),
                             borderRadius: BorderRadius.circular(8),
@@ -1479,13 +1627,21 @@ class _ChatBubble extends StatelessWidget {
 
   Widget _replyQuote(BuildContext context) {
     final ChatReplyPreview? preview = message.replyPreview;
-    final String name = preview?.senderName.isNotEmpty == true ? preview!.senderName : 'Pesan';
+    final String name = preview?.senderName.isNotEmpty == true
+        ? preview!.senderName
+        : 'Pesan';
     final String text = preview?.previewText ?? 'Pesan';
-    final Color bg = mine ? Colors.white.withValues(alpha: 0.16) : Colors.black.withValues(alpha: 0.04);
+    final Color bg = mine
+        ? Colors.white.withValues(alpha: 0.16)
+        : Colors.black.withValues(alpha: 0.04);
     final Color nameColor = mine ? Colors.white : _checkBlue;
-    final Color textColor = mine ? Colors.white.withValues(alpha: 0.9) : AppColors.textSecondary;
+    final Color textColor = mine
+        ? Colors.white.withValues(alpha: 0.9)
+        : AppColors.textSecondary;
     return GestureDetector(
-      onTap: message.replyToId != null ? () => onReplyTap?.call(message.replyToId!) : null,
+      onTap: message.replyToId != null
+          ? () => onReplyTap?.call(message.replyToId!)
+          : null,
       child: Container(
         width: double.infinity,
         margin: const EdgeInsets.only(bottom: 6),
@@ -1493,7 +1649,12 @@ class _ChatBubble extends StatelessWidget {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(8),
-          border: Border(left: BorderSide(color: mine ? Colors.white70 : _checkBlue, width: 3)),
+          border: Border(
+            left: BorderSide(
+              color: mine ? Colors.white70 : _checkBlue,
+              width: 3,
+            ),
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1502,7 +1663,11 @@ class _ChatBubble extends StatelessWidget {
               name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: nameColor),
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: nameColor,
+              ),
             ),
             const SizedBox(height: 2),
             Text(
@@ -1517,62 +1682,67 @@ class _ChatBubble extends StatelessWidget {
     );
   }
 
-  Widget _attachmentCard(BuildContext context, ChatAttachment attachment, {required bool mine}) {
+  Widget _attachmentCard(
+    BuildContext context,
+    ChatAttachment attachment, {
+    required bool mine,
+  }) {
     final String mime = attachment.mime.isNotEmpty
         ? attachment.mime
-        : HrTicketService.mimeFromExtension(attachment.fileName.split('.').last.toLowerCase());
+        : HrTicketService.mimeFromExtension(
+            attachment.fileName.split('.').last.toLowerCase(),
+          );
     final bool isImage = mime.startsWith('image/');
+    final bool isVideo = mime.startsWith('video/');
     final bool bisaDibuka = attachment.url.trim().isNotEmpty;
-    final String resolvedUrl = EmployeeRequest.resolveServerFileUrl(attachment.url);
-    if (isImage && resolvedUrl.isNotEmpty) {
-      return GestureDetector(
-        onTap: () => LampiranViewer.buka(
-          context,
-          sumber: resolvedUrl,
-          namaFile: attachment.fileName,
-          mime: mime,
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: Image.network(
-            resolvedUrl,
-            width: 220,
-            height: 160,
-            fit: BoxFit.cover,
-            cacheWidth: 900,
-            loadingBuilder: (BuildContext c, Widget child, ImageChunkEvent? p) {
-              if (p == null) return child;
-              return Container(
-                width: 220,
-                height: 160,
-                color: Colors.black12,
-                alignment: Alignment.center,
-                child: const CircularProgressIndicator(strokeWidth: 2),
-              );
-            },
-            errorBuilder: (_, _, _) => _fileCard(context, attachment, resolvedUrl.isNotEmpty, mine: mine),
+    final String resolvedUrl = EmployeeRequest.resolveServerFileUrl(
+      attachment.url,
+    );
+    if ((isImage || isVideo) && resolvedUrl.isNotEmpty) {
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 220),
+        child: LampiranPreview(
+          lampiran: LampiranPengumuman(
+            url: attachment.url,
+            namaFile: attachment.fileName,
+            mime: mime,
           ),
+          compact: true,
+          height: 160,
+          allowPlayback: true,
+          allowOpen: true,
         ),
       );
     }
     return _fileCard(context, attachment, bisaDibuka, mine: mine);
   }
 
-  Widget _fileCard(BuildContext context, ChatAttachment attachment, bool bisaDibuka, {required bool mine}) {
+  Widget _fileCard(
+    BuildContext context,
+    ChatAttachment attachment,
+    bool bisaDibuka, {
+    required bool mine,
+  }) {
     final String mime = attachment.mime.isNotEmpty
         ? attachment.mime
-        : HrTicketService.mimeFromExtension(attachment.fileName.split('.').last.toLowerCase());
+        : HrTicketService.mimeFromExtension(
+            attachment.fileName.split('.').last.toLowerCase(),
+          );
     final bool isVideo = mime.startsWith('video/');
     final bool isImage = mime.startsWith('image/');
     final Color fg = mine ? Colors.white : AppColors.textPrimary;
-    final Color sub = mine ? Colors.white.withValues(alpha: 0.85) : AppColors.textSecondary;
+    final Color sub = mine
+        ? Colors.white.withValues(alpha: 0.85)
+        : AppColors.textSecondary;
     return InkWell(
       onTap: bisaDibuka ? () => _openAttachment(context, attachment) : null,
       borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: mine ? Colors.white.withValues(alpha: 0.16) : Colors.white.withValues(alpha: 0.55),
+          color: mine
+              ? Colors.white.withValues(alpha: 0.16)
+              : Colors.white.withValues(alpha: 0.55),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: mine ? Colors.white24 : AppColors.border),
         ),
@@ -1580,7 +1750,11 @@ class _ChatBubble extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Icon(
-              isVideo ? Icons.video_file_rounded : isImage ? Icons.image_outlined : Icons.insert_drive_file_rounded,
+              isVideo
+                  ? Icons.video_file_rounded
+                  : isImage
+                  ? Icons.image_outlined
+                  : Icons.insert_drive_file_rounded,
               color: mine ? Colors.white : AppColors.primary,
               size: 30,
             ),
@@ -1594,10 +1768,18 @@ class _ChatBubble extends StatelessWidget {
                     attachment.fileName,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: fg),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: fg,
+                    ),
                   ),
                   Text(
-                    isVideo ? 'Video' : isImage ? 'Foto' : 'Dokumen',
+                    isVideo
+                        ? 'Video'
+                        : isImage
+                        ? 'Foto'
+                        : 'Dokumen',
                     style: TextStyle(fontSize: 10.5, color: sub),
                   ),
                 ],
@@ -1606,7 +1788,11 @@ class _ChatBubble extends StatelessWidget {
             if (bisaDibuka)
               Padding(
                 padding: const EdgeInsets.only(left: 6),
-                child: Icon(Icons.open_in_new_rounded, size: 16, color: mine ? Colors.white : AppColors.primary),
+                child: Icon(
+                  Icons.open_in_new_rounded,
+                  size: 16,
+                  color: mine ? Colors.white : AppColors.primary,
+                ),
               ),
           ],
         ),
@@ -1617,13 +1803,12 @@ class _ChatBubble extends StatelessWidget {
   Future<void> _openAttachment(
     BuildContext context,
     ChatAttachment attachment,
-  ) =>
-      LampiranViewer.buka(
-        context,
-        sumber: attachment.url,
-        namaFile: attachment.fileName,
-        mime: attachment.mime,
-      );
+  ) => LampiranViewer.buka(
+    context,
+    sumber: attachment.url,
+    namaFile: attachment.fileName,
+    mime: attachment.mime,
+  );
 }
 
 class _ForwardTarget {
@@ -1764,17 +1949,21 @@ class _LinkedText extends StatelessWidget {
         spans.add(TextSpan(text: text.substring(start, m.start), style: style));
       }
       final String raw = m.group(0)!;
-      final String href = raw.toLowerCase().startsWith('http') ? raw : 'https://';
-      spans.add(TextSpan(
-        text: raw,
-        style: linkStyle,
-        recognizer: TapGestureRecognizer()
-          ..onTap = () async {
-            final Uri? uri = Uri.tryParse(href);
-            if (uri == null) return;
-            await launchUrl(uri, mode: LaunchMode.externalApplication);
-          },
-      ));
+      final String href = raw.toLowerCase().startsWith('http')
+          ? raw
+          : 'https://';
+      spans.add(
+        TextSpan(
+          text: raw,
+          style: linkStyle,
+          recognizer: TapGestureRecognizer()
+            ..onTap = () async {
+              final Uri? uri = Uri.tryParse(href);
+              if (uri == null) return;
+              await launchUrl(uri, mode: LaunchMode.externalApplication);
+            },
+        ),
+      );
       start = m.end;
     }
     if (start < text.length) {
@@ -1784,10 +1973,3 @@ class _LinkedText extends StatelessWidget {
     return RichText(text: TextSpan(children: spans));
   }
 }
-
-
-
-
-
-
-

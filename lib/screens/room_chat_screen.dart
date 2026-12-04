@@ -4,7 +4,16 @@ import '../theme/app_theme.dart';
 import '../widgets/glass_app_bar.dart';
 
 class RoomChatScreen extends StatelessWidget {
-  const RoomChatScreen({super.key});
+  const RoomChatScreen({
+    super.key,
+    this.httpClient,
+    this.roomLoader,
+    this.contactLoader,
+  });
+
+  final Object? httpClient;
+  final Object? roomLoader;
+  final Object? contactLoader;
 
   @override
   Widget build(BuildContext context) {

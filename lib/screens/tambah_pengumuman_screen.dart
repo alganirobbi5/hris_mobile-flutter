@@ -1,10 +1,11 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../widgets/glass_app_bar.dart';
+
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
@@ -72,9 +73,11 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
   List<KaryawanItem> _karyawan = const <KaryawanItem>[];
   final Set<int> _selectedKaryawan = <int>{};
   final TextEditingController _filterDivisiController = TextEditingController();
-  final TextEditingController _filterDepartemenController = TextEditingController();
+  final TextEditingController _filterDepartemenController =
+      TextEditingController();
   final TextEditingController _filterPosisiController = TextEditingController();
-  final TextEditingController _filterJabatanController = TextEditingController();
+  final TextEditingController _filterJabatanController =
+      TextEditingController();
   final TextEditingController _filterNamaController = TextEditingController();
 
   @override
@@ -92,8 +95,8 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
     _targetType = mode == 'division' || mode == 'divisi'
         ? 'division'
         : mode == 'selected' || mode == 'karyawan'
-            ? 'selected'
-            : 'all';
+        ? 'selected'
+        : 'all';
     _targetDivisionId = widget.targetDivisionIdAwal;
     _selectedKaryawan.addAll(widget.targetEmployeeIdsAwal ?? const <int>[]);
     _fetchKaryawan();
@@ -123,13 +126,20 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
     try {
       final String? token = await AppSession.resolveToken();
       final http.Response response = await http
-          .get(ApiConfig.uri('divisions.php'), headers: ApiConfig.authHeaders(token))
+          .get(
+            ApiConfig.uri('divisions.php'),
+            headers: ApiConfig.authHeaders(token),
+          )
           .timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) return;
       final dynamic decoded = jsonDecode(response.body);
       dynamic raw = decoded;
       if (decoded is Map<String, dynamic>) {
-        raw = decoded['data'] ?? decoded['divisions'] ?? decoded['result'] ?? decoded['items'];
+        raw =
+            decoded['data'] ??
+            decoded['divisions'] ??
+            decoded['result'] ??
+            decoded['items'];
       }
       if (raw is! List) return;
       final List<_DivisionOption> out = <_DivisionOption>[];
@@ -137,8 +147,11 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
         if (item is! Map) continue;
         final Map<String, dynamic> m = Map<String, dynamic>.from(item);
         final int id = _toInt(m['id'] ?? m['division_id']) ?? 0;
-        final String name = _toText(m['name'] ?? m['nama'] ?? m['division'] ?? m['divisi']);
-        if (id > 0 && name.isNotEmpty) out.add(_DivisionOption(id: id, name: name));
+        final String name = _toText(
+          m['name'] ?? m['nama'] ?? m['division'] ?? m['divisi'],
+        );
+        if (id > 0 && name.isNotEmpty)
+          out.add(_DivisionOption(id: id, name: name));
       }
       if (!mounted) return;
       setState(() => _divisiOptions = out);
@@ -264,7 +277,8 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
       AppToast.warning('Pilih minimal 1 karyawan penerima pengumuman.');
       return;
     }
-    if (_targetType == 'division' && (_targetDivisionId == null || _targetDivisionId! <= 0)) {
+    if (_targetType == 'division' &&
+        (_targetDivisionId == null || _targetDivisionId! <= 0)) {
       AppToast.warning('Pilih divisi target pengumuman.');
       return;
     }
@@ -274,8 +288,9 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
     final Uri endpoint = ApiConfig.uri(
       widget.isEdit ? 'edit_pengumuman.php' : 'tambah_pengumuman.php',
     );
-    final List<int> selectedIds =
-        _targetType == 'selected' ? _selectedKaryawan.toList() : const <int>[];
+    final List<int> selectedIds = _targetType == 'selected'
+        ? _selectedKaryawan.toList()
+        : const <int>[];
     final Map<String, dynamic> body = <String, dynamic>{
       'title': title,
       'judul': title,
@@ -322,13 +337,19 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
         pesanError = 'Respons server tidak valid.';
       } else {
         final String? statusTeks = decoded['status']?.toString().toLowerCase();
-        final bool ditolak = decoded['success'] == false ||
+        final bool ditolak =
+            decoded['success'] == false ||
             (statusTeks != null &&
-                !const <String>['success', 'ok', '1', 'true']
-                    .contains(statusTeks));
+                !const <String>[
+                  'success',
+                  'ok',
+                  '1',
+                  'true',
+                ].contains(statusTeks));
         serverBerhasil = !ditolak;
         if (!serverBerhasil) {
-          pesanError = decoded['message']?.toString() ??
+          pesanError =
+              decoded['message']?.toString() ??
               decoded['error']?.toString() ??
               'Gagal menyimpan pengumuman.';
         }
@@ -360,7 +381,6 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
     if (mounted) setState(() => _isLoading = false);
   }
 
-
   Future<Map<String, dynamic>?> _kirimPengumuman({
     required Uri endpoint,
     required String? token,
@@ -382,7 +402,9 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
         endpoint,
       )..headers.addAll(ApiConfig.authHeadersMultipart(token));
       body.forEach((String key, dynamic value) {
-        request.fields[key] = value is List ? jsonEncode(value) : value.toString();
+        request.fields[key] = value is List
+            ? jsonEncode(value)
+            : value.toString();
       });
       for (final PlatformFile file in files) {
         await EmployeeRequest.attachPlatformFile(
@@ -391,8 +413,9 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
           fieldNames: const <String>['file[]'],
         );
       }
-      final http.StreamedResponse streamed =
-          await request.send().timeout(const Duration(seconds: 120));
+      final http.StreamedResponse streamed = await request.send().timeout(
+        const Duration(seconds: 120),
+      );
       response = await http.Response.fromStream(streamed);
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -400,7 +423,8 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
         final dynamic decoded = jsonDecode(response.body);
         if (decoded is Map<String, dynamic>) {
           decoded['success'] = false;
-          decoded['message'] ??= 'Server mengembalikan HTTP ${response.statusCode}.';
+          decoded['message'] ??=
+              'Server mengembalikan HTTP ${response.statusCode}.';
           return decoded;
         }
       } catch (_) {}
@@ -410,8 +434,11 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
       };
     }
     final dynamic decoded = jsonDecode(response.body);
-    return decoded is Map<String, dynamic> ? decoded : <String, dynamic>{'success': true};
+    return decoded is Map<String, dynamic>
+        ? decoded
+        : <String, dynamic>{'success': true};
   }
+
   Widget _buildLampiran() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -435,11 +462,11 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
                   lampiran: _lampiranDrafts[i].lampiran,
                   height: 140,
                   allowPlayback: true,
+                  allowOpen: true,
                 ),
               ),
               IconButton(
-                onPressed: () =>
-                    setState(() => _lampiranDrafts.removeAt(i)),
+                onPressed: () => setState(() => _lampiranDrafts.removeAt(i)),
                 icon: const Icon(Icons.delete_outline, color: Colors.red),
                 tooltip: 'Hapus lampiran',
               ),
@@ -460,15 +487,22 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
 
   List<KaryawanItem> get _filteredKaryawan {
     final String divisi = _filterDivisiController.text.trim().toLowerCase();
-    final String departemen = _filterDepartemenController.text.trim().toLowerCase();
+    final String departemen = _filterDepartemenController.text
+        .trim()
+        .toLowerCase();
     final String posisi = _filterPosisiController.text.trim().toLowerCase();
     final String jabatan = _filterJabatanController.text.trim().toLowerCase();
     final String nama = _filterNamaController.text.trim().toLowerCase();
     return _karyawan.where((KaryawanItem item) {
-      if (divisi.isNotEmpty && !item.divisi.toLowerCase().contains(divisi)) return false;
-      if (departemen.isNotEmpty && !item.departemen.toLowerCase().contains(departemen)) return false;
-      if (posisi.isNotEmpty && !item.posisi.toLowerCase().contains(posisi)) return false;
-      if (jabatan.isNotEmpty && !item.jabatan.toLowerCase().contains(jabatan)) return false;
+      if (divisi.isNotEmpty && !item.divisi.toLowerCase().contains(divisi))
+        return false;
+      if (departemen.isNotEmpty &&
+          !item.departemen.toLowerCase().contains(departemen))
+        return false;
+      if (posisi.isNotEmpty && !item.posisi.toLowerCase().contains(posisi))
+        return false;
+      if (jabatan.isNotEmpty && !item.jabatan.toLowerCase().contains(jabatan))
+        return false;
       if (nama.isNotEmpty &&
           !item.namaLengkap.toLowerCase().contains(nama) &&
           !item.username.toLowerCase().contains(nama)) {
@@ -486,8 +520,9 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
 
   void _togglePilihSemuaHasilFilter() {
     setState(() {
-      final List<int> idsHasil =
-          _filteredKaryawan.map((KaryawanItem e) => e.id).toList();
+      final List<int> idsHasil = _filteredKaryawan
+          .map((KaryawanItem e) => e.id)
+          .toList();
       if (_semuaHasilFilterTerpilih) {
         _selectedKaryawan.removeWhere((int id) => idsHasil.contains(id));
       } else {
@@ -508,8 +543,14 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
         SegmentedButton<String>(
           segments: const <ButtonSegment<String>>[
             ButtonSegment<String>(value: 'all', label: Text('Semua Karyawan')),
-            ButtonSegment<String>(value: 'division', label: Text('Divisi Tertentu')),
-            ButtonSegment<String>(value: 'selected', label: Text('Karyawan Tertentu')),
+            ButtonSegment<String>(
+              value: 'division',
+              label: Text('Divisi Tertentu'),
+            ),
+            ButtonSegment<String>(
+              value: 'selected',
+              label: Text('Karyawan Tertentu'),
+            ),
           ],
           selected: <String>{_targetType},
           onSelectionChanged: (Set<String> value) {
@@ -523,34 +564,49 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'Pilih Divisi Target'),
             items: _divisiOptions
-                .map(( _DivisionOption d) => DropdownMenuItem<int>(value: d.id, child: Text(d.name)))
+                .map(
+                  (_DivisionOption d) =>
+                      DropdownMenuItem<int>(value: d.id, child: Text(d.name)),
+                )
                 .toList(),
             onChanged: (int? v) => setState(() => _targetDivisionId = v),
           ),
           const SizedBox(height: 8),
-          Builder(builder: (BuildContext context) {
-            final _DivisionOption? selected = _divisiOptions
-                .where((_DivisionOption d) => d.id == _targetDivisionId)
-                .cast<_DivisionOption?>()
-                .firstWhere((_) => true, orElse: () => null);
-            if (selected == null) {
-              return const Text(
-                'Pilih divisi untuk melihat departemen anggota.',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          Builder(
+            builder: (BuildContext context) {
+              final _DivisionOption? selected = _divisiOptions
+                  .where((_DivisionOption d) => d.id == _targetDivisionId)
+                  .cast<_DivisionOption?>()
+                  .firstWhere((_) => true, orElse: () => null);
+              if (selected == null) {
+                return const Text(
+                  'Pilih divisi untuk melihat departemen anggota.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                );
+              }
+              final Set<String> depts = _karyawan
+                  .where(
+                    (KaryawanItem k) =>
+                        k.divisi.trim().toLowerCase() ==
+                        selected.name.toLowerCase(),
+                  )
+                  .map((KaryawanItem k) => k.departemen.trim())
+                  .where((String d) => d.isNotEmpty)
+                  .toSet();
+              return Text(
+                depts.isEmpty
+                    ? 'Divisi ${selected.name}: seluruh user di divisi ini akan menerima pengumuman.'
+                    : 'Divisi ${selected.name} • ${depts.length} departemen: ${depts.join(', ')}. Seluruh user di divisi ini akan menerima.',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
               );
-            }
-            final Set<String> depts = _karyawan
-                .where((KaryawanItem k) => k.divisi.trim().toLowerCase() == selected.name.toLowerCase())
-                .map((KaryawanItem k) => k.departemen.trim())
-                .where((String d) => d.isNotEmpty)
-                .toSet();
-            return Text(
-              depts.isEmpty
-                  ? 'Divisi ${selected.name}: seluruh user di divisi ini akan menerima pengumuman.'
-                  : 'Divisi ${selected.name} • ${depts.length} departemen: ${depts.join(', ')}. Seluruh user di divisi ini akan menerima.',
-              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-            );
-          }),
+            },
+          ),
         ],
         if (_targetType == 'selected') ...<Widget>[
           const SizedBox(height: 12),
@@ -600,7 +656,9 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
           ..._filteredKaryawan.map((KaryawanItem item) {
             return CheckboxListTile(
               value: _selectedKaryawan.contains(item.id),
-              title: Text(item.namaLengkap.isEmpty ? item.username : item.namaLengkap),
+              title: Text(
+                item.namaLengkap.isEmpty ? item.username : item.namaLengkap,
+              ),
               subtitle: Text(item.jabatanTampil),
               onChanged: (bool? v) {
                 setState(() {

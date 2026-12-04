@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -9,7 +9,8 @@ import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import 'lampiran_preview_io.dart'
-    if (dart.library.html) 'lampiran_preview_web.dart' as impl;
+    if (dart.library.html) 'lampiran_preview_web.dart'
+    as impl;
 
 import '../config/api_config.dart';
 import '../models/lampiran_pengumuman.dart';
@@ -51,9 +52,12 @@ class LampiranPreview extends StatelessWidget {
     final String resolved = EmployeeRequest.resolveServerFileUrl(url);
     if (resolved.isEmpty) return null;
     try {
-      final http.Response resp =
-          await http.get(Uri.parse(resolved)).timeout(const Duration(seconds: 120));
-      if (resp.statusCode >= 200 && resp.statusCode < 300) return resp.bodyBytes;
+      final http.Response resp = await http
+          .get(Uri.parse(resolved))
+          .timeout(const Duration(seconds: 120));
+      if (resp.statusCode >= 200 && resp.statusCode < 300) {
+        return resp.bodyBytes;
+      }
     } catch (_) {}
     return null;
   }
@@ -65,7 +69,9 @@ class LampiranPreview extends StatelessWidget {
     try {
       final Uint8List? bytes = await _bytesLampiran(lampiran);
       if (bytes == null) {
-        AppToast.error('Gagal mengunduh lampiran. Periksa koneksi lalu coba lagi.');
+        AppToast.error(
+          'Gagal mengunduh lampiran. Periksa koneksi lalu coba lagi.',
+        );
         return;
       }
       final String name =
@@ -80,21 +86,24 @@ class LampiranPreview extends StatelessWidget {
       bukaLampiran(context, lampiran: lampiran, shareText: shareText);
 
   static Future<void> bukaLampiran(
-    BuildContext context, {
+    BuildContext? context, {
     required LampiranPengumuman lampiran,
     String? shareText,
+    NavigatorState? navigator,
   }) async {
+    final NavigatorState nav = navigator ?? Navigator.of(context!);
     final String? resolvedUrl = lampiran.resolvedUrl() == null
         ? null
         : EmployeeRequest.resolveServerFileUrl(lampiran.resolvedUrl()!);
     final Uint8List? decodedBytes = lampiran.decodeBytes();
 
     if (lampiran.isImage) {
-      if (decodedBytes == null && (resolvedUrl == null || resolvedUrl.isEmpty)) {
+      if (decodedBytes == null &&
+          (resolvedUrl == null || resolvedUrl.isEmpty)) {
         AppToast.warning('Pratinjau gambar tidak tersedia.');
         return;
       }
-      await Navigator.of(context).push<void>(
+      await nav.push<void>(
         MaterialPageRoute<void>(
           builder: (_) => _LampiranImageViewer(
             lampiran: lampiran,
@@ -107,7 +116,8 @@ class LampiranPreview extends StatelessWidget {
       return;
     }
     if (lampiran.isVideo) {
-      if ((resolvedUrl == null || resolvedUrl.isEmpty) && (decodedBytes == null || decodedBytes.isEmpty)) {
+      if ((resolvedUrl == null || resolvedUrl.isEmpty) &&
+          (decodedBytes == null || decodedBytes.isEmpty)) {
         AppToast.warning('Pratinjau video tidak tersedia.');
         return;
       }
@@ -115,7 +125,7 @@ class LampiranPreview extends StatelessWidget {
         await _bukaDokumenEksternal(resolvedUrl);
         return;
       }
-      await Navigator.of(context).push<void>(
+      await nav.push<void>(
         MaterialPageRoute<void>(
           builder: (_) => _LampiranVideoViewer(
             lampiran: lampiran,
@@ -128,7 +138,8 @@ class LampiranPreview extends StatelessWidget {
       return;
     }
 
-    if ((resolvedUrl == null || resolvedUrl.isEmpty) && (decodedBytes == null || decodedBytes.isEmpty)) {
+    if ((resolvedUrl == null || resolvedUrl.isEmpty) &&
+        (decodedBytes == null || decodedBytes.isEmpty)) {
       AppToast.warning('Dokumen tidak tersedia.');
       return;
     }
@@ -136,7 +147,7 @@ class LampiranPreview extends StatelessWidget {
       await _bukaDokumenEksternal(resolvedUrl);
       return;
     }
-    await Navigator.of(context).push<void>(
+    await nav.push<void>(
       MaterialPageRoute<void>(
         builder: (_) => _LampiranDokumenViewer(
           lampiran: lampiran,
@@ -161,6 +172,37 @@ class LampiranPreview extends StatelessWidget {
     if (!dibuka) {
       AppToast.error('Gagal membuka lampiran.');
     }
+  }
+
+  static Future<void> bukaFile(
+    BuildContext context,
+    PlatformFile file, {
+    String? shareText,
+  }) async {
+    final NavigatorState nav = Navigator.of(context);
+    final String nama = file.name;
+    final String mime = LampiranPengumuman.mimeDariNama(nama);
+    Uint8List? bytes = file.bytes;
+    if (bytes == null && !kIsWeb && (file.path ?? '').isNotEmpty) {
+      try {
+        bytes = await platform_file.readFileBytes(file.path!);
+      } catch (_) {}
+    }
+    if (bytes == null || bytes.isEmpty) {
+      AppToast.warning('Pratinjau tidak tersedia. File mungkin terlalu besar.');
+      return;
+    }
+    final LampiranPengumuman lampiran = LampiranPengumuman(
+      dataUrl: 'data:$mime;base64,${base64Encode(bytes)}',
+      namaFile: nama,
+      mime: mime,
+    );
+    await bukaLampiran(
+      null,
+      lampiran: lampiran,
+      shareText: shareText ?? nama,
+      navigator: nav,
+    );
   }
 
   @override
@@ -218,22 +260,17 @@ class LampiranPreview extends StatelessWidget {
                 color: AppColors.primary,
                 tooltip: 'Lihat lebih besar',
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 32,
-                  minHeight: 32,
-                ),
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               ),
             if (showShare)
               IconButton(
-                onPressed: () => LampiranPreview.bagikan(lampiran, text: shareText),
+                onPressed: () =>
+                    LampiranPreview.bagikan(lampiran, text: shareText),
                 icon: const Icon(Icons.share_outlined, size: 18),
                 color: AppColors.primary,
                 tooltip: 'Buka / Bagikan Lampiran',
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 32,
-                  minHeight: 32,
-                ),
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               ),
           ],
         ),
@@ -258,29 +295,33 @@ class LampiranPreview extends StatelessWidget {
               errorBuilder: (_, _, _) => fallback,
             )
           : (resolvedUrl != null && resolvedUrl.isNotEmpty
-              ? Image.network(
-                  resolvedUrl,
-                  height: tinggi,
-                  width: double.infinity,
-                  fit: compact ? BoxFit.cover : BoxFit.contain,
-                  cacheWidth: 900,
-                  loadingBuilder: (BuildContext context, Widget child,
-                      ImageChunkEvent? loadingProgress) {
-                    if (loadingProgress == null) return child;
-                    return Container(
-                      height: tinggi,
-                      alignment: Alignment.center,
-                      color: Colors.grey.shade100,
-                      child: const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    );
-                  },
-                  errorBuilder: (_, _, _) => fallback,
-                )
-              : fallback),
+                ? Image.network(
+                    resolvedUrl,
+                    height: tinggi,
+                    width: double.infinity,
+                    fit: compact ? BoxFit.cover : BoxFit.contain,
+                    cacheWidth: 900,
+                    loadingBuilder:
+                        (
+                          BuildContext context,
+                          Widget child,
+                          ImageChunkEvent? loadingProgress,
+                        ) {
+                          if (loadingProgress == null) return child;
+                          return Container(
+                            height: tinggi,
+                            alignment: Alignment.center,
+                            color: Colors.grey.shade100,
+                            child: const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          );
+                        },
+                    errorBuilder: (_, _, _) => fallback,
+                  )
+                : fallback),
     );
   }
 
@@ -295,7 +336,9 @@ class LampiranPreview extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Icon(
-            lampiran.isImage ? Icons.broken_image_outlined : Icons.insert_drive_file_outlined,
+            lampiran.isImage
+                ? Icons.broken_image_outlined
+                : Icons.insert_drive_file_outlined,
             color: AppColors.textSecondary,
           ),
           const SizedBox(height: 6),
@@ -304,12 +347,16 @@ class LampiranPreview extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondary,
+            ),
           ),
           if (resolvedUrl != null && resolvedUrl.isNotEmpty) ...<Widget>[
             const SizedBox(height: 6),
             TextButton(
-              onPressed: () => LampiranPreview._bukaDokumenEksternal(resolvedUrl),
+              onPressed: () =>
+                  LampiranPreview._bukaDokumenEksternal(resolvedUrl),
               child: const Text('Buka / Unduh File'),
             ),
           ],
@@ -338,7 +385,9 @@ class LampiranPreview extends StatelessWidget {
           const SizedBox(width: 8),
           Flexible(
             child: Text(
-              lampiran.isVideo ? 'Video: ${lampiran.namaFile}' : lampiran.namaFile,
+              lampiran.isVideo
+                  ? 'Video: ${lampiran.namaFile}'
+                  : lampiran.namaFile,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 12, color: AppColors.primary),
@@ -349,7 +398,6 @@ class LampiranPreview extends StatelessWidget {
     );
   }
 }
-
 
 class _LampiranImageViewer extends StatelessWidget {
   const _LampiranImageViewer({
@@ -375,7 +423,11 @@ class _LampiranImageViewer extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            const Icon(Icons.broken_image_outlined, color: Colors.white70, size: 42),
+            const Icon(
+              Icons.broken_image_outlined,
+              color: Colors.white70,
+              size: 42,
+            ),
             const SizedBox(height: 10),
             Text(
               lampiran.namaFile,
@@ -385,7 +437,8 @@ class _LampiranImageViewer extends StatelessWidget {
             if (resolved.isNotEmpty) ...<Widget>[
               const SizedBox(height: 12),
               FilledButton.icon(
-                onPressed: () => LampiranPreview._bukaDokumenEksternal(resolved),
+                onPressed: () =>
+                    LampiranPreview._bukaDokumenEksternal(resolved),
                 icon: const Icon(Icons.open_in_new),
                 label: const Text('Buka / Unduh File'),
               ),
@@ -395,20 +448,29 @@ class _LampiranImageViewer extends StatelessWidget {
       ),
     );
     final Widget image = bytes != null
-        ? Image.memory(bytes!, fit: BoxFit.contain, errorBuilder: (_, _, _) => fallback)
+        ? Image.memory(
+            bytes!,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => fallback,
+          )
         : resolved.isNotEmpty
-            ? Image.network(
-                resolved,
-                fit: BoxFit.contain,
-                loadingBuilder: (BuildContext context, Widget child, ImageChunkEvent? progress) {
+        ? Image.network(
+            resolved,
+            fit: BoxFit.contain,
+            loadingBuilder:
+                (
+                  BuildContext context,
+                  Widget child,
+                  ImageChunkEvent? progress,
+                ) {
                   if (progress == null) return child;
                   return const Center(
                     child: CircularProgressIndicator(color: Colors.white),
                   );
                 },
-                errorBuilder: (_, _, _) => fallback,
-              )
-            : fallback;
+            errorBuilder: (_, _, _) => fallback,
+          )
+        : fallback;
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -436,11 +498,7 @@ class _LampiranImageViewer extends StatelessWidget {
         ],
       ),
       body: Center(
-        child: InteractiveViewer(
-          minScale: 0.5,
-          maxScale: 6,
-          child: image,
-        ),
+        child: InteractiveViewer(minScale: 0.5, maxScale: 6, child: image),
       ),
     );
   }
@@ -541,8 +599,10 @@ class _LampiranVideoViewerState extends State<_LampiranVideoViewer> {
         ),
         actions: <Widget>[
           IconButton(
-            onPressed: () =>
-                LampiranPreview.bagikan(widget.lampiran, text: widget.shareText),
+            onPressed: () => LampiranPreview.bagikan(
+              widget.lampiran,
+              text: widget.shareText,
+            ),
             icon: const Icon(Icons.share_outlined),
             tooltip: 'Bagikan video',
           ),
@@ -571,36 +631,34 @@ class _LampiranVideoViewerState extends State<_LampiranVideoViewer> {
               ),
             )
           : (_controller == null || _memuat)
-              ? const Center(
-                  child: CircularProgressIndicator(color: Colors.white),
-                )
-              : Center(
-                  child: AspectRatio(
-                    aspectRatio: _controller!.value.aspectRatio == 0
-                        ? 16 / 9
-                        : _controller!.value.aspectRatio,
-                    child: GestureDetector(
-                      onTap: _togglePlay,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: <Widget>[
-                          VideoPlayer(_controller!),
-                          ValueListenableBuilder<VideoPlayerValue>(
-                            valueListenable: _controller!,
-                            builder: (_, VideoPlayerValue value, _) {
-                              if (value.isPlaying) return const SizedBox.shrink();
-                              return const Icon(
-                                Icons.play_circle_fill,
-                                size: 64,
-                                color: Colors.white,
-                              );
-                            },
-                          ),
-                        ],
+          ? const Center(child: CircularProgressIndicator(color: Colors.white))
+          : Center(
+              child: AspectRatio(
+                aspectRatio: _controller!.value.aspectRatio == 0
+                    ? 16 / 9
+                    : _controller!.value.aspectRatio,
+                child: GestureDetector(
+                  onTap: _togglePlay,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: <Widget>[
+                      VideoPlayer(_controller!),
+                      ValueListenableBuilder<VideoPlayerValue>(
+                        valueListenable: _controller!,
+                        builder: (_, VideoPlayerValue value, _) {
+                          if (value.isPlaying) return const SizedBox.shrink();
+                          return const Icon(
+                            Icons.play_circle_fill,
+                            size: 64,
+                            color: Colors.white,
+                          );
+                        },
                       ),
-                    ),
+                    ],
                   ),
                 ),
+              ),
+            ),
     );
   }
 }
@@ -633,8 +691,12 @@ class _VideoPreviewState extends State<_VideoPreview> {
     });
     VideoPlayerController? controller;
     try {
-      final String url = ApiConfig.resolveFileUrl(widget.lampiran.resolvedUrl());
-      final Uint8List? bytes = url.isEmpty ? widget.lampiran.decodeBytes() : null;
+      final String url = ApiConfig.resolveFileUrl(
+        widget.lampiran.resolvedUrl(),
+      );
+      final Uint8List? bytes = url.isEmpty
+          ? widget.lampiran.decodeBytes()
+          : null;
       if (url.isEmpty && (bytes == null || bytes.isEmpty)) {
         if (mounted) {
           setState(() {
@@ -714,8 +776,10 @@ class _VideoPreviewState extends State<_VideoPreview> {
           children: <Widget>[
             CircularProgressIndicator(strokeWidth: 2),
             SizedBox(height: 6),
-            Text('Menyiapkan pratinjau video…',
-                style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+            Text(
+              'Menyiapkan pratinjau video…',
+              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            ),
           ],
         ),
       );
@@ -796,7 +860,12 @@ class _LampiranDokumenViewerState extends State<_LampiranDokumenViewer> {
   bool _gagal = false;
 
   static const Set<String> _ekstensiOffice = <String>{
-    'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
+    'doc',
+    'docx',
+    'xls',
+    'xlsx',
+    'ppt',
+    'pptx',
   };
 
   @override
@@ -874,7 +943,10 @@ class _LampiranDokumenViewerState extends State<_LampiranDokumenViewer> {
       AppToast.warning('Tautan dokumen tidak tersedia.');
       return;
     }
-    final bool dibuka = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final bool dibuka = await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication,
+    );
     if (!dibuka && mounted) {
       AppToast.error('Tidak ada aplikasi yang dapat membuka dokumen ini.');
     }
@@ -896,8 +968,10 @@ class _LampiranDokumenViewerState extends State<_LampiranDokumenViewer> {
             tooltip: 'Buka dengan aplikasi lain',
           ),
           IconButton(
-            onPressed: () =>
-                LampiranPreview.bagikan(widget.lampiran, text: widget.shareText),
+            onPressed: () => LampiranPreview.bagikan(
+              widget.lampiran,
+              text: widget.shareText,
+            ),
             icon: const Icon(Icons.share_outlined),
             tooltip: 'Bagikan / Simpan dokumen',
           ),
@@ -916,8 +990,11 @@ class _LampiranDokumenViewerState extends State<_LampiranDokumenViewer> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Icon(Icons.insert_drive_file_rounded,
-                        size: 56, color: AppColors.primary),
+                    Icon(
+                      Icons.insert_drive_file_rounded,
+                      size: 56,
+                      color: AppColors.primary,
+                    ),
                     const SizedBox(height: 12),
                     const Text(
                       'Pratinjau tidak dapat ditampilkan',
@@ -1001,9 +1078,9 @@ class LampiranViewer {
     final String mimeFinal = (mime ?? '').isNotEmpty
         ? mime!
         : (parsed?.mime ??
-            (raw.startsWith('data:')
-                ? 'application/octet-stream'
-                : LampiranPengumuman.mimeDariNama(nama)));
+              (raw.startsWith('data:')
+                  ? 'application/octet-stream'
+                  : LampiranPengumuman.mimeDariNama(nama)));
     final LampiranPengumuman lampiran = LampiranPengumuman(
       dataUrl: parsed?.dataUrl ?? (raw.startsWith('data:') ? raw : ''),
       namaFile: parsed?.namaFile ?? nama,
@@ -1024,6 +1101,147 @@ class _LampiranPickerDraft {
 
   final LampiranPengumuman lampiran;
   final PlatformFile file;
+}
+
+class LampiranFileThumb extends StatelessWidget {
+  const LampiranFileThumb({
+    super.key,
+    required this.file,
+    this.width,
+    this.height,
+    this.fit = BoxFit.cover,
+  });
+
+  final PlatformFile file;
+  final double? width;
+  final double? height;
+  final BoxFit fit;
+
+  @override
+  Widget build(BuildContext context) {
+    final String mime = LampiranPengumuman.mimeDariNama(file.name);
+    if (mime.startsWith('image/')) {
+      final Uint8List? bytes = file.bytes;
+      final Widget? fileImage = (!kIsWeb && (file.path ?? '').isNotEmpty)
+          ? platform_file.fileImage(
+              file.path!,
+              width: width,
+              height: height,
+              fit: fit,
+              errorBuilder: (_, _, _) => const Icon(Icons.image_outlined),
+            )
+          : null;
+      if (bytes != null && bytes.isNotEmpty) {
+        return Image.memory(
+          bytes,
+          width: width,
+          height: height,
+          fit: fit,
+          errorBuilder: (_, _, _) => const Icon(Icons.image_outlined),
+        );
+      }
+      return fileImage ?? const Icon(Icons.image_outlined);
+    }
+    if (mime.startsWith('video/')) {
+      return _LampiranVideoThumb(
+        file: file,
+        width: width,
+        height: height,
+        fit: fit,
+      );
+    }
+    return Icon(
+      mime == 'application/pdf'
+          ? Icons.picture_as_pdf_outlined
+          : Icons.insert_drive_file_outlined,
+      size: (width ?? 44) * 0.5,
+      color: AppColors.primary,
+    );
+  }
+}
+
+class _LampiranVideoThumb extends StatefulWidget {
+  const _LampiranVideoThumb({
+    required this.file,
+    this.width,
+    this.height,
+    required this.fit,
+  });
+
+  final PlatformFile file;
+  final double? width;
+  final double? height;
+  final BoxFit fit;
+
+  @override
+  State<_LampiranVideoThumb> createState() => _LampiranVideoThumbState();
+}
+
+class _LampiranVideoThumbState extends State<_LampiranVideoThumb> {
+  VideoPlayerController? _controller;
+  bool _siap = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _siapkan();
+  }
+
+  Future<void> _siapkan() async {
+    VideoPlayerController? controller;
+    try {
+      Uint8List? bytes = widget.file.bytes;
+      if (bytes == null && !kIsWeb && (widget.file.path ?? '').isNotEmpty) {
+        bytes = await platform_file.readFileBytes(widget.file.path!);
+      }
+      if (bytes == null || bytes.isEmpty) return;
+      controller = await impl.buatControllerVideo(
+        url: null,
+        bytes: bytes,
+        namaFile: widget.file.name,
+      );
+      await controller.initialize().timeout(const Duration(seconds: 15));
+      await controller.seekTo(const Duration(milliseconds: 120));
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() {
+        _controller = controller;
+        _siap = true;
+      });
+    } catch (_) {
+      await controller?.dispose();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_siap || _controller == null) {
+      return SizedBox(
+        width: widget.width,
+        height: widget.height,
+        child: const Icon(Icons.video_file_rounded, color: AppColors.primary),
+      );
+    }
+    return Stack(
+      alignment: Alignment.center,
+      children: <Widget>[
+        SizedBox(
+          width: widget.width,
+          height: widget.height,
+          child: VideoPlayer(_controller!),
+        ),
+        const Icon(Icons.play_circle_fill, color: Colors.white, size: 30),
+      ],
+    );
+  }
 }
 
 class LampiranPicker extends StatefulWidget {
@@ -1110,9 +1328,7 @@ class _LampiranPickerState extends State<LampiranPicker> {
   }
 
   void _notify() {
-    widget.onChanged(
-      _drafts.map((_LampiranPickerDraft d) => d.file).toList(),
-    );
+    widget.onChanged(_drafts.map((_LampiranPickerDraft d) => d.file).toList());
   }
 
   void _removeAt(int index) {
@@ -1122,87 +1338,49 @@ class _LampiranPickerState extends State<LampiranPicker> {
 
   Widget _buildPickerPreview(_LampiranPickerDraft draft) {
     final LampiranPengumuman lampiran = draft.lampiran;
-    final Uint8List? bytes = draft.file.bytes ?? lampiran.decodeBytes();
-    final bool isImage = lampiran.isImage || lampiran.mime.toLowerCase().startsWith('image/');
-    final bool isVideo = lampiran.isVideo || lampiran.mime.toLowerCase().startsWith('video/');
-    final Widget icon = Icon(
-      isImage
-          ? Icons.image_outlined
-          : isVideo
-              ? Icons.videocam_outlined
-              : Icons.insert_drive_file_outlined,
-      size: 22,
-      color: AppColors.primary,
-    );
-    Widget preview;
-    if (isImage && bytes != null && bytes.isNotEmpty) {
-      preview = ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: Image.memory(
-          bytes,
-          height: 110,
-          width: double.infinity,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _pickerFallback(icon, lampiran.namaFile),
-        ),
-      );
-    } else if (isImage && !kIsWeb && (draft.file.path ?? '').isNotEmpty) {
-      final Widget? fileImage = platform_file.fileImage(
-        draft.file.path!,
-        height: 110,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _pickerFallback(icon, lampiran.namaFile),
-      );
-      preview = ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: fileImage ?? _pickerFallback(icon, lampiran.namaFile),
-      );
-    } else {
-      preview = _pickerFallback(icon, lampiran.namaFile);
-    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        preview,
-        const SizedBox(height: 6),
-        Text(
-          lampiran.namaFile,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
+        InkWell(
+          onTap: () => LampiranPreview.bukaFile(context, draft.file),
+          borderRadius: BorderRadius.circular(10),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: SizedBox(
+              height: 110,
+              width: double.infinity,
+              child: LampiranFileThumb(
+                file: draft.file,
+                width: double.infinity,
+                height: 110,
+                fit: BoxFit.cover,
+              ),
+            ),
           ),
         ),
+        const SizedBox(height: 6),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                lampiran.namaFile,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+            const Icon(
+              Icons.fullscreen_rounded,
+              size: 14,
+              color: AppColors.primary,
+            ),
+          ],
+        ),
       ],
-    );
-  }
-
-  Widget _pickerFallback(Widget icon, String name) {
-    return Container(
-      height: 110,
-      width: double.infinity,
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.18)),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          icon,
-          const SizedBox(height: 8),
-          Text(
-            name,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-          ),
-        ],
-      ),
     );
   }
 
@@ -1218,16 +1396,17 @@ class _LampiranPickerState extends State<LampiranPicker> {
         const SizedBox(height: 6),
         Text(
           widget.hint,
-          style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+          style: const TextStyle(
+            fontSize: 11.5,
+            color: AppColors.textSecondary,
+          ),
         ),
         const SizedBox(height: 8),
         for (int i = 0; i < _drafts.length; i++) ...<Widget>[
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Expanded(
-                child: _buildPickerPreview(_drafts[i]),
-              ),
+              Expanded(child: _buildPickerPreview(_drafts[i])),
               IconButton(
                 onPressed: () => _removeAt(i),
                 icon: const Icon(Icons.delete_outline, color: AppColors.danger),
@@ -1265,8 +1444,9 @@ class LampiranDaftar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List<LampiranPengumuman> items =
-        LampiranPengumuman.listFromJsonValue(value);
+    final List<LampiranPengumuman> items = LampiranPengumuman.listFromJsonValue(
+      value,
+    );
     if (items.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1295,4 +1475,3 @@ class LampiranDaftar extends StatelessWidget {
     );
   }
 }
-

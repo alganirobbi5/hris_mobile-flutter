@@ -1,10 +1,11 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+
 import '../models/lampiran_pengumuman.dart';
 import '../widgets/lampiran_preview.dart';
 
@@ -27,7 +28,10 @@ class MedicalClaimScreen extends StatefulWidget {
 
 class _RupiahInputFormatter extends TextInputFormatter {
   @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
     final String digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.isEmpty) return const TextEditingValue();
     final String formatted = _formatRupiahDigits(digits);
@@ -53,8 +57,11 @@ class _RupiahInputFormatter extends TextInputFormatter {
 String _rupiahLabel(dynamic value) {
   final String raw = (value ?? '').toString().trim();
   if (raw.isEmpty) return 'Rp 0';
-  final double? n = double.tryParse(raw.replaceAll('.', '').replaceAll(',', '.'));
-  final int intVal = n?.round() ?? int.tryParse(raw.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+  final double? n = double.tryParse(
+    raw.replaceAll('.', '').replaceAll(',', '.'),
+  );
+  final int intVal =
+      n?.round() ?? int.tryParse(raw.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
   return 'Rp ${_RupiahInputFormatter._formatRupiahDigits(intVal.toString())}';
 }
 
@@ -73,7 +80,6 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
   ];
 
   // File picker state
-
 
   @override
   void initState() {
@@ -116,9 +122,8 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
       if (statusApi.isNotEmpty) params['status'] = statusApi;
       final http.Response response = await http
           .get(
-            ApiConfig.uri('medical_claims.php').replace(
-              queryParameters: params.isEmpty ? null : params,
-            ),
+            ApiConfig.uri('medical_claims.php')
+                .replace(queryParameters: params.isEmpty ? null : params),
             headers: ApiConfig.authHeaders(token),
           )
           .timeout(const Duration(seconds: 20));
@@ -128,7 +133,9 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
         try {
           final dynamic d = jsonDecode(response.body);
           if (d is Map<String, dynamic>) {
-            final String m = (d['message'] ?? d['error'] ?? '').toString().trim();
+            final String m = (d['message'] ?? d['error'] ?? '')
+                .toString()
+                .trim();
             if (m.isNotEmpty) msg = m;
           }
         } catch (_) {}
@@ -167,19 +174,12 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
         .toString()
         .trim()
         .toLowerCase();
-    if (raw == '2' || raw == 'approved' || raw == 'disetujui') return 'Disetujui';
+    if (raw == '2' || raw == 'approved' || raw == 'disetujui')
+      return 'Disetujui';
     if (raw == '3' || raw == 'rejected' || raw == 'ditolak') return 'Ditolak';
     if (raw == 'hold' || raw == 'jeda' || raw == 'ditunda') return 'Jeda';
     return 'Menunggu';
   }
-
-  bool _isImageFile(String? extension) {
-    if (extension == null) return false;
-    final String lower = extension.toLowerCase();
-    return lower.startsWith('image/') || lower == 'png' || lower == 'jpg' || lower == 'jpeg' || lower == 'webp';
-  }
-
-
 
   Future<void> _ajukan() async {
     final TextEditingController tanggal = TextEditingController(
@@ -206,15 +206,21 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
           builder: (BuildContext ctx, StateSetter setModalState) {
             Future<void> pickFiles() async {
               try {
-                final FilePickerResult? result =
-                    await FilePicker.platform.pickFiles(
-                  type: FileType.custom,
-                  allowedExtensions: const <String>[
-                    'jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx'
-                  ],
-                  allowMultiple: true,
-                  withData: true,
-                );
+                final FilePickerResult? result = await FilePicker.platform
+                    .pickFiles(
+                      type: FileType.custom,
+                      allowedExtensions: const <String>[
+                        'jpg',
+                        'jpeg',
+                        'png',
+                        'webp',
+                        'pdf',
+                        'doc',
+                        'docx',
+                      ],
+                      allowMultiple: true,
+                      withData: true,
+                    );
                 if (result != null) {
                   setModalState(() {
                     selectedFiles = result.files
@@ -228,13 +234,15 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
             }
 
             InputDecoration dec(String label) => InputDecoration(
-                  labelText: label,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                );
+              labelText: label,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 14,
+              ),
+            );
 
             return Padding(
               padding: EdgeInsets.only(
@@ -268,15 +276,30 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    TextField(controller: tanggal, decoration: dec('Tanggal Berobat (YYYY-MM-DD)')),
+                    TextField(
+                      controller: tanggal,
+                      decoration: dec('Tanggal Berobat (YYYY-MM-DD)'),
+                    ),
                     const SizedBox(height: 12),
-                    TextField(controller: pasien, decoration: dec('Nama Pasien')),
+                    TextField(
+                      controller: pasien,
+                      decoration: dec('Nama Pasien'),
+                    ),
                     const SizedBox(height: 12),
-                    TextField(controller: hubungan, decoration: dec('Hubungan Pasien')),
+                    TextField(
+                      controller: hubungan,
+                      decoration: dec('Hubungan Pasien'),
+                    ),
                     const SizedBox(height: 12),
-                    TextField(controller: rs, decoration: dec('Nama RS/Klinik')),
+                    TextField(
+                      controller: rs,
+                      decoration: dec('Nama RS/Klinik'),
+                    ),
                     const SizedBox(height: 12),
-                    TextField(controller: diagnosa, decoration: dec('Diagnosa')),
+                    TextField(
+                      controller: diagnosa,
+                      decoration: dec('Diagnosa'),
+                    ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: nominal,
@@ -285,7 +308,8 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                         FilteringTextInputFormatter.digitsOnly,
                         _RupiahInputFormatter(),
                       ],
-                      decoration: dec('Nominal Klaim').copyWith(prefixText: 'Rp '),
+                      decoration: dec('Nominal Klaim')
+                          .copyWith(prefixText: 'Rp '),
                     ),
                     const SizedBox(height: 16),
                     const Text(
@@ -304,7 +328,9 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                         children: selectedFiles.map((PlatformFile file) {
                           return Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.field,
                               borderRadius: BorderRadius.circular(12),
@@ -313,31 +339,53 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: <Widget>[
-                                Icon(
-                                  _isImageFile(file.extension)
-                                      ? Icons.image_outlined
-                                      : Icons.description_outlined,
-                                  size: 18,
-                                  color: AppColors.primary,
-                                ),
-                                const SizedBox(width: 8),
-                                ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: 160),
-                                  child: Text(
-                                    file.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 11),
+                                InkWell(
+                                  onTap: () =>
+                                      LampiranPreview.bukaFile(context, file),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(6),
+                                        child: SizedBox(
+                                          width: 30,
+                                          height: 30,
+                                          child: LampiranFileThumb(
+                                            file: file,
+                                            width: 30,
+                                            height: 30,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 160,
+                                        ),
+                                        child: Text(
+                                          file.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 11),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                                 IconButton(
-                                  icon: const Icon(Icons.close,
-                                      size: 16, color: AppColors.danger),
+                                  icon: const Icon(
+                                    Icons.close,
+                                    size: 16,
+                                    color: AppColors.danger,
+                                  ),
                                   onPressed: () => setModalState(
-                                      () => selectedFiles.remove(file)),
+                                    () => selectedFiles.remove(file),
+                                  ),
                                   padding: EdgeInsets.zero,
                                   constraints: const BoxConstraints(
-                                      minWidth: 24, minHeight: 24),
+                                    minWidth: 24,
+                                    minHeight: 24,
+                                  ),
                                 ),
                               ],
                             ),
@@ -350,7 +398,9 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 16),
+                            horizontal: 12,
+                            vertical: 16,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.field,
                             borderRadius: BorderRadius.circular(12),
@@ -358,13 +408,19 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                           ),
                           child: const Row(
                             children: <Widget>[
-                              Icon(Icons.attach_file,
-                                  size: 20, color: AppColors.textSecondary),
+                              Icon(
+                                Icons.attach_file,
+                                size: 20,
+                                color: AppColors.textSecondary,
+                              ),
                               SizedBox(width: 8),
-                              Text('Lampirkan File',
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textSecondary)),
+                              Text(
+                                'Lampirkan File',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -394,25 +450,29 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                             onPressed: isSending
                                 ? null
                                 : () async {
-                                    final String nominalText =
-                                        nominal.text.replaceAll(RegExp(r'[^0-9]'), '');
+                                    final String nominalText = nominal.text
+                                        .replaceAll(RegExp(r'[^0-9]'), '');
                                     if (nominalText.isEmpty ||
                                         int.tryParse(nominalText) == null ||
                                         int.parse(nominalText) <= 0) {
                                       AppToast.warning(
-                                          'Nominal klaim wajib diisi dengan benar');
+                                        'Nominal klaim wajib diisi dengan benar',
+                                      );
                                       return;
                                     }
                                     if (selectedFiles.isEmpty) {
                                       AppToast.warning(
-                                          'Silakan lampirkan setidaknya satu file bukti');
+                                        'Silakan lampirkan setidaknya satu file bukti',
+                                      );
                                       return;
                                     }
                                     setModalState(() => isSending = true);
                                     try {
                                       final String? token =
                                           await AppSession.resolveToken();
-                                      final Uri uri = ApiConfig.uri('medical_claims.php');
+                                      final Uri uri = ApiConfig.uri(
+                                        'medical_claims.php',
+                                      );
                                       final request =
                                           http.MultipartRequest('POST', uri)
                                             ..headers.addAll(
@@ -421,18 +481,21 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                               ),
                                             )
                                             ..fields['action'] = 'create'
-                                            ..fields['claim_date'] =
-                                                tanggal.text.trim()
-                                            ..fields['patient_name'] =
-                                                pasien.text.trim()
+                                            ..fields['claim_date'] = tanggal
+                                                .text
+                                                .trim()
+                                            ..fields['patient_name'] = pasien
+                                                .text
+                                                .trim()
                                             ..fields['patient_relation'] =
                                                 hubungan.text.trim().isEmpty
-                                                    ? 'Karyawan Sendiri'
-                                                    : hubungan.text.trim()
-                                            ..fields['hospital_name'] =
-                                                rs.text.trim()
-                                            ..fields['diagnosis'] =
-                                                diagnosa.text.trim()
+                                                ? 'Karyawan Sendiri'
+                                                : hubungan.text.trim()
+                                            ..fields['hospital_name'] = rs.text
+                                                .trim()
+                                            ..fields['diagnosis'] = diagnosa
+                                                .text
+                                                .trim()
                                             ..fields['amount'] = nominalText;
 
                                       for (final PlatformFile file
@@ -440,34 +503,48 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                         await EmployeeRequest.attachPlatformFile(
                                           request,
                                           file,
-                                          fieldNames: const <String>['receipt[]'],
+                                          fieldNames: const <String>[
+                                            'receipt[]',
+                                          ],
                                         );
                                       }
 
                                       final http.StreamedResponse response =
-                                          await request.send().timeout(const Duration(seconds: 60));
+                                          await request.send().timeout(
+                                            const Duration(seconds: 60),
+                                          );
                                       final String body = await response.stream
                                           .bytesToString();
                                       dynamic d;
-                                      try { d = jsonDecode(body); } catch (_) {}
+                                      try {
+                                        d = jsonDecode(body);
+                                      } catch (_) {}
                                       final Map<String, dynamic> dm =
                                           d is Map<String, dynamic>
-                                              ? d
-                                              : <String, dynamic>{};
+                                          ? d
+                                          : <String, dynamic>{};
                                       final dynamic statusRaw = dm['status'];
-                                      final bool statusOk = statusRaw == true ||
+                                      final bool statusOk =
+                                          statusRaw == true ||
                                           statusRaw == 1 ||
-                                          statusRaw?.toString().toLowerCase() == 'true' ||
-                                          statusRaw?.toString().toLowerCase() == 'success';
-                                      final bool ok = (response.statusCode >= 200 &&
+                                          statusRaw?.toString().toLowerCase() ==
+                                              'true' ||
+                                          statusRaw?.toString().toLowerCase() ==
+                                              'success';
+                                      final bool ok =
+                                          (response.statusCode >= 200 &&
                                               response.statusCode < 300) &&
-                                          (statusRaw == null ? dm['success'] != false : statusOk);
+                                          (statusRaw == null
+                                              ? dm['success'] != false
+                                              : statusOk);
                                       if (ok) {
-                                        if (ctx.mounted) Navigator.pop(ctx, true);
+                                        if (ctx.mounted)
+                                          Navigator.pop(ctx, true);
                                       } else {
-                                        final String m = (dm['message'] ?? dm['error'] ?? '')
-                                            .toString()
-                                            .trim();
+                                        final String m =
+                                            (dm['message'] ?? dm['error'] ?? '')
+                                                .toString()
+                                                .trim();
                                         AppToast.error(
                                           m.isNotEmpty
                                               ? m
@@ -476,7 +553,8 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                       }
                                     } catch (e) {
                                       AppToast.error(
-                                          'Gagal terhubung ke server');
+                                        'Gagal terhubung ke server',
+                                      );
                                     } finally {
                                       if (ctx.mounted) {
                                         setModalState(() => isSending = false);
@@ -488,7 +566,8 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                     width: 18,
                                     height: 18,
                                     child: CircularProgressIndicator(
-                                        strokeWidth: 2),
+                                      strokeWidth: 2,
+                                    ),
                                   )
                                 : const Text('Kirim'),
                           ),
@@ -511,8 +590,10 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
   Future<Map<String, dynamic>?> _proses(Map<String, dynamic> claim) async {
     final int id = int.tryParse((claim['id'] ?? '').toString()) ?? 0;
     if (id <= 0) return null;
-    final String statusRaw =
-        (claim['status'] ?? '').toString().trim().toLowerCase();
+    final String statusRaw = (claim['status'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
     final bool bisaJeda = statusRaw == 'pending' || statusRaw == 'menunggu';
     final TextEditingController nominalDisetujui = TextEditingController();
     final TextEditingController catatan = TextEditingController(
@@ -652,16 +733,18 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
     if (aksi == null) return null;
     try {
       final String? token = await AppSession.resolveToken();
-      final String approved =
-          nominalDisetujui.text.replaceAll(RegExp(r'[^0-9]'), '');
+      final String approved = nominalDisetujui.text.replaceAll(
+        RegExp(r'[^0-9]'),
+        '',
+      );
       final Map<String, dynamic> body = <String, dynamic>{
         'action': 'review',
         'id': id,
         'status': aksi == 'approve'
             ? 'approved'
             : aksi == 'hold'
-                ? 'hold'
-                : 'rejected',
+            ? 'hold'
+            : 'rejected',
         'hr_notes': catatan.text.trim(),
       };
       if (approved.isNotEmpty) body['approved_amount'] = approved;
@@ -677,8 +760,8 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
           aksi == 'approve'
               ? 'Klaim disetujui.'
               : aksi == 'hold'
-                  ? 'Klaim dijeda.'
-                  : 'Klaim ditolak.',
+              ? 'Klaim dijeda.'
+              : 'Klaim ditolak.',
         );
         dynamic d;
         try {
@@ -703,8 +786,9 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
         try {
           final dynamic d = jsonDecode(res.body);
           if (d is Map<String, dynamic>) {
-            final String m =
-                (d['message'] ?? d['error'] ?? '').toString().trim();
+            final String m = (d['message'] ?? d['error'] ?? '')
+                .toString()
+                .trim();
             if (m.isNotEmpty) msg = m;
           }
         } catch (_) {}
@@ -757,8 +841,10 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                 child: DropdownButtonFormField<String>(
                   initialValue: _statusFilter,
                   items: _statusList
-                      .map((String v) =>
-                          DropdownMenuItem<String>(value: v, child: Text(v)))
+                      .map(
+                        (String v) =>
+                            DropdownMenuItem<String>(value: v, child: Text(v)),
+                      )
                       .toList(),
                   onChanged: (String? v) {
                     if (v == null) return;
@@ -772,103 +858,224 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
-                      ? Center(child: Text(_error!))
-                      : RefreshIndicator(
-                          onRefresh: _fetch,
-                          child: ListView.builder(
-                            itemCount: _claims.length,
-                            itemBuilder: (BuildContext context, int index) {
-                              final Map<String, dynamic> claim = _claims[index];
-                              RiwayatDetailScreen buildDetail(Map<String, dynamic> current) {
-                                final String status = _statusLabel(current);
-                                final Color statusColor = status == 'Disetujui'
-                                    ? AppColors.success
-                                    : status == 'Ditolak'
-                                        ? AppColors.danger
-                                        : status == 'Jeda'
-                                            ? Colors.orange
-                                            : AppColors.pending;
-                                final String pasien = (current['patient_name'] ?? current['nama_pasien'] ?? '-').toString();
-                                final String tanggal = (current['claim_date'] ?? current['tanggal'] ?? current['created_at'] ?? '').toString();
-                                final String nominal = _rupiahLabel(current['amount'] ?? current['nominal'] ?? current['nominal_klaim'] ?? 0);
-                                final String nominalSetuju = _rupiahLabel(current['approved_amount'] ?? current['nominal_disetujui'] ?? 0);
-                                final String catatan = (current['hr_notes'] ?? current['catatan_hr'] ?? current['catatan'] ?? '').toString();
-                                final String bukti = (current['receipt_url'] ?? current['receipt_path'] ?? current['receipt'] ?? current['attachment'] ?? current['bukti'] ?? '').toString().trim();
-                                final LampiranPengumuman? lampiranBukti = bukti.isEmpty || bukti.toLowerCase() == 'null'
-                                    ? null
-                                    : LampiranPengumuman.fromJsonValue(bukti, namaFileFallback: (current['receipt_name'] ?? 'Bukti Klaim').toString());
-                                return RiwayatDetailScreen(
-                                  title: pasien,
-                                  category: 'Medical Claim',
-                                  dateLabel: RiwayatDetailScreen.formatDate(tanggal),
-                                  statusLabel: status,
-                                  statusColor: statusColor,
-                                  author: _isHr ? (current['employee_name'] ?? current['nama_karyawan'] ?? 'Karyawan').toString() : 'Saya',
-                                  description: catatan.isNotEmpty ? 'Catatan HR: $catatan' : null,
-                                  items: <RiwayatDetailItem>[
-                                    RiwayatDetailItem(label: 'Nominal Diajukan', value: nominal),
-                                    RiwayatDetailItem(label: 'Nominal Disetujui', value: nominalSetuju),
-                                    RiwayatDetailItem(label: 'Status', value: status),
-                                    if ((current['diagnosis'] ?? current['diagnosa'] ?? '').toString().isNotEmpty) RiwayatDetailItem(label: 'Diagnosa', value: (current['diagnosis'] ?? current['diagnosa']).toString()),
-                                    if ((current['hospital_name'] ?? current['nama_rs'] ?? '').toString().isNotEmpty) RiwayatDetailItem(label: 'RS/Klinik', value: (current['hospital_name'] ?? current['nama_rs']).toString()),
-                                  ],
-                                  attachment: lampiranBukti != null
-                                      ? LampiranPreview(
-                                          lampiran: lampiranBukti,
-                                          height: 180,
-                                          allowPlayback: true,
-                                          allowOpen: true,
-                                          showShare: true,
-                                        )
-                                      : null,
-                                  actions: <Widget>[
-                                    if (_isHr)
-                                      FilledButton.icon(
-                                        onPressed: () async {
-                                          final Map<String, dynamic>? updated = await _proses(current);
-                                          if (updated != null && context.mounted) {
-                                            Navigator.pushReplacement(context, MaterialPageRoute<void>(builder: (_) => buildDetail(updated)));
-                                          }
-                                        },
-                                        icon: const Icon(Icons.fact_check_outlined, size: 16),
-                                        label: const Text('Proses Klaim'),
-                                      ),
-                                  ],
-                                );
-                              }
-
-                              final RiwayatDetailScreen detail = buildDetail(claim);
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                child: RiwayatNewsCard(
-                                  category: 'MEDICAL CLAIM',
-                                  title: detail.title,
-                                  subtitle: 'Nominal: ${_rupiahLabel(claim['amount'] ?? claim['nominal'] ?? claim['nominal_klaim'] ?? 0)} ? Disetujui: ${_rupiahLabel(claim['approved_amount'] ?? claim['nominal_disetujui'] ?? 0)}',
-                                  dateLabel: detail.dateLabel,
-                                  statusLabel: detail.statusLabel ?? _statusLabel(claim),
-                                  statusColor: detail.statusColor ?? AppColors.pending,
-                                  author: detail.author,
-                                  onTap: () {
-                                    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => detail));
-                                  },
-                                  trailing: _isHr ? IconButton(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact, tooltip: 'Proses', icon: const Icon(Icons.fact_check_outlined, size: 18, color: AppColors.textSecondary), onPressed: () async {
-                                    final Map<String, dynamic>? updated = await _proses(claim);
-                                    if (updated != null && context.mounted) {
-                                      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => buildDetail(updated)));
-                                    }
-                                  }) : null,
+                  ? Center(child: Text(_error!))
+                  : RefreshIndicator(
+                      onRefresh: _fetch,
+                      child: ListView.builder(
+                        itemCount: _claims.length,
+                        itemBuilder: (BuildContext context, int index) {
+                          final Map<String, dynamic> claim = _claims[index];
+                          RiwayatDetailScreen buildDetail(
+                            Map<String, dynamic> current,
+                          ) {
+                            final String status = _statusLabel(current);
+                            final Color statusColor = status == 'Disetujui'
+                                ? AppColors.success
+                                : status == 'Ditolak'
+                                ? AppColors.danger
+                                : status == 'Jeda'
+                                ? Colors.orange
+                                : AppColors.pending;
+                            final String pasien =
+                                (current['patient_name'] ??
+                                        current['nama_pasien'] ??
+                                        '-')
+                                    .toString();
+                            final String tanggal =
+                                (current['claim_date'] ??
+                                        current['tanggal'] ??
+                                        current['created_at'] ??
+                                        '')
+                                    .toString();
+                            final String nominal = _rupiahLabel(
+                              current['amount'] ??
+                                  current['nominal'] ??
+                                  current['nominal_klaim'] ??
+                                  0,
+                            );
+                            final String nominalSetuju = _rupiahLabel(
+                              current['approved_amount'] ??
+                                  current['nominal_disetujui'] ??
+                                  0,
+                            );
+                            final String catatan =
+                                (current['hr_notes'] ??
+                                        current['catatan_hr'] ??
+                                        current['catatan'] ??
+                                        '')
+                                    .toString();
+                            final String bukti =
+                                (current['receipt_url'] ??
+                                        current['receipt_path'] ??
+                                        current['receipt'] ??
+                                        current['attachment'] ??
+                                        current['bukti'] ??
+                                        '')
+                                    .toString()
+                                    .trim();
+                            final LampiranPengumuman? lampiranBukti =
+                                bukti.isEmpty || bukti.toLowerCase() == 'null'
+                                ? null
+                                : LampiranPengumuman.fromJsonValue(
+                                    bukti,
+                                    namaFileFallback:
+                                        (current['receipt_name'] ??
+                                                'Bukti Klaim')
+                                            .toString(),
+                                  );
+                            return RiwayatDetailScreen(
+                              title: pasien,
+                              category: 'Medical Claim',
+                              dateLabel: RiwayatDetailScreen.formatDate(
+                                tanggal,
+                              ),
+                              statusLabel: status,
+                              statusColor: statusColor,
+                              author: _isHr
+                                  ? (current['employee_name'] ??
+                                            current['nama_karyawan'] ??
+                                            'Karyawan')
+                                        .toString()
+                                  : 'Saya',
+                              description: catatan.isNotEmpty
+                                  ? 'Catatan HR: $catatan'
+                                  : null,
+                              items: <RiwayatDetailItem>[
+                                RiwayatDetailItem(
+                                  label: 'Nominal Diajukan',
+                                  value: nominal,
                                 ),
-                              );
-                            },
-                          ),
-                        ),
-             ),
-           ],
-         ),
-       ),
-     );
-   }
- }
+                                RiwayatDetailItem(
+                                  label: 'Nominal Disetujui',
+                                  value: nominalSetuju,
+                                ),
+                                RiwayatDetailItem(
+                                  label: 'Status',
+                                  value: status,
+                                ),
+                                if ((current['diagnosis'] ??
+                                        current['diagnosa'] ??
+                                        '')
+                                    .toString()
+                                    .isNotEmpty)
+                                  RiwayatDetailItem(
+                                    label: 'Diagnosa',
+                                    value:
+                                        (current['diagnosis'] ??
+                                                current['diagnosa'])
+                                            .toString(),
+                                  ),
+                                if ((current['hospital_name'] ??
+                                        current['nama_rs'] ??
+                                        '')
+                                    .toString()
+                                    .isNotEmpty)
+                                  RiwayatDetailItem(
+                                    label: 'RS/Klinik',
+                                    value:
+                                        (current['hospital_name'] ??
+                                                current['nama_rs'])
+                                            .toString(),
+                                  ),
+                              ],
+                              attachment: lampiranBukti != null
+                                  ? LampiranPreview(
+                                      lampiran: lampiranBukti,
+                                      height: 180,
+                                      allowPlayback: true,
+                                      allowOpen: true,
+                                      showShare: true,
+                                    )
+                                  : null,
+                              actions: <Widget>[
+                                if (_isHr)
+                                  FilledButton.icon(
+                                    onPressed: () async {
+                                      final Map<String, dynamic>? updated =
+                                          await _proses(current);
+                                      if (updated != null && context.mounted) {
+                                        Navigator.pushReplacement(
+                                          context,
+                                          MaterialPageRoute<void>(
+                                            builder: (_) =>
+                                                buildDetail(updated),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    icon: const Icon(
+                                      Icons.fact_check_outlined,
+                                      size: 16,
+                                    ),
+                                    label: const Text('Proses Klaim'),
+                                  ),
+                              ],
+                            );
+                          }
+
+                          final RiwayatDetailScreen detail = buildDetail(claim);
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            child: RiwayatNewsCard(
+                              category: 'MEDICAL CLAIM',
+                              title: detail.title,
+                              subtitle:
+                                  'Nominal: ${_rupiahLabel(claim['amount'] ?? claim['nominal'] ?? claim['nominal_klaim'] ?? 0)} ? Disetujui: ${_rupiahLabel(claim['approved_amount'] ?? claim['nominal_disetujui'] ?? 0)}',
+                              dateLabel: detail.dateLabel,
+                              statusLabel:
+                                  detail.statusLabel ?? _statusLabel(claim),
+                              statusColor:
+                                  detail.statusColor ?? AppColors.pending,
+                              author: detail.author,
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => detail,
+                                  ),
+                                );
+                              },
+                              trailing: _isHr
+                                  ? IconButton(
+                                      padding: EdgeInsets.zero,
+                                      visualDensity: VisualDensity.compact,
+                                      tooltip: 'Proses',
+                                      icon: const Icon(
+                                        Icons.fact_check_outlined,
+                                        size: 18,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                      onPressed: () async {
+                                        final Map<String, dynamic>? updated =
+                                            await _proses(claim);
+                                        if (updated != null &&
+                                            context.mounted) {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute<void>(
+                                              builder: (_) =>
+                                                  buildDetail(updated),
+                                            ),
+                                          );
+                                        }
+                                      },
+                                    )
+                                  : null,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class _StatusSummary extends StatelessWidget {
   const _StatusSummary({
@@ -902,7 +1109,10 @@ class _StatusSummary extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.pending.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
