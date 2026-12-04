@@ -14,7 +14,6 @@ import 'lampiran_preview_io.dart'
 
 import '../config/api_config.dart';
 import '../models/lampiran_pengumuman.dart';
-import '../services/employee_request.dart';
 import '../theme/app_theme.dart';
 import '../utils/platform_file_io.dart' as platform_file;
 import '../widgets/app_toast.dart';
@@ -49,7 +48,7 @@ class LampiranPreview extends StatelessWidget {
     if (bytes != null) return bytes;
     final String? url = lampiran.resolvedUrl();
     if (url == null) return null;
-    final String resolved = EmployeeRequest.resolveServerFileUrl(url);
+    final String resolved = ApiConfig.resolveFileUrl(url);
     if (resolved.isEmpty) return null;
     try {
       final http.Response resp = await http
@@ -94,7 +93,7 @@ class LampiranPreview extends StatelessWidget {
     final NavigatorState nav = navigator ?? Navigator.of(context!);
     final String? resolvedUrl = lampiran.resolvedUrl() == null
         ? null
-        : EmployeeRequest.resolveServerFileUrl(lampiran.resolvedUrl()!);
+        : ApiConfig.resolveFileUrl(lampiran.resolvedUrl());
     final Uint8List? decodedBytes = lampiran.decodeBytes();
 
     if (lampiran.isImage) {
@@ -278,7 +277,7 @@ class LampiranPreview extends StatelessWidget {
     final Uint8List? bytes = lampiran.decodeBytes();
     final String? resolvedUrl = lampiran.resolvedUrl() == null
         ? null
-        : EmployeeRequest.resolveServerFileUrl(lampiran.resolvedUrl()!);
+        : ApiConfig.resolveFileUrl(lampiran.resolvedUrl());
     final Widget fallback = _gambarFallback(tinggi, resolvedUrl);
     return ClipRRect(
       borderRadius: BorderRadius.circular(compact ? 10 : 12),
@@ -411,7 +410,7 @@ class _LampiranImageViewer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String resolved = (url ?? '').trim().isNotEmpty
-        ? EmployeeRequest.resolveServerFileUrl(url!)
+        ? ApiConfig.resolveFileUrl(url!)
         : '';
     final Widget fallback = Center(
       child: Padding(
