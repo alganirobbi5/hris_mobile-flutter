@@ -66,7 +66,7 @@ class LampiranPengumuman {
       'ppt':'application/vnd.ms-powerpoint',
       'pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation',
       'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg',
-      'webp':'image/webp','gif':'image/gif','bmp':'image/bmp','heic':'image/heic',
+      'webp':'image/webp','gif':'image/gif','bmp':'image/bmp','heic':'image/heic','svg':'image/svg+xml',
       'txt':'text/plain','csv':'text/csv','rtf':'application/rtf',
       'json':'application/json','xml':'application/xml',
       'mp4':'video/mp4','m4v':'video/x-m4v',
