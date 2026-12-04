@@ -1073,16 +1073,24 @@ class LampiranViewer {
     final String nama = (namaFile ?? '').trim().isEmpty
         ? (namaDariUrl.isEmpty ? 'lampiran' : namaDariUrl)
         : namaFile!.trim();
-    final bool jsonAtauData = raw.startsWith('{') || raw.startsWith('data:');
+    final bool jsonAtauData =
+        raw.startsWith('{') || raw.startsWith('[') || raw.startsWith('data:');
     final LampiranPengumuman? parsed = jsonAtauData
         ? LampiranPengumuman.fromJsonValue(raw, namaFileFallback: nama)
         : null;
-    final String mimeFinal = (mime ?? '').isNotEmpty
-        ? mime!
+    String mimeDariData = '';
+    if (raw.startsWith('data:')) {
+      final int comma = raw.indexOf(',');
+      if (comma > 5) mimeDariData = raw.substring(5, comma).split(';').first;
+    }
+    final String mimeDiberikan = (mime ?? '').trim();
+    final String mimeFinal = mimeDariData.isNotEmpty
+        ? mimeDariData
         : (parsed?.mime ??
-              (raw.startsWith('data:')
-                  ? 'application/octet-stream'
-                  : LampiranPengumuman.mimeDariNama(nama)));
+            (mimeDiberikan.isNotEmpty &&
+                    mimeDiberikan != 'application/octet-stream'
+                ? mimeDiberikan
+                : LampiranPengumuman.mimeDariNama(nama)));
     final LampiranPengumuman lampiran = LampiranPengumuman(
       dataUrl: parsed?.dataUrl ?? (raw.startsWith('data:') ? raw : ''),
       namaFile: parsed?.namaFile ?? nama,
