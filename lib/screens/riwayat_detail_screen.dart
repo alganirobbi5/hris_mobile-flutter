@@ -35,6 +35,9 @@ class RiwayatDetailScreen extends StatelessWidget {
     this.processPendingSubtitle = 'Menunggu persetujuan SLT',
     this.processReplyTitle = 'BALASAN SLT',
     this.processReplyActor = 'SLT',
+    this.processSubmissionSubtitle,
+    this.processApprovedSubtitle,
+    this.processRejectedSubtitle,
   });
 
   final String title;
@@ -59,6 +62,9 @@ class RiwayatDetailScreen extends StatelessWidget {
   final String processPendingSubtitle;
   final String processReplyTitle;
   final String processReplyActor;
+  final String? processSubmissionSubtitle;
+  final String? processApprovedSubtitle;
+  final String? processRejectedSubtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -346,12 +352,24 @@ class RiwayatDetailScreen extends StatelessWidget {
                 ? processApproverName
                 : processLeaderName)!
             .trim();
+    final String submissionSubtitle =
+        (processSubmissionSubtitle ?? '').trim().isNotEmpty
+            ? processSubmissionSubtitle!.trim()
+            : (waktu.isEmpty ? '-' : waktu);
+    final String approvedSubtitle =
+        (processApprovedSubtitle ?? '').trim().isNotEmpty
+            ? processApprovedSubtitle!.trim()
+            : 'Telah disetujui oleh $approver';
+    final String rejectedSubtitle =
+        (processRejectedSubtitle ?? '').trim().isNotEmpty
+            ? processRejectedSubtitle!.trim()
+            : 'Ditolak oleh $approver';
 
     return Column(
       children: <Widget>[
         _processStep(
           title: 'Pengajuan',
-          subtitle: waktu.isEmpty ? '-' : waktu,
+          subtitle: submissionSubtitle,
           color: AppColors.success,
           icon: Icons.check_circle_rounded,
           isLast: false,
@@ -371,8 +389,8 @@ class RiwayatDetailScreen extends StatelessWidget {
           title: finalLabel,
           subtitle: isDone
               ? (isRejected
-                    ? 'Ditolak oleh $approver'
-                    : (isRead ? 'Sudah dilihat' : 'Telah disetujui oleh $approver'))
+                    ? rejectedSubtitle
+                    : (isRead ? 'Sudah dilihat' : approvedSubtitle))
               : 'Menunggu keputusan',
           color: isDone ? finalColor : AppColors.border,
           icon: isDone ? finalIcon : Icons.radio_button_unchecked_rounded,
