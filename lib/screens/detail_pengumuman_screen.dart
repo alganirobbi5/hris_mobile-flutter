@@ -209,6 +209,7 @@ class DetailPengumumanScreen extends StatelessWidget {
                     allowPlayback: true,
                     allowOpen: true,
                     showShare: true,
+                    showDownload: true,
                     shareText: judul,
                   ),
                 ],
