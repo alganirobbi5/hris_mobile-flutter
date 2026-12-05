@@ -841,15 +841,21 @@ class _AdminTicketCard extends StatelessWidget {
       ...bangunLampiran(ticket.attachmentUrl, 'Lampiran Pemohon'),
       ...bangunLampiran(ticket.replyFileUrl, 'Balasan HR'),
     ];
+    final String prosesStatus = switch (group) {
+      'approved' || 'completed' => 'Disetujui',
+      'rejected' => 'Ditolak',
+      _ => badgeLabel,
+    };
+    final String tanggalPengajuan = ticket.createdAt.isNotEmpty
+        ? RiwayatDetailScreen.formatDate(ticket.createdAt)
+        : (ticket.neededDate.isNotEmpty
+            ? RiwayatDetailScreen.formatDate(ticket.neededDate)
+            : '-');
     return RiwayatNewsCard(
       category: ticket.number.isEmpty ? 'PENGAJUAN' : ticket.number,
       title: judul.isNotEmpty ? judul : jenis,
       subtitle: subtitle.isEmpty ? jenis : subtitle,
-      dateLabel: ticket.createdAt.isNotEmpty
-          ? RiwayatDetailScreen.formatDate(ticket.createdAt)
-          : (ticket.neededDate.isNotEmpty
-              ? RiwayatDetailScreen.formatDate(ticket.neededDate)
-              : '-'),
+      dateLabel: tanggalPengajuan,
       statusLabel: badgeLabel,
       statusColor: color,
       author: ticket.employeeName.isNotEmpty ? ticket.employeeName : 'HR',
@@ -860,15 +866,11 @@ class _AdminTicketCard extends StatelessWidget {
             builder: (_) => RiwayatDetailScreen(
               title: judul.isNotEmpty ? judul : jenis,
               category: ticket.number.isEmpty ? 'PENGAJUAN' : ticket.number,
-              dateLabel: ticket.createdAt.isNotEmpty
-                  ? RiwayatDetailScreen.formatDate(ticket.createdAt)
-                  : (ticket.neededDate.isNotEmpty
-                      ? RiwayatDetailScreen.formatDate(ticket.neededDate)
-                      : '-'),
+              dateLabel: tanggalPengajuan,
               statusLabel: badgeLabel,
               statusColor: color,
+              showStatusBadge: false,
               author: ticket.employeeName.isNotEmpty ? ticket.employeeName : 'HR',
-              description: subtitle,
               items: <RiwayatDetailItem>[
                 RiwayatDetailItem(label: 'Jenis', value: jenis),
                 if (ticket.employeeName.isNotEmpty)
@@ -878,10 +880,14 @@ class _AdminTicketCard extends StatelessWidget {
                     label: 'Tanggal Dibutuhkan',
                     value: RiwayatDetailScreen.formatDate(ticket.neededDate),
                   ),
-                RiwayatDetailItem(label: 'Status', value: badgeLabel),
-                if (ticket.hrReplyNote.isNotEmpty)
-                  RiwayatDetailItem(label: 'Catatan HR', value: ticket.hrReplyNote),
               ],
+              processStatus: prosesStatus,
+              processReason: ticket.hrReplyNote,
+              processSubmissionTime: tanggalPengajuan,
+              processLeaderName: 'HR',
+              processApproverName: 'HR',
+              applicantReason: ticket.reason,
+              showApplicantReason: true,
               attachment: lampiranWidgets.isNotEmpty
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
