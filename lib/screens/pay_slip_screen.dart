@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-
+import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -536,6 +536,23 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
     super.dispose();
   }
 
+  bool _isAllowedPayslipImage(PlatformFile file) {
+    final String ext = file.name.contains('.')
+        ? file.name.split('.').last.toLowerCase()
+        : '';
+    const Set<String> allowedExt = <String>{'jpg', 'jpeg', 'png'};
+    if (!allowedExt.contains(ext)) return false;
+    final Uint8List? bytes = file.bytes;
+    if (bytes != null && bytes.length >= 4) {
+      final bool isJpeg = bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF;
+      final bool isPng = bytes.length >= 8 &&
+          bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47 &&
+          bytes[4] == 0x0D && bytes[5] == 0x0A && bytes[6] == 0x1A && bytes[7] == 0x0A;
+      return isJpeg || isPng;
+    }
+    return true;
+  }
+
   Future<void> _submit() async {
     if (_judul.text.trim().isEmpty) {
       AppToast.warning('Judul wajib diisi');
@@ -544,6 +561,12 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
     if (!_isEdit && _files.isEmpty) {
       AppToast.warning('Silakan lampirkan file slip gaji');
       return;
+    }
+    for (final PlatformFile file in _files) {
+      if (!_isAllowedPayslipImage(file)) {
+        AppToast.error('Format file tidak didukung. Silakan unggah file JPG, JPEG, atau PNG.');
+        return;
+      }
     }
     if (_employeeId == null || _employeeId! <= 0) {
       AppToast.warning('Pilih karyawan terlebih dahulu');
@@ -709,7 +732,10 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
   Widget _buildFileField() {
     return LampiranPicker(
       label: 'Lampiran Slip Gaji (opsional)',
-      hint: 'Bisa tambah lebih dari satu file slip gaji.',
+      hint: 'Hanya JPG, JPEG, atau PNG. Bisa tambah lebih dari satu file.',
+      allowedExtensions: const <String>['jpg', 'jpeg', 'png'],
+      invalidMessage:
+          'Format file tidak didukung. Silakan unggah file JPG, JPEG, atau PNG.',
       onChanged: (List<PlatformFile> files) => setState(() => _files = files),
     );
   }

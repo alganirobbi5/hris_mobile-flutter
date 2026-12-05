@@ -1048,12 +1048,18 @@ class LampiranPicker extends StatefulWidget {
     this.initialFiles = const <PlatformFile>[],
     this.label = 'Lampiran (opsional)',
     this.hint = 'Bisa tambah lebih dari satu gambar, video, atau dokumen.',
+    this.allowedExtensions,
+    this.fileType = FileType.any,
+    this.invalidMessage,
   });
 
   final void Function(List<PlatformFile> files) onChanged;
   final List<PlatformFile> initialFiles;
   final String label;
   final String hint;
+  final List<String>? allowedExtensions;
+  final FileType fileType;
+  final String? invalidMessage;
 
   @override
   State<LampiranPicker> createState() => _LampiranPickerState();
@@ -1097,12 +1103,27 @@ class _LampiranPickerState extends State<LampiranPicker> {
     setState(() => _picking = true);
     try {
       final FilePickerResult? result = await FilePicker.platform.pickFiles(
-        type: FileType.any,
+        type: widget.allowedExtensions != null && widget.allowedExtensions!.isNotEmpty
+            ? FileType.custom
+            : widget.fileType,
+        allowedExtensions: widget.allowedExtensions,
         allowMultiple: true,
         withData: kIsWeb,
       );
       if (!mounted || result == null || result.files.isEmpty) return;
+      final Set<String>? allowed = widget.allowedExtensions
+          ?.map((String e) => e.toLowerCase())
+          .toSet();
       for (final PlatformFile file in result.files) {
+        if (allowed != null) {
+          final String ext = file.name.contains('.')
+              ? file.name.split('.').last.toLowerCase()
+              : '';
+          if (!allowed.contains(ext)) {
+            AppToast.error(widget.invalidMessage ?? 'Format file tidak didukung.');
+            continue;
+          }
+        }
         final String? safePath = kIsWeb ? null : file.path;
         if (!kIsWeb && (safePath == null || safePath.isEmpty)) {
           AppToast.error('Gagal membaca file: ${file.name}');
