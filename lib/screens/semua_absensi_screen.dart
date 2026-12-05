@@ -60,7 +60,6 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
   String? _error;
   String _query = '';
 
-  String _filterStatus = 'Semua';
   DateTime? _filterTanggal;
   List<_AbsensiItem> _daftarAbsensi = const [];
   bool _isHr = false;
@@ -221,15 +220,13 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
     final String keyword = _query.trim().toLowerCase();
     return _daftarAbsensi
         .where(
-          (_AbsensiItem item) =>
-              item.status.toLowerCase() != 'libur' &&
-              _cocokTanggal(item) &&
-              (_filterStatus == 'Semua' ||
-                  (_filterStatus == 'Hadir'
-                      ? (_statusGroup(item) == 'Hadir' ||
-                          _statusGroup(item) == 'Terlambat')
-                      : _statusGroup(item) == _filterStatus)) &&
-              (keyword.isEmpty || item.nama.toLowerCase().contains(keyword)),
+          (_AbsensiItem item) {
+            final bool cocokTanggal =
+                item.status.toLowerCase() != 'libur' && _cocokTanggal(item);
+            final bool cocokKeyword =
+                keyword.isEmpty || item.nama.toLowerCase().contains(keyword);
+            return cocokTanggal && cocokKeyword;
+          },
         )
         .toList();
   }
@@ -376,29 +373,7 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: <String>['Semua', 'Hadir', 'Terlambat'].map((String s) {
-            final bool selected = _filterStatus == s;
-            return ChoiceChip(
-              label: Text(s),
-              selected: selected,
-              onSelected: (_) => setState(() => _filterStatus = s),
-              selectedColor: AppColors.primary.withValues(alpha: 0.12),
-              labelStyle: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: selected ? AppColors.primary : AppColors.textSecondary,
-              ),
-              side: BorderSide(color: selected ? AppColors.primary : AppColors.border),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              showCheckmark: false,
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         Row(
           children: [
             const Expanded(
@@ -498,16 +473,21 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
       );
     }
 
-    return ListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: items.length,
-      itemBuilder: (BuildContext context, int index) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: _buildItem(items[index]),
-        );
-      },
+    return Container(
+      constraints: const BoxConstraints(maxHeight: 420),
+      decoration: BoxDecoration(
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Scrollbar(
+        thumbVisibility: items.length > 3,
+        child: ListView.separated(
+          padding: const EdgeInsets.all(10),
+          itemCount: items.length,
+          separatorBuilder: (BuildContext context, int index) => const SizedBox(height: 10),
+          itemBuilder: (BuildContext context, int index) => _buildItem(items[index]),
+        ),
+      ),
     );
   }
 
@@ -657,13 +637,21 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                     if (group == 'Hadir' || group == 'Terlambat') {
                       final String raw = item.status.trim().toLowerCase();
                       final bool telat = group == 'Terlambat';
-                      final String sub = telat
-                          ? (item.lateMinutes > 0
-                              ? 'Terlambat (${item.lateMinutes} mnt)'
-                              : 'Terlambat')
-                          : (raw == 'belum pulang'
-                              ? 'Belum Pulang'
-                              : 'Tepat Waktu');
+                      String sub;
+                      if (telat) {
+                        final int m = item.lateMinutes;
+                        if (m > 60) {
+                          final int h = m ~/ 60;
+                          final int rem = m % 60;
+                          sub = rem == 0 ? 'Terlambat ($h jam)' : 'Terlambat ($h jam $rem menit)';
+                        } else if (m > 0) {
+                          sub = 'Terlambat ($m menit)';
+                        } else {
+                          sub = 'Terlambat';
+                        }
+                      } else {
+                        sub = raw == 'belum pulang' ? 'Belum Pulang' : 'Tepat Waktu';
+                      }
                       final Color subColor = telat
                           ? AppColors.danger
                           : sub == 'Belum Pulang'
@@ -736,91 +724,8 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                 color: AppColors.textSecondary,
               ),
             ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: _InfoJam(
-                    icon: Icons.login_rounded,
-                    label: 'Jam Masuk',
-                    value: item.jamMasuk,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _InfoJam(
-                    icon: Icons.logout_rounded,
-                    label: 'Jam Keluar',
-                    value: item.jamKeluar == '-'
-                        ? 'Belum Absen Keluar'
-                        : item.jamKeluar,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            _InfoJam(
-              icon: Icons.camera_alt_outlined,
-              label: 'Jam Absen Kedua',
-              value: (item.jamKedua.isNotEmpty && item.jamKedua != '-')
-                  ? item.jamKedua
-                  : '-',
-            ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _InfoJam extends StatelessWidget {
-  const _InfoJam({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.field,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: AppColors.primary),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
