@@ -54,8 +54,7 @@ void main() {
 
     expect(find.text('REG-001'), findsOneWidget);
     expect(find.text('SOP Cuti'), findsOneWidget);
-    expect(find.text('HRD'), findsWidgets);
-    expect(find.text('SOP'), findsOneWidget);
+    expect(find.text('HRD, SOP'), findsOneWidget);
     expect(find.text('DOKUMEN UTAMA'), findsOneWidget);
     expect(find.text('Aturan cuti tahunan'), findsOneWidget);
     expect(find.text('+1 lampiran lainnya'), findsOneWidget);

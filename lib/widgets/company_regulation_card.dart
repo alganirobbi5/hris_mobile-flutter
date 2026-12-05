@@ -115,15 +115,7 @@ class CompanyRegulationCard extends StatelessWidget {
             color: AppColors.textPrimary,
           ),
         ),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: <Widget>[
-            _chip(data.divisi),
-            if (data.kategori != '-') _chip(data.kategori),
-          ],
-        ),
+
         if (data.deskripsi.isNotEmpty) ...<Widget>[
           const SizedBox(height: 8),
           Text(
@@ -163,27 +155,11 @@ class CompanyRegulationCard extends StatelessWidget {
         const SizedBox(height: 14),
         Row(
           children: <Widget>[
-            Container(
-              width: 24,
-              height: 24,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                border: Border.all(color: AppColors.border),
-                borderRadius: BorderRadius.circular(50),
-              ),
-              child: Text(
-                data.divisi.substring(0, 1).toUpperCase(),
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
+            const Icon(Icons.apartment_outlined, size: 14, color: AppColors.textSecondary),
+            const SizedBox(width: 6),
             Expanded(
               child: Text(
-                data.divisi,
+                data.divisiLabel,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -245,21 +221,5 @@ class CompanyRegulationCard extends StatelessWidget {
     );
   }
 
-  Widget _chip(String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
-          color: AppColors.primary,
-        ),
-      ),
-    );
-  }
+
 }

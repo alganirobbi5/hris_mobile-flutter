@@ -31,6 +31,12 @@ class CompanyRegulationDoc {
 
   String get kategori => _teks(raw['kategori'] ?? raw['category'], '-');
 
+  String get divisiLabel {
+    final String k = kategori.trim();
+    if (k.isEmpty || k == '-') return divisi;
+    return '$divisi, $k';
+  }
+
   String get deskripsi => _teks(raw['deskripsi'] ?? raw['description'], '');
 
   String get tanggal => formatTanggal(
