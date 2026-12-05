@@ -14,6 +14,7 @@ class RiwayatNewsCard extends StatelessWidget {
     this.statusColor,
     this.author,
     this.authorIcon,
+    this.showAuthor = true,
     this.featured = false,
     this.trailing,
   });
@@ -27,6 +28,7 @@ class RiwayatNewsCard extends StatelessWidget {
   final Color? statusColor;
   final String? author;
   final IconData? authorIcon;
+  final bool showAuthor;
   final bool featured;
   final Widget? trailing;
 
@@ -129,38 +131,41 @@ class RiwayatNewsCard extends StatelessWidget {
         const SizedBox(height: 14),
         Row(
           children: <Widget>[
-            Container(
-              width: 24,
-              height: 24,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                border: Border.all(color: AppColors.border),
-                borderRadius: BorderRadius.circular(50),
-              ),
-              child: authorIcon != null
-                  ? Icon(authorIcon, size: 13, color: AppColors.textPrimary)
-                  : Text(
-                      authorName.substring(0, 1).toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
+            if (showAuthor) ...<Widget>[
+              Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  border: Border.all(color: AppColors.border),
+                  borderRadius: BorderRadius.circular(50),
+                ),
+                child: authorIcon != null
+                    ? Icon(authorIcon, size: 13, color: AppColors.textPrimary)
+                    : Text(
+                        authorName.substring(0, 1).toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
-                    ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                authorName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  authorName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ),
-            ),
+            ] else
+              const Spacer(),
             const Text(
               'LIHAT DETAIL',
               style: TextStyle(
