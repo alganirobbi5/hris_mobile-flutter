@@ -875,11 +875,6 @@ class _AdminTicketCard extends StatelessWidget {
                 RiwayatDetailItem(label: 'Jenis', value: jenis),
                 if (ticket.employeeName.isNotEmpty)
                   RiwayatDetailItem(label: 'Pemohon', value: ticket.employeeName),
-                if (ticket.neededDate.isNotEmpty)
-                  RiwayatDetailItem(
-                    label: 'Tanggal Dibutuhkan',
-                    value: RiwayatDetailScreen.formatDate(ticket.neededDate),
-                  ),
               ],
               processStatus: prosesStatus,
               processReason: ticket.hrReplyNote,
@@ -888,6 +883,9 @@ class _AdminTicketCard extends StatelessWidget {
               processApproverName: 'HR',
               applicantReason: ticket.reason,
               showApplicantReason: true,
+              processPendingSubtitle: 'Menunggu persetujuan HR',
+              processReplyTitle: 'BALASAN HR',
+              processReplyActor: 'HR',
               attachment: lampiranWidgets.isNotEmpty
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

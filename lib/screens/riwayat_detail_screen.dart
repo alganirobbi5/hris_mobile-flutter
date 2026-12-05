@@ -32,6 +32,9 @@ class RiwayatDetailScreen extends StatelessWidget {
     this.processApproverName,
     this.applicantReason,
     this.showApplicantReason = false,
+    this.processPendingSubtitle = 'Menunggu persetujuan SLT',
+    this.processReplyTitle = 'BALASAN SLT',
+    this.processReplyActor = 'SLT',
   });
 
   final String title;
@@ -53,6 +56,9 @@ class RiwayatDetailScreen extends StatelessWidget {
   final String? processApproverName;
   final String? applicantReason;
   final bool showApplicantReason;
+  final String processPendingSubtitle;
+  final String processReplyTitle;
+  final String processReplyActor;
 
   @override
   Widget build(BuildContext context) {
@@ -263,15 +269,15 @@ class RiwayatDetailScreen extends StatelessWidget {
               if ((processReason ?? '').trim().isNotEmpty) ...<Widget>[
                 const SizedBox(height: 12),
                 _buildReasonCard(
-                  title: 'BALASAN SLT',
+                  title: processReplyTitle,
                   icon: Icons.mark_chat_unread_outlined,
                   color: _isRejectedStatus(processStatus ?? '')
                       ? AppColors.danger
                       : AppColors.success,
                   body: processReason!.trim(),
                   subtitle: _isRejectedStatus(processStatus ?? '')
-                      ? 'Catatan penolakan dari SLT'
-                      : 'Catatan persetujuan dari SLT',
+                      ? 'Catatan penolakan dari $processReplyActor'
+                      : 'Catatan persetujuan dari $processReplyActor',
                 ),
               ],
               if (attachment != null) ...<Widget>[
@@ -333,7 +339,7 @@ class RiwayatDetailScreen extends StatelessWidget {
                 ? processApproverName
                 : processLeaderName)!
             .trim();
-    final String actor = approver.isEmpty ? 'SLT' : approver;
+    final String actor = approver.isEmpty ? processReplyActor : approver;
 
     return Column(
       children: <Widget>[
@@ -347,7 +353,7 @@ class RiwayatDetailScreen extends StatelessWidget {
         ),
         _processStep(
           title: 'Menunggu',
-          subtitle: 'Menunggu persetujuan SLT',
+          subtitle: processPendingSubtitle,
           color: isDone ? AppColors.success : AppColors.warning,
           icon: isDone
               ? Icons.check_circle_rounded

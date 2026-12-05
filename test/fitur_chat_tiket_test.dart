@@ -290,7 +290,10 @@ void main() {
     expect(find.text('Detail Riwayat'), findsOneWidget);
     expect(find.text('PROSES'), findsOneWidget);
     expect(find.text('ALASAN PENGAJUAN'), findsOneWidget);
-    expect(find.text('BALASAN SLT'), findsOneWidget);
+    expect(find.text('BALASAN HR'), findsOneWidget);
+    expect(find.text('BALASAN SLT'), findsNothing);
+    expect(find.text('Menunggu persetujuan HR'), findsOneWidget);
+    expect(find.text('Tanggal Dibutuhkan'), findsNothing);
     expect(find.text('LAMPIRAN'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('LAMPIRAN')).dy,
