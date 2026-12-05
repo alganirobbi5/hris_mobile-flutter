@@ -816,7 +816,6 @@ class _AdminTicketCard extends StatelessWidget {
     final String jenis = ticket.adminType.isNotEmpty ? ticket.adminType : ticket.type;
     final String judul = ticket.title.isNotEmpty ? ticket.title : ticket.reason;
     final String subtitle = ticket.description.isNotEmpty ? ticket.description : ticket.reason;
-    final bool isSuratHr = jenis.toLowerCase().contains('surat');
     List<Widget> bangunLampiran(String sumber, String namaFallback) {
       final String namaDariUrl = sumber.split('?').first.trim().split('/').last;
       final String nama = namaDariUrl.contains('.') ? namaDariUrl : namaFallback;
@@ -899,7 +898,7 @@ class _AdminTicketCard extends StatelessWidget {
                     )
                   : null,
               actions: <Widget>[
-                if (isHr && !isSuratHr)
+                if (isHr)
                   FilledButton.icon(
                     onPressed: () {
                       Navigator.pop(context);
@@ -913,7 +912,7 @@ class _AdminTicketCard extends StatelessWidget {
           ),
         );
       },
-      trailing: isHr && !isSuratHr
+      trailing: isHr
           ? IconButton(
               padding: EdgeInsets.zero,
               visualDensity: VisualDensity.compact,
@@ -973,7 +972,7 @@ class _ReplySheetState extends State<_ReplySheet> {
   void _submit() {
     final String note = _note.text.trim();
     if (_status == 'rejected' && note.isEmpty) {
-      AppToast.warning('Catatan balasan wajib diisi untuk status Ditolak.');
+      AppToast.warning('Alasan wajib diisi jika pengajuan ditolak.');
       return;
     }
     Navigator.pop(
@@ -984,6 +983,8 @@ class _ReplySheetState extends State<_ReplySheet> {
 
   @override
   Widget build(BuildContext context) {
+    final Color activeColor =
+        _status == 'rejected' ? AppColors.danger : AppColors.success;
     return Padding(
       padding: EdgeInsets.only(
         left: 20,
@@ -1008,35 +1009,81 @@ class _ReplySheetState extends State<_ReplySheet> {
             ),
             const SizedBox(height: 16),
             const Text(
-              'Proses / Balas Tiket',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+              'Proses Pengajuan HR',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
             ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _status,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Status'),
-              items: const <DropdownMenuItem<String>>[
-                DropdownMenuItem<String>(value: 'approved', child: Text('Disetujui')),
-                DropdownMenuItem<String>(value: 'rejected', child: Text('Ditolak')),
+            const SizedBox(height: 6),
+            const Text(
+              'Pilih keputusan dan beri alasan untuk karyawan.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              'KEPUTUSAN',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.1,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: _decisionOption(
+                    value: 'approved',
+                    label: 'Disetujui',
+                    icon: Icons.check_circle_rounded,
+                    color: AppColors.success,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _decisionOption(
+                    value: 'rejected',
+                    label: 'Ditolak',
+                    icon: Icons.cancel_rounded,
+                    color: AppColors.danger,
+                  ),
+                ),
               ],
-              onChanged: (String? value) {
-                if (value != null) setState(() => _status = value);
-              },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 18),
             TextField(
               controller: _note,
               maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'Catatan Balasan HR',
+              decoration: InputDecoration(
+                labelText: _status == 'rejected'
+                    ? 'Alasan Penolakan'
+                    : 'Alasan / Catatan HR',
+                hintText: 'Tulis alasan untuk karyawan...',
                 alignLabelWithHint: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: AppColors.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: activeColor, width: 1.4),
+                ),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             const Text(
-              'Lampirkan File Surat Balasan (PDF / Gambar / Dokumen)',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+              'Lampiran Balasan (Opsional)',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
             ),
             const SizedBox(height: 8),
             if (_files.isNotEmpty) ...<Widget>[
@@ -1060,22 +1107,83 @@ class _ReplySheetState extends State<_ReplySheet> {
             OutlinedButton.icon(
               onPressed: _pickFile,
               icon: const Icon(Icons.attach_file, size: 18),
-              label: Text(_files.isEmpty ? 'Pilih File Surat Balasan' : 'Tambah File Lain'),
+              label: Text(
+                _files.isEmpty ? 'Pilih File Balasan' : 'Tambah File Lain',
+              ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 22),
             Row(
               children: <Widget>[
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => Navigator.pop(context),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
                     child: const Text('Batal'),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: FilledButton(onPressed: _submit, child: const Text('Kirim Balasan')),
+                  child: FilledButton(
+                    onPressed: _submit,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: activeColor,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(
+                      _status == 'rejected' ? 'Tolak Pengajuan' : 'Setujui Pengajuan',
+                    ),
+                  ),
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _decisionOption({
+    required String value,
+    required String label,
+    required IconData icon,
+    required Color color,
+  }) {
+    final bool selected = _status == value;
+    return InkWell(
+      onTap: () => setState(() => _status = value),
+      borderRadius: BorderRadius.circular(14),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        decoration: BoxDecoration(
+          color: selected ? color.withValues(alpha: 0.10) : AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? color : AppColors.border,
+            width: selected ? 1.6 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Icon(icon, size: 18, color: selected ? color : AppColors.textSecondary),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: selected ? color : AppColors.textSecondary,
+              ),
             ),
           ],
         ),
