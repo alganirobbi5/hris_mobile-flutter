@@ -41,8 +41,7 @@ Future<String?> simpanLampiranBytes(
   String name, {
   String? mime,
 }) async {
-  await shareLampiran(bytes, name, mime: mime);
-  return name;
+  return unduhLampiranBytes(bytes, name, mime: mime);
 }
 
 String _namaDownloadUnik(String dirPath, String name) {

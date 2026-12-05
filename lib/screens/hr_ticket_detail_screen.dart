@@ -5,9 +5,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import '../models/lampiran_pengumuman.dart';
 import '../widgets/lampiran_preview.dart';
 
-import '../config/api_config.dart';
 import '../services/app_session.dart';
 import '../services/hr_ticket_service.dart';
 import '../theme/app_theme.dart';
@@ -311,13 +311,7 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
     }
   }
 
-  Future<void> _openAttachment(HrTicketAttachment attachment) =>
-      LampiranViewer.buka(
-        context,
-        sumber: attachment.url,
-        namaFile: attachment.fileName,
-        mime: attachment.mime,
-      );
+
 
   @override
   Widget build(BuildContext context) {
@@ -605,9 +599,16 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
   }
 
   Widget _buildAttachmentCard(HrTicketAttachment attachment) {
-    final bool isImage = attachment.mime.startsWith('image/');
-    final bool isVideo = attachment.mime.startsWith('video/');
-    final bool bisaDibuka = attachment.url.trim().startsWith('http');
+    final String url = attachment.url.trim();
+    final String mime = attachment.mime.trim().isNotEmpty
+        ? attachment.mime.trim()
+        : LampiranPengumuman.mimeDariNama(attachment.fileName);
+    final LampiranPengumuman lampiran = LampiranPengumuman(
+      dataUrl: '',
+      namaFile: attachment.fileName.isEmpty ? 'lampiran' : attachment.fileName,
+      mime: mime,
+      url: url.isEmpty ? null : url,
+    );
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -615,74 +616,30 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: isImage && bisaDibuka
-                  ? Image.network(
-                      ApiConfig.secureWebUrl(attachment.url),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) =>
-                          const Icon(Icons.image_outlined),
-                    )
-                  : Icon(
-                      isVideo
-                          ? Icons.video_file_rounded
-                          : isImage
-                              ? Icons.image_outlined
-                              : Icons.description_outlined,
-                      color: isVideo ? AppColors.blue : AppColors.primary,
-                    ),
-            ),
+          LampiranPreview(
+            lampiran: lampiran,
+            compact: true,
+            height: 140,
+            allowPlayback: true,
+            allowOpen: true,
+            showDownload: true,
+            showShare: true,
+            shareText: attachment.fileName,
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  attachment.fileName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
+          if (attachment.uploadedByName.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                attachment.uploadedByName,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
                 ),
-                Text(
-                  isVideo
-                      ? 'Video'
-                      : isImage
-                          ? 'Foto'
-                          : 'Dokumen',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                if (attachment.uploadedByName.isNotEmpty)
-                  Text(
-                    attachment.uploadedByName,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-              ],
+              ),
             ),
-          ),
-          IconButton(
-            tooltip: 'Buka / Unduh lampiran',
-            onPressed: () => _openAttachment(attachment),
-            icon: const Icon(Icons.download_rounded, size: 18),
-            color: AppColors.primary,
-            visualDensity: VisualDensity.compact,
-          ),
         ],
       ),
     );

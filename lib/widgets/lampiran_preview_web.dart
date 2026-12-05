@@ -46,13 +46,7 @@ Future<String?> simpanLampiranBytes(
   String name, {
   String? mime,
 }) async {
-  final String type = (mime == null || mime.isEmpty) ? 'application/octet-stream' : mime;
-  await SharePlus.instance.share(
-    ShareParams(
-      files: <XFile>[XFile.fromData(bytes, name: name, mimeType: type)],
-    ),
-  );
-  return name;
+  return unduhLampiranBytes(bytes, name, mime: mime);
 }
 
 Future<String?> unduhLampiranBytes(
