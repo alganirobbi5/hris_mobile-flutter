@@ -149,11 +149,20 @@ class _DetailAbsensiScreenState extends State<DetailAbsensiScreen> {
     return hasSecondFlag || secondTime != '-' || secondPhotoUrl.isNotEmpty;
   }
 
+  static String _formatLateMinutes(int minutes) {
+    if (minutes <= 0) return 'Terlambat';
+    if (minutes > 60) {
+      final int hours = minutes ~/ 60;
+      final int rem = minutes % 60;
+      if (rem == 0) return 'Terlambat ($hours jam)';
+      return 'Terlambat ($hours jam $rem menit)';
+    }
+    return 'Terlambat ($minutes menit)';
+  }
+
   String get _statusKetepatan {
     if (widget.isTerlambat) {
-      return widget.lateMinutes > 0
-          ? 'Terlambat (${widget.lateMinutes} mnt)'
-          : 'Terlambat';
+      return _formatLateMinutes(widget.lateMinutes);
     }
     final String masuk = _jamMasukTampil;
     if (masuk == '-' || masuk.isEmpty) return '-';
@@ -396,14 +405,7 @@ class _DetailAbsensiScreenState extends State<DetailAbsensiScreen> {
                       label: 'Longitude',
                       value: _teksKoordinat(widget.longitude),
                     ),
-                    const SizedBox(height: 14),
-                    _DetailRow(
-                      icon: Icons.pin_drop_outlined,
-                      label: 'Lokasi',
-                      value: _koordinat == null
-                          ? '-'
-                          : _teksNamaLokasi,
-                    ),
+
                     if (AppSession.isHr && widget.noHp.isNotEmpty) ...<Widget>[
                       const SizedBox(height: 16),
                       SizedBox(
@@ -437,21 +439,13 @@ class _DetailAbsensiScreenState extends State<DetailAbsensiScreen> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    const Text(
-                      'Nama Tempat',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
                     Text(
                       _koordinat == null
                           ? 'Koordinat lokasi tidak tersedia'
                           : _teksNamaLokasi,
                       style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
                       ),
                     ),
