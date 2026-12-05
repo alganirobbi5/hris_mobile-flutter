@@ -593,15 +593,21 @@ class _LaporanScreenState extends State<LaporanScreen>
                         ),
                       ),
                     ),
-                    const SizedBox(height: 24),
-
-                    // Ringkasan absensi hari ini (langsung dari database)
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              SectionCard(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Row(
                       children: [
-                        Expanded(
+                        const Expanded(
                           child: Text(
-                            'Absensi $_labelFilter',
-                            style: const TextStyle(
+                            'History Absensi',
+                            style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                             ),
@@ -618,15 +624,6 @@ class _LaporanScreenState extends State<LaporanScreen>
                     const SizedBox(height: 8),
                     _buildTabel(),
                     const SizedBox(height: 16),
-                    const Text(
-                      'History Daftar Absensi',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
                     SemuaAbsensiView(
                       key: _absensiKey,
                       autoFetch: false,
