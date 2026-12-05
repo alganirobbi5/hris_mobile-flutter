@@ -75,7 +75,21 @@ class ApiConfig {
     return Uri.parse('$normalizedBase/$normalizedPath');
   }
 
-  static String get storageBaseUrl => 'https://hris.deswaintegragroup.id/HRM';
+  static String get storageBaseUrl {
+    final Uri? parsed = Uri.tryParse(baseUrl);
+    if (parsed != null && parsed.hasScheme && parsed.host.isNotEmpty) {
+      final String path = parsed.path.replaceAll('\\', '/');
+      final int apiIdx = path.indexOf('/src/api');
+      final String root = apiIdx >= 0 ? path.substring(0, apiIdx) : '';
+      final String basePath = root.isEmpty ? '/HRM' : root;
+      return Uri(
+        scheme: parsed.scheme,
+        host: parsed.host,
+        port: parsed.hasPort ? parsed.port : null,
+      ).replace(path: basePath).toString();
+    }
+    return 'https://hris.deswaintegragroup.id/HRM';
+  }
 
   static String lampiranProxyUrl(String relativePath) {
     final String base = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/';
@@ -88,6 +102,14 @@ class ApiConfig {
     if (raw.isEmpty) return '';
     if (raw.startsWith('data:') || raw.startsWith('blob:')) return raw;
     if (raw.startsWith('http://') || raw.startsWith('https://')) {
+      final Uri? uri = Uri.tryParse(raw);
+      if (uri != null) {
+        final int idx = uri.path.indexOf('/uploads/');
+        if (idx >= 0) {
+          final String rel = uri.path.substring(idx + 1);
+          return lampiranProxyUrl(rel);
+        }
+      }
       return secureWebUrl(raw);
     }
     String clean = raw.replaceAll('\\', '/');
@@ -97,6 +119,9 @@ class ApiConfig {
     if (clean.startsWith('/')) clean = clean.substring(1);
     if (clean.startsWith('HRM/')) clean = clean.substring(4);
     if (clean.startsWith('src/api/')) clean = clean.substring('src/api/'.length);
+    if (clean.startsWith('uploads/')) {
+      return lampiranProxyUrl(clean);
+    }
     return '$storageBaseUrl/$clean';
   }
 

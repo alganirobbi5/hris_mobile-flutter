@@ -45,16 +45,20 @@ class LampiranPreview extends StatelessWidget {
   static Future<Uint8List?> _bytesLampiran(LampiranPengumuman lampiran) async {
     final Uint8List? bytes = lampiran.decodeBytes();
     if (bytes != null) return bytes;
-    final String resolved = (lampiran.previewUrl() ?? '').trim();
-    if (resolved.isEmpty) return null;
-    try {
-      final http.Response resp = await http
-          .get(Uri.parse(resolved))
-          .timeout(const Duration(seconds: 120));
-      if (resp.statusCode >= 200 && resp.statusCode < 300) {
-        return resp.bodyBytes;
-      }
-    } catch (_) {}
+    final List<String> candidates = <String>[
+      (lampiran.previewUrl() ?? '').trim(),
+      (lampiran.resolvedUrl() ?? '').trim(),
+    ].where((String u) => u.isNotEmpty).toSet().toList();
+    for (final String url in candidates) {
+      try {
+        final http.Response resp = await http
+            .get(Uri.parse(url))
+            .timeout(const Duration(seconds: 120));
+        if (resp.statusCode >= 200 && resp.statusCode < 300 && resp.bodyBytes.isNotEmpty) {
+          return resp.bodyBytes;
+        }
+      } catch (_) {}
+    }
     return null;
   }
 
