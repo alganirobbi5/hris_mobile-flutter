@@ -686,57 +686,61 @@ void main() {
     expect(find.text('Keperluan Pribadi'), findsNothing);
   });
 
-  testWidgets('log kuota menampilkan 3 terbaru, nama HR, dan Lihat Semua Log', (
+  Widget layananCutiDenganLog(List<KuotaCutiLogItem> log) {
+    return MaterialApp(
+      home: LayananCutiScreen(
+        httpClient: MockClient(
+          (http.Request request) async => http.Response('', 404),
+        ),
+        cutiLoader: () async => const <RiwayatCutiItem>[],
+        izinLoader: () async => const <IzinKeluarItem>[],
+        holidayLoader: () async => const <HolidayItem>[],
+        quotaLoader: () async => const MyLeaveQuota(
+          remainingDays: 12,
+          username: 'andi',
+        ),
+        logLoader: () async => log,
+      ),
+    );
+  }
+
+  KuotaCutiLogItem logKe(int i) => KuotaCutiLogItem(
+        tanggal: '2026-11-2${i}T08:00:00Z',
+        employeeName: 'Andi',
+        mode: i.isEven ? 'kurang' : 'tambah',
+        days: '$i',
+        sebelum: '10',
+        sesudah: '${10 + i}',
+        reason: 'Alasan $i',
+        hrName: 'HR Satu',
+      );
+
+  testWidgets('satu log kuota tampil tanpa area gulir', (
+    WidgetTester tester,
+  ) async {
+    _besarLayar(tester);
+    await tester.pumpWidget(layananCutiDenganLog(<KuotaCutiLogItem>[logKe(1)]));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Alasan: Alasan 1'), findsOneWidget);
+    expect(find.byType(Scrollbar), findsNothing);
+    expect(find.byType(ListView), findsOneWidget);
+  });
+
+  testWidgets('lebih dari satu log kuota baru memakai area gulir', (
     WidgetTester tester,
   ) async {
     _besarLayar(tester);
     await tester.pumpWidget(
-      MaterialApp(
-        home: LayananCutiScreen(
-          httpClient: MockClient(
-            (http.Request request) async => http.Response('', 404),
-          ),
-          cutiLoader: () async => const <RiwayatCutiItem>[],
-          izinLoader: () async => const <IzinKeluarItem>[],
-          holidayLoader: () async => const <HolidayItem>[],
-          quotaLoader: () async => const MyLeaveQuota(
-            remainingDays: 12,
-            username: 'andi',
-          ),
-          logLoader: () async => <KuotaCutiLogItem>[
-            for (int i = 1; i <= 4; i++)
-              KuotaCutiLogItem(
-                tanggal: '2026-11-2${i}T08:00:00Z',
-                employeeName: 'Andi',
-                mode: i.isEven ? 'kurang' : 'tambah',
-                days: '$i',
-                sebelum: '10',
-                sesudah: '${10 + i}',
-                reason: 'Alasan $i',
-                hrName: 'HR Satu',
-              ),
-          ],
-        ),
-      ),
+      layananCutiDenganLog(<KuotaCutiLogItem>[logKe(2), logKe(1)]),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Alasan: Alasan 4'), findsOneWidget);
-    expect(find.text('Alasan: Alasan 3'), findsOneWidget);
     expect(find.text('Alasan: Alasan 2'), findsOneWidget);
-    expect(find.text('Alasan: Alasan 1'), findsNothing);
-    expect(find.text('HR: HR Satu'), findsNWidgets(3));
-    expect(find.text('-Kurangi 4 hari'), findsOneWidget);
-    expect(find.text('+Tambah 3 hari'), findsOneWidget);
-    expect(find.text('Sisa kuota: 10 → 14 hari'), findsOneWidget);
-    expect(find.text('Lihat Semua Log'), findsOneWidget);
-
-    await tester.ensureVisible(find.text('Lihat Semua Log'));
-    await tester.tap(find.text('Lihat Semua Log'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Alasan: Alasan 1'), findsOneWidget);
-    expect(find.text('Tampilkan Lebih Sedikit'), findsOneWidget);
+    expect(find.byType(Scrollbar), findsOneWidget);
+    expect(find.byType(ListView), findsNWidgets(2));
   });
 }
 
