@@ -177,6 +177,118 @@ class _KelolaDivisiDepartemenScreenState
     );
   }
 
+  Future<int?> _pilihDivisi({
+    required BuildContext context,
+    required int? selectedDivisionId,
+  }) async {
+    int? current = selectedDivisionId;
+    final int? result = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (BuildContext sheetContext) {
+        final TextEditingController search = TextEditingController();
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setSheetState) {
+            final String query = search.text.trim().toLowerCase();
+            final List<_OrgItem> filtered = _divisi
+                .where((_OrgItem d) =>
+                    query.isEmpty || d.name.toLowerCase().contains(query))
+                .toList();
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 16,
+                right: 16,
+                top: 12,
+                bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+              ),
+              child: SizedBox(
+                height: MediaQuery.of(context).size.height * 0.72,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Center(
+                      child: Container(
+                        width: 42,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: AppColors.border,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Pilih Divisi',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: search,
+                      onChanged: (_) => setSheetState(() {}),
+                      decoration: InputDecoration(
+                        hintText: 'Cari nama divisi...',
+                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: ListView(
+                        children: <Widget>[
+                          CheckboxListTile(
+                            value: current == null,
+                            controlAffinity: ListTileControlAffinity.leading,
+                            title: const Text('Tanpa Divisi'),
+                            onChanged: (_) {
+                              Navigator.pop(sheetContext, -1);
+                            },
+                          ),
+                          const Divider(height: 1),
+                          for (final _OrgItem d in filtered)
+                            CheckboxListTile(
+                              value: current == d.id,
+                              controlAffinity: ListTileControlAffinity.leading,
+                              title: Text(d.name),
+                              onChanged: (_) {
+                                Navigator.pop(sheetContext, d.id);
+                              },
+                            ),
+                          if (filtered.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.all(16),
+                              child: Text(
+                                'Divisi tidak ditemukan.',
+                                style: TextStyle(color: AppColors.textSecondary),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+    if (result == null) return selectedDivisionId;
+    if (result == -1) return null;
+    return result;
+  }
+
   String _pesanDariRespons(http.Response response, String fallback) {
     try {
       final dynamic decoded = jsonDecode(response.body);
@@ -224,8 +336,6 @@ class _KelolaDivisiDepartemenScreenState
     final bool isDivisi = _isDivisiTab;
     final TextEditingController nameController =
         TextEditingController(text: item?.name ?? '');
-    final TextEditingController descController =
-        TextEditingController(text: item?.description ?? '');
     int? selectedDivisionId = item?.divisionId;
 
     final bool? ok = await showDialog<bool>(
@@ -251,34 +361,34 @@ class _KelolaDivisiDepartemenScreenState
                       decoration: _fieldDecoration(
                           'Nama ${isDivisi ? 'Divisi' : 'Departemen'}'),
                     ),
-                    if (isDivisi) ...<Widget>[
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: descController,
-                        maxLines: 3,
-                        decoration: _fieldDecoration('Deskripsi'),
-                      ),
-                    ],
+
                     if (!isDivisi) ...<Widget>[
                       const SizedBox(height: 14),
-                      DropdownButtonFormField<int?>(
-                        initialValue: selectedDivisionId,
-                        isExpanded: true,
-                        decoration: _fieldDecoration('Divisi Induk'),
-                        items: <DropdownMenuItem<int?>>[
-                          const DropdownMenuItem<int?>(
-                            value: null,
-                            child: Text('Tanpa Divisi'),
+                      InkWell(
+                        onTap: () async {
+                          final int? picked = await _pilihDivisi(
+                            context: context,
+                            selectedDivisionId: selectedDivisionId,
+                          );
+                          if (picked == null && selectedDivisionId == null) return;
+                          setDialogState(() => selectedDivisionId = picked);
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: InputDecorator(
+                          decoration: _fieldDecoration('Divisi').copyWith(
+                            suffixIcon: const Icon(Icons.arrow_drop_down_rounded),
                           ),
-                          ..._divisi.map(
-                            (_OrgItem d) => DropdownMenuItem<int?>(
-                              value: d.id,
-                              child: Text(d.name),
+                          child: Text(
+                            selectedDivisionId == null
+                                ? 'Tanpa Divisi'
+                                : _divisionNameById(selectedDivisionId),
+                            style: TextStyle(
+                              color: selectedDivisionId == null
+                                  ? AppColors.textSecondary
+                                  : AppColors.textPrimary,
                             ),
                           ),
-                        ],
-                        onChanged: (int? v) =>
-                            setDialogState(() => selectedDivisionId = v),
+                        ),
                       ),
                     ],
                   ],
@@ -301,7 +411,6 @@ class _KelolaDivisiDepartemenScreenState
     );
     if (ok != true) return;
     final String name = nameController.text.trim();
-    final String desc = descController.text.trim();
     if (name.isEmpty) {
       AppToast.error('Nama ${isDivisi ? 'divisi' : 'departemen'} wajib diisi.');
       return;
@@ -315,8 +424,6 @@ class _KelolaDivisiDepartemenScreenState
       };
       if (isEdit && item.id > 0) body['id'] = item.id;
       if (isDivisi) {
-        body['description'] = desc;
-        body['deskripsi'] = desc;
         body['divisi'] = name;
       } else {
         body['departemen'] = name;
@@ -355,92 +462,6 @@ class _KelolaDivisiDepartemenScreenState
     }
   }
 
-  Future<void> _aturDepartemen(_OrgItem divisi) async {
-    final Set<int> selected = _departemen
-        .where((_OrgItem d) => d.divisionId == divisi.id)
-        .map((_OrgItem d) => d.id)
-        .toSet();
-    final bool? ok = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext dialogContext) => StatefulBuilder(
-        builder: (BuildContext context, StateSetter setDialogState) {
-          return AlertDialog(
-            insetPadding:
-                const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-            title: Text('Atur Departemen - ${divisi.name}'),
-            content: SizedBox(
-              width: MediaQuery.of(context).size.width,
-              child: _departemen.isEmpty
-                  ? const Text('Belum ada departemen.')
-                  : SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: _departemen.map((_OrgItem dep) {
-                          final bool checked = selected.contains(dep.id);
-                          final String induk = dep.divisionId == divisi.id
-                              ? divisi.name
-                              : _divisionNameById(dep.divisionId);
-                          return CheckboxListTile(
-                            contentPadding: EdgeInsets.zero,
-                            value: checked,
-                            title: Text(dep.name),
-                            subtitle: induk.isNotEmpty
-                                ? Text('Divisi: $induk')
-                                : const Text('Tanpa Divisi'),
-                            onChanged: (bool? v) {
-                              setDialogState(() {
-                                if (v == true) {
-                                  selected.add(dep.id);
-                                } else {
-                                  selected.remove(dep.id);
-                                }
-                              });
-                            },
-                          );
-                        }).toList(),
-                      ),
-                    ),
-            ),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Batal'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Simpan'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-    if (ok != true) return;
-    try {
-      final String? token = await AppSession.resolveToken();
-      final http.Response response = await http
-          .post(
-            ApiConfig.uri('departments.php'),
-            headers: ApiConfig.authHeaders(token),
-            body: jsonEncode(<String, dynamic>{
-              'action': 'assign_division',
-              'division_id': divisi.id,
-              'divisi_id': divisi.id,
-              'department_ids': selected.toList(),
-              'departemen_ids': selected.toList(),
-            }),
-          )
-          .timeout(const Duration(seconds: 20));
-      if (!_responsSukses(response)) {
-        AppToast.error(_pesanDariRespons(response, 'Gagal mengatur departemen.'));
-        return;
-      }
-      AppToast.success('Departemen divisi berhasil diperbarui.');
-      await _fetchAll();
-    } catch (_) {
-      AppToast.error('Gagal terhubung ke server.');
-    }
-  }
 
   Future<void> _hapus(_OrgItem item) async {
     final bool isDivisi = _isDivisiTab;
@@ -565,12 +586,7 @@ class _KelolaDivisiDepartemenScreenState
                       )
                       .toList(),
                 ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () => _aturDepartemen(item),
-                icon: const Icon(Icons.playlist_add_check_rounded, size: 18),
-                label: const Text('Atur Departemen'),
-              ),
+
             ],
           ),
         ),
@@ -657,7 +673,17 @@ class _KelolaDivisiDepartemenScreenState
                   ),
                   FilledButton.icon(
                     onPressed: () => _showForm(),
-                    icon: const Icon(Icons.add_rounded, size: 18),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      minimumSize: const Size(0, 38),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                      textStyle: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 16),
                     label: Text('Tambah ${_isDivisiTab ? 'Divisi' : 'Departemen'}'),
                   ),
                 ],
