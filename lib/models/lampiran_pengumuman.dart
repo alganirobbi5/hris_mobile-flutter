@@ -130,19 +130,25 @@ class LampiranPengumuman {
   }) {
     if (value == null) return null;
     if (value is Map<String, dynamic>) {
-      final String dataUrl = (value['dataUrl'] ?? '').toString();
-      final String url = (value['url'] ?? '').toString();
+      final String dataUrl = (value['dataUrl'] ?? value['data_url'] ?? '').toString();
+      final String url =
+          (value['url'] ?? value['file_url'] ?? value['file'] ?? '').toString();
       final String path = (value['path'] ?? '').toString();
       final bool hasAttachment = value['has_attachment'] == true;
       if (dataUrl.isEmpty && url.isEmpty && path.isEmpty && !hasAttachment) {
         return null;
       }
-      final String nama =
-          (value['namaFile'] ?? namaFileFallback ?? 'lampiran').toString();
+      final String nama = (value['namaFile'] ??
+              value['name'] ??
+              value['file_name'] ??
+              value['original_name'] ??
+              namaFileFallback ??
+              'lampiran')
+          .toString();
       final String mime = (value['mime'] ??
-              (dataUrl.isNotEmpty
-                  ? _mimeDariDataUrl(dataUrl)
-                  : mimeDariNama(nama)))
+              value['type'] ??
+              value['mime_type'] ??
+              (dataUrl.isNotEmpty ? _mimeDariDataUrl(dataUrl) : mimeDariNama(nama)))
           .toString();
       return LampiranPengumuman(
         dataUrl: dataUrl,
