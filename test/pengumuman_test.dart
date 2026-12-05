@@ -107,5 +107,75 @@ void main() {
     expect(find.byType(InteractiveViewer), findsOneWidget);
     expect(find.text('foto.png'), findsWidgets);
     expect(find.byIcon(Icons.share_outlined), findsWidgets);
+    expect(find.byIcon(Icons.open_in_browser), findsNothing);
+  });
+
+  testWidgets('lampiran dokumen pada detail memakai tombol unduh', (
+    WidgetTester tester,
+  ) async {
+    final LampiranPengumuman lampiran = LampiranPengumuman(
+      dataUrl: 'data:application/pdf;base64,JVBERi0xLjQK',
+      namaFile: 'panduan.pdf',
+      mime: 'application/pdf',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DetailPengumumanScreen(
+          judul: 'Judul pengumuman',
+          isi: 'Isi pengumuman',
+          tanggal: '2026-12-03',
+          lampiran: lampiran.toJsonValue(),
+          namaLampiran: 'panduan.pdf',
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byIcon(Icons.download_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.fullscreen_rounded), findsNothing);
+    expect(find.byIcon(Icons.share_outlined), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.download_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Detail Pengumuman'), findsOneWidget);
+  });
+
+  testWidgets('pratinjau video tetap berada di dalam aplikasi', (
+    WidgetTester tester,
+  ) async {
+    final LampiranPengumuman lampiran = LampiranPengumuman(
+      dataUrl: 'data:video/mp4;base64,AAAA',
+      namaFile: 'sosialisasi.mp4',
+      mime: 'video/mp4',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DetailPengumumanScreen(
+          judul: 'Judul pengumuman',
+          isi: 'Isi pengumuman',
+          tanggal: '2026-12-03',
+          lampiran: lampiran.toJsonValue(),
+          namaLampiran: 'sosialisasi.mp4',
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byIcon(Icons.fullscreen_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.download_rounded), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.fullscreen_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byIcon(Icons.open_in_new), findsNothing);
+    expect(find.byIcon(Icons.open_in_browser), findsNothing);
+    expect(find.byIcon(Icons.share_outlined), findsWidgets);
   });
 }
