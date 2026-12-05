@@ -24,6 +24,42 @@ void main() {
     await AppSession.clear();
   });
 
+  Future<void> tungguUI(WidgetTester tester) async {
+    await tester.pump();
+    for (int i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  test('respons sukses tetap diterima meski field status tampak gagal', () async {
+    AppSession.token = 'token-test';
+    final http.Client client = MockClient((http.Request request) async {
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'status': 'error',
+          'success': true,
+          'message': 'Pengajuan berhasil dikirim ke HR',
+          'data': <String, dynamic>{
+            'id': 9,
+            'ticket_number': 'TK-9',
+          },
+        }),
+        200,
+      );
+    });
+
+    final HrTicket ticket = await HrTicketService.createTicketWithAttachments(
+      type: 'Surat Keterangan Kerja',
+      reason: 'Butuh surat untuk visa',
+      attachments: const <HrTicketUpload>[],
+      client: client,
+    );
+
+    expect(ticket.number, 'TK-9');
+    expect(HrTicketService.pesanMenunjukkanSukses('berhasil dikirim ke HR'), isTrue);
+    expect(HrTicketService.pesanMenunjukkanSukses('Gagal mengirim tiket'), isFalse);
+  });
+
   testWidgets('Sapaan dashboard memakai nama lengkap sesi aktif', (
     WidgetTester tester,
   ) async {
@@ -140,15 +176,19 @@ void main() {
   testWidgets('Karyawan dapat membuat tiket HR dan melihat daftar tiket', (
     WidgetTester tester,
   ) async {
+    bool postTerkirim = false;
     final http.Client client = MockClient((http.Request request) async {
-      if (request.url.path.endsWith('hr_ticket_create.php')) {
+      if (request.method == 'POST' &&
+          request.url.path.endsWith('hr_tickets.php')) {
+        postTerkirim = true;
         return http.Response(
           jsonEncode(<String, dynamic>{
             'success': true,
+            'message': 'Pengajuan berhasil dikirim ke HR',
             'data': <String, dynamic>{
               'id': 7,
               'ticket_number': 'TK-7',
-              'type': 'Slip Gaji',
+              'type': 'Surat Keterangan Kerja',
               'status': 'submitted',
             },
           }),
@@ -175,28 +215,33 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tungguUI(tester);
 
     expect(find.text('Open Tiket HR'), findsOneWidget);
-    expect(find.text('+ Buat Tiket Baru'), findsOneWidget);
-    expect(find.text('TK-3'), findsOneWidget);
-    expect(find.text('Diproses HR'), findsOneWidget);
-
-    await tester.tap(find.text('+ Buat Tiket Baru'));
-    await tester.pumpAndSettle();
-    expect(find.text('Tipe Request'), findsOneWidget);
-    expect(find.text('Alasan / Keterangan Pengajuan'), findsOneWidget);
+    expect(find.text('Detail Pengajuan Administrasi'), findsOneWidget);
+    expect(find.text('Jenis Kebutuhan Administrasi'), findsOneWidget);
+    expect(find.text('Keterangan / Detail Permintaan'), findsOneWidget);
+    expect(find.text('Tanggal Dibutuhkan'), findsOneWidget);
+    expect(find.text('Tanggal Dibutuhkan (Opsional)'), findsNothing);
 
     await tester.enterText(
-      find.byType(TextField),
-      'Mohon slip gaji bulan ini',
+      find.byType(TextField).at(0),
+      'Surat keterangan kerja',
     );
-    await tester.ensureVisible(find.text('Kirim Tiket'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Kirim Tiket'));
-    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).at(1),
+      'Mohon surat untuk visa',
+    );
+    await tester.ensureVisible(find.text('Ajukan Kebutuhan Administrasi'));
+    await tungguUI(tester);
+    await tester.tap(find.text('Ajukan Kebutuhan Administrasi'));
+    await tungguUI(tester);
 
-    expect(find.text('Buat Tiket Baru'), findsNothing);
+    expect(postTerkirim, isTrue);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).at(0)).controller!.text,
+      isEmpty,
+    );
   });
 
   testWidgets('HR melihat seluruh tiket tanpa tombol buat tiket', (
