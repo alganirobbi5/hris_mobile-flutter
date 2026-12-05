@@ -16,6 +16,7 @@ class _OrgItem {
     this.description = '',
     this.divisionId,
     this.divisionName = '',
+    this.divisionIds = const <int>[],
   });
 
   final int id;
@@ -23,6 +24,7 @@ class _OrgItem {
   final String description;
   final int? divisionId;
   final String divisionName;
+  final List<int> divisionIds;
 
   factory _OrgItem.fromJson(Map<String, dynamic> json) {
     int? toInt(dynamic v) {
@@ -46,9 +48,30 @@ class _OrgItem {
         json['division']);
     final String description =
         toText(json['description'] ?? json['deskripsi'] ?? json['keterangan']);
+    final List<int> divisionIds = <int>{}
+        .toList();
+    final dynamic rawIds = json['division_ids'] ?? json['divisi_ids'];
+    if (rawIds is List) {
+      for (final dynamic v in rawIds) {
+        final int? idv = toInt(v);
+        if (idv != null && idv > 0 && !divisionIds.contains(idv)) {
+          divisionIds.add(idv);
+        }
+      }
+    } else if (rawIds is String && rawIds.trim().isNotEmpty) {
+      for (final String part in rawIds.split(',')) {
+        final int? idv = toInt(part);
+        if (idv != null && idv > 0 && !divisionIds.contains(idv)) {
+          divisionIds.add(idv);
+        }
+      }
+    }
     final int? divisionId = toInt(
       json['division_id'] ?? json['divisi_id'] ?? json['parent_division_id'],
     );
+    if (divisionId != null && divisionId > 0 && !divisionIds.contains(divisionId)) {
+      divisionIds.add(divisionId);
+    }
     final String divisionName = toText(json['division_name'] ??
         json['nama_divisi'] ??
         json['divisi_name'] ??
@@ -57,8 +80,9 @@ class _OrgItem {
       id: id,
       name: name,
       description: description,
-      divisionId: divisionId,
+      divisionId: divisionIds.isNotEmpty ? divisionIds.first : divisionId,
       divisionName: divisionName,
+      divisionIds: divisionIds,
     );
   }
 }
@@ -177,12 +201,12 @@ class _KelolaDivisiDepartemenScreenState
     );
   }
 
-  Future<int?> _pilihDivisi({
+  Future<List<int>> _pilihDivisi({
     required BuildContext context,
-    required int? selectedDivisionId,
+    required List<int> selectedDivisionIds,
   }) async {
-    int? current = selectedDivisionId;
-    final int? result = await showModalBottomSheet<int>(
+    final Set<int> current = selectedDivisionIds.toSet();
+    final List<int>? result = await showModalBottomSheet<List<int>>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -222,15 +246,25 @@ class _KelolaDivisiDepartemenScreenState
                       ),
                     ),
                     const SizedBox(height: 14),
-                    const Text(
-                      'Pilih Divisi',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                      ),
+                    Row(
+                      children: <Widget>[
+                        const Expanded(
+                          child: Text(
+                            'Pilih Divisi',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => setSheetState(current.clear),
+                          child: const Text('Reset'),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     TextField(
                       controller: search,
                       onChanged: (_) => setSheetState(() {}),
@@ -247,22 +281,19 @@ class _KelolaDivisiDepartemenScreenState
                     Expanded(
                       child: ListView(
                         children: <Widget>[
-                          CheckboxListTile(
-                            value: current == null,
-                            controlAffinity: ListTileControlAffinity.leading,
-                            title: const Text('Tanpa Divisi'),
-                            onChanged: (_) {
-                              Navigator.pop(sheetContext, -1);
-                            },
-                          ),
-                          const Divider(height: 1),
                           for (final _OrgItem d in filtered)
                             CheckboxListTile(
-                              value: current == d.id,
+                              value: current.contains(d.id),
                               controlAffinity: ListTileControlAffinity.leading,
                               title: Text(d.name),
-                              onChanged: (_) {
-                                Navigator.pop(sheetContext, d.id);
+                              onChanged: (bool? checked) {
+                                setSheetState(() {
+                                  if (checked == true) {
+                                    current.add(d.id);
+                                  } else {
+                                    current.remove(d.id);
+                                  }
+                                });
                               },
                             ),
                           if (filtered.isEmpty)
@@ -276,6 +307,15 @@ class _KelolaDivisiDepartemenScreenState
                         ],
                       ),
                     ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: () =>
+                            Navigator.pop(sheetContext, current.toList()),
+                        child: const Text('Simpan Pilihan'),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -284,11 +324,8 @@ class _KelolaDivisiDepartemenScreenState
         );
       },
     );
-    if (result == null) return selectedDivisionId;
-    if (result == -1) return null;
-    return result;
+    return result ?? selectedDivisionIds;
   }
-
   String _pesanDariRespons(http.Response response, String fallback) {
     try {
       final dynamic decoded = jsonDecode(response.body);
@@ -330,13 +367,25 @@ class _KelolaDivisiDepartemenScreenState
     }
     return '';
   }
+  String _divisionNamesByIds(List<int> ids) {
+    final List<String> names = <String>[];
+    for (final int id in ids) {
+      final String name = _divisionNameById(id);
+      if (name.isNotEmpty) names.add(name);
+    }
+    return names.join(', ');
+  }
 
   Future<void> _showForm({_OrgItem? item}) async {
     final bool isEdit = item != null;
     final bool isDivisi = _isDivisiTab;
     final TextEditingController nameController =
         TextEditingController(text: item?.name ?? '');
-    int? selectedDivisionId = item?.divisionId;
+    List<int> selectedDivisionIds = item == null
+        ? <int>[]
+        : (item.divisionIds.isNotEmpty
+            ? List<int>.from(item.divisionIds)
+            : (item.divisionId != null ? <int>[item.divisionId!] : <int>[]));
 
     final bool? ok = await showDialog<bool>(
       context: context,
@@ -366,12 +415,11 @@ class _KelolaDivisiDepartemenScreenState
                       const SizedBox(height: 14),
                       InkWell(
                         onTap: () async {
-                          final int? picked = await _pilihDivisi(
+                          final List<int> picked = await _pilihDivisi(
                             context: context,
-                            selectedDivisionId: selectedDivisionId,
+                            selectedDivisionIds: selectedDivisionIds,
                           );
-                          if (picked == null && selectedDivisionId == null) return;
-                          setDialogState(() => selectedDivisionId = picked);
+                          setDialogState(() => selectedDivisionIds = picked);
                         },
                         borderRadius: BorderRadius.circular(12),
                         child: InputDecorator(
@@ -379,11 +427,11 @@ class _KelolaDivisiDepartemenScreenState
                             suffixIcon: const Icon(Icons.arrow_drop_down_rounded),
                           ),
                           child: Text(
-                            selectedDivisionId == null
+                            selectedDivisionIds.isEmpty
                                 ? 'Tanpa Divisi'
-                                : _divisionNameById(selectedDivisionId),
+                                : _divisionNamesByIds(selectedDivisionIds),
                             style: TextStyle(
-                              color: selectedDivisionId == null
+                              color: selectedDivisionIds.isEmpty
                                   ? AppColors.textSecondary
                                   : AppColors.textPrimary,
                             ),
@@ -428,7 +476,9 @@ class _KelolaDivisiDepartemenScreenState
       } else {
         body['departemen'] = name;
         body['department'] = name;
-        final int? divId = selectedDivisionId;
+        body['division_ids'] = selectedDivisionIds;
+        body['divisi_ids'] = selectedDivisionIds;
+        final int? divId = selectedDivisionIds.isNotEmpty ? selectedDivisionIds.first : null;
         if (divId != null && divId > 0) {
           body['division_id'] = divId;
           body['divisi_id'] = divId;
@@ -515,8 +565,10 @@ class _KelolaDivisiDepartemenScreenState
   }
 
   Widget _buildDivisiTile(_OrgItem item) {
-    final List<_OrgItem> members =
-        _departemen.where((_OrgItem d) => d.divisionId == item.id).toList();
+    final List<_OrgItem> members = _departemen
+        .where((_OrgItem d) =>
+            d.divisionId == item.id || d.divisionIds.contains(item.id))
+        .toList();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Card(
@@ -595,8 +647,11 @@ class _KelolaDivisiDepartemenScreenState
   }
 
   Widget _buildDepartemenTile(_OrgItem item) {
-    final String divisiName =
-        item.divisionName.isNotEmpty ? item.divisionName : _divisionNameById(item.divisionId);
+    final String divisiName = item.divisionIds.isNotEmpty
+        ? _divisionNamesByIds(item.divisionIds)
+        : (item.divisionName.isNotEmpty
+            ? item.divisionName
+            : _divisionNameById(item.divisionId));
     return ListTile(
       title: Text(item.name),
       subtitle: Padding(
@@ -741,3 +796,5 @@ class _KelolaDivisiDepartemenScreenState
     );
   }
 }
+
+
