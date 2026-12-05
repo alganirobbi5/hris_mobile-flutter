@@ -407,14 +407,16 @@ class HrTicketService {
   static Future<void> markRead(int ticketId, {http.Client? client}) async {
     final http.Client effective = client ?? http.Client();
     final bool ownsClient = client == null;
+    Object? lastError;
     try {
       final String? token = await AppSession.resolveToken();
       final Map<String, String> headers = ApiConfig.authHeaders(token);
       final List<Map<String, dynamic>> payloads = <Map<String, dynamic>>[
         <String, dynamic>{'action': 'mark_read', 'id': ticketId, 'ticket_id': ticketId, 'status': 'read'},
         <String, dynamic>{'action': 'read', 'id': ticketId, 'ticket_id': ticketId},
+        <String, dynamic>{'action': 'seen', 'id': ticketId, 'ticket_id': ticketId},
         <String, dynamic>{'action': 'update_status', 'id': ticketId, 'ticket_id': ticketId, 'status': 'read'},
-        <String, dynamic>{'action': 'update_status', 'ticket_id': ticketId, 'status': 'seen'},
+        <String, dynamic>{'action': 'update_status', 'ticket_id': ticketId, 'status': 'read'},
       ];
 
       for (final Map<String, dynamic> body in payloads) {
@@ -426,25 +428,38 @@ class HrTicketService {
                 body: jsonEncode(body),
               )
               .timeout(const Duration(seconds: 20));
-          if (response.statusCode >= 200 && response.statusCode < 300) {
-            dynamic decoded;
-            try {
-              decoded = jsonDecode(response.body);
-            } catch (_) {
-              decoded = null;
-            }
-            final bool ok = decoded is Map<String, dynamic>
-                ? (decoded['success'] == true ||
-                    (decoded['status'] ?? '').toString().toLowerCase() == 'ok' ||
-                    (decoded['status'] ?? '').toString().toLowerCase() == 'success' ||
-                    decoded['success'] == null)
-                : true;
-            if (ok) return;
+          dynamic decoded;
+          try {
+            decoded = jsonDecode(response.body);
+          } catch (_) {
+            decoded = null;
           }
-        } catch (_) {}
+          final bool statusOk = response.statusCode >= 200 && response.statusCode < 300;
+          final bool bodyOk = decoded is Map<String, dynamic>
+              ? (decoded['success'] == true ||
+                  (decoded['status'] ?? '').toString().toLowerCase() == 'ok' ||
+                  (decoded['status'] ?? '').toString().toLowerCase() == 'success' ||
+                  decoded['success'] == null)
+              : true;
+          if (statusOk && bodyOk) return;
+          if (decoded is Map<String, dynamic>) {
+            final String msg = (decoded['message'] ?? decoded['error'] ?? '').toString().trim();
+            if (msg.isNotEmpty) lastError = msg;
+          } else {
+            lastError = 'HTTP ${response.statusCode}';
+          }
+        } catch (e) {
+          lastError = e;
+        }
       }
 
-      await updateStatus(ticketId, 'read', client: effective);
+      try {
+        await updateStatus(ticketId, 'read', client: effective);
+        return;
+      } catch (e) {
+        lastError = e;
+      }
+      throw Exception(lastError.toString() == 'null' ? 'Gagal menandai surat dilihat.' : lastError.toString());
     } finally {
       if (ownsClient) effective.close();
     }
@@ -891,6 +906,7 @@ int? _intOrNull(dynamic value) {
   if (value is String) return int.tryParse(value.trim());
   return null;
 }
+
 
 
 
