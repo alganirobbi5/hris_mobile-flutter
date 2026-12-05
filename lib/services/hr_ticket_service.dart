@@ -408,7 +408,7 @@ class HrTicketService {
     final http.Client effective = client ?? http.Client();
     try {
       final String? token = await AppSession.resolveToken();
-      await effective
+      final http.Response response = await effective
           .post(
             ApiConfig.uri(listEndpoint),
             headers: ApiConfig.authHeaders(token),
@@ -420,7 +420,9 @@ class HrTicketService {
             }),
           )
           .timeout(const Duration(seconds: 20));
-    } catch (_) {
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception('Gagal menandai surat dilihat (HTTP ).');
+      }
     } finally {
       if (client == null) effective.close();
     }
@@ -867,3 +869,5 @@ int? _intOrNull(dynamic value) {
   if (value is String) return int.tryParse(value.trim());
   return null;
 }
+
+

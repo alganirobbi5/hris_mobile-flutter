@@ -228,9 +228,15 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
       LampiranViewer.buka(context, sumber: raw);
 
   Future<void> _markRead(HrTicket ticket) async {
-    await HrTicketService.markRead(ticket.id, client: widget.httpClient);
-    if (!mounted) return;
-    await _load();
+    try {
+      await HrTicketService.markRead(ticket.id, client: widget.httpClient);
+      if (!mounted) return;
+      AppToast.success('Surat ditandai sudah dilihat.');
+      await _load();
+    } catch (_) {
+      if (!mounted) return;
+      AppToast.error('Gagal menandai surat sebagai dilihat.');
+    }
   }
 
   Future<void> _openReply(HrTicket ticket) async {
@@ -833,7 +839,7 @@ class _AdminTicketCard extends StatelessWidget {
   final bool isHr;
   final Future<void> Function(String) onOpenFile;
   final VoidCallback onReply;
-  final VoidCallback onRead;
+  final Future<void> Function() onRead;
 
   @override
   Widget build(BuildContext context) {
@@ -933,7 +939,7 @@ class _AdminTicketCard extends StatelessWidget {
                     )
                   : null,
               actions: <Widget>[
-                if (isHr)
+                if (isHr && !isSuratHr)
                   FilledButton.icon(
                     onPressed: () {
                       Navigator.pop(context);
@@ -944,9 +950,9 @@ class _AdminTicketCard extends StatelessWidget {
                   ),
                 if (!isHr && isSuratHr && group != 'read')
                   FilledButton.icon(
-                    onPressed: () {
+                    onPressed: () async {
                       Navigator.pop(context);
-                      onRead();
+                      await onRead();
                     },
                     icon: const Icon(Icons.visibility_outlined, size: 16),
                     label: const Text('Read'),
@@ -956,7 +962,7 @@ class _AdminTicketCard extends StatelessWidget {
           ),
         );
       },
-      trailing: isHr
+      trailing: isHr && !isSuratHr
           ? IconButton(
               padding: EdgeInsets.zero,
               visualDensity: VisualDensity.compact,
@@ -970,7 +976,7 @@ class _AdminTicketCard extends StatelessWidget {
             )
           : (!isHr && isSuratHr && group != 'read'
               ? TextButton.icon(
-                  onPressed: onRead,
+                  onPressed: () { onRead(); },
                   icon: const Icon(Icons.visibility_outlined, size: 16),
                   label: const Text('Read'),
                   style: TextButton.styleFrom(
@@ -1339,6 +1345,10 @@ class _StatusCount extends StatelessWidget {
     );
   }
 }
+
+
+
+
 
 
 
