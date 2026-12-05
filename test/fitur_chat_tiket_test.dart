@@ -261,7 +261,7 @@ void main() {
               id: 4,
               number: 'TK-4',
               type: 'Surat Keterangan Kerja',
-              status: 'completed',
+              status: 'pending',
               title: 'Surat kerja',
               reason: 'Butuh surat',
               hrReplyNote: 'Surat siap diambil',
@@ -292,7 +292,7 @@ void main() {
     expect(find.text('ALASAN PENGAJUAN'), findsOneWidget);
     expect(find.text('BALASAN HR'), findsOneWidget);
     expect(find.text('BALASAN SLT'), findsNothing);
-    expect(find.text('Menunggu persetujuan HR'), findsOneWidget);
+    expect(find.text('Belum dilihat oleh Karyawan'), findsOneWidget);
     expect(find.text('Tanggal Dibutuhkan'), findsNothing);
     expect(find.text('LAMPIRAN'), findsOneWidget);
     expect(
@@ -536,3 +536,4 @@ void main() {
 Future<String?> _namaLengkap() async => 'Razu Pratama';
 
 Future<String?> _username() async => 'razu';
+

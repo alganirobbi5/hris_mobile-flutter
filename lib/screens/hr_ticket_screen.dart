@@ -227,6 +227,12 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
   Future<void> _openFile(String raw) =>
       LampiranViewer.buka(context, sumber: raw);
 
+  Future<void> _markRead(HrTicket ticket) async {
+    await HrTicketService.markRead(ticket.id, client: widget.httpClient);
+    if (!mounted) return;
+    await _load();
+  }
+
   Future<void> _openReply(HrTicket ticket) async {
     final Map<String, dynamic>? result = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
@@ -619,6 +625,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                       isHr: _hrMode,
                       onOpenFile: _openFile,
                       onReply: () => _openReply(ticket),
+                      onRead: () => _markRead(ticket),
                     ),
                   ),
             ],
@@ -819,21 +826,26 @@ class _AdminTicketCard extends StatelessWidget {
     required this.isHr,
     required this.onOpenFile,
     required this.onReply,
+    required this.onRead,
   });
 
   final HrTicket ticket;
   final bool isHr;
   final Future<void> Function(String) onOpenFile;
   final VoidCallback onReply;
+  final VoidCallback onRead;
 
   @override
   Widget build(BuildContext context) {
     final String group = hrTicketStatusGroup(ticket.status);
     final Color color = _statusColor(group);
-    final String badgeLabel = hrTicketPipelineLabels[group] ?? ticket.statusLabel;
     final String jenis = ticket.adminType.isNotEmpty ? ticket.adminType : ticket.type;
     final String judul = ticket.title.isNotEmpty ? ticket.title : ticket.reason;
     final String subtitle = ticket.description.isNotEmpty ? ticket.description : ticket.reason;
+    final bool isSuratHr = jenis.toLowerCase().contains('surat');
+    final String badgeLabel = (isSuratHr && group == 'read')
+        ? 'Dilihat'
+        : (hrTicketPipelineLabels[group] ?? ticket.statusLabel);
     List<Widget> bangunLampiran(String sumber, String namaFallback) {
       final String namaDariUrl = sumber.split('?').first.trim().split('/').last;
       final String nama = namaDariUrl.contains('.') ? namaDariUrl : namaFallback;
@@ -858,11 +870,16 @@ class _AdminTicketCard extends StatelessWidget {
       ...bangunLampiran(ticket.attachmentUrl, 'Lampiran Pemohon'),
       ...bangunLampiran(ticket.replyFileUrl, 'Balasan HR'),
     ];
-    final String prosesStatus = switch (group) {
-      'approved' || 'completed' => 'Disetujui',
-      'rejected' => 'Ditolak',
-      _ => badgeLabel,
-    };
+    final String prosesStatus = (isSuratHr && group == 'read')
+        ? 'Dilihat'
+        : switch (group) {
+            'approved' || 'completed' => 'Disetujui',
+            'rejected' => 'Ditolak',
+            _ => badgeLabel,
+          };
+    final String pendingSubtitle = isSuratHr
+        ? 'Belum dilihat oleh ${ticket.employeeName.isNotEmpty ? ticket.employeeName : 'Karyawan'}'
+        : 'Menunggu persetujuan HR';
     final String tanggalPengajuan = ticket.createdAt.isNotEmpty
         ? RiwayatDetailScreen.formatDate(ticket.createdAt)
         : (ticket.neededDate.isNotEmpty
@@ -900,7 +917,7 @@ class _AdminTicketCard extends StatelessWidget {
               processApproverName: 'HR',
               applicantReason: ticket.reason,
               showApplicantReason: true,
-              processPendingSubtitle: 'Menunggu persetujuan HR',
+              processPendingSubtitle: pendingSubtitle,
               processReplyTitle: 'BALASAN HR',
               processReplyActor: 'HR',
               attachment: lampiranWidgets.isNotEmpty
@@ -925,6 +942,15 @@ class _AdminTicketCard extends StatelessWidget {
                     icon: const Icon(Icons.rate_review_outlined, size: 16),
                     label: const Text('Proses / Balas Tiket'),
                   ),
+                if (!isHr && isSuratHr && group != 'read')
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      onRead();
+                    },
+                    icon: const Icon(Icons.visibility_outlined, size: 16),
+                    label: const Text('Read'),
+                  ),
               ],
             ),
           ),
@@ -942,7 +968,17 @@ class _AdminTicketCard extends StatelessWidget {
               ),
               onPressed: onReply,
             )
-          : null,
+          : (!isHr && isSuratHr && group != 'read'
+              ? TextButton.icon(
+                  onPressed: onRead,
+                  icon: const Icon(Icons.visibility_outlined, size: 16),
+                  label: const Text('Read'),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                )
+              : null),
     );
   }
 
@@ -955,6 +991,7 @@ class _AdminTicketCard extends StatelessWidget {
         return AppColors.danger;
       case 'in_progress':
         return AppColors.warning;
+      case 'read':
       case 'attached':
         return AppColors.blue;
       default:
@@ -1302,3 +1339,10 @@ class _StatusCount extends StatelessWidget {
     );
   }
 }
+
+
+
+
+
+
+

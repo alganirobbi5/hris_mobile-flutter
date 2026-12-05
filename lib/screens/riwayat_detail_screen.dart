@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../theme/app_theme.dart';
@@ -321,16 +321,23 @@ class RiwayatDetailScreen extends StatelessWidget {
   }
 
   Widget _buildProcessTimeline(String status, String? reason) {
+    final String normalized = status.trim().toLowerCase();
     final bool isRejected = _isRejectedStatus(status);
+    final bool isRead = normalized.contains('dilihat') ||
+        normalized.contains('read') ||
+        normalized.contains('seen') ||
+        normalized.contains('opened');
     final bool isApproved =
-        status.trim().toLowerCase().contains('setuju') ||
-        status.trim().toLowerCase().contains('approve');
-    final bool isDone = isRejected || isApproved;
-    final Color finalColor = isRejected ? AppColors.danger : AppColors.success;
-    final String finalLabel = isRejected ? 'Ditolak' : 'Disetujui';
+        normalized.contains('setuju') || normalized.contains('approve');
+    final bool isDone = isRejected || isApproved || isRead;
+    final Color finalColor = isRejected
+        ? AppColors.danger
+        : (isRead ? AppColors.primary : AppColors.success);
+    final String finalLabel =
+        isRejected ? 'Ditolak' : (isRead ? 'Dilihat' : 'Disetujui');
     final IconData finalIcon = isRejected
         ? Icons.cancel_rounded
-        : Icons.check_circle_rounded;
+        : (isRead ? Icons.visibility_rounded : Icons.check_circle_rounded);
     final String waktu = (processSubmissionTime ?? '').trim().isNotEmpty
         ? processSubmissionTime!.trim()
         : dateLabel;
@@ -339,7 +346,6 @@ class RiwayatDetailScreen extends StatelessWidget {
                 ? processApproverName
                 : processLeaderName)!
             .trim();
-    final String actor = approver.isEmpty ? processReplyActor : approver;
 
     return Column(
       children: <Widget>[
@@ -365,8 +371,8 @@ class RiwayatDetailScreen extends StatelessWidget {
           title: finalLabel,
           subtitle: isDone
               ? (isRejected
-                    ? 'Ditolak oleh $actor'
-                    : 'Telah disetujui oleh $actor')
+                    ? 'Ditolak oleh $approver'
+                    : (isRead ? 'Sudah dilihat' : 'Telah disetujui oleh $approver'))
               : 'Menunggu keputusan',
           color: isDone ? finalColor : AppColors.border,
           icon: isDone ? finalIcon : Icons.radio_button_unchecked_rounded,
@@ -510,3 +516,11 @@ class RiwayatDetailScreen extends StatelessWidget {
     );
   }
 }
+
+
+
+
+
+
+
+

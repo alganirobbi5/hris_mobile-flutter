@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -47,6 +47,9 @@ const Map<String, String> hrTicketPipelineLabels = <String, String>{
   'pending': 'Menunggu',
   'approved': 'Disetujui',
   'rejected': 'Ditolak',
+  'read': 'Dilihat',
+  'seen': 'Dilihat',
+  'opened': 'Dilihat',
 };
 
 String hrTicketStatusGroup(String status) {
@@ -56,6 +59,10 @@ String hrTicketStatusGroup(String status) {
       return 'approved';
     case 'rejected':
       return 'rejected';
+    case 'read':
+    case 'seen':
+    case 'opened':
+      return 'read';
     default:
       return 'pending';
   }
@@ -394,6 +401,28 @@ class HrTicketService {
       );
     } finally {
       if (ownsClient) httpClient.close();
+    }
+  }
+
+  static Future<void> markRead(int ticketId, {http.Client? client}) async {
+    final http.Client effective = client ?? http.Client();
+    try {
+      final String? token = await AppSession.resolveToken();
+      await effective
+          .post(
+            ApiConfig.uri(listEndpoint),
+            headers: ApiConfig.authHeaders(token),
+            body: jsonEncode(<String, dynamic>{
+              'action': 'mark_read',
+              'id': ticketId,
+              'ticket_id': ticketId,
+              'status': 'read',
+            }),
+          )
+          .timeout(const Duration(seconds: 20));
+    } catch (_) {
+    } finally {
+      if (client == null) effective.close();
     }
   }
 
