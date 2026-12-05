@@ -10,7 +10,6 @@ import 'lampiran_preview_io.dart'
     if (dart.library.html) 'lampiran_preview_web.dart'
     as impl;
 
-import '../config/api_config.dart';
 import '../models/lampiran_pengumuman.dart';
 import '../theme/app_theme.dart';
 import '../utils/platform_file_io.dart' as platform_file;
@@ -118,9 +117,7 @@ class LampiranPreview extends StatelessWidget {
     NavigatorState? navigator,
   }) async {
     final NavigatorState nav = navigator ?? Navigator.of(context!);
-    final String? resolvedUrl = lampiran.previewUrl() == null
-        ? null
-        : ApiConfig.resolveFileUrl(lampiran.previewUrl());
+    final String? resolvedUrl = lampiran.previewUrl();
     final Uint8List? decodedBytes = lampiran.decodeBytes();
 
     if (lampiran.isImage) {
@@ -289,9 +286,7 @@ class LampiranPreview extends StatelessWidget {
 
   Widget _buildGambar(double tinggi) {
     final Uint8List? bytes = lampiran.decodeBytes();
-    final String? resolvedUrl = lampiran.previewUrl() == null
-        ? null
-        : ApiConfig.resolveFileUrl(lampiran.previewUrl());
+    final String? resolvedUrl = lampiran.previewUrl();
     final Widget fallback = _gambarFallback(tinggi);
     return ClipRRect(
       borderRadius: BorderRadius.circular(compact ? 10 : 12),
@@ -519,7 +514,7 @@ class _LampiranVideoViewerState extends State<_LampiranVideoViewer> {
     });
     VideoPlayerController? controller;
     try {
-      final String url = ApiConfig.resolveFileUrl(widget.url);
+      final String url = (widget.url ?? '').trim();
       controller = await impl.buatControllerVideo(
         url: url.isEmpty ? null : url,
         bytes: widget.bytes,
@@ -671,9 +666,7 @@ class _VideoPreviewState extends State<_VideoPreview> {
     });
     VideoPlayerController? controller;
     try {
-      final String url = ApiConfig.resolveFileUrl(
-        widget.lampiran.previewUrl(),
-      );
+      final String url = (widget.lampiran.previewUrl() ?? '').trim();
       final Uint8List? bytes = url.isEmpty
           ? widget.lampiran.decodeBytes()
           : null;
