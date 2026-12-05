@@ -676,15 +676,9 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
               ],
             ),
           ),
-          TextButton(
-            onPressed: () => _openAttachment(attachment),
-            child: const Text('Buka'),
-          ),
           IconButton(
-            tooltip: 'Unduh lampiran',
-            onPressed: bisaDibuka
-                ? () => _openAttachment(attachment)
-                : null,
+            tooltip: 'Buka / Unduh lampiran',
+            onPressed: () => _openAttachment(attachment),
             icon: const Icon(Icons.download_rounded, size: 18),
             color: AppColors.primary,
             visualDensity: VisualDensity.compact,

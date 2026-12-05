@@ -430,7 +430,7 @@ class _SlipCard extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: () => onOpen(fileUrl),
             icon: const Icon(Icons.download_rounded, size: 16),
-            label: const Text('Buka / Unduh File'),
+            label: const Text('Unduh File'),
           ),
         if (onEdit != null)
           OutlinedButton.icon(
