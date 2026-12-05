@@ -55,6 +55,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   String? _logError;
   MyLeaveQuota? _quota;
   bool _isQuotaLoading = true;
+  final ScrollController _logScrollController = ScrollController();
 
   @override
   void initState() {
@@ -71,6 +72,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   void dispose() {
     LeaveBalanceService.quotaRevision.removeListener(_onQuotaRevision);
     LeaveLeaderService.revision.removeListener(_onLeadersChanged);
+    _logScrollController.dispose();
     super.dispose();
   }
 
@@ -522,7 +524,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
 
   Widget _buildLogCard() {
     final bool showScroll =
-        !_isLogLoading && _logError == null && _log.length > 3;
+        !_isLogLoading && _logError == null && _log.length > 1;
     return SectionCard(
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -592,13 +594,16 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
                 ),
               ),
             )
-          else
-            SizedBox(
-              height: 280,
+          else if (showScroll)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 280),
               child: Scrollbar(
-                thumbVisibility: showScroll,
+                controller: _logScrollController,
+                thumbVisibility: true,
                 child: ListView.separated(
+                  controller: _logScrollController,
                   primary: false,
+                  shrinkWrap: true,
                   padding: EdgeInsets.zero,
                   itemCount: _log.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
@@ -606,7 +611,9 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
                       _buildLogItem(_log[index]),
                 ),
               ),
-            ),
+            )
+          else
+            _buildLogItem(_log.first),
         ],
       ),
     );
