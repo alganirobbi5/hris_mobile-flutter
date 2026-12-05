@@ -13,6 +13,7 @@ import 'package:hris_mobile/services/riwayat_cuti_service.dart';
 import 'package:hris_mobile/services/room_chat_service.dart';
 import 'package:hris_mobile/models/chat_room.dart';
 import 'package:hris_mobile/widgets/dashboard_welcome.dart';
+import 'package:hris_mobile/widgets/lampiran_preview.dart';
 import 'package:hris_mobile/widgets/riwayat_cuti_paginated.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -242,6 +243,54 @@ void main() {
       tester.widget<TextField>(find.byType(TextField).at(0)).controller!.text,
       isEmpty,
     );
+  });
+
+  testWidgets('detail riwayat tiket memakai preview lampiran seperti pengumuman', (
+    WidgetTester tester,
+  ) async {
+    final http.Client client = MockClient(
+      (http.Request request) async => http.Response('[]', 200),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HrTicketScreen(
+          httpClient: client,
+          roleLoader: () async => 'employee',
+          ticketLoader: ({required bool allScope}) async => <HrTicket>[
+            HrTicket(
+              id: 4,
+              number: 'TK-4',
+              type: 'Surat Keterangan Kerja',
+              status: 'completed',
+              title: 'Surat kerja',
+              reason: 'Butuh surat',
+              attachmentUrl:
+                  'https://hris.deswaintegragroup.id/HRM/uploads/tiket/foto.png',
+              replyFileUrl:
+                  'https://hris.deswaintegragroup.id/HRM/uploads/tiket/balasan.pdf',
+            ),
+          ],
+        ),
+      ),
+    );
+    await tungguUI(tester);
+
+    await tester.drag(
+      find.byType(ListView),
+      const Offset(0, -600),
+    );
+    await tester.pump();
+    final Finder kartu = find.text('TK-4');
+    await tester.ensureVisible(kartu);
+    await tester.pump();
+    await tester.tap(kartu);
+    await tungguUI(tester);
+
+    expect(find.text('Detail Riwayat'), findsOneWidget);
+    expect(find.byType(LampiranPreview), findsNWidgets(2));
+    expect(find.byIcon(Icons.fullscreen_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.download_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.share_outlined), findsNWidgets(2));
   });
 
   testWidgets('HR melihat seluruh tiket tanpa tombol buat tiket', (
