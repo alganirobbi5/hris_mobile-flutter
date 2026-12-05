@@ -98,7 +98,7 @@ class LampiranPreview extends StatelessWidget {
         AppToast.error('Gagal menyimpan lampiran. Coba lagi.');
         return;
       }
-      AppToast.success('Lampiran tersimpan: $name');
+      AppToast.success('Lampiran diunduh: $path');
     } catch (_) {
       AppToast.error('Gagal mengunduh lampiran. Coba lagi.');
     }

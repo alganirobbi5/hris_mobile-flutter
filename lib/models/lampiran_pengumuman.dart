@@ -33,13 +33,14 @@ class LampiranPengumuman {
   String? previewUrl() {
     final String? resolved = resolvedUrl();
     if (resolved == null || resolved.isEmpty) return resolved;
-    if (isVideo || !kIsWeb) return resolved;
     final Uri? uri = Uri.tryParse(resolved);
     if (uri == null) return resolved;
     final int indeks = uri.path.indexOf('/uploads/');
-    if (indeks < 0) return resolved;
-    final String relative = uri.path.substring(indeks + 1);
-    return ApiConfig.lampiranProxyUrl(relative);
+    if (indeks >= 0) {
+      final String relative = uri.path.substring(indeks + 1);
+      return ApiConfig.lampiranProxyUrl(relative);
+    }
+    return resolved;
   }
 
   Uint8List? decodeBytes() {

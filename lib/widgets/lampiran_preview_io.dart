@@ -45,13 +45,31 @@ Future<String?> simpanLampiranBytes(
   return name;
 }
 
+String _namaDownloadUnik(String dirPath, String name) {
+  final File f = File('$dirPath/$name');
+  if (!f.existsSync()) return name;
+  final int dot = name.lastIndexOf('.');
+  final String base = dot > 0 ? name.substring(0, dot) : name;
+  final String ext = dot > 0 ? name.substring(dot) : '';
+  final String ts = DateTime.now().millisecondsSinceEpoch.toString();
+  return '${base}_$ts$ext';
+}
+
 Future<String?> unduhLampiranBytes(
   Uint8List bytes,
   String name, {
   String? mime,
 }) async {
-  final Directory baseDir = (await getDownloadsDirectory()) ?? await getTemporaryDirectory();
-  final File file = File('${baseDir.path}/$name');
+  Directory? baseDir;
+  try {
+    baseDir = await getDownloadsDirectory();
+  } catch (_) {}
+  baseDir ??= await getApplicationDocumentsDirectory();
+  if (!await baseDir.exists()) {
+    await baseDir.create(recursive: true);
+  }
+  final String safeName = _namaDownloadUnik(baseDir.path, name);
+  final File file = File('${baseDir.path}/$safeName');
   await file.writeAsBytes(bytes, flush: true);
   return file.path;
 }
