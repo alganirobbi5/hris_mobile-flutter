@@ -644,35 +644,33 @@ class _KelolaDivisiDepartemenScreenState
   }
 
   Widget _buildDepartemenTile(_OrgItem item) {
-    final String divisiName = item.divisionIds.isNotEmpty
-        ? _divisionNamesByIds(item.divisionIds)
-        : (item.divisionName.isNotEmpty
-            ? item.divisionName
-            : _divisionNameById(item.divisionId));
+    final List<String> names = <String>[];
+    if (item.divisionIds.isNotEmpty) {
+      names.addAll(item.divisionIds.map(_divisionNameById).where((String n) => n.trim().isNotEmpty));
+    }
+    if (names.isEmpty && item.divisionName.isNotEmpty) {
+      for (final String part in item.divisionName.split(RegExp(r'[,;|]'))) {
+        final String n = part.trim();
+        if (n.isNotEmpty && !names.contains(n)) names.add(n);
+      }
+    }
+    if (names.isEmpty && item.divisionId != null) {
+      final String n = _divisionNameById(item.divisionId);
+      if (n.isNotEmpty) names.add(n);
+    }
+    final String divisiName = names.join(', ');
     return ListTile(
       title: Text(item.name),
       subtitle: Padding(
         padding: const EdgeInsets.only(top: 4),
-        child: Wrap(
-          spacing: 6,
-          runSpacing: 4,
-          children: <Widget>[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                divisiName.isNotEmpty ? 'Divisi: $divisiName' : 'Tanpa Divisi',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primary,
-                ),
-              ),
-            ),
-          ],
+        child: Text(
+          divisiName.isNotEmpty ? 'Divisi: $divisiName' : 'Tanpa Divisi',
+          style: const TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: AppColors.primary,
+            height: 1.4,
+          ),
         ),
       ),
       trailing: Row(
@@ -793,6 +791,11 @@ class _KelolaDivisiDepartemenScreenState
     );
   }
 }
+
+
+
+
+
 
 
 
