@@ -132,6 +132,50 @@ void main() {
     expect(find.text('Waktu Kerja: 08:15:32.000'), findsWidgets);
     expect(find.text('Waktu Kerja: 00:00:00'), findsNothing);
   });
+
+  testWidgets('label absen kedua memakai teks bersih dan jam', (
+    WidgetTester tester,
+  ) async {
+    final http.Client client = MockClient((http.Request request) async {
+      final String path = request.url.path;
+      if (path.endsWith('/get_jam_kerja.php')) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'data': <String, dynamic>{
+              'jam_masuk': '08:00',
+              'jam_keluar': '17:00',
+            },
+          }),
+          200,
+        );
+      }
+      if (path.endsWith('/status_absen.php')) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'data': <String, dynamic>{
+              'sudah_masuk': true,
+              'sudah_pulang': false,
+              'second_clock_in': '10:30:00',
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response('', 404);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(home: AbsenScreen(httpClient: client)),
+    );
+    await tester.pump();
+    for (int i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.text('Absen Telah Tercatat (10:30:00 WIB)'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 7));
+  });
 }
 
 http.Client _absenClient({

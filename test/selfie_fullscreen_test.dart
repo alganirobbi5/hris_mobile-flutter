@@ -8,6 +8,7 @@ import 'package:hris_mobile/screens/detail_absensi_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
 import 'package:hris_mobile/services/laporan_excel_service.dart';
 import 'package:hris_mobile/widgets/selfie_fullscreen_viewer.dart';
+import 'package:hris_mobile/widgets/selfie_preview_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -128,5 +129,61 @@ void main() {
     expect(find.text('Cuti & Izin Keluar'), findsNothing);
     expect(find.text('Kelola Kuota Cuti'), findsNothing);
     expect(find.text('MENU HR'), findsNothing);
+  });
+
+  Widget kartuBuktiAbsen() => MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(20),
+            child: SelfiePreviewCard(
+              sudahMasuk: true,
+              sudahPulang: true,
+              sudahKedua: true,
+              jamMasuk: '08:05:00 WIB',
+              jamKedua: '10:30:00 WIB',
+              jamPulang: '17:10:00 WIB',
+              lokalMasuk: null,
+              lokalPulang: null,
+              lokalKedua: null,
+              urlMasuk: null,
+              urlPulang: null,
+              urlKedua: null,
+              headers: const <String, String>{},
+              koordinat: '-6.2, 106.8',
+            ),
+          ),
+        ),
+      );
+
+  testWidgets('kartu bukti absen menumpuk badge dan toggle di layar sempit', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(kartuBuktiAbsen());
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final Rect badge = tester.getRect(find.text('Absen Pulang • 17:10:00 WIB'));
+    final Rect toggle = tester.getRect(find.text('Kedua'));
+    expect(badge.bottom, lessThanOrEqualTo(toggle.top));
+  });
+
+  testWidgets('kartu bukti absen menyamping di layar lebar', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(kartuBuktiAbsen());
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final Rect badge = tester.getRect(find.text('Absen Pulang • 17:10:00 WIB'));
+    final Rect toggle = tester.getRect(find.text('Kedua'));
+    expect(badge.right, lessThanOrEqualTo(toggle.left));
   });
 }
