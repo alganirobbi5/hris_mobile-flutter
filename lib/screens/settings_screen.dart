@@ -1,8 +1,6 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
-import '../services/company_profile.dart';
 import '../theme/app_theme.dart';
-import '../widgets/company_logo_badge.dart';
 import '../widgets/glass_app_bar.dart';
 import 'approval_cuti_screen.dart';
 import 'atur_jam_screen.dart';
@@ -97,8 +95,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 116),
           children: <Widget>[
-            const _SettingsHeader(),
-            const SizedBox(height: 20),
             if (widget.isSuperAdmin) ...<Widget>[
               const _SectionHeader(title: 'MENU SUPER ADMIN'),
               _buildMenuCard(
@@ -565,118 +561,6 @@ class _SubMenuItem extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SettingsHeader extends StatefulWidget {
-  const _SettingsHeader();
-
-  @override
-  State<_SettingsHeader> createState() => _SettingsHeaderState();
-}
-
-class _SettingsHeaderState extends State<_SettingsHeader> {
-  String _companyName = CompanyProfile.current.name;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-    CompanyProfile.revision.addListener(_load);
-  }
-
-  @override
-  void dispose() {
-    CompanyProfile.revision.removeListener(_load);
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    final CompanyProfileData data = await CompanyProfile.load();
-    if (!mounted) return;
-    setState(() => _companyName = data.name.trim());
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: <Color>[AppColors.primary, AppColors.primaryDark],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.25),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Row(
-        children: <Widget>[
-          const CompanyLogoBadge(standalone: false),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                const Text(
-                  'Settings',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _companyName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.white.withValues(alpha: 0.9),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          const _InitialBadge(),
-        ],
-      ),
-    );
-  }
-}
-
-class _InitialBadge extends StatelessWidget {
-  const _InitialBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 42,
-      height: 42,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.18),
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
-      ),
-      child: const Text(
-        'H',
-        style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w800,
-          color: Colors.white,
         ),
       ),
     );
