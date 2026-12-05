@@ -268,6 +268,15 @@ class LampiranPreview extends StatelessWidget {
                     minHeight: 32,
                   ),
                 ),
+            if (showDownload && (lampiran.isImage || lampiran.isVideo) && compact)
+              IconButton(
+                onPressed: () => unduh(lampiran),
+                icon: const Icon(Icons.download_rounded, size: 18),
+                color: AppColors.primary,
+                tooltip: 'Unduh lampiran',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              ),
             if (showShare)
               IconButton(
                 onPressed: () =>
@@ -1220,11 +1229,15 @@ class LampiranDaftar extends StatelessWidget {
     required this.value,
     this.title = 'LAMPIRAN',
     this.height = 110,
+    this.showDownload = true,
+    this.showShare = true,
   });
 
   final dynamic value;
   final String title;
   final double height;
+  final bool showDownload;
+  final bool showShare;
 
   @override
   Widget build(BuildContext context) {
@@ -1252,6 +1265,8 @@ class LampiranDaftar extends StatelessWidget {
             height: height,
             allowPlayback: true,
             allowOpen: true,
+            showDownload: showDownload,
+            showShare: showShare,
           ),
           const SizedBox(height: 8),
         ],

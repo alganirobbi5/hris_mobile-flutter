@@ -144,6 +144,7 @@ class CompanyRegulationCard extends StatelessWidget {
             compact: true,
             allowPlayback: true,
             allowOpen: true,
+            showDownload: true,
             showShare: true,
           ),
           if (lampiran.length > 1)
