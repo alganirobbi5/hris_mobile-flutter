@@ -5,9 +5,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import '../widgets/lampiran_preview.dart';
+import 'package:intl/intl.dart';
 
+import '../widgets/app_refresh_indicator.dart';
 import '../widgets/app_toast.dart';
+import '../widgets/company_regulation_card.dart';
+import '../widgets/lampiran_preview.dart';
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
@@ -15,6 +18,7 @@ import '../services/employee_request.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/section_card.dart';
+import 'detail_company_regulation_screen.dart';
 
 class _DivisionOption {
   const _DivisionOption({required this.id, required this.name});
@@ -531,185 +535,267 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
   Future<void> _edit(Map<String, dynamic> doc) =>
       _showRegulationDialog(doc: doc);
 
+  void _bukaDetail(Map<String, dynamic> doc) {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => DetailCompanyRegulationScreen(doc: doc),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const GlassAppBar(title: Text('Company Regulation')),
       floatingActionButton: _isHr
-          ? FloatingActionButton.extended(
-              onPressed: _tambah,
-              icon: const Icon(Icons.add),
-              label: const Text('Tambah Dokumen Regulasi'),
+          ? Padding(
+              padding: const EdgeInsets.only(bottom: 84),
+              child: FloatingActionButton(
+                onPressed: _tambah,
+                tooltip: 'Tambah dokumen regulasi',
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                child: const Icon(Icons.add),
+              ),
             )
           : null,
       body: SafeArea(
         top: false,
-        child: Column(
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
+        child: AppRefreshIndicator(
+          onRefresh: _fetch,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(DateTime.now()),
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Divider(height: 1, thickness: 2, color: AppColors.textPrimary),
+                const SizedBox(height: 14),
+                const Text(
+                  'Company Regulation',
+                  style: TextStyle(
+                    fontSize: 30,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.8,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(width: 48, height: 3, color: AppColors.textPrimary),
+                const SizedBox(height: 20),
+                SectionCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _divisiFilter,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Divisi',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          items: _divisiList
+                              .map(
+                                (String v) => DropdownMenuItem<String>(
+                                  value: v,
+                                  child: Text(v, overflow: TextOverflow.ellipsis),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (String? v) {
+                            if (v == null) return;
+                            setState(() => _divisiFilter = v);
+                            _fetch();
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _kategoriFilter,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Kategori',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          items: _kategoriList
+                              .map(
+                                (String v) => DropdownMenuItem<String>(
+                                  value: v,
+                                  child: Text(v, overflow: TextOverflow.ellipsis),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (String? v) {
+                            if (v == null) return;
+                            setState(() => _kategoriFilter = v);
+                            _fetch();
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: <Widget>[
+                    Container(width: 4, height: 16, color: AppColors.textPrimary),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'DOKUMEN REGULASI',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.2,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    if (!_isLoading && _error == null)
+                      Text(
+                        '${_documents.length} data',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                _buildList(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildList() {
+    if (_isLoading) {
+      return Column(
+        children: <Widget>[
+          for (int i = 0; i < 3; i++)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _divisiFilter,
-                      items: _divisiList
-                          .map(
-                            (String v) => DropdownMenuItem<String>(
-                              value: v,
-                              child: Text(v),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (String? v) {
-                        if (v == null) return;
-                        setState(() => _divisiFilter = v);
-                        _fetch();
-                      },
-                      decoration: const InputDecoration(labelText: 'Divisi'),
+                  Container(
+                    width: 90,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: AppColors.border.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(6),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _kategoriFilter,
-                      items: _kategoriList
-                          .map(
-                            (String v) => DropdownMenuItem<String>(
-                              value: v,
-                              child: Text(v),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (String? v) {
-                        if (v == null) return;
-                        setState(() => _kategoriFilter = v);
-                        _fetch();
-                      },
-                      decoration: const InputDecoration(labelText: 'Kategori'),
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    height: 16,
+                    decoration: BoxDecoration(
+                      color: AppColors.border.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: AppColors.border.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(6),
                     ),
                   ),
                 ],
               ),
             ),
-            Expanded(
-              child: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _error != null
-                  ? Center(child: Text(_error!))
-                  : RefreshIndicator(
-                      onRefresh: _fetch,
-                      child: ListView.builder(
-                        itemCount: _documents.length,
-                        itemBuilder: (BuildContext context, int index) {
-                          final Map<String, dynamic> doc = _documents[index];
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            child: SectionCard(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  Text(
-                                    (doc['document_number'] ??
-                                            doc['nomor'] ??
-                                            doc['nomor_dokumen'] ??
-                                            '')
-                                        .toString(),
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    (doc['judul'] ?? doc['title'] ?? '')
-                                        .toString(),
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Divisi: ${(doc['division_name'] ?? doc['divisi'] ?? doc['division'] ?? 'Semua Divisi').toString()}',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    (doc['deskripsi'] ??
-                                            doc['description'] ??
-                                            '')
-                                        .toString(),
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                   const SizedBox(height: 8),
-                                   LampiranDaftar(value: doc['attachments']),
-                                   const SizedBox(height: 8),
-                                   Wrap(
-                                     spacing: 4,
-                                    runSpacing: 4,
-                                    crossAxisAlignment: WrapCrossAlignment.center,
-                                    children: <Widget>[
-                                      OutlinedButton.icon(
-                                        onPressed: () => LampiranViewer.buka(
-                                          context,
-                                          sumber: (doc['file_url'] ??
-                                                  doc['file'] ??
-                                                  doc['lampiran'] ??
-                                                  doc['url'] ??
-                                                  '')
-                                              .toString(),
-                                          namaFile: (doc['attachment_name'] ??
-                                                  doc['nama_file'] ??
-                                                  doc['title'] ??
-                                                  'dokumen')
-                                              .toString(),
-                                        ),
-                                        icon: const Icon(
-                                          Icons.open_in_new_rounded,
-                                          size: 16,
-                                        ),
-                                        label: const Text('Buka/Unduh'),
-                                      ),
-                                      if (_isHr) ...<Widget>[
-                                        IconButton(
-                                          tooltip: 'Edit',
-                                          icon: const Icon(
-                                            Icons.edit_outlined,
-                                            color: AppColors.primary,
-                                          ),
-                                          onPressed: () => _edit(doc),
-                                        ),
-                                        IconButton(
-                                          tooltip: 'Hapus',
-                                          icon: const Icon(
-                                            Icons.delete_outline,
-                                            color: AppColors.danger,
-                                          ),
-                                          onPressed: () => _hapus(doc),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
+        ],
+      );
+    }
+
+    if (_error != null) {
+      return SectionCard(
+        child: Column(
+          children: <Widget>[
+            const Icon(
+              Icons.cloud_off_rounded,
+              size: 32,
+              color: AppColors.textSecondary,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextButton.icon(
+              onPressed: _fetch,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Coba lagi'),
             ),
           ],
         ),
-      ),
+      );
+    }
+
+    if (_documents.isEmpty) {
+      return const SectionCard(
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: 28),
+          child: Center(
+            child: Text(
+              'Belum ada dokumen regulasi',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: _documents.length,
+      itemBuilder: (BuildContext context, int index) {
+        final Map<String, dynamic> doc = _documents[index];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: CompanyRegulationCard(
+            doc: doc,
+            featured: index == 0,
+            isHr: _isHr,
+            onTap: () => _bukaDetail(doc),
+            onEdit: _isHr ? () => _edit(doc) : null,
+            onDelete: _isHr ? () => _hapus(doc) : null,
+          ),
+        );
+      },
     );
   }
 }
