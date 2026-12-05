@@ -433,7 +433,7 @@ class _KelolaDivisiDepartemenScreenState
                           'Nama ${isDivisi ? 'Divisi' : 'Departemen'}'),
                     ),
 
-                    if (!isDivisi) ...<Widget>[
+                    if (!isDivisi && isEdit) ...<Widget>[
                       const SizedBox(height: 14),
                       InkWell(
                         onTap: () async {
@@ -498,12 +498,15 @@ class _KelolaDivisiDepartemenScreenState
       } else {
         body['departemen'] = name;
         body['department'] = name;
+        final String divCsv = selectedDivisionIds.join(',');
         body['division_ids'] = selectedDivisionIds;
         body['divisi_ids'] = selectedDivisionIds;
-        final int? divId = selectedDivisionIds.isNotEmpty ? selectedDivisionIds.first : null;
-        if (divId != null && divId > 0) {
-          body['division_id'] = divId;
-          body['divisi_id'] = divId;
+        body['division_ids_csv'] = divCsv;
+        body['divisi_ids_csv'] = divCsv;
+        if (selectedDivisionIds.isNotEmpty) {
+          body['division_id'] = divCsv;
+          body['divisi_id'] = divCsv;
+          body['primary_division_id'] = selectedDivisionIds.first;
         } else {
           body['division_id'] = 0;
           body['divisi_id'] = 0;
@@ -790,6 +793,10 @@ class _KelolaDivisiDepartemenScreenState
     );
   }
 }
+
+
+
+
 
 
 
