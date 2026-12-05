@@ -48,27 +48,49 @@ class _OrgItem {
         json['division']);
     final String description =
         toText(json['description'] ?? json['deskripsi'] ?? json['keterangan']);
-    final List<int> divisionIds = <int>{}
-        .toList();
-    final dynamic rawIds = json['division_ids'] ?? json['divisi_ids'];
-    if (rawIds is List) {
-      for (final dynamic v in rawIds) {
-        final int? idv = toInt(v);
-        if (idv != null && idv > 0 && !divisionIds.contains(idv)) {
-          divisionIds.add(idv);
+    final List<int> divisionIds = <int>[];
+    final dynamic rawIds = json['division_ids'] ??
+        json['divisi_ids'] ??
+        json['division_id_list'] ??
+        json['divisi_id_list'] ??
+        json['divisions'];
+    void addIds(dynamic source) {
+      if (source == null) return;
+      if (source is List) {
+        for (final dynamic v in source) {
+          final int? idv = toInt(
+            v is Map ? (v['id'] ?? v['division_id'] ?? v['divisi_id']) : v,
+          );
+          if (idv != null && idv > 0 && !divisionIds.contains(idv)) {
+            divisionIds.add(idv);
+          }
         }
+        return;
       }
-    } else if (rawIds is String && rawIds.trim().isNotEmpty) {
-      for (final String part in rawIds.split(',')) {
+      if (source is Map) {
+        addIds(source['ids'] ?? source['data'] ?? source['division_ids'] ?? source['divisi_ids']);
+        return;
+      }
+      final String trimmed = source.toString().trim();
+      if (trimmed.isEmpty || trimmed.toLowerCase() == 'null') return;
+      if (trimmed.startsWith('[')) {
+        try {
+          addIds(jsonDecode(trimmed));
+          return;
+        } catch (_) {}
+      }
+      for (final String part in trimmed.split(RegExp(r'[,;|]'))) {
         final int? idv = toInt(part);
         if (idv != null && idv > 0 && !divisionIds.contains(idv)) {
           divisionIds.add(idv);
         }
       }
     }
-    final int? divisionId = toInt(
-      json['division_id'] ?? json['divisi_id'] ?? json['parent_division_id'],
-    );
+    addIds(rawIds);
+    final dynamic rawDivisionId =
+        json['division_id'] ?? json['divisi_id'] ?? json['parent_division_id'];
+    final int? divisionId = toInt(rawDivisionId);
+    addIds(rawDivisionId);
     if (divisionId != null && divisionId > 0 && !divisionIds.contains(divisionId)) {
       divisionIds.add(divisionId);
     }
@@ -768,6 +790,10 @@ class _KelolaDivisiDepartemenScreenState
     );
   }
 }
+
+
+
+
 
 
 
