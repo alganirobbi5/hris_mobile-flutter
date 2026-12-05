@@ -565,10 +565,6 @@ class _KelolaDivisiDepartemenScreenState
   }
 
   Widget _buildDivisiTile(_OrgItem item) {
-    final List<_OrgItem> members = _departemen
-        .where((_OrgItem d) =>
-            d.divisionId == item.id || d.divisionIds.contains(item.id))
-        .toList();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Card(
@@ -613,31 +609,7 @@ class _KelolaDivisiDepartemenScreenState
                     ),
                   ),
                 ),
-              const Text(
-                'Departemen anggota:',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 6),
-              if (members.isEmpty)
-                const Text(
-                  'Belum ada departemen di divisi ini.',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                )
-              else
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: members
-                      .map(
-                        (_OrgItem d) => Chip(
-                          label: Text(d.name),
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                        ),
-                      )
-                      .toList(),
-                ),
+
 
             ],
           ),
@@ -796,5 +768,6 @@ class _KelolaDivisiDepartemenScreenState
     );
   }
 }
+
 
 
