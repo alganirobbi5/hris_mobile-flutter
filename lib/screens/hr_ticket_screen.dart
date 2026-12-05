@@ -951,7 +951,6 @@ class _AdminTicketCard extends StatelessWidget {
                 if (!isHr && isSuratHr && group != 'read')
                   FilledButton.icon(
                     onPressed: () async {
-                      Navigator.pop(context);
                       await onRead();
                     },
                     icon: const Icon(Icons.visibility_outlined, size: 16),
@@ -974,17 +973,7 @@ class _AdminTicketCard extends StatelessWidget {
               ),
               onPressed: onReply,
             )
-          : (!isHr && isSuratHr && group != 'read'
-              ? TextButton.icon(
-                  onPressed: () { onRead(); },
-                  icon: const Icon(Icons.visibility_outlined, size: 16),
-                  label: const Text('Read'),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                )
-              : null),
+          : null,
     );
   }
 
@@ -1345,6 +1334,8 @@ class _StatusCount extends StatelessWidget {
     );
   }
 }
+
+
 
 
 
