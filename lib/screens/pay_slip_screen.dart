@@ -40,6 +40,7 @@ class _PaySlipScreenState extends State<PaySlipScreen> {
   late List<int> _tahunList;
   List<KaryawanItem> _employees = <KaryawanItem>[];
   List<Map<String, dynamic>> _slips = <Map<String, dynamic>>[];
+  final Set<int> _readIds = <int>{};
 
   @override
   void initState() {
@@ -306,6 +307,7 @@ class _PaySlipScreenState extends State<PaySlipScreen> {
             itemCount: _slips.length,
             itemBuilder: (BuildContext context, int index) {
               final Map<String, dynamic> slip = _slips[index];
+              final int slipId = int.tryParse((slip['id'] ?? '').toString()) ?? 0;
               return _SlipCard(
                 slip: slip,
                 isHr: _isHr,
@@ -315,6 +317,11 @@ class _PaySlipScreenState extends State<PaySlipScreen> {
                 catatan: _pick(slip, <String>['catatan', 'catatan_hr', 'deskripsi', 'judul']),
                 fileUrl: _pick(slip, <String>['file_url', 'attachment', 'url', 'file', 'path', 'dokumen']),
                 onOpen: _openFile,
+                isReadStatus: slipId > 0 && _readIds.contains(slipId),
+                onMarkRead: (int id) {
+                  if (id <= 0 || _isHr) return;
+                  setState(() => _readIds.add(id));
+                },
                 onEdit: _isHr ? () => _openForm(slip: slip) : null,
                 onDelete: _isHr ? () => _deleteSlip(slip) : null,
               );
@@ -343,6 +350,8 @@ class _SlipCard extends StatelessWidget {
     required this.catatan,
     required this.fileUrl,
     required this.onOpen,
+    required this.isReadStatus,
+    this.onMarkRead,
     this.onEdit,
     this.onDelete,
   });
@@ -355,16 +364,104 @@ class _SlipCard extends StatelessWidget {
   final String catatan;
   final String fileUrl;
   final Future<void> Function(String) onOpen;
+  final bool isReadStatus;
+  final ValueChanged<int>? onMarkRead;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+
+  RiwayatDetailScreen _buildDetail(BuildContext context, {required bool readNow}) {
+    final String title = isHr && employeeName.isNotEmpty ? employeeName : 'Pay Slip';
+    final dynamic attachmentsRaw = slip['attachments'];
+    final List<LampiranPengumuman> lampiran =
+        LampiranPengumuman.listFromJsonValue(attachmentsRaw);
+    final String tgl = uploadDate.isEmpty ? periodLabel : uploadDate;
+    final bool read = isReadStatus || readNow;
+    return RiwayatDetailScreen(
+      title: title,
+      category: 'Pay Slip',
+      dateLabel: tgl,
+      statusLabel: read ? 'Dilihat' : 'Menunggu',
+      statusColor: read ? AppColors.success : AppColors.pending,
+      author: 'HR',
+      authorIcon: Icons.admin_panel_settings_outlined,
+      description: catatan,
+      items: const <RiwayatDetailItem>[],
+      processStatus: read ? 'Dilihat' : 'Menunggu',
+      processSubmissionTime: tgl,
+      processStep1Title: 'Pemberitahuan',
+      processStep2Title: 'Menunggu',
+      processSubmissionSubtitle: 'Dikirim dari HR untuk Anda',
+      processPendingSubtitle: 'Menunggu',
+      processApprovedSubtitle: 'Telah dilihat dan disetujui',
+      processLeaderName: 'HR',
+      processApproverName: 'HR',
+      processReplyTitle: 'BALASAN HR',
+      processReplyActor: 'HR',
+      showApplicantReason: false,
+      attachment: lampiran.isEmpty
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                for (int i = 0; i < lampiran.length; i++) ...<Widget>[
+                  LampiranPreview(
+                    lampiran: lampiran[i],
+                    height: 180,
+                    allowPlayback: true,
+                    allowOpen: true,
+                    showDownload: true,
+                    showShare: true,
+                  ),
+                  if (i < lampiran.length - 1) const SizedBox(height: 12),
+                ],
+              ],
+            ),
+      actions: <Widget>[
+        if (!isHr)
+          FilledButton.icon(
+            onPressed: () {
+              onMarkRead?.call(int.tryParse((slip['id'] ?? '').toString()) ?? 0);
+              Navigator.pop(context);
+            },
+            icon: const Icon(Icons.done_all_rounded, size: 16),
+            label: const Text('Read'),
+          ),
+        if (fileUrl.isNotEmpty)
+          OutlinedButton.icon(
+            onPressed: () => onOpen(fileUrl),
+            icon: const Icon(Icons.download_rounded, size: 16),
+            label: const Text('Buka / Unduh File'),
+          ),
+        if (onEdit != null)
+          OutlinedButton.icon(
+            onPressed: () {
+              Navigator.pop(context);
+              onEdit!();
+            },
+            icon: const Icon(Icons.edit_outlined, size: 16),
+            label: const Text('Edit'),
+          ),
+        if (onDelete != null)
+          OutlinedButton.icon(
+            onPressed: () {
+              Navigator.pop(context);
+              onDelete!();
+            },
+            icon: const Icon(Icons.delete_outline, size: 16),
+            label: const Text('Hapus'),
+          ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final String title = isHr && employeeName.isNotEmpty ? employeeName : 'Pay Slip';
     final String subtitle = catatan.isNotEmpty ? catatan : 'Periode $periodLabel';
-    final dynamic attachmentsRaw = slip['attachments'];
-    final bool adaLampiran =
-        LampiranPengumuman.listFromJsonValue(attachmentsRaw).isNotEmpty;
+    final int slipId = int.tryParse((slip['id'] ?? '').toString()) ?? 0;
+    final bool isRead = isReadStatus;
+    final String statusLabel = isRead ? 'Dilihat' : 'Menunggu';
+    final Color statusColor = isRead ? AppColors.success : AppColors.pending;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: RiwayatNewsCard(
@@ -372,32 +469,12 @@ class _SlipCard extends StatelessWidget {
         title: title,
         subtitle: subtitle,
         dateLabel: uploadDate.isEmpty ? periodLabel : uploadDate,
-        statusLabel: periodLabel,
-        statusColor: AppColors.primary,
-        author: isHr ? 'HR' : 'Saya',
+        statusLabel: statusLabel,
+        statusColor: statusColor,
+        showAuthor: false,
         onTap: () {
-          Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RiwayatDetailScreen(
-            title: title,
-            category: 'Pay Slip',
-            dateLabel: uploadDate.isEmpty ? periodLabel : uploadDate,
-            statusLabel: periodLabel,
-            statusColor: AppColors.primary,
-            author: isHr ? 'HR' : 'Saya',
-            description: catatan,
-            attachment: adaLampiran
-                ? LampiranDaftar(value: attachmentsRaw)
-                : null,
-            items: <RiwayatDetailItem>[
-              RiwayatDetailItem(label: 'Periode', value: periodLabel),
-              if (employeeName.isNotEmpty) RiwayatDetailItem(label: 'Karyawan', value: employeeName),
-              if (uploadDate.isNotEmpty) RiwayatDetailItem(label: 'Diunggah', value: uploadDate),
-            ],
-            actions: <Widget>[
-              if (fileUrl.isNotEmpty) OutlinedButton.icon(onPressed: () => onOpen(fileUrl), icon: const Icon(Icons.download_rounded, size: 16), label: const Text('Buka / Unduh File')),
-              if (onEdit != null) OutlinedButton.icon(onPressed: () { Navigator.pop(context); onEdit!(); }, icon: const Icon(Icons.edit_outlined, size: 16), label: const Text('Edit')),
-              if (onDelete != null) OutlinedButton.icon(onPressed: () { Navigator.pop(context); onDelete!(); }, icon: const Icon(Icons.delete_outline, size: 16), label: const Text('Hapus')),
-            ],
-          )));
+          if (!isHr) onMarkRead?.call(slipId);
+          Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _buildDetail(context, readNow: !isHr)));
         },
         trailing: isHr ? Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
           if (onEdit != null) IconButton(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact, icon: const Icon(Icons.edit_outlined, size: 17, color: AppColors.textSecondary), onPressed: onEdit),
