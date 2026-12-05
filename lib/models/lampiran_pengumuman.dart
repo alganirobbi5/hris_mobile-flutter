@@ -32,7 +32,8 @@ class LampiranPengumuman {
 
   String? previewUrl() {
     final String? resolved = resolvedUrl();
-    if (resolved == null || resolved.isEmpty || !kIsWeb) return resolved;
+    if (resolved == null || resolved.isEmpty) return resolved;
+    if (isVideo || !kIsWeb) return resolved;
     final Uri? uri = Uri.tryParse(resolved);
     if (uri == null) return resolved;
     final int indeks = uri.path.indexOf('/uploads/');

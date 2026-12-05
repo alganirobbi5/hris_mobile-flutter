@@ -1,12 +1,10 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 
 import 'lampiran_preview_io.dart'
     if (dart.library.html) 'lampiran_preview_web.dart'
@@ -107,7 +105,7 @@ class LampiranPreview extends StatelessWidget {
   }
 
   Future<void> _bukaPenuh(BuildContext context) {
-    if (showDownload && !lampiran.isImage && !lampiran.isVideo) {
+    if (!lampiran.isImage && !lampiran.isVideo) {
       return unduh(lampiran);
     }
     return bukaLampiran(context, lampiran: lampiran, shareText: shareText);
@@ -166,35 +164,7 @@ class LampiranPreview extends StatelessWidget {
       AppToast.warning('Dokumen tidak tersedia.');
       return;
     }
-    if (resolvedUrl != null && resolvedUrl.isNotEmpty) {
-      await _bukaDokumenEksternal(resolvedUrl);
-      return;
-    }
-    await nav.push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => _LampiranDokumenViewer(
-          lampiran: lampiran,
-          bytes: decodedBytes,
-          shareText: shareText,
-        ),
-      ),
-    );
-  }
-
-  static Future<void> _bukaDokumenEksternal(String url) async {
-    final Uri? uri = Uri.tryParse(url);
-    if (uri == null) {
-      AppToast.error('URL lampiran tidak valid.');
-      return;
-    }
-    final bool dibuka = await launchUrl(
-      uri,
-      mode: LaunchMode.externalApplication,
-      webOnlyWindowName: '_blank',
-    );
-    if (!dibuka) {
-      AppToast.error('Gagal membuka lampiran.');
-    }
+    await unduh(lampiran);
   }
 
   static Future<void> bukaFile(
@@ -276,7 +246,7 @@ class LampiranPreview extends StatelessWidget {
                 ),
               ),
             ),
-            if (bisaDibuka && (!compact || lampiran.isVideo))
+            if (bisaDibuka && (!compact || lampiran.isVideo || (!lampiran.isImage && !lampiran.isVideo)))
               if (lampiran.isImage || lampiran.isVideo)
                 IconButton(
                   onPressed: () => _bukaPenuh(context),
@@ -289,7 +259,7 @@ class LampiranPreview extends StatelessWidget {
                     minHeight: 32,
                   ),
                 )
-              else if (showDownload)
+              else
                 IconButton(
                   onPressed: () => unduh(lampiran),
                   icon: const Icon(Icons.download_rounded, size: 18),
@@ -787,7 +757,7 @@ class _VideoPreviewState extends State<_VideoPreview> {
             CircularProgressIndicator(strokeWidth: 2),
             SizedBox(height: 6),
             Text(
-              'Menyiapkan pratinjau video…',
+              'Menyiapkan pratinjau videoâ€¦',
               style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
             ),
           ],
@@ -843,203 +813,6 @@ class _VideoPreviewState extends State<_VideoPreview> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _LampiranDokumenViewer extends StatefulWidget {
-  const _LampiranDokumenViewer({
-    required this.lampiran,
-    this.bytes,
-    this.shareText,
-  });
-
-  final LampiranPengumuman lampiran;
-  final Uint8List? bytes;
-  final String? shareText;
-
-  @override
-  State<_LampiranDokumenViewer> createState() => _LampiranDokumenViewerState();
-}
-
-class _LampiranDokumenViewerState extends State<_LampiranDokumenViewer> {
-  WebViewController? _controller;
-  String? _sumber;
-  bool _memuat = true;
-  bool _gagal = false;
-
-  static const Set<String> _ekstensiOffice = <String>{
-    'doc',
-    'docx',
-    'xls',
-    'xlsx',
-    'ppt',
-    'pptx',
-  };
-
-  @override
-  void initState() {
-    super.initState();
-    _siapkan();
-  }
-
-  Future<void> _siapkan() async {
-    try {
-      String sumber = ApiConfig.resolveFileUrl(widget.lampiran.previewUrl());
-      if (sumber.isEmpty) {
-        final Uint8List? bytes = widget.bytes;
-        if (bytes == null || bytes.isEmpty) {
-          if (mounted) setState(() => _gagal = true);
-          return;
-        }
-        final String nama =
-            'hris_dok_${DateTime.now().microsecondsSinceEpoch}_${LampiranPreview.namaAman(widget.lampiran.namaFile)}';
-        sumber = await impl.uriSementara(
-          bytes,
-          nama,
-          mime: widget.lampiran.mime,
-        );
-      }
-      final String ext = sumber
-          .split('?')
-          .first
-          .split('.')
-          .last
-          .toLowerCase()
-          .replaceAll(RegExp(r'[^a-z0-9]'), '');
-      final bool perluDocsViewer = !kIsWeb && _ekstensiOffice.contains(ext);
-      final String target = perluDocsViewer
-          ? 'https://docs.google.com/gview?embedded=true&url=${Uri.encodeComponent(sumber)}'
-          : sumber;
-      final WebViewController controller = WebViewController()
-        ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setNavigationDelegate(
-          NavigationDelegate(
-            onPageFinished: (_) {
-              if (mounted) {
-                setState(() => _memuat = false);
-              }
-            },
-            onWebResourceError: (_) {
-              if (mounted) {
-                setState(() {
-                  _memuat = false;
-                  _gagal = true;
-                });
-              }
-            },
-          ),
-        )
-        ..loadRequest(Uri.parse(target));
-      if (!mounted) return;
-      setState(() {
-        _controller = controller;
-        _sumber = sumber;
-      });
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _memuat = false;
-          _gagal = true;
-        });
-      }
-    }
-  }
-
-  Future<void> _bukaDiAplikasiLain() async {
-    final Uri? uri = Uri.tryParse(_sumber ?? '');
-    if (uri == null) {
-      AppToast.warning('Tautan dokumen tidak tersedia.');
-      return;
-    }
-    final bool dibuka = await launchUrl(
-      uri,
-      mode: LaunchMode.externalApplication,
-    );
-    if (!dibuka && mounted) {
-      AppToast.error('Tidak ada aplikasi yang dapat membuka dokumen ini.');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.lampiran.namaFile,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        actions: <Widget>[
-          IconButton(
-            onPressed: _bukaDiAplikasiLain,
-            icon: const Icon(Icons.open_in_new),
-            tooltip: 'Buka dengan aplikasi lain',
-          ),
-          IconButton(
-            onPressed: () => LampiranPreview.bagikan(
-              widget.lampiran,
-              text: widget.shareText,
-            ),
-            icon: const Icon(Icons.share_outlined),
-            tooltip: 'Bagikan / Simpan dokumen',
-          ),
-        ],
-      ),
-      body: Stack(
-        children: <Widget>[
-          if (_controller != null && !_gagal)
-            WebViewWidget(controller: _controller!),
-          if (_memuat && !_gagal)
-            const Center(child: CircularProgressIndicator()),
-          if (_gagal)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Icon(
-                      Icons.insert_drive_file_rounded,
-                      size: 56,
-                      color: AppColors.primary,
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Pratinjau tidak dapat ditampilkan',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      widget.lampiran.namaFile,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    FilledButton.icon(
-                      onPressed: _bukaDiAplikasiLain,
-                      icon: const Icon(Icons.open_in_new),
-                      label: const Text('Buka dengan aplikasi lain'),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => LampiranPreview.bagikan(
-                        widget.lampiran,
-                        text: widget.shareText,
-                      ),
-                      icon: const Icon(Icons.share_outlined),
-                      label: const Text('Bagikan / Simpan'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
       ),
     );
   }
