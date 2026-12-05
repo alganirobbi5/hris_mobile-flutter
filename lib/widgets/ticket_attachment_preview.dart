@@ -9,8 +9,7 @@ import 'lampiran_preview.dart';
 
 Future<List<PlatformFile>> pickTicketFiles() async {
   final FilePickerResult? result = await FilePicker.platform.pickFiles(
-    type: FileType.custom,
-    allowedExtensions: HrTicketService.attachmentExtensions,
+    type: FileType.any,
     allowMultiple: true,
     withData: true,
   );

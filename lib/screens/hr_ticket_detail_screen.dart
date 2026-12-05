@@ -191,8 +191,7 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
   Future<void> _pickAndAttach() async {
     try {
       final FilePickerResult? result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: HrTicketService.attachmentExtensions,
+        type: FileType.any,
         withData: true,
       );
       if (!mounted || result == null || result.files.isEmpty) return;
