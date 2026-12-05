@@ -788,7 +788,7 @@ class _PerformanceCard extends StatelessWidget {
             author: atasan.isNotEmpty ? atasan : 'SLT',
             description: deskripsi,
             attachment: adaLampiran
-                ? LampiranDaftar(value: attachmentsRaw)
+                ? LampiranDaftar(value: attachmentsRaw, showDownload: true, showShare: true)
                 : null,
             items: <RiwayatDetailItem>[
               if (periode.isNotEmpty) RiwayatDetailItem(label: 'Periode', value: periode),
@@ -798,7 +798,7 @@ class _PerformanceCard extends StatelessWidget {
                 RiwayatDetailItem(label: 'Komentar ${_pick(c, <String>['nama','nama_lengkap','user_name','name','slt_name'])}', value: _pick(c, <String>['komentar','comment','isi','catatan','message'])),
             ],
             actions: <Widget>[
-              if (fileUrl.isNotEmpty) OutlinedButton.icon(onPressed: () => onOpenFile(fileUrl), icon: const Icon(Icons.attach_file, size: 16), label: const Text('Buka Lampiran')),
+              if (fileUrl.isNotEmpty) OutlinedButton.icon(onPressed: () => onOpenFile(fileUrl), icon: const Icon(Icons.attach_file, size: 16), label: const Text('Unduh Lampiran')),
               if (ownerView && onResubmit != null) FilledButton.icon(onPressed: () { Navigator.pop(context); onResubmit!(); }, icon: const Icon(Icons.upload_file, size: 16), label: const Text('Upload Ulang / Revisi')),
               if (canReview) OutlinedButton.icon(onPressed: () { Navigator.pop(context); onComment(); }, icon: const Icon(Icons.chat_bubble_outline, size: 16), label: const Text('Beri Komentar')),
               if (canReview) FilledButton.icon(onPressed: () { Navigator.pop(context); onReview(); }, icon: const Icon(Icons.rate_review_outlined, size: 16), label: const Text('Review / Ubah Status')),
@@ -887,7 +887,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
               OutlinedButton.icon(
                 onPressed: () => widget.onOpen(widget.fileUrl),
                 icon: const Icon(Icons.attach_file, size: 16),
-                label: const Text('Buka Lampiran File'),
+                label: const Text('Unduh Lampiran'),
               ),
             ],
           ],
