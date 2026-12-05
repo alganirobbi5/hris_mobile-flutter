@@ -264,6 +264,7 @@ void main() {
               status: 'completed',
               title: 'Surat kerja',
               reason: 'Butuh surat',
+              hrReplyNote: 'Surat siap diambil',
               attachmentUrl:
                   'https://hris.deswaintegragroup.id/HRM/uploads/tiket/foto.png',
               replyFileUrl:
@@ -287,6 +288,14 @@ void main() {
     await tungguUI(tester);
 
     expect(find.text('Detail Riwayat'), findsOneWidget);
+    expect(find.text('PROSES'), findsOneWidget);
+    expect(find.text('ALASAN PENGAJUAN'), findsOneWidget);
+    expect(find.text('BALASAN SLT'), findsOneWidget);
+    expect(find.text('LAMPIRAN'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('LAMPIRAN')).dy,
+      greaterThan(tester.getTopLeft(find.text('PROSES')).dy),
+    );
     expect(find.byType(LampiranPreview), findsNWidgets(2));
     expect(find.byIcon(Icons.fullscreen_rounded), findsOneWidget);
     expect(find.byIcon(Icons.download_rounded), findsOneWidget);
