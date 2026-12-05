@@ -1058,7 +1058,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 10),
                 const Text(
-                  'Izin lokasi situs diblokir browser. Ketuk ikon pengaturan/AA di bilah alamat browser â†’ Pengaturan Situs Web â†’ Lokasi â†’ Izinkan, lalu tekan Coba Lagi.',
+                  'Izin lokasi situs diblokir browser. Ketuk ikon pengaturan/AA di bilah alamat browser → Pengaturan Situs Web → Lokasi → Izinkan, lalu tekan Coba Lagi.',
                 ),
                 const SizedBox(height: 16),
                 Row(
@@ -1872,7 +1872,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                         ),
                       ),
                       child: Text(
-                        'Absen Kedua Tercatat â€¢ $_jamAbsenKeduaTeks',
+                        'Absen Telah Tercatat ($_jamAbsenKeduaTeks)',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontWeight: FontWeight.w700,
