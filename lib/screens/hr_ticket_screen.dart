@@ -173,7 +173,11 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
     } catch (e) {
       if (!mounted) return;
       final String msg = e.toString().replaceFirst('Exception: ', '').trim();
-      AppToast.error(msg.isEmpty ? 'Gagal mengirim pengajuan.' : msg);
+      AppToast.error(
+        msg.isEmpty || HrTicketService.pesanMenunjukkanSukses(msg)
+            ? 'Gagal mengirim pengajuan.'
+            : msg,
+      );
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -712,7 +716,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
             onTap: _pickNeededDate,
             borderRadius: BorderRadius.circular(12),
             child: InputDecorator(
-              decoration: _dec('Tanggal Dibutuhkan (Opsional)'),
+              decoration: _dec('Tanggal Dibutuhkan'),
               child: Row(
                 children: <Widget>[
                   const Icon(Icons.event_outlined,

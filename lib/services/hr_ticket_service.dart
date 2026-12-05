@@ -265,21 +265,6 @@ class HrTicketService {
   static const String chatEndpoint = 'hr_tickets.php';
   static const String attachEndpoint = 'hr_tickets.php';
 
-  static const List<String> attachmentExtensions = <String>[
-    'jpg',
-    'jpeg',
-    'png',
-    'webp',
-    'mp4',
-    'mov',
-    'mkv',
-    'pdf',
-    'doc',
-    'docx',
-    'xls',
-    'xlsx',
-  ];
-
   static Future<List<HrTicket>> fetchTickets({
     http.Client? client,
     bool allScope = false,
@@ -728,6 +713,18 @@ class HrTicketService {
     );
   }
 
+  static bool pesanMenunjukkanSukses(String pesan) {
+    final String p = pesan.toLowerCase().trim();
+    if (p.isEmpty) return false;
+    if (p.contains('gagal') || p.contains('error')) return false;
+    return p.contains('berhasil') ||
+        p.contains('terkirim') ||
+        p.contains('sukses') ||
+        p.contains('diterima') ||
+        p.contains('created') ||
+        p.contains('success');
+  }
+
   static Future<http.Response> _sendMultipartTo({
     required Uri uri,
     required Map<String, String> fields,
@@ -772,9 +769,13 @@ class HrTicketService {
       final bool statusOk = statusRaw == true ||
           statusRaw == 1 ||
           statusRaw?.toString().toLowerCase() == 'true' ||
-          statusRaw?.toString().toLowerCase() == 'success';
+          statusRaw?.toString().toLowerCase() == 'success' ||
+          statusRaw?.toString().toLowerCase() == 'ok';
+      final bool statusGagal = statusRaw != null && !statusOk;
+      final bool suksesEksplisit = d['success'] == true;
+      final bool pesanSukses = pesanMenunjukkanSukses(serverMsg);
       final bool ok = (response.statusCode >= 200 && response.statusCode < 300) &&
-          (statusRaw == null || statusOk);
+          (!statusGagal || suksesEksplisit || pesanSukses);
       if (!ok) {
         throw HrTicketException(
           serverMsg.isNotEmpty
