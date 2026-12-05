@@ -406,25 +406,47 @@ class HrTicketService {
 
   static Future<void> markRead(int ticketId, {http.Client? client}) async {
     final http.Client effective = client ?? http.Client();
+    final bool ownsClient = client == null;
     try {
       final String? token = await AppSession.resolveToken();
-      final http.Response response = await effective
-          .post(
-            ApiConfig.uri(listEndpoint),
-            headers: ApiConfig.authHeaders(token),
-            body: jsonEncode(<String, dynamic>{
-              'action': 'mark_read',
-              'id': ticketId,
-              'ticket_id': ticketId,
-              'status': 'read',
-            }),
-          )
-          .timeout(const Duration(seconds: 20));
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw Exception('Gagal menandai surat dilihat (HTTP ).');
+      final Map<String, String> headers = ApiConfig.authHeaders(token);
+      final List<Map<String, dynamic>> payloads = <Map<String, dynamic>>[
+        <String, dynamic>{'action': 'mark_read', 'id': ticketId, 'ticket_id': ticketId, 'status': 'read'},
+        <String, dynamic>{'action': 'read', 'id': ticketId, 'ticket_id': ticketId},
+        <String, dynamic>{'action': 'update_status', 'id': ticketId, 'ticket_id': ticketId, 'status': 'read'},
+        <String, dynamic>{'action': 'update_status', 'ticket_id': ticketId, 'status': 'seen'},
+      ];
+
+      for (final Map<String, dynamic> body in payloads) {
+        try {
+          final http.Response response = await effective
+              .post(
+                ApiConfig.uri(listEndpoint),
+                headers: headers,
+                body: jsonEncode(body),
+              )
+              .timeout(const Duration(seconds: 20));
+          if (response.statusCode >= 200 && response.statusCode < 300) {
+            dynamic decoded;
+            try {
+              decoded = jsonDecode(response.body);
+            } catch (_) {
+              decoded = null;
+            }
+            final bool ok = decoded is Map<String, dynamic>
+                ? (decoded['success'] == true ||
+                    (decoded['status'] ?? '').toString().toLowerCase() == 'ok' ||
+                    (decoded['status'] ?? '').toString().toLowerCase() == 'success' ||
+                    decoded['success'] == null)
+                : true;
+            if (ok) return;
+          }
+        } catch (_) {}
       }
+
+      await updateStatus(ticketId, 'read', client: effective);
     } finally {
-      if (client == null) effective.close();
+      if (ownsClient) effective.close();
     }
   }
 
