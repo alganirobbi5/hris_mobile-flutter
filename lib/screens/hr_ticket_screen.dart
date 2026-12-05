@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -86,6 +86,36 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
   }
 
   bool get _hrMode => widget.isHrMode ?? _isHr;
+
+  List<HrTicket> _filteredTickets() {
+    final List<HrTicket> visible = _tickets.where((HrTicket t) {
+      if (_kategoriFilter == 'semua') return true;
+      final String j = (t.adminType.isNotEmpty ? t.adminType : t.type).toLowerCase();
+      final bool isSurat = j.contains('surat');
+      return _kategoriFilter == 'surat' ? isSurat : !isSurat;
+    }).toList();
+    int rank(HrTicket t) {
+      switch (hrTicketStatusGroup(t.status)) {
+        case 'pending':
+        case 'reviewed':
+          return 0;
+        case 'approved':
+          return 1;
+        case 'completed':
+          return 2;
+        case 'rejected':
+          return 3;
+        default:
+          return 4;
+      }
+    }
+    visible.sort((HrTicket a, HrTicket b) {
+      final int byStatus = rank(a).compareTo(rank(b));
+      if (byStatus != 0) return byStatus;
+      return b.createdAt.compareTo(a.createdAt);
+    });
+    return visible;
+  }
 
   Future<void> _load() async {
     if (!mounted) return;
@@ -564,13 +594,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                   ),
                 )
               else if (() {
-                final List<HrTicket> visible = _tickets.where((HrTicket t) {
-                  if (_kategoriFilter == 'semua') return true;
-                  final String j = (t.adminType.isNotEmpty ? t.adminType : t.type)
-                      .toLowerCase();
-                  final bool isSurat = j.contains('surat');
-                  return _kategoriFilter == 'surat' ? isSurat : !isSurat;
-                }).toList();
+                final List<HrTicket> visible = _filteredTickets();
                 return visible.isEmpty;
               }())
                 const SectionCard(
@@ -587,13 +611,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                   ),
                 )
               else
-                for (final HrTicket ticket in _tickets.where((HrTicket t) {
-                  if (_kategoriFilter == 'semua') return true;
-                  final String j = (t.adminType.isNotEmpty ? t.adminType : t.type)
-                      .toLowerCase();
-                  final bool isSurat = j.contains('surat');
-                  return _kategoriFilter == 'surat' ? isSurat : !isSurat;
-                }))
+                for (final HrTicket ticket in _filteredTickets())
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: _AdminTicketCard(
@@ -955,18 +973,10 @@ class _ReplySheet extends StatefulWidget {
 class _ReplySheetState extends State<_ReplySheet> {
   final TextEditingController _note = TextEditingController();
   String _status = 'approved';
-  List<PlatformFile> _files = <PlatformFile>[];
-
   @override
   void dispose() {
     _note.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickFile() async {
-    final List<PlatformFile> picked = await pickTicketFiles();
-    if (picked.isEmpty || !mounted) return;
-    setState(() => _files = <PlatformFile>[..._files, ...picked]);
   }
 
   void _submit() {
@@ -977,7 +987,11 @@ class _ReplySheetState extends State<_ReplySheet> {
     }
     Navigator.pop(
       context,
-      <String, dynamic>{'status': _status, 'note': note, 'files': _files},
+      <String, dynamic>{
+        'status': _status,
+        'note': note,
+        'files': const <PlatformFile>[],
+      },
     );
   }
 
@@ -1074,41 +1088,6 @@ class _ReplySheetState extends State<_ReplySheet> {
                   borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide(color: activeColor, width: 1.4),
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Lampiran Balasan (Opsional)',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (_files.isNotEmpty) ...<Widget>[
-              for (int i = 0; i < _files.length; i++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: TicketAttachmentPreview(
-                    file: _files[i],
-                    onRemove: () => setState(
-                      () => _files = _files
-                          .asMap()
-                          .entries
-                          .where((MapEntry<int, PlatformFile> e) => e.key != i)
-                          .map((MapEntry<int, PlatformFile> e) => e.value)
-                          .toList(),
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 4),
-            ],
-            OutlinedButton.icon(
-              onPressed: _pickFile,
-              icon: const Icon(Icons.attach_file, size: 18),
-              label: Text(
-                _files.isEmpty ? 'Pilih File Balasan' : 'Tambah File Lain',
               ),
             ),
             const SizedBox(height: 22),
