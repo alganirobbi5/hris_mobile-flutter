@@ -895,11 +895,6 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                   current['nominal_klaim'] ??
                                   0,
                             );
-                            final String nominalSetuju = _rupiahLabel(
-                              current['approved_amount'] ??
-                                  current['nominal_disetujui'] ??
-                                  0,
-                            );
                             final String catatan =
                                 (current['hr_notes'] ??
                                         current['catatan_hr'] ??
@@ -925,31 +920,43 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                                 'Bukti Klaim')
                                             .toString(),
                                   );
+                            final String applicantName = _isHr
+                                ? (current['employee_name'] ??
+                                          current['nama_karyawan'] ??
+                                          'Karyawan')
+                                      .toString()
+                                : ((current['employee_name'] ??
+                                            current['nama_karyawan'] ??
+                                            AppSession.name ??
+                                            'Saya')
+                                        .toString());
+                            final String approverName = (current['approved_by_name'] ??
+                                        current['approver_name'] ??
+                                        current['processed_by_name'] ??
+                                        'Atasan')
+                                    .toString()
+                                    .trim();
+                            final String submitDate = RiwayatDetailScreen.formatDate(tanggal);
                             return RiwayatDetailScreen(
                               title: pasien,
                               category: 'Medical Claim',
-                              dateLabel: RiwayatDetailScreen.formatDate(
-                                tanggal,
-                              ),
+                              dateLabel: submitDate,
                               statusLabel: status,
                               statusColor: statusColor,
-                              author: _isHr
-                                  ? (current['employee_name'] ??
-                                            current['nama_karyawan'] ??
-                                            'Karyawan')
-                                        .toString()
-                                  : 'Saya',
-                              description: catatan.isNotEmpty
-                                  ? 'Catatan HR: $catatan'
-                                  : null,
+                              author: approverName.isEmpty ? 'HR' : approverName,
+                              authorIcon: Icons.admin_panel_settings_outlined,
                               items: <RiwayatDetailItem>[
                                 RiwayatDetailItem(
-                                  label: 'Nominal Diajukan',
-                                  value: nominal,
+                                  label: 'Pengaju',
+                                  value: applicantName,
                                 ),
                                 RiwayatDetailItem(
-                                  label: 'Nominal Disetujui',
-                                  value: nominalSetuju,
+                                  label: 'Tanggal & Jumlah',
+                                  value: '$submitDate ? $nominal',
+                                ),
+                                RiwayatDetailItem(
+                                  label: 'Nominal',
+                                  value: nominal,
                                 ),
                                 RiwayatDetailItem(
                                   label: 'Status',
@@ -980,12 +987,26 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                             .toString(),
                                   ),
                               ],
+                              processStatus: status,
+                              processReason: catatan.isNotEmpty ? catatan : null,
+                              processSubmissionTime: submitDate,
+                              processSubmissionSubtitle: 'Tanggal: $submitDate\nJumlah: $nominal',
+                              processLeaderName: approverName.isEmpty ? 'Atasan' : approverName,
+                              processApproverName: approverName.isEmpty ? 'Atasan' : approverName,
+                              processPendingSubtitle: 'Belum dilihat oleh atasan',
+                              processApprovedSubtitle: 'Telah disetujui oleh ${approverName.isEmpty ? 'Atasan' : approverName} dengan nominal $nominal',
+                              processRejectedSubtitle: 'Ditolak oleh ${approverName.isEmpty ? 'Atasan' : approverName}',
+                              processReplyTitle: 'BALASAN ATASAN',
+                              processReplyActor: 'Atasan',
+                              applicantReason: (current['note'] ?? current['keterangan'] ?? current['description'] ?? '').toString(),
+                              showApplicantReason: true,
                               attachment: lampiranBukti != null
                                   ? LampiranPreview(
                                       lampiran: lampiranBukti,
                                       height: 180,
                                       allowPlayback: true,
                                       allowOpen: true,
+                                      showDownload: true,
                                       showShare: true,
                                     )
                                   : null,
@@ -1016,6 +1037,12 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                           }
 
                           final RiwayatDetailScreen detail = buildDetail(claim);
+                          final String nominal = _rupiahLabel(
+                            claim['amount'] ??
+                                claim['nominal'] ??
+                                claim['nominal_klaim'] ??
+                                0,
+                          );
                           return Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
@@ -1024,14 +1051,9 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                             child: RiwayatNewsCard(
                               category: 'MEDICAL CLAIM',
                               title: detail.title,
-                              subtitle:
-                                  'Nominal: ${_rupiahLabel(claim['amount'] ?? claim['nominal'] ?? claim['nominal_klaim'] ?? 0)} ? Disetujui: ${_rupiahLabel(claim['approved_amount'] ?? claim['nominal_disetujui'] ?? 0)}',
+                              subtitle: 'Nominal: $nominal',
                               dateLabel: detail.dateLabel,
-                              statusLabel:
-                                  detail.statusLabel ?? _statusLabel(claim),
-                              statusColor:
-                                  detail.statusColor ?? AppColors.pending,
-                              author: detail.author,
+                              showAuthor: false,
                               onTap: () {
                                 Navigator.push(
                                   context,
