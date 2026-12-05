@@ -27,6 +27,7 @@ class LampiranPreview extends StatelessWidget {
     this.allowOpen = false,
     this.height,
     this.showShare = false,
+    this.showDownload = false,
     this.shareText,
   });
 
@@ -36,6 +37,7 @@ class LampiranPreview extends StatelessWidget {
   final bool allowOpen;
   final double? height;
   final bool showShare;
+  final bool showDownload;
   final String? shareText;
 
   static String namaAman(String nama) {
@@ -46,9 +48,7 @@ class LampiranPreview extends StatelessWidget {
   static Future<Uint8List?> _bytesLampiran(LampiranPengumuman lampiran) async {
     final Uint8List? bytes = lampiran.decodeBytes();
     if (bytes != null) return bytes;
-    final String? url = lampiran.previewUrl();
-    if (url == null) return null;
-    final String resolved = ApiConfig.resolveFileUrl(url);
+    final String resolved = (lampiran.previewUrl() ?? '').trim();
     if (resolved.isEmpty) return null;
     try {
       final http.Response resp = await http
@@ -81,8 +81,37 @@ class LampiranPreview extends StatelessWidget {
     }
   }
 
-  Future<void> _bukaPenuh(BuildContext context) =>
-      bukaLampiran(context, lampiran: lampiran, shareText: shareText);
+  static Future<void> unduh(LampiranPengumuman lampiran) async {
+    try {
+      final Uint8List? bytes = await _bytesLampiran(lampiran);
+      if (bytes == null) {
+        AppToast.error(
+          'Gagal mengunduh lampiran. Periksa koneksi lalu coba lagi.',
+        );
+        return;
+      }
+      final String name = namaAman(lampiran.namaFile);
+      final String? path = await impl.unduhLampiranBytes(
+        bytes,
+        name,
+        mime: lampiran.mime,
+      );
+      if (path == null) {
+        AppToast.error('Gagal menyimpan lampiran. Coba lagi.');
+        return;
+      }
+      AppToast.success('Lampiran tersimpan: $name');
+    } catch (_) {
+      AppToast.error('Gagal mengunduh lampiran. Coba lagi.');
+    }
+  }
+
+  Future<void> _bukaPenuh(BuildContext context) {
+    if (showDownload && !lampiran.isImage && !lampiran.isVideo) {
+      return unduh(lampiran);
+    }
+    return bukaLampiran(context, lampiran: lampiran, shareText: shareText);
+  }
 
   static Future<void> bukaLampiran(
     BuildContext? context, {
@@ -107,7 +136,6 @@ class LampiranPreview extends StatelessWidget {
           builder: (_) => _LampiranImageViewer(
             lampiran: lampiran,
             bytes: decodedBytes,
-            url: resolvedUrl,
             shareText: shareText,
           ),
         ),
@@ -249,14 +277,30 @@ class LampiranPreview extends StatelessWidget {
               ),
             ),
             if (bisaDibuka && (!compact || lampiran.isVideo))
-              IconButton(
-                onPressed: () => _bukaPenuh(context),
-                icon: const Icon(Icons.fullscreen_rounded, size: 18),
-                color: AppColors.primary,
-                tooltip: 'Lihat lebih besar',
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              ),
+              if (lampiran.isImage || lampiran.isVideo)
+                IconButton(
+                  onPressed: () => _bukaPenuh(context),
+                  icon: const Icon(Icons.fullscreen_rounded, size: 18),
+                  color: AppColors.primary,
+                  tooltip: 'Lihat lebih besar',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                )
+              else if (showDownload)
+                IconButton(
+                  onPressed: () => unduh(lampiran),
+                  icon: const Icon(Icons.download_rounded, size: 18),
+                  color: AppColors.primary,
+                  tooltip: 'Unduh lampiran',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                ),
             if (showShare)
               IconButton(
                 onPressed: () =>
@@ -278,7 +322,7 @@ class LampiranPreview extends StatelessWidget {
     final String? resolvedUrl = lampiran.previewUrl() == null
         ? null
         : ApiConfig.resolveFileUrl(lampiran.previewUrl());
-    final Widget fallback = _gambarFallback(tinggi, resolvedUrl);
+    final Widget fallback = _gambarFallback(tinggi);
     return ClipRRect(
       borderRadius: BorderRadius.circular(compact ? 10 : 12),
       child: bytes != null
@@ -320,7 +364,7 @@ class LampiranPreview extends StatelessWidget {
     );
   }
 
-  Widget _gambarFallback(double tinggi, String? resolvedUrl) {
+  Widget _gambarFallback(double tinggi) {
     return Container(
       height: tinggi,
       width: double.infinity,
@@ -330,10 +374,8 @@ class LampiranPreview extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(
-            lampiran.isImage
-                ? Icons.broken_image_outlined
-                : Icons.insert_drive_file_outlined,
+          const Icon(
+            Icons.broken_image_outlined,
             color: AppColors.textSecondary,
           ),
           const SizedBox(height: 6),
@@ -347,14 +389,6 @@ class LampiranPreview extends StatelessWidget {
               color: AppColors.textSecondary,
             ),
           ),
-          if (resolvedUrl != null && resolvedUrl.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 6),
-            TextButton(
-              onPressed: () =>
-                  LampiranPreview._bukaDokumenEksternal(resolvedUrl),
-              child: const Text('Buka / Unduh File'),
-            ),
-          ],
         ],
       ),
     );
@@ -398,20 +432,16 @@ class _LampiranImageViewer extends StatelessWidget {
   const _LampiranImageViewer({
     required this.lampiran,
     this.bytes,
-    this.url,
     this.shareText,
   });
 
   final LampiranPengumuman lampiran;
   final Uint8List? bytes;
-  final String? url;
   final String? shareText;
 
   @override
   Widget build(BuildContext context) {
-    final String resolved = (url ?? '').trim().isNotEmpty
-        ? ApiConfig.resolveFileUrl(url!)
-        : '';
+    final String resolved = (lampiran.previewUrl() ?? '').trim();
     final Widget fallback = Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -429,15 +459,6 @@ class _LampiranImageViewer extends StatelessWidget {
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white),
             ),
-            if (resolved.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: () =>
-                    LampiranPreview._bukaDokumenEksternal(resolved),
-                icon: const Icon(Icons.open_in_new),
-                label: const Text('Buka / Unduh File'),
-              ),
-            ],
           ],
         ),
       ),
@@ -479,12 +500,6 @@ class _LampiranImageViewer extends StatelessWidget {
           style: const TextStyle(fontSize: 14),
         ),
         actions: <Widget>[
-          if (resolved.isNotEmpty)
-            IconButton(
-              onPressed: () => LampiranPreview._bukaDokumenEksternal(resolved),
-              icon: const Icon(Icons.open_in_browser),
-              tooltip: 'Buka di Browser',
-            ),
           IconButton(
             onPressed: () => LampiranPreview.bagikan(lampiran, text: shareText),
             icon: const Icon(Icons.share_outlined),
@@ -593,13 +608,6 @@ class _LampiranVideoViewerState extends State<_LampiranVideoViewer> {
           style: const TextStyle(fontSize: 14),
         ),
         actions: <Widget>[
-          if ((widget.url ?? '').trim().isNotEmpty)
-            IconButton(
-              onPressed: () =>
-                  LampiranPreview._bukaDokumenEksternal(widget.url!.trim()),
-              icon: const Icon(Icons.open_in_new),
-              tooltip: 'Buka di aplikasi lain',
-            ),
           IconButton(
             onPressed: () => LampiranPreview.bagikan(
               widget.lampiran,
