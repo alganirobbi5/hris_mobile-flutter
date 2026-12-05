@@ -817,39 +817,29 @@ class _AdminTicketCard extends StatelessWidget {
     final String judul = ticket.title.isNotEmpty ? ticket.title : ticket.reason;
     final String subtitle = ticket.description.isNotEmpty ? ticket.description : ticket.reason;
     final bool isSuratHr = jenis.toLowerCase().contains('surat');
+    List<Widget> bangunLampiran(String sumber, String namaFallback) {
+      final String namaDariUrl = sumber.split('?').first.trim().split('/').last;
+      final String nama = namaDariUrl.contains('.') ? namaDariUrl : namaFallback;
+      return LampiranPengumuman.listFromJsonValue(
+        sumber,
+        namaFileFallback: nama,
+      )
+          .map(
+            (LampiranPengumuman item) => LampiranPreview(
+              lampiran: item,
+              height: 170,
+              allowPlayback: true,
+              allowOpen: true,
+              showShare: true,
+              showDownload: true,
+              shareText: judul,
+            ),
+          )
+          .toList();
+    }
     final List<Widget> lampiranWidgets = <Widget>[
-      if (ticket.attachmentUrl.isNotEmpty)
-        LampiranPreview(
-          lampiran: LampiranPengumuman.fromJsonValue(
-                ticket.attachmentUrl,
-                namaFileFallback: 'Lampiran Pemohon',
-              ) ??
-              LampiranPengumuman(
-                dataUrl: ticket.attachmentUrl,
-                namaFile: 'Lampiran Pemohon',
-                mime: LampiranPengumuman.mimeDariNama(ticket.attachmentUrl),
-              ),
-          height: 170,
-          allowPlayback: true,
-          allowOpen: true,
-          showShare: true,
-        ),
-      if (ticket.replyFileUrl.isNotEmpty)
-        LampiranPreview(
-          lampiran: LampiranPengumuman.fromJsonValue(
-                ticket.replyFileUrl,
-                namaFileFallback: 'Balasan HR',
-              ) ??
-              LampiranPengumuman(
-                dataUrl: ticket.replyFileUrl,
-                namaFile: 'Balasan HR',
-                mime: LampiranPengumuman.mimeDariNama(ticket.replyFileUrl),
-              ),
-          height: 170,
-          allowPlayback: true,
-          allowOpen: true,
-          showShare: true,
-        ),
+      ...bangunLampiran(ticket.attachmentUrl, 'Lampiran Pemohon'),
+      ...bangunLampiran(ticket.replyFileUrl, 'Balasan HR'),
     ];
     return RiwayatNewsCard(
       category: ticket.number.isEmpty ? 'PENGAJUAN' : ticket.number,
