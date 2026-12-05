@@ -38,6 +38,8 @@ class RiwayatDetailScreen extends StatelessWidget {
     this.processSubmissionSubtitle,
     this.processApprovedSubtitle,
     this.processRejectedSubtitle,
+    this.processStep1Title = 'Pengajuan',
+    this.processStep2Title = 'Menunggu',
   });
 
   final String title;
@@ -65,6 +67,8 @@ class RiwayatDetailScreen extends StatelessWidget {
   final String? processSubmissionSubtitle;
   final String? processApprovedSubtitle;
   final String? processRejectedSubtitle;
+  final String processStep1Title;
+  final String processStep2Title;
 
   @override
   Widget build(BuildContext context) {
@@ -368,7 +372,7 @@ class RiwayatDetailScreen extends StatelessWidget {
     return Column(
       children: <Widget>[
         _processStep(
-          title: 'Pengajuan',
+          title: processStep1Title,
           subtitle: submissionSubtitle,
           color: AppColors.success,
           icon: Icons.check_circle_rounded,
@@ -376,7 +380,7 @@ class RiwayatDetailScreen extends StatelessWidget {
           isActive: true,
         ),
         _processStep(
-          title: 'Menunggu',
+          title: processStep2Title,
           subtitle: processPendingSubtitle,
           color: isDone ? AppColors.success : AppColors.warning,
           icon: isDone
