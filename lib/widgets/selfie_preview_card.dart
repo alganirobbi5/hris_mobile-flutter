@@ -133,55 +133,80 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
     };
     final bool fotoAktifAda = _adaFoto(lokal, url, bytes);
 
-    return SizedBox(
-      height: 180,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            const DecoratedBox(decoration: BoxDecoration(gradient: _latar)),
-            Positioned.fill(
-              child: GestureDetector(
-                onTap: fotoAktifAda
-                    ? () => SelfieFullScreenViewer.show(
-                          context,
-                          title: judulFoto,
-                          subtitle: jam,
-                          localPath: lokal,
-                          networkUrl: url,
-                          headers: widget.headers,
-                          bytes: bytes,
-                        )
-                    : null,
-                child: _buildGambar(lokal, url, bytes),
-              ),
-            ),
-            if (fotoAktifAda)
-              const Positioned(
-                right: 12,
-                bottom: 12,
-                child: Icon(
-                  Icons.zoom_out_map_rounded,
-                  size: 18,
-                  color: Colors.white70,
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool sempit = constraints.maxWidth < 360;
+        final Widget? toggle = (pulangAda || keduaAda)
+            ? _buildToggle(pulangAda: pulangAda, keduaAda: keduaAda)
+            : null;
+        return SizedBox(
+          height: 180,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                const DecoratedBox(decoration: BoxDecoration(gradient: _latar)),
+                Positioned.fill(
+                  child: GestureDetector(
+                    onTap: fotoAktifAda
+                        ? () => SelfieFullScreenViewer.show(
+                              context,
+                              title: judulFoto,
+                              subtitle: jam,
+                              localPath: lokal,
+                              networkUrl: url,
+                              headers: widget.headers,
+                              bytes: bytes,
+                            )
+                        : null,
+                    child: _buildGambar(lokal, url, bytes),
+                  ),
                 ),
-              ),
-            Positioned(
-              top: 12,
-              left: 12,
-              child: _buildBadge('$label • $jam'),
+                if (fotoAktifAda)
+                  const Positioned(
+                    right: 12,
+                    bottom: 12,
+                    child: Icon(
+                      Icons.zoom_out_map_rounded,
+                      size: 18,
+                      color: Colors.white70,
+                    ),
+                  ),
+                if (sempit)
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    right: 12,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        _buildBadge(
+                          '$label • $jam',
+                          maxWidth: constraints.maxWidth - 24,
+                        ),
+                        if (toggle != null) ...<Widget>[
+                          const SizedBox(height: 8),
+                          toggle,
+                        ],
+                      ],
+                    ),
+                  )
+                else ...[
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    child: _buildBadge('$label • $jam'),
+                  ),
+                  if (toggle != null)
+                    Positioned(top: 12, right: 12, child: toggle),
+                ],
+              ],
             ),
-              if (pulangAda || keduaAda)
-                Positioned(
-                  top: 12,
-                  right: 12,
-                  child: _buildToggle(pulangAda: pulangAda, keduaAda: keduaAda),
-                ),
-            const SizedBox.shrink(),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -318,8 +343,8 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
     );
   }
 
-  Widget _buildBadge(String teks) {
-    return Container(
+  Widget _buildBadge(String teks, {double? maxWidth}) {
+    final Widget badge = Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: Colors.black54,
@@ -327,12 +352,19 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
       ),
       child: Text(
         teks,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
         style: const TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,
           color: Colors.white,
         ),
       ),
+    );
+    if (maxWidth == null) return badge;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: badge,
     );
   }
 
