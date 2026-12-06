@@ -1333,93 +1333,151 @@ class _LampiranPickerState extends State<LampiranPicker> {
     _notify();
   }
 
+  String _formatSize(int bytes) {
+    if (bytes <= 0) return '';
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
   Widget _buildPickerPreview(_LampiranPickerDraft draft) {
     final LampiranPengumuman lampiran = draft.lampiran;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        InkWell(
-          onTap: () => LampiranPreview.bukaFile(context, draft.file),
-          borderRadius: BorderRadius.circular(10),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: SizedBox(
-              height: 110,
-              width: double.infinity,
-              child: LampiranFileThumb(
-                file: draft.file,
+    final String size = _formatSize(draft.file.size);
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          InkWell(
+            onTap: () => LampiranPreview.bukaFile(context, draft.file),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+              child: SizedBox(
+                height: 120,
                 width: double.infinity,
-                height: 110,
-                fit: BoxFit.cover,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                lampiran.namaFile,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
+                child: LampiranFileThumb(
+                  file: draft.file,
+                  width: double.infinity,
+                  height: 120,
+                  fit: BoxFit.cover,
                 ),
               ),
             ),
-            const Icon(
-              Icons.fullscreen_rounded,
-              size: 14,
-              color: AppColors.primary,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 4, 8),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        lampiran.namaFile,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                      ),
+                      if (size.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(size, style: const TextStyle(fontSize: 10.5, color: AppColors.textSecondary)),
+                        ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => LampiranPreview.bukaFile(context, draft.file),
+                  icon: const Icon(Icons.visibility_outlined, size: 18),
+                  color: AppColors.textSecondary,
+                  tooltip: 'Lihat',
+                  visualDensity: VisualDensity.compact,
+                ),
+                IconButton(
+                  onPressed: () => _removeAt(_drafts.indexOf(draft)),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  color: AppColors.danger,
+                  tooltip: 'Hapus lampiran',
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
             ),
-          ],
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final bool hasLabel = widget.label.trim().isNotEmpty;
+    final bool hasHint = widget.hint.trim().isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
-          widget.label,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          widget.hint,
-          style: const TextStyle(
-            fontSize: 11.5,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 8),
-        for (int i = 0; i < _drafts.length; i++) ...<Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(child: _buildPickerPreview(_drafts[i])),
-              IconButton(
-                onPressed: () => _removeAt(i),
-                icon: const Icon(Icons.delete_outline, color: AppColors.danger),
-                tooltip: 'Hapus lampiran',
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
+        if (hasLabel) ...<Widget>[
+          Text(widget.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
         ],
-        OutlinedButton.icon(
-          onPressed: _picking ? null : _pickFiles,
-          icon: const Icon(Icons.attach_file_rounded),
-          label: Text(
-            _drafts.isEmpty
-                ? 'Pilih File'
-                : 'Tambah Lampiran (${_drafts.length})',
+        if (hasHint) ...<Widget>[
+          Text(widget.hint, style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+          const SizedBox(height: 10),
+        ],
+        if (_drafts.isNotEmpty) ...<Widget>[
+          for (int i = 0; i < _drafts.length; i++) ...<Widget>[
+            _buildPickerPreview(_drafts[i]),
+            const SizedBox(height: 10),
+          ],
+        ],
+        InkWell(
+          onTap: _picking ? null : _pickFiles,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border, style: BorderStyle.solid),
+            ),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(color: const Color(0xFFF3F5F9), borderRadius: BorderRadius.circular(12)),
+                  child: _picking
+                      ? const Padding(padding: EdgeInsets.all(11), child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.cloud_upload_outlined, color: AppColors.textPrimary),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        _drafts.isEmpty ? 'Pilih File Lampiran' : 'Tambah Lampiran Lain',
+                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        _drafts.isEmpty
+                            ? 'Ketuk untuk memilih dokumen, gambar, atau file pendukung.'
+                            : '${_drafts.length} file dipilih. Ketuk untuk menambah file lain.',
+                        style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary, height: 1.4),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.add_circle_outline_rounded, color: AppColors.textSecondary),
+              ],
+            ),
           ),
         ),
       ],
