@@ -27,6 +27,7 @@ class CompanyRegulationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final CompanyRegulationDoc data = CompanyRegulationDoc(doc);
     final List<LampiranPengumuman> lampiran = data.lampiran;
+    final bool compact = MediaQuery.sizeOf(context).width < 360;
 
     final Widget body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -35,16 +36,16 @@ class CompanyRegulationCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Container(
-              width: 36,
-              height: 36,
+              width: compact ? 32 : 36,
+              height: compact ? 32 : 36,
               decoration: BoxDecoration(
                 color: const Color(0xFFF4F6FA),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: AppColors.border),
               ),
-              child: const Icon(Icons.description_outlined, size: 18, color: AppColors.textPrimary),
+              child: Icon(Icons.description_outlined, size: compact ? 16 : 18, color: AppColors.textPrimary),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: compact ? 10 : 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -66,7 +67,7 @@ class CompanyRegulationCard extends StatelessWidget {
                     maxLines: featured ? 3 : 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: featured ? 20 : 15.5,
+                      fontSize: featured ? (compact ? 17 : 20) : (compact ? 14.5 : 15.5),
                       fontWeight: FontWeight.w800,
                       height: 1.3,
                       letterSpacing: -0.2,
@@ -80,6 +81,7 @@ class CompanyRegulationCard extends StatelessWidget {
               PopupMenuButton<String>(
                 tooltip: 'Opsi dokumen',
                 padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                 icon: const Icon(Icons.more_horiz_rounded, color: AppColors.textSecondary),
                 onSelected: (String value) {
                   if (value == 'edit') onEdit?.call();
@@ -174,28 +176,25 @@ class CompanyRegulationCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(18),
           child: Padding(
-            padding: EdgeInsets.all(featured ? 20 : 16),
+            padding: EdgeInsets.all(featured ? (compact ? 16 : 20) : (compact ? 14 : 16)),
             child: featured
-                ? Container(
-                    decoration: const BoxDecoration(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: AppColors.textPrimary,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: const Text(
-                            'DOKUMEN UTAMA',
-                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: Colors.white),
-                          ),
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: AppColors.textPrimary,
+                          borderRadius: BorderRadius.circular(999),
                         ),
-                        const SizedBox(height: 14),
-                        body,
-                      ],
-                    ),
+                        child: const Text(
+                          'DOKUMEN UTAMA',
+                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: Colors.white),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      body,
+                    ],
                   )
                 : Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -208,7 +207,7 @@ class CompanyRegulationCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(99),
                         ),
                       ),
-                      const SizedBox(width: 14),
+                      SizedBox(width: compact ? 10 : 14),
                       Expanded(child: body),
                     ],
                   ),

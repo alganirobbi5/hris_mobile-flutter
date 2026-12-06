@@ -693,54 +693,60 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
           : null,
       body: SafeArea(
         top: false,
-        child: AppRefreshIndicator(
-          onRefresh: _fetch,
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 980),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    _buildHero(adaFilterAktif: adaFilterAktif, jumlah: docs.length),
-                    const SizedBox(height: 16),
-                    _buildFilterPanel(),
-                    const SizedBox(height: 18),
-                    Row(
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final double hPad = constraints.maxWidth < 420 ? 14 : 20;
+            return AppRefreshIndicator(
+              onRefresh: _fetch,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 120),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 980),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Container(width: 4, height: 18, decoration: BoxDecoration(color: AppColors.textPrimary, borderRadius: BorderRadius.circular(99))),
-                        const SizedBox(width: 10),
-                        const Expanded(
-                          child: Text(
-                            'ARSIP DOKUMEN REGULASI',
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: AppColors.textPrimary),
-                          ),
+                        _buildHero(adaFilterAktif: adaFilterAktif, jumlah: docs.length),
+                        const SizedBox(height: 16),
+                        _buildFilterPanel(),
+                        const SizedBox(height: 18),
+                        Row(
+                          children: <Widget>[
+                            Container(width: 4, height: 18, decoration: BoxDecoration(color: AppColors.textPrimary, borderRadius: BorderRadius.circular(99))),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Text(
+                                'ARSIP DOKUMEN REGULASI',
+                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: AppColors.textPrimary),
+                              ),
+                            ),
+                            if (!_isLoading && _error == null)
+                              Text(
+                                '${docs.length} dokumen',
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                              ),
+                          ],
                         ),
-                        if (!_isLoading && _error == null)
-                          Text(
-                            '${docs.length} dokumen',
-                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
-                          ),
+                        const SizedBox(height: 12),
+                        _buildList(docs),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    _buildList(docs),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
   }
 
   Widget _buildHero({required bool adaFilterAktif, required int jumlah}) {
+    final bool compact = MediaQuery.sizeOf(context).width < 420;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(22),
+      padding: EdgeInsets.all(compact ? 16 : 22),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
@@ -756,28 +762,28 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Container(
-                width: 48,
-                height: 48,
+                width: compact ? 42 : 48,
+                height: compact ? 42 : 48,
                 decoration: BoxDecoration(color: AppColors.textPrimary, borderRadius: BorderRadius.circular(14)),
-                child: const Icon(Icons.account_balance_outlined, color: Colors.white),
+                child: Icon(Icons.account_balance_outlined, color: Colors.white, size: compact ? 20 : 24),
               ),
-              const SizedBox(width: 14),
-              const Expanded(
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('PORTAL REGULASI PERUSAHAAN', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.6, color: AppColors.textSecondary)),
-                    SizedBox(height: 6),
-                    Text('Company Regulation', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.8, color: AppColors.textPrimary)),
+                    const Text('PORTAL REGULASI PERUSAHAAN', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.6, color: AppColors.textSecondary)),
+                    const SizedBox(height: 6),
+                    Text('Company Regulation', style: TextStyle(fontSize: compact ? 24 : 30, fontWeight: FontWeight.w800, letterSpacing: -0.8, color: AppColors.textPrimary, height: 1.15)),
                   ],
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Akses resmi dokumen kebijakan, SOP, dan regulasi perusahaan dalam satu arsip yang tertata dan mudah ditelusuri.',
-            style: TextStyle(fontSize: 13.5, height: 1.7, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: compact ? 12.5 : 13.5, height: 1.7, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 16),
           Wrap(
@@ -795,25 +801,30 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
   }
 
   Widget _heroStat(String label, String value) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(label, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
-          const SizedBox(height: 4),
-          Text(value, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
-        ],
+    final bool compact = MediaQuery.sizeOf(context).width < 420;
+    return ConstrainedBox(
+      constraints: BoxConstraints(minWidth: compact ? 120 : 140),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(label, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+            const SizedBox(height: 4),
+            Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildFilterPanel() {
     final bool adaFilter = _divisiFilter != 'Semua Divisi' || _kategoriFilter != 'Semua' || _search.trim().isNotEmpty;
+    final bool compact = MediaQuery.sizeOf(context).width < 420;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(compact ? 14 : 16),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -835,8 +846,8 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                     _fetch();
                   },
                   icon: const Icon(Icons.restart_alt_rounded, size: 16),
-                  label: const Text('Reset'),
-                  style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
+                  label: Text(compact ? 'Reset' : 'Reset Filter'),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary, visualDensity: VisualDensity.compact),
                 ),
             ],
           ),
