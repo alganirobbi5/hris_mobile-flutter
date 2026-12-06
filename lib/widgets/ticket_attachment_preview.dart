@@ -7,16 +7,44 @@ import '../theme/app_theme.dart';
 import '../utils/platform_file_io.dart' as platform_file;
 import 'lampiran_preview.dart';
 
-Future<List<PlatformFile>> pickTicketFiles() async {
+const List<String> kTicketBlockedVideoExtensions = <String>[
+  'mp4',
+  'mov',
+  'avi',
+  'mkv',
+  'webm',
+  'm4v',
+  '3gp',
+  'mpeg',
+  'mpg',
+  'wmv',
+  'flv',
+];
+
+bool isTicketVideoFile(PlatformFile file) {
+  final String ext = (file.extension ?? file.name.split('.').last).toLowerCase().trim();
+  if (kTicketBlockedVideoExtensions.contains(ext)) return true;
+  final String mime = HrTicketService.mimeFromExtension(ext).toLowerCase();
+  return mime.startsWith('video/');
+}
+
+Future<List<PlatformFile>> pickTicketFiles({bool blockVideo = false, List<PlatformFile>? rejected}) async {
   final FilePickerResult? result = await FilePicker.platform.pickFiles(
     type: FileType.any,
     allowMultiple: true,
     withData: true,
   );
   if (result == null) return const <PlatformFile>[];
-  return result.files
-      .where((PlatformFile file) => file.name.isNotEmpty)
-      .toList();
+  final List<PlatformFile> files = <PlatformFile>[];
+  for (final PlatformFile file in result.files) {
+    if (file.name.isEmpty) continue;
+    if (blockVideo && isTicketVideoFile(file)) {
+      rejected?.add(file);
+      continue;
+    }
+    files.add(file);
+  }
+  return files;
 }
 
 Future<HrTicketUpload> toTicketUpload(PlatformFile file) async {

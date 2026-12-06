@@ -139,8 +139,18 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
   }
 
   Future<void> _pickAttachment() async {
-    final List<PlatformFile> picked = await pickTicketFiles();
-    if (picked.isEmpty || !mounted) return;
+    final List<PlatformFile> rejected = <PlatformFile>[];
+    final List<PlatformFile> picked = await pickTicketFiles(blockVideo: true, rejected: rejected);
+    if (!mounted) return;
+    if (picked.isEmpty) {
+      if (rejected.isNotEmpty) {
+        AppToast.warning('File video tidak diperbolehkan. Pilih file lain.');
+      }
+      return;
+    }
+    if (rejected.isNotEmpty) {
+      AppToast.warning('File video dilewati. File lain tetap ditambahkan.');
+    }
     setState(() => _attachments = <PlatformFile>[..._attachments, ...picked]);
   }
 
@@ -480,19 +490,41 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
 
   Widget _buildFormCard() {
     return SectionCard(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text(
-            'Detail Pengajuan Administrasi',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-            ),
+          Row(
+            children: <Widget>[
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.edit_note_rounded, color: AppColors.primary),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Detail Pengajuan Administrasi',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Isi kebutuhan administrasi Anda dengan lengkap.',
+                      style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           DropdownButtonFormField<String>(
             initialValue: _adminType,
             isExpanded: true,
@@ -560,36 +592,93 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
           ),
           const SizedBox(height: 14),
           const Text(
-            'Lampirkan Dokumen Pendukung (Opsional)',
+            'Lampirkan Dokumen Pendukung',
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 8),
-          if (_attachments.isNotEmpty) ...<Widget>[
-            for (int i = 0; i < _attachments.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: TicketAttachmentPreview(
-                  file: _attachments[i],
-                  onRemove: () => setState(
-                    () => _attachments = _attachments
-                        .asMap()
-                        .entries
-                        .where((MapEntry<int, PlatformFile> e) => e.key != i)
-                        .map((MapEntry<int, PlatformFile> e) => e.value)
-                        .toList(),
+          const SizedBox(height: 6),
+          const Text(
+            'Bisa lampirkan foto, dokumen, atau file lain. File video tidak diperbolehkan.',
+            style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary, height: 1.4),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                if (_attachments.isNotEmpty) ...<Widget>[
+                  for (int i = 0; i < _attachments.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: TicketAttachmentPreview(
+                        file: _attachments[i],
+                        onRemove: () => setState(
+                          () => _attachments = _attachments
+                              .asMap()
+                              .entries
+                              .where((MapEntry<int, PlatformFile> e) => e.key != i)
+                              .map((MapEntry<int, PlatformFile> e) => e.value)
+                              .toList(),
+                        ),
+                      ),
+                    ),
+                ],
+                InkWell(
+                  onTap: _pickAttachment,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(Icons.cloud_upload_outlined, color: AppColors.primary),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                _attachments.isEmpty ? 'Pilih File Pendukung' : 'Tambah File Lain',
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _attachments.isEmpty ? 'Ketuk untuk memilih file' : '${_attachments.length} file dipilih',
+                                style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.add_circle_outline_rounded, color: AppColors.textSecondary),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            const SizedBox(height: 4),
-          ],
-          OutlinedButton.icon(
-            onPressed: _pickAttachment,
-            icon: const Icon(Icons.attach_file, size: 18),
-            label: Text(_attachments.isEmpty ? 'Pilih file pendukung' : 'Tambah file lain'),
+              ],
+            ),
           ),
           const SizedBox(height: 20),
           PrimaryButton(
