@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
 import '../config/api_config.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/lampiran_pengumuman.dart';
 import '../services/app_session.dart';
 import '../services/employee_request.dart';
@@ -42,6 +43,40 @@ class _PaySlipScreenState extends State<PaySlipScreen> {
   List<Map<String, dynamic>> _slips = <Map<String, dynamic>>[];
   final Set<int> _readIds = <int>{};
 
+  String get _readStorageKey {
+    final int uid = _employeeId ?? 0;
+    return 'pay_slip_read_ids_${uid}_$_selectedTahun';
+  }
+
+  Future<void> _loadReadIds() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final List<String> raw = prefs.getStringList(_readStorageKey) ?? const <String>[];
+      if (!mounted) return;
+      setState(() {
+        _readIds
+          ..clear()
+          ..addAll(raw.map((String e) => int.tryParse(e) ?? 0).where((int e) => e > 0));
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveReadIds() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        _readStorageKey,
+        _readIds.map((int e) => e.toString()).toList(),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _markRead(int id) async {
+    if (id <= 0 || _isHr || _readIds.contains(id)) return;
+    setState(() => _readIds.add(id));
+    await _saveReadIds();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -55,6 +90,7 @@ class _PaySlipScreenState extends State<PaySlipScreen> {
     if (!mounted) return;
     setState(() => _isHr = AppSession.isHrRole(role));
     if (_isHr) unawaited(_loadEmployees());
+    await _loadReadIds();
     await _fetch();
   }
 
@@ -260,10 +296,11 @@ class _PaySlipScreenState extends State<PaySlipScreen> {
                             child: Text(y.toString()),
                           ))
                       .toList(),
-                  onChanged: (int? v) {
+                  onChanged: (int? v) async {
                     if (v == null) return;
                     setState(() => _selectedTahun = v);
-                    _fetch();
+                    await _loadReadIds();
+                    await _fetch();
                   },
                 ),
               ),
@@ -281,9 +318,10 @@ class _PaySlipScreenState extends State<PaySlipScreen> {
                       child: Text(e.namaLengkap),
                     )),
               ],
-              onChanged: (int? v) {
+              onChanged: (int? v) async {
                 setState(() => _filterEmployeeId = (v == null || v == 0) ? null : v);
-                _fetch();
+                await _loadReadIds();
+                await _fetch();
               },
             ),
           ],
@@ -318,10 +356,7 @@ class _PaySlipScreenState extends State<PaySlipScreen> {
                 fileUrl: _pick(slip, <String>['file_url', 'attachment', 'url', 'file', 'path', 'dokumen']),
                 onOpen: _openFile,
                 isReadStatus: slipId > 0 && _readIds.contains(slipId),
-                onMarkRead: (int id) {
-                  if (id <= 0 || _isHr) return;
-                  setState(() => _readIds.add(id));
-                },
+                onMarkRead: _markRead,
                 onEdit: _isHr ? () => _openForm(slip: slip) : null,
                 onDelete: _isHr ? () => _deleteSlip(slip) : null,
               );
