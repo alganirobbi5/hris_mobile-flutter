@@ -1,4 +1,5 @@
 ﻿// ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
+import 'dart:async';
 import 'dart:html' as html;
 import 'dart:typed_data';
 
@@ -36,6 +37,9 @@ Future<VideoPlayerController> buatControllerVideo({
     }
     final html.Blob blob = html.Blob(<dynamic>[bytes], mime);
     final String objectUrl = html.Url.createObjectUrlFromBlob(blob);
+    Timer(const Duration(minutes: 10), () {
+      html.Url.revokeObjectUrl(objectUrl);
+    });
     return VideoPlayerController.networkUrl(Uri.parse(objectUrl));
   }
   return VideoPlayerController.networkUrl(Uri.parse(url!));
@@ -63,7 +67,9 @@ Future<String?> unduhLampiranBytes(
   html.document.body?.children.add(anchor);
   anchor.click();
   anchor.remove();
-  html.Url.revokeObjectUrl(url);
+  Timer(const Duration(seconds: 10), () {
+    html.Url.revokeObjectUrl(url);
+  });
   return name;
 }
 

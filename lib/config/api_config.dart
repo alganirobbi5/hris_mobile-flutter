@@ -52,6 +52,20 @@ class ApiConfig {
     return headers;
   }
 
+  /// Header untuk mengambil file lampiran (gambar/video/dokumen).
+  /// Endpoint file menerima Bearer yang sama seperti endpoint JSON lain.
+  static Map<String, String> fileHeaders(String? token) {
+    final Map<String, String> headers = <String, String>{
+      'Accept': 'image/*,video/*,application/octet-stream,*/*',
+    };
+    if (token != null && token.trim().isNotEmpty) {
+      final String bearer = 'Bearer ${token.trim()}';
+      headers['Authorization'] = bearer;
+      headers['X-Authorization'] = bearer;
+    }
+    return headers;
+  }
+
   /// Header untuk MultipartRequest: jangan set Content-Type manual.
   static Map<String, String> authHeadersMultipart(String? token) {
     final Map<String, String> headers = <String, String>{

@@ -19,6 +19,14 @@ class LampiranPengumuman {
   final String? url;
   final String? path;
 
+  String get ekstensi {
+    final String nama = namaFile.trim();
+    final int titik = nama.lastIndexOf('.');
+    return titik >= 0 && titik < nama.length - 1
+        ? nama.substring(titik + 1).toLowerCase()
+        : '';
+  }
+
   bool get isImage => mime.startsWith('image/');
   bool get isVideo => mime.startsWith('video/');
   bool get isRemote => (url ?? '').isNotEmpty || (path ?? '').isNotEmpty;
@@ -140,25 +148,35 @@ class LampiranPengumuman {
       if (dataUrl.isEmpty && url.isEmpty && path.isEmpty && !hasAttachment) {
         return null;
       }
-      final String nama = (value['namaFile'] ??
-              value['name'] ??
-              value['file_name'] ??
-              value['original_name'] ??
-              namaFileFallback ??
-              'lampiran')
-          .toString();
-      final String mime = (value['mime'] ??
-              value['type'] ??
-              value['mime_type'] ??
-              (dataUrl.isNotEmpty ? _mimeDariDataUrl(dataUrl) : mimeDariNama(nama)))
-          .toString();
-      return LampiranPengumuman(
-        dataUrl: dataUrl,
-        namaFile: nama.isEmpty ? 'lampiran' : nama,
-        mime: mime,
-        url: url.isEmpty ? null : url,
-        path: path.isEmpty ? null : path,
-      );
+        final String nama = (value['namaFile'] ??
+                value['name'] ??
+                value['file_name'] ??
+                value['original_name'] ??
+                namaFileFallback ??
+                'lampiran')
+            .toString();
+        final String namaFinal = nama.isEmpty ? 'lampiran' : nama;
+        final String mimeMentah = (value['mime'] ??
+                value['file_mime'] ??
+                value['type'] ??
+                value['mime_type'] ??
+                (dataUrl.isNotEmpty
+                    ? _mimeDariDataUrl(dataUrl)
+                    : mimeDariNama(namaFinal)))
+            .toString();
+        final String mimeFinal =
+            mimeMentah.isEmpty ||
+                    !mimeMentah.contains('/') ||
+                    mimeMentah == 'application/octet-stream'
+                ? mimeDariNama(namaFinal)
+                : mimeMentah;
+        return LampiranPengumuman(
+          dataUrl: dataUrl,
+          namaFile: namaFinal,
+          mime: mimeFinal,
+          url: url.isEmpty ? null : url,
+          path: path.isEmpty ? null : path,
+        );
     }
     if (value is List) {
       final List<LampiranPengumuman> list =

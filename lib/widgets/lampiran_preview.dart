@@ -10,7 +10,9 @@ import 'lampiran_preview_io.dart'
     if (dart.library.html) 'lampiran_preview_web.dart'
     as impl;
 
+import '../config/api_config.dart';
 import '../models/lampiran_pengumuman.dart';
+import '../services/app_session.dart';
 import '../theme/app_theme.dart';
 import '../utils/platform_file_io.dart' as platform_file;
 import '../widgets/app_toast.dart';
@@ -42,25 +44,48 @@ class LampiranPreview extends StatelessWidget {
     return aman.isEmpty ? 'lampiran' : aman;
   }
 
-  static Future<Uint8List?> _bytesLampiran(LampiranPengumuman lampiran) async {
-    final Uint8List? bytes = lampiran.decodeBytes();
-    if (bytes != null) return bytes;
+  /// Mengambil konten file yang sebenarnya, bukan nama/path file.
+  /// Memakai header Bearer yang sama dengan endpoint API lain dan bisa
+  /// disuntik [client] untuk pengujian.
+  static Future<Uint8List?> muatBytes(
+    LampiranPengumuman lampiran, {
+    http.Client? client,
+  }) async {
+    final Uint8List? decoded = lampiran.decodeBytes();
+    if (decoded != null && decoded.isNotEmpty) return decoded;
     final List<String> candidates = <String>[
       (lampiran.previewUrl() ?? '').trim(),
       (lampiran.resolvedUrl() ?? '').trim(),
     ].where((String u) => u.isNotEmpty).toSet().toList();
-    for (final String url in candidates) {
-      try {
-        final http.Response resp = await http
-            .get(Uri.parse(url))
-            .timeout(const Duration(seconds: 120));
-        if (resp.statusCode >= 200 && resp.statusCode < 300 && resp.bodyBytes.isNotEmpty) {
-          return resp.bodyBytes;
-        }
-      } catch (_) {}
+    if (candidates.isEmpty) return null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      for (final String url in candidates) {
+        try {
+          final http.Response resp = await httpClient
+              .get(
+                Uri.parse(url),
+                headers: ApiConfig.fileHeaders(AppSession.token),
+              )
+              .timeout(const Duration(seconds: 120));
+          if (resp.statusCode >= 200 &&
+              resp.statusCode < 300 &&
+              resp.bodyBytes.isNotEmpty) {
+            return resp.bodyBytes;
+          }
+        } catch (_) {}
+      }
+    } finally {
+      if (client == null) httpClient.close();
     }
     return null;
   }
+
+  static Future<Uint8List?> _bytesLampiran(
+    LampiranPengumuman lampiran, {
+    http.Client? client,
+  }) =>
+      muatBytes(lampiran, client: client);
 
   static Future<void> bagikan(
     LampiranPengumuman lampiran, {
@@ -82,9 +107,34 @@ class LampiranPreview extends StatelessWidget {
     }
   }
 
-  static Future<void> unduh(LampiranPengumuman lampiran) async {
+  static Future<void> unduh(
+    LampiranPengumuman lampiran, {
+    BuildContext? context,
+    http.Client? client,
+  }) async {
+    bool dialogDibuka = false;
     try {
-      final Uint8List? bytes = await _bytesLampiran(lampiran);
+      if (context?.mounted == true) {
+        showDialog<void>(
+          context: context!,
+          barrierDismissible: false,
+          builder: (_) => const AlertDialog(
+            content: SizedBox(
+              height: 74,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  CircularProgressIndicator(strokeWidth: 2),
+                  SizedBox(height: 14),
+                  Text('Mengunduh lampiran...'),
+                ],
+              ),
+            ),
+          ),
+        );
+        dialogDibuka = true;
+      }
+      final Uint8List? bytes = await _bytesLampiran(lampiran, client: client);
       if (bytes == null) {
         AppToast.error(
           'Gagal mengunduh lampiran. Periksa koneksi lalu coba lagi.',
@@ -104,12 +154,16 @@ class LampiranPreview extends StatelessWidget {
       AppToast.success('Lampiran diunduh: $path');
     } catch (_) {
       AppToast.error('Gagal mengunduh lampiran. Coba lagi.');
+    } finally {
+      if (dialogDibuka && context?.mounted == true) {
+        Navigator.of(context!, rootNavigator: true).pop();
+      }
     }
   }
 
   Future<void> _bukaPenuh(BuildContext context) {
     if (!lampiran.isImage && !lampiran.isVideo) {
-      return unduh(lampiran);
+      return unduh(lampiran, context: context);
     }
     return bukaLampiran(context, lampiran: lampiran, shareText: shareText);
   }
@@ -165,7 +219,7 @@ class LampiranPreview extends StatelessWidget {
       AppToast.warning('Dokumen tidak tersedia.');
       return;
     }
-    await unduh(lampiran);
+    await unduh(lampiran, context: context);
   }
 
   static Future<void> bukaFile(
@@ -262,7 +316,7 @@ class LampiranPreview extends StatelessWidget {
                 )
               else
                 IconButton(
-                  onPressed: () => unduh(lampiran),
+                  onPressed: () => unduh(lampiran, context: context),
                   icon: const Icon(Icons.download_rounded, size: 18),
                   color: AppColors.primary,
                   tooltip: 'Unduh lampiran',
@@ -274,7 +328,7 @@ class LampiranPreview extends StatelessWidget {
                 ),
             if (showDownload && (lampiran.isImage || lampiran.isVideo) && compact)
               IconButton(
-                onPressed: () => unduh(lampiran),
+                onPressed: () => unduh(lampiran, context: context),
                 icon: const Icon(Icons.download_rounded, size: 18),
                 color: AppColors.primary,
                 tooltip: 'Unduh lampiran',
@@ -298,47 +352,20 @@ class LampiranPreview extends StatelessWidget {
   }
 
   Widget _buildGambar(double tinggi) {
-    final Uint8List? bytes = lampiran.decodeBytes();
-    final String? resolvedUrl = lampiran.previewUrl();
-    final Widget fallback = _gambarFallback(tinggi);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(compact ? 10 : 12),
-      child: bytes != null
-          ? Image.memory(
-              bytes,
-              height: tinggi,
-              width: double.infinity,
-              fit: compact ? BoxFit.cover : BoxFit.contain,
-              errorBuilder: (_, _, _) => fallback,
-            )
-          : (resolvedUrl != null && resolvedUrl.isNotEmpty
-                ? Image.network(
-                    resolvedUrl,
-                    height: tinggi,
-                    width: double.infinity,
-                    fit: compact ? BoxFit.cover : BoxFit.contain,
-                    cacheWidth: 900,
-                    loadingBuilder:
-                        (
-                          BuildContext context,
-                          Widget child,
-                          ImageChunkEvent? loadingProgress,
-                        ) {
-                          if (loadingProgress == null) return child;
-                          return Container(
-                            height: tinggi,
-                            alignment: Alignment.center,
-                            color: Colors.grey.shade100,
-                            child: const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                          );
-                        },
-                    errorBuilder: (_, _, _) => fallback,
-                  )
-                : fallback),
+    return _LampiranBytesView(
+      lampiran: lampiran,
+      height: tinggi,
+      builder: (Uint8List bytes) => ClipRRect(
+        borderRadius: BorderRadius.circular(compact ? 10 : 12),
+        child: Image.memory(
+          bytes,
+          height: tinggi,
+          width: double.infinity,
+          fit: compact ? BoxFit.cover : BoxFit.contain,
+          errorBuilder: (_, _, _) => _gambarFallback(tinggi),
+        ),
+      ),
+      errorBuilder: () => _gambarFallback(tinggi),
     );
   }
 
@@ -358,7 +385,9 @@ class LampiranPreview extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            lampiran.namaFile,
+            lampiran.ekstensi.isEmpty
+                ? 'Gambar tidak dapat ditampilkan'
+                : 'Gambar tidak dapat ditampilkan (.${lampiran.ekstensi})',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
@@ -406,6 +435,106 @@ class LampiranPreview extends StatelessWidget {
   }
 }
 
+class _LampiranBytesView extends StatefulWidget {
+  const _LampiranBytesView({
+    required this.lampiran,
+    required this.builder,
+    this.bytes,
+    this.errorBuilder,
+    this.height,
+  });
+
+  final LampiranPengumuman lampiran;
+  final Uint8List? bytes;
+  final Widget Function(Uint8List bytes) builder;
+  final Widget Function()? errorBuilder;
+  final double? height;
+
+  @override
+  State<_LampiranBytesView> createState() => _LampiranBytesViewState();
+}
+
+class _LampiranBytesViewState extends State<_LampiranBytesView> {
+  Uint8List? _bytes;
+  bool _memuat = true;
+  bool _gagal = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _bytes = widget.bytes ?? widget.lampiran.decodeBytes();
+    _memuat = _bytes == null || _bytes!.isEmpty;
+    _gagal = false;
+    if (_memuat) _muat();
+  }
+
+  Future<void> _muat() async {
+    if (!mounted) return;
+    setState(() {
+      _memuat = true;
+      _gagal = false;
+    });
+    final Uint8List? bytes = await LampiranPreview.muatBytes(widget.lampiran);
+    if (!mounted) return;
+    setState(() {
+      _bytes = bytes;
+      _memuat = false;
+      _gagal = bytes == null || bytes.isEmpty;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_memuat) {
+      return SizedBox(
+        height: widget.height,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const CircularProgressIndicator(strokeWidth: 2),
+              const SizedBox(height: 8),
+              Text(
+                'Lampiran sedang dimuat',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_gagal || _bytes == null || _bytes!.isEmpty) {
+      final Widget? kustom = widget.errorBuilder?.call();
+      if (kustom != null) return kustom;
+      return Container(
+        height: widget.height,
+        width: double.infinity,
+        color: Colors.grey.shade100,
+        alignment: Alignment.center,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Icon(Icons.broken_image_outlined,
+                color: AppColors.textSecondary),
+            const SizedBox(height: 6),
+            const Text('Lampiran tidak dapat dimuat',
+                style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+            TextButton.icon(
+              onPressed: _muat,
+              icon: const Icon(Icons.refresh, size: 16),
+              label: const Text('Coba lagi'),
+            ),
+          ],
+        ),
+      );
+    }
+    return widget.builder(_bytes!);
+  }
+}
+
 class _LampiranImageViewer extends StatelessWidget {
   const _LampiranImageViewer({
     required this.lampiran,
@@ -419,7 +548,6 @@ class _LampiranImageViewer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String resolved = (lampiran.previewUrl() ?? '').trim();
     final Widget fallback = Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -433,7 +561,9 @@ class _LampiranImageViewer extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              lampiran.namaFile,
+              lampiran.ekstensi.isEmpty
+                  ? 'Gambar tidak dapat ditampilkan'
+                  : 'Gambar tidak dapat ditampilkan (.${lampiran.ekstensi})',
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white),
             ),
@@ -441,30 +571,16 @@ class _LampiranImageViewer extends StatelessWidget {
         ),
       ),
     );
-    final Widget image = bytes != null
-        ? Image.memory(
-            bytes!,
-            fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => fallback,
-          )
-        : resolved.isNotEmpty
-        ? Image.network(
-            resolved,
-            fit: BoxFit.contain,
-            loadingBuilder:
-                (
-                  BuildContext context,
-                  Widget child,
-                  ImageChunkEvent? progress,
-                ) {
-                  if (progress == null) return child;
-                  return const Center(
-                    child: CircularProgressIndicator(color: Colors.white),
-                  );
-                },
-            errorBuilder: (_, _, _) => fallback,
-          )
-        : fallback;
+    final Widget image = _LampiranBytesView(
+      lampiran: lampiran,
+      bytes: bytes,
+      errorBuilder: () => fallback,
+      builder: (Uint8List data) => Image.memory(
+        data,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => fallback,
+      ),
+    );
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -527,10 +643,19 @@ class _LampiranVideoViewerState extends State<_LampiranVideoViewer> {
     });
     VideoPlayerController? controller;
     try {
-      final String url = (widget.url ?? '').trim();
+      final Uint8List? bytes = await LampiranPreview.muatBytes(widget.lampiran);
+      if (bytes == null || bytes.isEmpty) {
+        if (mounted) {
+          setState(() {
+            _controller = null;
+            _memuat = false;
+            _gagal = true;
+          });
+        }
+        return;
+      }
       controller = await impl.buatControllerVideo(
-        url: url.isEmpty ? null : url,
-        bytes: widget.bytes,
+        bytes: bytes,
         namaFile: widget.lampiran.namaFile,
       );
       await controller.initialize().timeout(const Duration(seconds: 20));
@@ -570,6 +695,13 @@ class _LampiranVideoViewerState extends State<_LampiranVideoViewer> {
     } else {
       controller.play();
     }
+  }
+
+  String _formatDurasi(Duration durasi) {
+    final int total = durasi.inSeconds;
+    final String menit = (total ~/ 60).toString().padLeft(2, '0');
+    final String detik = (total % 60).toString().padLeft(2, '0');
+    return '$menit:$detik';
   }
 
   @override
@@ -642,6 +774,57 @@ class _LampiranVideoViewerState extends State<_LampiranVideoViewer> {
                           );
                         },
                       ),
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        bottom: 8,
+                        child: ValueListenableBuilder<VideoPlayerValue>(
+                          valueListenable: _controller!,
+                          builder: (_, VideoPlayerValue value, _) {
+                            final double maks =
+                                value.duration.inMilliseconds > 0
+                                    ? value.duration.inMilliseconds.toDouble()
+                                    : 1;
+                            final double posisi = value.position
+                                .inMilliseconds
+                                .clamp(0, maks.toInt())
+                                .toDouble();
+                            return Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Slider(
+                                  value: posisi,
+                                  max: maks,
+                                  onChanged: (double v) => _controller!
+                                      .seekTo(
+                                        Duration(milliseconds: v.toInt()),
+                                      ),
+                                ),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: <Widget>[
+                                    Text(
+                                      _formatDurasi(value.position),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                    Text(
+                                      _formatDurasi(value.duration),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -679,11 +862,8 @@ class _VideoPreviewState extends State<_VideoPreview> {
     });
     VideoPlayerController? controller;
     try {
-      final String url = (widget.lampiran.previewUrl() ?? '').trim();
-      final Uint8List? bytes = url.isEmpty
-          ? widget.lampiran.decodeBytes()
-          : null;
-      if (url.isEmpty && (bytes == null || bytes.isEmpty)) {
+      final Uint8List? bytes = await LampiranPreview.muatBytes(widget.lampiran);
+      if (bytes == null || bytes.isEmpty) {
         if (mounted) {
           setState(() {
             _memuat = false;
@@ -693,7 +873,6 @@ class _VideoPreviewState extends State<_VideoPreview> {
         return;
       }
       controller = await impl.buatControllerVideo(
-        url: url.isEmpty ? null : url,
         bytes: bytes,
         namaFile: widget.lampiran.namaFile,
       );
