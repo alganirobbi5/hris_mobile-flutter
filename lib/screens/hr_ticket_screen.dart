@@ -3,8 +3,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
-import '../models/lampiran_pengumuman.dart';
-import '../widgets/lampiran_preview.dart';
 
 import '../services/app_session.dart';
 import '../services/hr_ticket_service.dart';
@@ -15,6 +13,7 @@ import '../widgets/glass_app_bar.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
 import '../widgets/ticket_attachment_preview.dart';
+import 'hr_ticket_detail_screen.dart';
 import 'riwayat_detail_screen.dart';
 
 typedef HrTicketLoader = Future<List<HrTicket>> Function({
@@ -105,12 +104,14 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
     return visible;
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool silent = false}) async {
     if (!mounted) return;
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+    }
     try {
       final String? role = widget.roleLoader != null
           ? await widget.roleLoader!()
@@ -128,6 +129,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
         _roleDiketahui = true;
         _tickets = tickets;
         _isLoading = false;
+        _error = null;
       });
     } catch (_) {
       if (!mounted) return;
@@ -220,98 +222,6 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
     } catch (_) {
       if (!mounted) return;
       AppToast.error('Gagal menandai surat sebagai dilihat.');
-    }
-  }
-
-  Future<void> _openDecision(HrTicket ticket, String status) async {
-    final bool approve = status == 'approved';
-    final TextEditingController noteController = TextEditingController();
-    final String? note = await showDialog<String>(
-      context: context,
-      builder: (BuildContext ctx) {
-        return AlertDialog(
-          title: Text(approve ? 'Setujui Pengajuan' : 'Tolak Pengajuan'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                approve
-                    ? 'Pengajuan akan disetujui. Anda dapat menambahkan penjelasan untuk karyawan.'
-                    : 'Pengajuan akan ditolak. Anda dapat menambahkan penjelasan untuk karyawan.',
-                style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: noteController,
-                maxLines: 4,
-                decoration: InputDecoration(
-                  labelText: 'Penjelasan',
-                  alignLabelWithHint: true,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-            ],
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, noteController.text.trim()),
-              style: FilledButton.styleFrom(
-                backgroundColor: approve ? AppColors.success : AppColors.danger,
-                foregroundColor: Colors.white,
-              ),
-              child: Text(approve ? 'Lanjutkan' : 'Lanjutkan'),
-            ),
-          ],
-        );
-      },
-    );
-    noteController.dispose();
-    if (note == null || !mounted) return;
-
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('Konfirmasi Keputusan'),
-        content: Text(
-          approve
-              ? 'Simpan keputusan Setujui untuk pengajuan ini?'
-              : 'Simpan keputusan Tolak untuk pengajuan ini?',
-        ),
-        actions: <Widget>[
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: approve ? AppColors.success : AppColors.danger,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    try {
-      await HrTicketService.replyAdminTicket(
-        id: ticket.id,
-        status: status,
-        hrReplyNote: note,
-        replyFile: null,
-        client: widget.httpClient,
-      );
-      if (!mounted) return;
-      AppToast.success(approve ? 'Pengajuan berhasil disetujui.' : 'Pengajuan berhasil ditolak.');
-      await _load();
-    } catch (e) {
-      if (!mounted) return;
-      final String msg = e.toString().replaceFirst('Exception: ', '').trim();
-      AppToast.error(msg.isEmpty ? 'Gagal menyimpan keputusan.' : msg);
     }
   }
 
@@ -418,8 +328,20 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                     child: _AdminTicketCard(
                       ticket: ticket,
                       isHr: _hrMode,
-                      onDecision: (String status) => _openDecision(ticket, status),
                       onRead: () => _markRead(ticket),
+                      onOpen: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => HrTicketDetailScreen(
+                              ticket: ticket,
+                              isHr: _hrMode,
+                              httpClient: widget.httpClient,
+                            ),
+                          ),
+                        );
+                        if (mounted) await _load(silent: true);
+                      },
                     ),
                   ),
             ],
@@ -943,14 +865,14 @@ class _AdminTicketCard extends StatelessWidget {
   const _AdminTicketCard({
     required this.ticket,
     required this.isHr,
-    required this.onDecision,
     required this.onRead,
+    required this.onOpen,
   });
 
   final HrTicket ticket;
   final bool isHr;
-  final Future<void> Function(String status) onDecision;
   final Future<void> Function() onRead;
+  final Future<void> Function() onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -973,134 +895,11 @@ class _AdminTicketCard extends StatelessWidget {
             ? 'Belum Dibaca'
             : (hrTicketPipelineLabels[group] ?? ticket.statusLabel));
 
-    List<Widget> bangunLampiran(String sumber, String namaFallback) {
-      final String namaDariUrl = sumber.split('?').first.trim().split('/').last;
-      final String nama = namaDariUrl.contains('.') ? namaDariUrl : namaFallback;
-      return LampiranPengumuman.listFromJsonValue(sumber, namaFileFallback: nama)
-          .map(
-            (LampiranPengumuman item) => LampiranPreview(
-              lampiran: item,
-              height: 170,
-              allowPlayback: true,
-              allowOpen: true,
-              showShare: true,
-              showDownload: true,
-              shareText: judul,
-            ),
-          )
-          .toList();
-    }
-
-    final List<Widget> lampiranWidgets = <Widget>[
-      ...bangunLampiran(ticket.attachmentUrl, 'Lampiran Pemohon'),
-      ...bangunLampiran(ticket.replyFileUrl, 'Balasan HR'),
-    ];
-    final bool showReadStatus = !isHr && ticket.hasReplyFromHr;
-    final String prosesStatus = showReadStatus
-        ? (isRead ? 'Sudah Dibaca' : 'Belum Dibaca')
-        : switch (group) {
-            'approved' || 'completed' => 'Disetujui',
-            'rejected' => 'Ditolak',
-            _ => badgeLabel,
-          };
-    final String pendingSubtitle = showReadStatus
-        ? (isRead
-            ? 'Sudah dibaca oleh ${ticket.employeeName.isNotEmpty ? ticket.employeeName : 'Karyawan'}'
-            : 'Belum dibaca oleh ${ticket.employeeName.isNotEmpty ? ticket.employeeName : 'Karyawan'}')
-        : 'Menunggu persetujuan HR';
     final String tanggalPengajuan = ticket.createdAt.isNotEmpty
         ? RiwayatDetailScreen.formatDate(ticket.createdAt)
         : (ticket.neededDate.isNotEmpty ? RiwayatDetailScreen.formatDate(ticket.neededDate) : '-');
 
-    void openDetail() {
-      Navigator.push(
-        context,
-        MaterialPageRoute<void>(
-          builder: (_) => RiwayatDetailScreen(
-            title: judul.isNotEmpty ? judul : jenis,
-            category: ticket.number.isEmpty ? 'PENGAJUAN' : ticket.number,
-            dateLabel: tanggalPengajuan,
-            statusLabel: (!isHr && ticket.hasReplyFromHr) ? (isRead ? 'Sudah Dibaca' : 'Belum Dibaca') : badgeLabel,
-            statusColor: color,
-            showStatusBadge: true,
-            author: ticket.employeeName.isNotEmpty ? ticket.employeeName : 'HR',
-            items: <RiwayatDetailItem>[
-              RiwayatDetailItem(label: 'Jenis', value: jenis),
-              if (ticket.employeeName.isNotEmpty)
-                RiwayatDetailItem(label: 'Pemohon', value: ticket.employeeName),
-            ],
-            processStatus: prosesStatus,
-            processReason: ticket.hrReplyNote,
-            processSubmissionTime: tanggalPengajuan,
-            processLeaderName: 'HR',
-            processApproverName: 'HR',
-            applicantReason: ticket.reason,
-            showApplicantReason: true,
-            processPendingSubtitle: pendingSubtitle,
-            processReplyTitle: 'BALASAN HR',
-            processReplyActor: 'HR',
-            attachment: lampiranWidgets.isNotEmpty
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      for (int i = 0; i < lampiranWidgets.length; i++) ...<Widget>[
-                        lampiranWidgets[i],
-                        if (i != lampiranWidgets.length - 1) const SizedBox(height: 10),
-                      ],
-                    ],
-                  )
-                : null,
-            actions: <Widget>[
-              if (isHr && group == 'pending') ...<Widget>[
-                FilledButton.icon(
-                  onPressed: () async {
-                    Navigator.pop(context);
-                    await onDecision('approved');
-                  },
-                  icon: const Icon(Icons.check_circle_outline, size: 16),
-                  style: FilledButton.styleFrom(backgroundColor: AppColors.success, foregroundColor: Colors.white),
-                  label: const Text('Setujui'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    Navigator.pop(context);
-                    await onDecision('rejected');
-                  },
-                  icon: const Icon(Icons.cancel_outlined, size: 16),
-                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger, side: const BorderSide(color: AppColors.danger)),
-                  label: const Text('Tolak'),
-                ),
-              ],
-              if (canRead)
-                FilledButton.icon(
-                  onPressed: () async {
-                    await onRead();
-                  },
-                  icon: const Icon(Icons.mark_email_read_outlined, size: 16),
-                  label: const Text('Read'),
-                )
-              else if (!isHr && ticket.hasReplyFromHr && isRead)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Icon(Icons.check_circle_outline, size: 16, color: AppColors.primary),
-                      SizedBox(width: 8),
-                      Text('Sudah Dibaca', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-      );
-    }
+    Future<void> openDetail() => onOpen();
 
     return _VoucherTicketCard(
       ticketNumber: ticket.number.isEmpty ? 'PENGAJUAN' : ticket.number,
@@ -1112,42 +911,22 @@ class _AdminTicketCard extends StatelessWidget {
       color: color,
       icon: isSuratHr ? Icons.mark_email_unread_outlined : Icons.confirmation_number_outlined,
       onTap: openDetail,
-      trailing: isHr && group == 'pending'
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'Setujui',
-                  icon: const Icon(Icons.check_circle_outline, size: 18, color: AppColors.success),
-                  onPressed: () => onDecision('approved'),
-                ),
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'Tolak',
-                  icon: const Icon(Icons.cancel_outlined, size: 18, color: AppColors.danger),
-                  onPressed: () => onDecision('rejected'),
-                ),
-              ],
+      trailing: canRead
+          ? TextButton.icon(
+              onPressed: () async {
+                await onRead();
+              },
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: const Icon(Icons.mark_email_read_outlined, size: 14),
+              label: const Text('Read', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
             )
-          : (canRead
-              ? TextButton.icon(
-                  onPressed: () async {
-                    await onRead();
-                  },
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  icon: const Icon(Icons.mark_email_read_outlined, size: 14),
-                  label: const Text('Read', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                )
-              : (isRead
-                  ? const Icon(Icons.verified_rounded, size: 18, color: AppColors.primary)
-                  : null)),
+          : (isRead
+              ? const Icon(Icons.verified_rounded, size: 18, color: AppColors.primary)
+              : null),
     );
   }
 

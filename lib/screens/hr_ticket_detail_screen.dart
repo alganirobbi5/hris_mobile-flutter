@@ -145,12 +145,102 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
           client: widget.httpClient,
         );
       }
-      if (!mounted) return;
-      AppToast.success('Pipeline tiket diperbarui.');
     } catch (_) {
       if (!mounted) return;
       setState(() => _ticket = previous);
-      AppToast.error('Gagal memperbarui pipeline tiket.');
+      AppToast.error('Gagal mengubah pipeline tiket.');
+    }
+  }
+
+  Future<void> _replyDecision(String status) async {
+    final bool approve = status == 'approved';
+    final TextEditingController noteController = TextEditingController();
+    final String? note = await showDialog<String>(
+      context: context,
+      builder: (BuildContext ctx) {
+        return AlertDialog(
+          title: Text(approve ? 'Setujui Pengajuan' : 'Tolak Pengajuan'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                approve
+                    ? 'Pengajuan akan disetujui. Anda dapat menambahkan penjelasan untuk karyawan.'
+                    : 'Pengajuan akan ditolak. Anda dapat menambahkan penjelasan untuk karyawan.',
+                style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: noteController,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  labelText: 'Penjelasan',
+                  alignLabelWithHint: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, noteController.text.trim()),
+              style: FilledButton.styleFrom(
+                backgroundColor: approve ? AppColors.success : AppColors.danger,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Lanjutkan'),
+            ),
+          ],
+        );
+      },
+    );
+    noteController.dispose();
+    if (note == null || !mounted) return;
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: const Text('Konfirmasi Keputusan'),
+        content: Text(
+          approve
+              ? 'Simpan keputusan Setujui untuk pengajuan ini?'
+              : 'Simpan keputusan Tolak untuk pengajuan ini?',
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: approve ? AppColors.success : AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await HrTicketService.replyAdminTicket(
+        id: _ticket.id,
+        status: status,
+        hrReplyNote: note,
+        replyFile: null,
+        client: widget.httpClient,
+      );
+      if (!mounted) return;
+      AppToast.success(approve ? 'Pengajuan berhasil disetujui.' : 'Pengajuan berhasil ditolak.');
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      final String msg = e.toString().replaceFirst('Exception: ', '').trim();
+      AppToast.error(msg.isEmpty ? 'Gagal menyimpan keputusan.' : msg);
     }
   }
 
@@ -593,6 +683,36 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
             icon: const Icon(Icons.attach_file_rounded, size: 18),
             label: const Text('Lampirkan File (Attach)'),
           ),
+          if (hrTicketStatusGroup(_ticket.status) == 'pending') ...<Widget>[
+            const SizedBox(height: 10),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => _replyDecision('approved'),
+                    icon: const Icon(Icons.check_circle_outline, size: 18),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.success,
+                      foregroundColor: Colors.white,
+                    ),
+                    label: const Text('Setujui'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _replyDecision('rejected'),
+                    icon: const Icon(Icons.cancel_outlined, size: 18),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.danger,
+                      side: const BorderSide(color: AppColors.danger),
+                    ),
+                    label: const Text('Tolak'),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
