@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../widgets/lampiran_preview.dart';
 
 import '../config/api_config.dart';
@@ -120,10 +121,12 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
   bool _isLoading = true;
   String? _error;
   bool _isHr = false;
+  bool _isLeader = false;
   bool _canReview = false;
   int? _employeeId;
   int _tab = 0;
   String _statusFilter = 'all';
+  final Set<int> _downloadedIds = <int>{};
   List<Map<String, dynamic>> _myList = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _reviewList = <Map<String, dynamic>>[];
 
@@ -139,11 +142,45 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
     if (!mounted) return;
     setState(() {
       _isHr = AppSession.isHrRole(role);
-      _canReview = AppSession.isLeader;
+      _isLeader = AppSession.isLeader;
+      _canReview = _isLeader && !_isHr;
+      _tab = (_isLeader && !_isHr) ? 1 : 0;
     });
     _employeeId = await AppSession.currentEmployeeId();
+    await _loadDownloadedIds();
     await _loadData();
   }
+
+  Future<void> _loadDownloadedIds() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final int uid = AppSession.userId ?? 0;
+      final List<String> raw = prefs.getStringList('perf_downloaded_${uid}_ids') ?? const <String>[];
+      _downloadedIds
+        ..clear()
+        ..addAll(raw.map((String e) => int.tryParse(e) ?? 0).where((int e) => e > 0));
+    } catch (_) {}
+  }
+
+  Future<void> _markDownloaded(int id) async {
+    if (id <= 0 || _downloadedIds.contains(id)) return;
+    setState(() => _downloadedIds.add(id));
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final int uid = AppSession.userId ?? 0;
+      await prefs.setStringList(
+        'perf_downloaded_${uid}_ids',
+        _downloadedIds.map((int e) => e.toString()).toList(),
+      );
+    } catch (_) {}
+  }
+
+  bool _isDownloaded(Map<String, dynamic> item) {
+    final int id = int.tryParse('${item['id']}') ?? 0;
+    return id > 0 && _downloadedIds.contains(id);
+  }
+
+  bool _canSubmitPerformance() => _isLeader && !_isHr;
 
   Future<void> _loadData() async {
     if (!mounted) return;
@@ -269,6 +306,10 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
       LampiranViewer.buka(context, sumber: raw, namaFile: 'Lampiran Kinerja');
 
   Future<void> _openAjukan() async {
+    if (!_canSubmitPerformance()) {
+      AppToast.warning('Hanya SLT/Leader yang dapat mengajukan performance');
+      return;
+    }
     if (_employeeId == null || _employeeId! <= 0) {
       _employeeId = await AppSession.currentEmployeeId();
     }
@@ -305,98 +346,176 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
     }
   }
 
-  Future<void> _openResubmit(Map<String, dynamic> item) async {
-    final int id = int.tryParse('${item['id']}') ?? 0;
-    if (id <= 0) return;
-    final List<PlatformFile> files = await _pickFiles();
-    if (files.isEmpty) return;
-    try {
-      final String? token = await AppSession.resolveToken();
-      final http.MultipartRequest request =
-          http.MultipartRequest('POST', ApiConfig.uri('performance_management.php'))
-            ..headers.addAll(ApiConfig.authHeadersMultipart(token));
-      final Map<String, dynamic> body =
-          EmployeeRequest.performanceResubmitBody(id: id, attachmentName: files.map((PlatformFile f) => f.name).join(', '));
-      body.forEach((String k, dynamic v) => request.fields[k] = v.toString());
-      for (final PlatformFile file in files) {
-        await EmployeeRequest.attachPlatformFile(
-          request,
-          file,
-          fieldNames: const <String>['file[]'],
-        );
-      }
-      final http.StreamedResponse resp =
-          await request.send().timeout(const Duration(seconds: 120));
-      final String respBody = await resp.stream.bytesToString();
-      dynamic decoded;
-      try {
-        decoded = jsonDecode(respBody);
-      } catch (_) {
-        decoded = null;
-      }
-      final bool ok = EmployeeRequest.multipartSucceeded(
-        resp.statusCode,
-        decoded,
-      );
-      if (ok) {
-        AppToast.success('Revisi berhasil dikirim');
-        await _loadData();
-      } else {
-        AppToast.error(
-          EmployeeRequest.responseMessage(
-            decoded,
-            'Gagal mengirim revisi (HTTP ${resp.statusCode})',
-          ),
-        );
-      }
-    } catch (_) {
-      AppToast.error('Gagal terhubung ke server');
+  bool _isVideoFile(PlatformFile file) {
+    final String ext = (file.extension ?? '').toLowerCase().trim();
+    if (const <String>{'mp4', 'mov', 'avi', 'mkv', 'webm', '3gp', 'm4v', 'mpeg', 'mpg'}.contains(ext)) {
+      return true;
     }
+    final String lower = file.name.toLowerCase();
+    return lower.endsWith('.mp4') || lower.endsWith('.mov') || lower.endsWith('.avi') ||
+        lower.endsWith('.mkv') || lower.endsWith('.webm') || lower.endsWith('.3gp') ||
+        lower.endsWith('.m4v') || lower.endsWith('.mpeg') || lower.endsWith('.mpg');
   }
 
-  Future<List<PlatformFile>> _pickFiles() async {
+  Future<List<PlatformFile>> _pickFiles({bool rejectVideo = false}) async {
     try {
       final FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.any,
         allowMultiple: true,
         withData: kIsWeb,
       );
-      if (result != null && result.files.isNotEmpty) return result.files;
+      if (result != null && result.files.isNotEmpty) {
+        final List<PlatformFile> files = result.files;
+        if (rejectVideo) {
+          final List<PlatformFile> videos = files.where(_isVideoFile).toList();
+          if (videos.isNotEmpty) {
+            AppToast.warning('Lampiran video tidak diperbolehkan');
+            return const <PlatformFile>[];
+          }
+        }
+        return files;
+      }
     } catch (_) {
       AppToast.error('Gagal memilih file');
     }
     return const <PlatformFile>[];
   }
 
-  Future<void> _openComment(Map<String, dynamic> item) async {
+  Future<void> _downloadSubmission(Map<String, dynamic> item) async {
+    final dynamic attachmentsRaw = item['attachments'];
+    final List<LampiranPengumuman> items = LampiranPengumuman.listFromJsonValue(attachmentsRaw);
+    LampiranPengumuman? target = items.isNotEmpty ? items.first : null;
+    if (target == null) {
+      final String fileUrl = _pick(item, <String>['file_url', 'attachment', 'url', 'file', 'path', 'lampiran']);
+      final String fileName = _pick(item, <String>['file_name', 'attachment_name', 'nama_file', 'name']);
+      if (fileUrl.isNotEmpty) {
+        target = LampiranPengumuman.fromJsonValue(<String, dynamic>{'url': fileUrl, 'name': fileName});
+      }
+    }
+    if (target == null) {
+      AppToast.warning('Lampiran tidak tersedia');
+      return;
+    }
+    await LampiranPreview.unduh(target, context: context);
+    await _markDownloaded(int.tryParse('${item['id']}') ?? 0);
+  }
+
+  Future<void> _openReply(Map<String, dynamic> item) async {
+    if (!_isDownloaded(item)) {
+      AppToast.warning('Silakan unduh lampiran terlebih dahulu sebelum membalas');
+      return;
+    }
     final int id = int.tryParse('${item['id']}') ?? 0;
     if (id <= 0) return;
     final TextEditingController controller = TextEditingController();
-    final String? text = await showDialog<String>(
+    List<PlatformFile> files = <PlatformFile>[];
+    bool sending = false;
+    final bool? ok = await showDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('Beri Komentar'),
-        content: TextField(
-          controller: controller,
-          maxLines: 4,
-          decoration: const InputDecoration(labelText: 'Komentar SLT'),
-        ),
-        actions: <Widget>[
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Kirim'),
+      builder: (BuildContext ctx) => StatefulBuilder(
+        builder: (BuildContext ctx, StateSetter setLocal) => AlertDialog(
+          title: const Text('Balas Performance'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                TextField(
+                  controller: controller,
+                  maxLines: 4,
+                  decoration: const InputDecoration(labelText: 'Penjelasan'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: sending
+                      ? null
+                      : () async {
+                          final List<PlatformFile> picked = await _pickFiles(rejectVideo: true);
+                          if (picked.isNotEmpty) setLocal(() => files = picked);
+                        },
+                  icon: const Icon(Icons.attach_file, size: 16),
+                  label: Text(files.isEmpty ? 'Pilih Lampiran (tanpa video)' : '${files.length} file dipilih'),
+                ),
+                if (files.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      files.map((PlatformFile f) => f.name).join(', '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ],
+          actions: <Widget>[
+            TextButton(onPressed: sending ? null : () => Navigator.pop(ctx, false), child: const Text('Batal')),
+            FilledButton(
+              onPressed: sending
+                  ? null
+                  : () async {
+                      final String text = controller.text.trim();
+                      if (text.isEmpty) {
+                        AppToast.warning('Penjelasan wajib diisi');
+                        return;
+                      }
+                      if (files.isEmpty) {
+                        AppToast.warning('Silakan lampirkan file (tanpa video)');
+                        return;
+                      }
+                      setLocal(() => sending = true);
+                      try {
+                        final String? token = await AppSession.resolveToken();
+                        final http.MultipartRequest request = http.MultipartRequest(
+                          'POST',
+                          ApiConfig.uri('performance_management.php'),
+                        )..headers.addAll(ApiConfig.authHeadersMultipart(token));
+                        final Map<String, dynamic> body = <String, dynamic>{
+                          'action': 'resubmit',
+                          'id': id,
+                          'komentar': text,
+                          'explanation': text,
+                          'penjelasan': text,
+                          'attachment_name': files.map((PlatformFile f) => f.name).join(', '),
+                        };
+                        body.forEach((String k, dynamic v) => request.fields[k] = v.toString());
+                        for (final PlatformFile file in files) {
+                          await EmployeeRequest.attachPlatformFile(
+                            request,
+                            file,
+                            fieldNames: const <String>['file[]'],
+                          );
+                        }
+                        final http.StreamedResponse resp = await request.send().timeout(const Duration(seconds: 120));
+                        final String respBody = await resp.stream.bytesToString();
+                        dynamic decoded;
+                        try { decoded = jsonDecode(respBody); } catch (_) { decoded = null; }
+                        final bool success = EmployeeRequest.multipartSucceeded(resp.statusCode, decoded);
+                        if (success) {
+                          if (ctx.mounted) Navigator.pop(ctx, true);
+                        } else {
+                          AppToast.error(EmployeeRequest.responseMessage(decoded, 'Gagal mengirim balasan (HTTP ${resp.statusCode})'));
+                          setLocal(() => sending = false);
+                        }
+                      } catch (_) {
+                        AppToast.error('Gagal terhubung ke server');
+                        setLocal(() => sending = false);
+                      }
+                    },
+              child: sending
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Kirim'),
+            ),
+          ],
+        ),
       ),
     );
     controller.dispose();
-    if (text == null || text.isEmpty) return;
-    final bool ok = await _postJson(
-      EmployeeRequest.performanceCommentBody(id: id, komentar: text),
-      'Komentar terkirim',
-    );
-    if (ok) await _loadData();
+    if (ok == true) {
+      AppToast.success('Balasan terkirim');
+      await _loadData();
+    }
   }
 
   Future<void> _openReview(Map<String, dynamic> item) async {
@@ -428,11 +547,13 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const GlassAppBar(title: Text('Performance Management')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openAjukan,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Ajukan Performance'),
-      ),
+      floatingActionButton: _canSubmitPerformance()
+          ? FloatingActionButton.extended(
+              onPressed: _openAjukan,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Ajukan Performance'),
+            )
+          : null,
       body: SafeArea(
         top: false,
         child: Column(
@@ -625,16 +746,18 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
         itemCount: list.length,
         itemBuilder: (BuildContext context, int index) {
           final Map<String, dynamic> item = list[index];
-          final String status = (item['status'] ?? 'submitted').toString();
           final bool ownerView = _tab == 0 && !_isHr;
+          final bool canReply = ownerView && !_isLeader && _isDownloaded(item);
           return _PerformanceCard(
             item: item,
             ownerView: ownerView,
             canReview: _canReview && _truthy(item['can_review']),
             onOpenFile: _openFile,
-            onResubmit: _needsRevision(status) ? () => _openResubmit(item) : null,
-            onComment: () => _openComment(item),
+            onResubmit: null,
+            onComment: () => _openReply(item),
             onReview: () => _openReview(item),
+            onDownload: () => _downloadSubmission(item),
+            canReply: canReply,
           );
         },
       ),
@@ -745,6 +868,8 @@ class _PerformanceCard extends StatelessWidget {
     required this.onResubmit,
     required this.onComment,
     required this.onReview,
+    required this.onDownload,
+    required this.canReply,
   });
 
   final Map<String, dynamic> item;
@@ -754,6 +879,8 @@ class _PerformanceCard extends StatelessWidget {
   final VoidCallback? onResubmit;
   final VoidCallback onComment;
   final VoidCallback onReview;
+  final VoidCallback onDownload;
+  final bool canReply;
 
   @override
   Widget build(BuildContext context) {
@@ -788,7 +915,7 @@ class _PerformanceCard extends StatelessWidget {
             author: atasan.isNotEmpty ? atasan : 'SLT',
             description: deskripsi,
             attachment: adaLampiran
-                ? LampiranDaftar(value: attachmentsRaw, showDownload: true, showShare: true, showTitle: false)
+                ? LampiranDaftar(value: attachmentsRaw, showDownload: false, showShare: true, showTitle: false)
                 : null,
             items: <RiwayatDetailItem>[
               if (periode.isNotEmpty) RiwayatDetailItem(label: 'Periode', value: periode),
@@ -798,10 +925,24 @@ class _PerformanceCard extends StatelessWidget {
                 RiwayatDetailItem(label: 'Komentar ${_pick(c, <String>['nama','nama_lengkap','user_name','name','slt_name'])}', value: _pick(c, <String>['komentar','comment','isi','catatan','message'])),
             ],
             actions: <Widget>[
-              if (fileUrl.isNotEmpty) OutlinedButton.icon(onPressed: () => onOpenFile(fileUrl), icon: const Icon(Icons.attach_file, size: 16), label: const Text('Unduh Lampiran')),
-              if (ownerView && onResubmit != null) FilledButton.icon(onPressed: () { Navigator.pop(context); onResubmit!(); }, icon: const Icon(Icons.upload_file, size: 16), label: const Text('Upload Ulang / Revisi')),
-              if (canReview) OutlinedButton.icon(onPressed: () { Navigator.pop(context); onComment(); }, icon: const Icon(Icons.chat_bubble_outline, size: 16), label: const Text('Beri Komentar')),
-              if (canReview) FilledButton.icon(onPressed: () { Navigator.pop(context); onReview(); }, icon: const Icon(Icons.rate_review_outlined, size: 16), label: const Text('Review / Ubah Status')),
+              if (fileUrl.isNotEmpty || adaLampiran)
+                OutlinedButton.icon(
+                  onPressed: () { Navigator.pop(context); onDownload(); },
+                  icon: const Icon(Icons.download_rounded, size: 16),
+                  label: const Text('Unduh Lampiran'),
+                ),
+              if (canReply)
+                FilledButton.icon(
+                  onPressed: () { Navigator.pop(context); onComment(); },
+                  icon: const Icon(Icons.reply_rounded, size: 16),
+                  label: const Text('Balas'),
+                ),
+              if (canReview)
+                FilledButton.icon(
+                  onPressed: () { Navigator.pop(context); onReview(); },
+                  icon: const Icon(Icons.rate_review_outlined, size: 16),
+                  label: const Text('Review / Ubah Status'),
+                ),
             ],
           )));
         },
@@ -834,7 +975,8 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   void initState() {
     super.initState();
     final String key = widget.initialStatus.toLowerCase().trim();
-    _status = _perfStatusApis.contains(key) ? key : 'on_reviewed';
+    const List<String> allowed = <String>['need_revise', 'approved', 'feedback', 'need_action'];
+    _status = allowed.contains(key) ? key : 'feedback';
   }
 
   @override
@@ -854,6 +996,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
 
   @override
   Widget build(BuildContext context) {
+    const List<String> reviewApis = <String>['need_revise', 'approved', 'feedback', 'need_action'];
     return AlertDialog(
       title: const Text('Ubah Status'),
       content: SingleChildScrollView(
@@ -866,10 +1009,10 @@ class _ReviewDialogState extends State<_ReviewDialog> {
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Status'),
               items: <DropdownMenuItem<String>>[
-                for (int i = 0; i < _perfStatusApis.length; i++)
+                for (final String api in reviewApis)
                   DropdownMenuItem<String>(
-                    value: _perfStatusApis[i],
-                    child: Text(_perfStatusLabels[i]),
+                    value: api,
+                    child: Text(_perfLabel(api)),
                   ),
               ],
               onChanged: (String? v) {
@@ -941,6 +1084,16 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
     }
     if (_files.isEmpty) {
       AppToast.warning('Silakan lampirkan file kinerja');
+      return;
+    }
+    final bool hasVideo = _files.any((PlatformFile f) {
+      final String ext = (f.extension ?? '').toLowerCase().trim();
+      if (const <String>{'mp4','mov','avi','mkv','webm','3gp','m4v','mpeg','mpg'}.contains(ext)) return true;
+      final String n = f.name.toLowerCase();
+      return n.endsWith('.mp4') || n.endsWith('.mov') || n.endsWith('.avi') || n.endsWith('.mkv') || n.endsWith('.webm') || n.endsWith('.3gp') || n.endsWith('.m4v') || n.endsWith('.mpeg') || n.endsWith('.mpg');
+    });
+    if (hasVideo) {
+      AppToast.warning('Lampiran video tidak diperbolehkan');
       return;
     }
     setState(() => _sending = true);
