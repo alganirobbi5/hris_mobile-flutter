@@ -951,8 +951,8 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                   value: applicantName,
                                 ),
                                 RiwayatDetailItem(
-                                  label: 'Tanggal & Jumlah',
-                                  value: '$submitDate ? $nominal',
+                                  label: 'Tanggal',
+                                  value: submitDate,
                                 ),
                                 RiwayatDetailItem(
                                   label: 'Nominal',
@@ -990,7 +990,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                               processStatus: status,
                               processReason: catatan.isNotEmpty ? catatan : null,
                               processSubmissionTime: submitDate,
-                              processSubmissionSubtitle: 'Tanggal: $submitDate\nJumlah: $nominal',
+                              processSubmissionSubtitle: 'Tanggal: $submitDate',
                               processLeaderName: approverName.isEmpty ? 'Atasan' : approverName,
                               processApproverName: approverName.isEmpty ? 'Atasan' : approverName,
                               processPendingSubtitle: 'Belum dilihat oleh atasan',
