@@ -303,7 +303,7 @@ void main() {
     client.close();
   });
 
-  testWidgets('HR wajib mengisi Jabatan saat menambah Leader', (
+  testWidgets('HR wajib memilih karyawan dan jabatan saat menambah Leader', (
     WidgetTester tester,
   ) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -326,26 +326,26 @@ void main() {
     await tester.tap(find.text('Tambah SLT'));
     await tester.pumpAndSettle();
 
-    expect(find.text('PILIH USER'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text('JABATAN'),
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Tambah SLT'), findsWidgets);
+    expect(find.text('Cari Karyawan'), findsOneWidget);
+    expect(find.text('Nama Karyawan'), findsOneWidget);
+    expect(find.text('Jabatan'), findsWidgets);
 
-    await tester.tap(find.text('Simpan'));
+    await tester.tap(find.text('Simpan').last);
     await tester.pumpAndSettle();
-    expect(find.text('Jabatan wajib diisi'), findsOneWidget);
+    expect(find.text('Karyawan wajib dipilih'), findsOneWidget);
+    expect(find.text('Jabatan wajib dipilih'), findsOneWidget);
     expect(addBodies, isEmpty);
 
     await tester.tap(find.byType(DropdownButtonFormField<int>));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Calon Leader').last);
+    await tester.tap(find.textContaining('Calon Leader').last);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField), 'Kepala Bagian');
-    await tester.tap(find.text('Simpan'));
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kepala Bagian').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan').last);
     await tester.pumpAndSettle();
 
     expect(addBodies, hasLength(1));

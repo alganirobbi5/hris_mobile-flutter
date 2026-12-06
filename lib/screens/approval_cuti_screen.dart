@@ -15,10 +15,10 @@ import '../services/cuti_refresh.dart';
 import '../services/izin_keluar_service.dart';
 import '../services/leave_balance.dart';
 import '../services/leave_leader_service.dart';
+import '../services/karyawan_service.dart';
+import '../services/karyawan_option_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/whatsapp_helper.dart';
-import '../widgets/app_form_field.dart';
-import '../widgets/app_text_field.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/section_card.dart';
 import '../widgets/status_badge.dart';
@@ -426,143 +426,17 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
     final String namaBulan = DateFormat('MMMM', 'id_ID')
         .format(DateTime(_tahunRingkasan, _bulanRingkasan));
     final bool sibuk = _isLoading || _isLoadingIzin;
-
-    return SectionCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.calendar_month_rounded,
-                  size: 20,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Ringkasan Bulan $namaBulan $_tahunRingkasan',
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    const Text(
-                      'Statistik pengajuan izin keluar karyawan',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(
-                width: 36,
-                height: 36,
-                child: _isLoadingIzin
-                    ? const Padding(
-                        padding: EdgeInsets.all(9),
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.primary,
-                        ),
-                      )
-                    : IconButton(
-                        onPressed: _fetchIzinKeluar,
-                        tooltip: 'Muat ulang ringkasan',
-                        color: AppColors.primary,
-                        icon: const Icon(Icons.refresh_rounded, size: 20),
-                      ),
-              ),
-            ],
-          ),
-          if (_izinError != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              '$_izinError',
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton(
-                onPressed: sibuk ? null : () => _geserBulanRingkasan(-1),
-                tooltip: 'Bulan sebelumnya',
-                icon: const Icon(Icons.chevron_left_rounded, size: 20),
-              ),
-              Text(
-                '$_bulanRingkasan/$_tahunRingkasan',
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              IconButton(
-                onPressed: sibuk ? null : () => _geserBulanRingkasan(1),
-                tooltip: 'Bulan berikutnya',
-                icon: const Icon(Icons.chevron_right_rounded, size: 20),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              _buildRingkasanStat(
-                label: 'Total',
-                value: _izinStatusCount('all'),
-                color: AppColors.primary,
-                icon: Icons.format_list_bulleted_rounded,
-                filterKey: 'all',
-              ),
-              const SizedBox(width: 8),
-              _buildRingkasanStat(
-                label: 'Menunggu',
-                value: _izinStatusCount('pending'),
-                color: AppColors.pending,
-                icon: Icons.schedule_rounded,
-                filterKey: 'pending',
-              ),
-              const SizedBox(width: 8),
-              _buildRingkasanStat(
-                label: 'Disetujui',
-                value: _izinStatusCount('approved'),
-                color: AppColors.success,
-                icon: Icons.check_circle_outline_rounded,
-                filterKey: 'approved',
-              ),
-              const SizedBox(width: 8),
-              _buildRingkasanStat(
-                label: 'Ditolak',
-                value: _izinStatusCount('rejected'),
-                color: AppColors.danger,
-                icon: Icons.cancel_outlined,
-                filterKey: 'rejected',
-              ),
-            ],
-          ),
-        ],
-      ),
+    return _buildRingkasanCardShell(
+      namaBulan: namaBulan,
+      subtitle: 'Statistik pengajuan izin keluar karyawan',
+      isRefreshing: _isLoadingIzin,
+      onRefresh: _fetchIzinKeluar,
+      error: _izinError,
+      sibuk: sibuk,
+      total: _izinStatusCount('all'),
+      menunggu: _izinStatusCount('pending'),
+      disetujui: _izinStatusCount('approved'),
+      ditolak: _izinStatusCount('rejected'),
     );
   }
 
@@ -753,6 +627,57 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
               StatusBadge(label: statusLabel, color: statusColor),
             ],
           ),
+                    const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.notes_rounded, size: 15, color: AppColors.textSecondary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        item.alasan,
+                        style: const TextStyle(fontSize: 12.5, height: 1.35, color: AppColors.textPrimary),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(Icons.date_range_rounded, size: 15, color: AppColors.textSecondary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '${_formatDate(item.tanggal)} • ${item.jamKeluarPendek} - ${item.jamKembaliPendek}',
+                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(Icons.label_outline_rounded, size: 15, color: AppColors.textSecondary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(item.kategori, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 6),
           Align(
             alignment: Alignment.centerLeft,
@@ -766,69 +691,6 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(
-                Icons.notes_rounded,
-                size: 15,
-                color: AppColors.textSecondary,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  item.alasan,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    height: 1.35,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              const Icon(
-                Icons.date_range_rounded,
-                size: 15,
-                color: AppColors.textSecondary,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  '${_formatDate(item.tanggal)} • '
-                  '${item.jamKeluarPendek} - ${item.jamKembaliPendek}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              const Icon(
-                Icons.label_outline_rounded,
-                size: 15,
-                color: AppColors.textSecondary,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  item.kategori,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
-            ],
           ),
           if (item.catatanHr.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -1127,7 +989,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
     final _TambahLeaderResult? hasil = await showDialog<_TambahLeaderResult>(
       context: context,
       builder: (BuildContext dialogContext) =>
-          _TambahLeaderDialog(users: _eligibleUsers),
+          _TambahLeaderDialog(users: _eligibleUsers, client: _client),
     );
     if (hasil == null || !mounted) return;
     try {
@@ -1147,7 +1009,8 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
   Future<void> _editLeaderDialog(LeaveLeader leader) async {
     final String? jabatan = await showDialog<String>(
       context: context,
-      builder: (BuildContext dialogContext) => _EditLeaderDialog(leader: leader),
+      builder: (BuildContext dialogContext) =>
+          _EditLeaderDialog(leader: leader, client: _client),
     );
     if (jabatan == null || !mounted) return;
     try {
@@ -1213,140 +1076,156 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
     final String namaBulan = DateFormat('MMMM', 'id_ID')
         .format(DateTime(_tahunRingkasan, _bulanRingkasan));
     final bool sibuk = _isLoading || _isLoadingIzin;
+    return _buildRingkasanCardShell(
+      namaBulan: namaBulan,
+      subtitle: 'Statistik pengajuan cuti karyawan',
+      isRefreshing: _isLoading,
+      onRefresh: _fetchPengajuan,
+      error: _error,
+      sibuk: sibuk,
+      total: _cutiStatusCount('all'),
+      menunggu: _cutiStatusCount('pending'),
+      disetujui: _cutiStatusCount('approved'),
+      ditolak: _cutiStatusCount('rejected'),
+    );
+  }
 
+  Widget _buildRingkasanCardShell({
+    required String namaBulan,
+    required String subtitle,
+    required bool isRefreshing,
+    required VoidCallback onRefresh,
+    required String? error,
+    required bool sibuk,
+    required int total,
+    required int menunggu,
+    required int disetujui,
+    required int ditolak,
+  }) {
     return SectionCard(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.calendar_month_rounded,
-                  size: 20,
-                  color: AppColors.primary,
-                ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: <Color>[
+                  AppColors.primary.withValues(alpha: 0.10),
+                  AppColors.primary.withValues(alpha: 0.03),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.primary.withValues(alpha: 0.14)),
+                  ),
+                  child: const Icon(Icons.insights_rounded, size: 20, color: AppColors.primary),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Ringkasan Bulan $namaBulan $_tahunRingkasan',
+                        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(subtitle, style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: isRefreshing
+                      ? const Padding(
+                          padding: EdgeInsets.all(9),
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                        )
+                      : IconButton(
+                          onPressed: onRefresh,
+                          tooltip: 'Muat ulang ringkasan',
+                          color: AppColors.primary,
+                          icon: const Icon(Icons.refresh_rounded, size: 20),
+                        ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (error != null) ...[
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.danger.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(error, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                  ),
+                ],
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        onPressed: sibuk ? null : () => _geserBulanRingkasan(-1),
+                        tooltip: 'Bulan sebelumnya',
+                        icon: const Icon(Icons.chevron_left_rounded, size: 20),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
+                        child: Text(
+                          '$_bulanRingkasan/$_tahunRingkasan',
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: sibuk ? null : () => _geserBulanRingkasan(1),
+                        tooltip: 'Bulan berikutnya',
+                        icon: const Icon(Icons.chevron_right_rounded, size: 20),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
                   children: [
-                    Text(
-                      'Ringkasan Bulan $namaBulan $_tahunRingkasan',
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    const Text(
-                      'Statistik pengajuan cuti karyawan',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
+                    _buildRingkasanStat(label: 'Total', value: total, color: AppColors.primary, icon: Icons.format_list_bulleted_rounded, filterKey: 'all'),
+                    const SizedBox(width: 8),
+                    _buildRingkasanStat(label: 'Menunggu', value: menunggu, color: AppColors.pending, icon: Icons.schedule_rounded, filterKey: 'pending'),
+                    const SizedBox(width: 8),
+                    _buildRingkasanStat(label: 'Disetujui', value: disetujui, color: AppColors.success, icon: Icons.check_circle_outline_rounded, filterKey: 'approved'),
+                    const SizedBox(width: 8),
+                    _buildRingkasanStat(label: 'Ditolak', value: ditolak, color: AppColors.danger, icon: Icons.cancel_outlined, filterKey: 'rejected'),
                   ],
                 ),
-              ),
-              SizedBox(
-                width: 36,
-                height: 36,
-                child: _isLoading
-                    ? const Padding(
-                        padding: EdgeInsets.all(9),
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.primary,
-                        ),
-                      )
-                    : IconButton(
-                        onPressed: _fetchPengajuan,
-                        tooltip: 'Muat ulang ringkasan',
-                        color: AppColors.primary,
-                        icon: const Icon(Icons.refresh_rounded, size: 20),
-                      ),
-              ),
-            ],
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              '$_error',
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
-              ),
+              ],
             ),
-          ],
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton(
-                onPressed: sibuk ? null : () => _geserBulanRingkasan(-1),
-                tooltip: 'Bulan sebelumnya',
-                icon: const Icon(Icons.chevron_left_rounded, size: 20),
-              ),
-              Text(
-                '$_bulanRingkasan/$_tahunRingkasan',
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              IconButton(
-                onPressed: sibuk ? null : () => _geserBulanRingkasan(1),
-                tooltip: 'Bulan berikutnya',
-                icon: const Icon(Icons.chevron_right_rounded, size: 20),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              _buildRingkasanStat(
-                label: 'Total',
-                value: _cutiStatusCount('all'),
-                color: AppColors.primary,
-                icon: Icons.format_list_bulleted_rounded,
-                filterKey: 'all',
-              ),
-              const SizedBox(width: 8),
-              _buildRingkasanStat(
-                label: 'Menunggu',
-                value: _cutiStatusCount('pending'),
-                color: AppColors.pending,
-                icon: Icons.schedule_rounded,
-                filterKey: 'pending',
-              ),
-              const SizedBox(width: 8),
-              _buildRingkasanStat(
-                label: 'Disetujui',
-                value: _cutiStatusCount('approved'),
-                color: AppColors.success,
-                icon: Icons.check_circle_outline_rounded,
-                filterKey: 'approved',
-              ),
-              const SizedBox(width: 8),
-              _buildRingkasanStat(
-                label: 'Ditolak',
-                value: _cutiStatusCount('rejected'),
-                color: AppColors.danger,
-                icon: Icons.cancel_outlined,
-                filterKey: 'rejected',
-              ),
-            ],
           ),
         ],
       ),
@@ -2031,15 +1910,51 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
               item.endTime.isNotEmpty) ...<Widget>[
             const SizedBox(height: 6),
             Text(
-              'Jam: ${_formatJamSingkat(item.startTime)} - '
-              '${_formatJamSingkat(item.endTime)}',
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.primary,
-              ),
+              'Jam: ${_formatJamSingkat(item.startTime)} - ${_formatJamSingkat(item.endTime)}',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary),
             ),
           ],
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.notes_rounded, size: 15, color: AppColors.textSecondary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        item.reason,
+                        style: const TextStyle(fontSize: 12.5, height: 1.35, color: AppColors.textPrimary),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(Icons.date_range_rounded, size: 15, color: AppColors.textSecondary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '${_formatDate(item.leaveFrom)} - ${_formatDate(item.leaveTo)}',
+                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 6),
           Align(
             alignment: Alignment.centerLeft,
@@ -2053,49 +1968,6 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(
-                Icons.notes_rounded,
-                size: 15,
-                color: AppColors.textSecondary,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  item.reason,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    height: 1.35,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              const Icon(
-                Icons.date_range_rounded,
-                size: 15,
-                color: AppColors.textSecondary,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  '${_formatDate(item.leaveFrom)} - '
-                  '${_formatDate(item.leaveTo)}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
-            ],
           ),
           if (item.comment.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -2377,94 +2249,238 @@ class _TambahLeaderResult {
 }
 
 class _TambahLeaderDialog extends StatefulWidget {
-  const _TambahLeaderDialog({required this.users});
+  const _TambahLeaderDialog({required this.users, this.client});
 
   final List<EligibleLeaveUser> users;
+  final http.Client? client;
 
   @override
   State<_TambahLeaderDialog> createState() => _TambahLeaderDialogState();
 }
 
 class _TambahLeaderDialogState extends State<_TambahLeaderDialog> {
-  int? _selectedUserId;
-  final TextEditingController _jabatanController = TextEditingController();
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _searchController = TextEditingController();
+  List<KaryawanItem> _employees = const <KaryawanItem>[];
+  List<KaryawanOption> _jabatanOptions = const <KaryawanOption>[];
+  int? _selectedUserId;
+  String? _selectedJabatan;
+  bool _loading = true;
+  String? _loadError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
 
   @override
   void dispose() {
-    _jabatanController.dispose();
+    _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadData() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    try {
+      final List<Object> results = await Future.wait<Object>(<Future<Object>>[
+        KaryawanService.fetchAll(client: widget.client),
+        KaryawanOptionService.fetchAll(client: widget.client),
+      ]);
+      final List<KaryawanItem> employees = results[0] as List<KaryawanItem>;
+      final KaryawanOptionsResult master = results[1] as KaryawanOptionsResult;
+      final Set<int> eligibleIds = widget.users.map((e) => e.userId).toSet();
+      List<KaryawanItem> filtered = employees
+          .where((e) => eligibleIds.contains(e.userId) || eligibleIds.contains(e.id))
+          .toList();
+      if (filtered.isEmpty && widget.users.isNotEmpty) {
+        filtered = widget.users
+            .map((EligibleLeaveUser u) => KaryawanItem(
+                  id: u.employeeId ?? u.userId,
+                  namaLengkap: u.namaLengkap.isNotEmpty ? u.namaLengkap : u.username,
+                  username: u.username,
+                  email: '',
+                  mobileNo: '',
+                  statusAktif: true,
+                  nik: '',
+                  userId: u.userId,
+                ))
+            .toList();
+      }
+      filtered.sort((a, b) => a.namaLengkap.toLowerCase().compareTo(b.namaLengkap.toLowerCase()));
+      final List<KaryawanOption> jabatan = List<KaryawanOption>.from(master.designations)
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      if (!mounted) return;
+      setState(() {
+        _employees = filtered;
+        _jabatanOptions = jabatan;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      final List<KaryawanItem> fallback = widget.users
+          .map((EligibleLeaveUser u) => KaryawanItem(
+                id: u.employeeId ?? u.userId,
+                namaLengkap: u.namaLengkap.isNotEmpty ? u.namaLengkap : u.username,
+                username: u.username,
+                email: '',
+                mobileNo: '',
+                statusAktif: true,
+                nik: '',
+                userId: u.userId,
+              ))
+          .toList()
+        ..sort((a, b) => a.namaLengkap.toLowerCase().compareTo(b.namaLengkap.toLowerCase()));
+      setState(() {
+        _employees = fallback;
+        _jabatanOptions = const <KaryawanOption>[];
+        _loading = false;
+      });
+    }
+  }
+
+  List<KaryawanItem> get _filteredEmployees {
+    final String q = _searchController.text.trim().toLowerCase();
+    if (q.isEmpty) return _employees;
+    return _employees.where((KaryawanItem e) {
+      final String nama = e.namaLengkap.toLowerCase();
+      final String user = e.username.toLowerCase();
+      final String nik = e.nik.toLowerCase();
+      return nama.contains(q) || user.contains(q) || nik.contains(q);
+    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
+    final List<KaryawanItem> visibleEmployees = List<KaryawanItem>.from(_filteredEmployees);
+    if (_selectedUserId != null &&
+        !visibleEmployees.any((e) => (e.userId > 0 ? e.userId : e.id) == _selectedUserId)) {
+      for (final KaryawanItem e in _employees) {
+        final int id = e.userId > 0 ? e.userId : e.id;
+        if (id == _selectedUserId) {
+          visibleEmployees.insert(0, e);
+          break;
+        }
+      }
+    }
+
     return AlertDialog(
-      title: const Text('Tambah SLT'),
-      content: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              const FormSectionHeader(
-                title: 'Data SLT',
-                icon: Icons.supervisor_account_outlined,
-              ),
-              AppFormDropdown<int>(
-                label: 'Pilih User',
-                value: _selectedUserId,
-                hint: 'Pilih karyawan',
-                prefixIcon: Icons.person_outline_rounded,
-                items: widget.users
-                    .map(
-                      (EligibleLeaveUser user) => DropdownMenuItem<int>(
-                        value: user.userId,
-                        child: Text(
-                          user.namaLengkap.isEmpty
-                              ? user.username
-                              : user.namaLengkap,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: const Text('Tambah SLT', style: TextStyle(fontWeight: FontWeight.w800)),
+      content: SizedBox(
+        width: 460,
+        child: _loading
+            ? const Padding(padding: EdgeInsets.symmetric(vertical: 28), child: Center(child: CircularProgressIndicator()))
+            : _loadError != null
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(_loadError!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
+                      const SizedBox(height: 10),
+                      TextButton.icon(onPressed: _loadData, icon: const Icon(Icons.refresh_rounded), label: const Text('Coba lagi')),
+                    ],
+                  )
+                : Form(
+                    key: _formKey,
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          TextField(
+                            controller: _searchController,
+                            onChanged: (_) => setState(() {}),
+                            decoration: InputDecoration(
+                              labelText: 'Cari Karyawan',
+                              hintText: 'Ketik nama karyawan',
+                              prefixIcon: const Icon(Icons.search_rounded),
+                              isDense: true,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                              suffixIcon: _searchController.text.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Bersihkan pencarian',
+                                      onPressed: () {
+                                        _searchController.clear();
+                                        setState(() {});
+                                      },
+                                      icon: const Icon(Icons.close_rounded),
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<int>(
+                            // ignore: deprecated_member_use
+                            value: _selectedUserId,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              labelText: 'Nama Karyawan',
+                              hintText: 'Pilih karyawan',
+                              prefixIcon: const Icon(Icons.person_outline_rounded),
+                              isDense: true,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            items: visibleEmployees.map((KaryawanItem e) {
+                              final int value = e.userId > 0 ? e.userId : e.id;
+                              final String nik = e.nik.trim();
+                              final String nama = e.namaLengkap.isNotEmpty ? e.namaLengkap : e.username;
+                              final String label = nik.isNotEmpty ? '$nama • $nik' : nama;
+                              return DropdownMenuItem<int>(value: value, child: Text(label, overflow: TextOverflow.ellipsis));
+                            }).toList(),
+                            onChanged: (int? value) => setState(() => _selectedUserId = value),
+                            validator: (int? value) => value == null ? 'Karyawan wajib dipilih' : null,
+                          ),
+                          if (visibleEmployees.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                _searchController.text.trim().isEmpty
+                                    ? 'Tidak ada karyawan yang tersedia untuk ditambahkan.'
+                                    : 'Karyawan tidak ditemukan.',
+                                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                              ),
+                            ),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<String>(
+                            // ignore: deprecated_member_use
+                            value: _jabatanOptions.any((o) => o.name == _selectedJabatan) ? _selectedJabatan : null,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              labelText: 'Jabatan',
+                              hintText: 'Pilih jabatan',
+                              prefixIcon: const Icon(Icons.badge_outlined),
+                              isDense: true,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            items: _jabatanOptions
+                                .map((KaryawanOption o) => DropdownMenuItem<String>(value: o.name, child: Text(o.name, overflow: TextOverflow.ellipsis)))
+                                .toList(),
+                            onChanged: _jabatanOptions.isEmpty ? null : (String? value) => setState(() => _selectedJabatan = value),
+                            validator: (String? value) => (value == null || value.trim().isEmpty) ? 'Jabatan wajib dipilih' : null,
+                          ),
+                          if (_jabatanOptions.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 8),
+                              child: Text('Belum ada data jabatan. Tambahkan di Kelola Divisi & Departemen.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                            ),
+                        ],
                       ),
-                    )
-                    .toList(),
-                validator: (int? value) =>
-                    value == null ? 'User wajib dipilih' : null,
-                onChanged: (int? value) =>
-                    setState(() => _selectedUserId = value),
-              ),
-              const SizedBox(height: 14),
-              AppTextField(
-                label: 'Jabatan',
-                hint: 'Contoh: Kepala Bagian',
-                controller: _jabatanController,
-                prefixIcon: Icons.work_outline_rounded,
-                validator: (String? value) =>
-                    (value == null || value.trim().isEmpty)
-                        ? 'Jabatan wajib diisi'
-                        : null,
-              ),
-            ],
-          ),
-        ),
+                    ),
+                  ),
       ),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Batal'),
-        ),
+        OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Batal')),
         FilledButton(
-          onPressed: () {
-            if (_formKey.currentState!.validate()) {
-              Navigator.of(context).pop(
-                _TambahLeaderResult(
-                  _selectedUserId!,
-                  _jabatanController.text.trim(),
-                ),
-              );
-            }
-          },
+          onPressed: (_loading || _loadError != null)
+              ? null
+              : () {
+                  if (!_formKey.currentState!.validate()) return;
+                  Navigator.of(context).pop(_TambahLeaderResult(_selectedUserId!, _selectedJabatan!.trim()));
+                },
           child: const Text('Simpan'),
         ),
       ],
@@ -2473,80 +2489,114 @@ class _TambahLeaderDialogState extends State<_TambahLeaderDialog> {
 }
 
 class _EditLeaderDialog extends StatefulWidget {
-  const _EditLeaderDialog({required this.leader});
+  const _EditLeaderDialog({required this.leader, this.client});
 
   final LeaveLeader leader;
+  final http.Client? client;
 
   @override
   State<_EditLeaderDialog> createState() => _EditLeaderDialogState();
 }
 
 class _EditLeaderDialogState extends State<_EditLeaderDialog> {
-  late final TextEditingController _jabatanController;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  String? _selectedJabatan;
+  List<KaryawanOption> _jabatanOptions = const <KaryawanOption>[];
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _jabatanController = TextEditingController(text: widget.leader.jabatan);
+    _selectedJabatan = widget.leader.jabatan.trim().isEmpty ? null : widget.leader.jabatan.trim();
+    _load();
   }
 
-  @override
-  void dispose() {
-    _jabatanController.dispose();
-    super.dispose();
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final KaryawanOptionsResult master = await KaryawanOptionService.fetchAll(client: widget.client);
+      final List<KaryawanOption> jabatan = List<KaryawanOption>.from(master.designations)
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      if (!mounted) return;
+      setState(() {
+        _jabatanOptions = jabatan;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _jabatanOptions = const <KaryawanOption>[];
+        _loading = false;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final LeaveLeader leader = widget.leader;
+    final List<KaryawanOption> options = List<KaryawanOption>.from(_jabatanOptions);
+    final String? current = _selectedJabatan;
+    if (current != null && current.isNotEmpty && !options.any((o) => o.name == current)) {
+      options.insert(0, KaryawanOption(id: -1, name: current));
+    }
     return AlertDialog(
-      title: const Text('Edit SLT'),
-      content: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              const FormSectionHeader(
-                title: 'Data SLT',
-                icon: Icons.supervisor_account_outlined,
-              ),
-              TextFormField(
-                initialValue: leader.nama,
-                readOnly: true,
-                decoration: const InputDecoration(
-                  labelText: 'Nama User',
-                  prefixIcon: Icon(Icons.person_outline_rounded),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: const Text('Edit SLT', style: TextStyle(fontWeight: FontWeight.w800)),
+      content: SizedBox(
+        width: 420,
+        child: _loading
+            ? const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: CircularProgressIndicator()))
+            : Form(
+                key: _formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    TextFormField(
+                      initialValue: widget.leader.nama,
+                      readOnly: true,
+                      decoration: InputDecoration(
+                        labelText: 'Nama SLT',
+                        prefixIcon: const Icon(Icons.person_outline_rounded),
+                        isDense: true,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      // ignore: deprecated_member_use
+                      value: options.any((o) => o.name == _selectedJabatan) ? _selectedJabatan : null,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: 'Jabatan',
+                        hintText: 'Pilih jabatan',
+                        prefixIcon: const Icon(Icons.badge_outlined),
+                        isDense: true,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      items: options
+                          .map((KaryawanOption o) => DropdownMenuItem<String>(value: o.name, child: Text(o.name, overflow: TextOverflow.ellipsis)))
+                          .toList(),
+                      onChanged: options.isEmpty ? null : (String? value) => setState(() => _selectedJabatan = value),
+                      validator: (String? value) => (value == null || value.trim().isEmpty) ? 'Jabatan wajib dipilih' : null,
+                    ),
+                    if (_jabatanOptions.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: Text('Belum ada data jabatan. Tambahkan di Kelola Divisi & Departemen.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                      ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 14),
-              AppTextField(
-                label: 'Jabatan',
-                hint: 'Contoh: Kepala Bagian',
-                controller: _jabatanController,
-                prefixIcon: Icons.work_outline_rounded,
-                validator: (String? value) =>
-                    (value == null || value.trim().isEmpty)
-                        ? 'Jabatan wajib diisi'
-                        : null,
-              ),
-            ],
-          ),
-        ),
       ),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Batal'),
-        ),
+        OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Batal')),
         FilledButton(
-          onPressed: () {
-            if (_formKey.currentState!.validate()) {
-              Navigator.of(context).pop(_jabatanController.text.trim());
-            }
-          },
+          onPressed: _loading
+              ? null
+              : () {
+                  if (!_formKey.currentState!.validate()) return;
+                  Navigator.of(context).pop(_selectedJabatan!.trim());
+                },
           child: const Text('Simpan'),
         ),
       ],
