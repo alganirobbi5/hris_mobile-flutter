@@ -8,6 +8,7 @@ import '../services/pengajuan_kategori_service.dart';
 import '../widgets/glass_app_bar.dart';
 import '../services/leave_leader_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
@@ -144,11 +145,11 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
   Future<void> _submit() async {
     final String alasan = _alasanController.text.trim();
     if (alasan.isEmpty) {
-      _showMessage('Alasan wajib diisi.');
+      AppToast.warning('Alasan wajib diisi.');
       return;
     }
     if (_selectedLeaderId == null) {
-      _showMessage('Pilih SLT pemberi persetujuan terlebih dahulu.');
+      AppToast.warning('Pilih SLT pemberi persetujuan terlebih dahulu.');
       return;
     }
     if (!mounted) return;
@@ -165,12 +166,12 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
       );
       if (!mounted) return;
       _alasanController.clear();
-      _showMessage('Pengajuan izin keluar berhasil dikirim.');
+      AppToast.success('Pengajuan izin keluar berhasil dikirim.');
       await _fetchData();
     } on IzinKeluarException catch (e) {
-      if (mounted) _showMessage(e.message);
+      if (mounted) AppToast.error(e.message);
     } catch (_) {
-      if (mounted) _showMessage('Gagal terhubung ke server.');
+      if (mounted) AppToast.error('Gagal terhubung ke server.');
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -255,11 +256,7 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
     };
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
+
 
   @override
   Widget build(BuildContext context) {
