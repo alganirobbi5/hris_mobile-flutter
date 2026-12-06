@@ -58,15 +58,21 @@ void main() {
     expect(find.text('DOKUMEN UTAMA'), findsOneWidget);
     expect(find.text('Aturan cuti tahunan'), findsOneWidget);
     expect(find.text('+1 lampiran lainnya'), findsOneWidget);
-    expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+    expect(find.byIcon(Icons.more_horiz_rounded), findsOneWidget);
 
-    await tester.tap(find.text('BACA'));
+    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Dokumen'), findsOneWidget);
+    expect(find.text('Hapus Dokumen'), findsOneWidget);
+
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('SOP Cuti'));
     await tester.pump();
     expect(tapped, isTrue);
   });
 
-  testWidgets('detail regulasi menampilkan deskripsi dan lampiran dengan unduh', (
+  testWidgets('detail regulasi menampilkan deskripsi dan lampiran', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -81,7 +87,7 @@ void main() {
     expect(find.text('REG-001'), findsOneWidget);
     expect(find.text('SOP Cuti'), findsOneWidget);
     expect(find.text('Aturan cuti tahunan'), findsOneWidget);
-    expect(find.text('LAMPIRAN (2)'), findsOneWidget);
+    expect(find.text('LAMPIRAN DOKUMEN (2)'), findsOneWidget);
     expect(find.byType(LampiranPreview), findsNWidgets(2));
     expect(find.byIcon(Icons.download_rounded), findsOneWidget);
     expect(find.byIcon(Icons.fullscreen_rounded), findsOneWidget);
