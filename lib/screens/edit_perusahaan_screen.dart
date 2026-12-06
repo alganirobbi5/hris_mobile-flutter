@@ -75,16 +75,15 @@ class _EditPerusahaanScreenState extends State<EditPerusahaanScreen> {
     final int comma = _logo.indexOf(',');
     if (_logo.startsWith('data:image/') && comma > 0) {
       try {
-        return Padding(
-          padding: const EdgeInsets.all(6),
-          child: Image.memory(
-            base64Decode(_logo.substring(comma + 1)),
-            fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => const Icon(
-              Icons.business_outlined,
-              color: AppColors.primary,
-              size: 28,
-            ),
+        return Image.memory(
+          base64Decode(_logo.substring(comma + 1)),
+          fit: BoxFit.contain,
+          width: double.infinity,
+          height: double.infinity,
+          errorBuilder: (_, _, _) => const Icon(
+            Icons.business_outlined,
+            color: AppColors.primary,
+            size: 28,
           ),
         );
       } catch (_) {
@@ -121,22 +120,36 @@ class _EditPerusahaanScreenState extends State<EditPerusahaanScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final double width = MediaQuery.sizeOf(context).width;
+    final double horizontal = width < 420 ? 16 : 20;
+    final double cardPadding = width < 420 ? 14 : 16;
+    final double logoHeight = width < 420 ? 96 : 120;
+
     return Scaffold(
       appBar: const GlassAppBar(title: Text('Edit Perusahaan')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              const Text(
-                'Ubah identitas dan logo perusahaan. Perubahan akan berlaku '
-                'untuk seluruh karyawan di perusahaan ini.',
-                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 20),
+      body: SafeArea(
+        top: false,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            return SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 32),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        const Text(
+                          'Ubah identitas dan logo perusahaan. Perubahan akan berlaku '
+                          'untuk seluruh karyawan di perusahaan ini.',
+                          style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.5),
+                        ),
+                        const SizedBox(height: 20),
               SectionCard(
+                padding: EdgeInsets.all(cardPadding),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
@@ -166,6 +179,7 @@ class _EditPerusahaanScreenState extends State<EditPerusahaanScreen> {
               ),
               const SizedBox(height: 16),
               SectionCard(
+                padding: EdgeInsets.all(cardPadding),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
@@ -177,7 +191,8 @@ class _EditPerusahaanScreenState extends State<EditPerusahaanScreen> {
                       onTap: _pilihLogo,
                       borderRadius: BorderRadius.circular(14),
                       child: Container(
-                        height: 100,
+                        height: logoHeight,
+                        width: double.infinity,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: AppColors.field,
@@ -185,26 +200,33 @@ class _EditPerusahaanScreenState extends State<EditPerusahaanScreen> {
                           border: Border.all(color: AppColors.border),
                         ),
                         child: _logo.isNotEmpty
-                            ? ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: _logoPreview(),
+                            ? Padding(
+                                padding: const EdgeInsets.all(10),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: SizedBox.expand(child: _logoPreview()),
+                                ),
                               )
-                            : const Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: <Widget>[
-                                  Icon(
-                                    Icons.add_photo_alternate_outlined,
-                                    color: AppColors.primary,
-                                  ),
-                                  SizedBox(height: 6),
-                                  Text(
-                                    'Pilih logo perusahaan',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textSecondary,
+                            : const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 16),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: <Widget>[
+                                    Icon(
+                                      Icons.add_photo_alternate_outlined,
+                                      color: AppColors.primary,
                                     ),
-                                  ),
-                                ],
+                                    SizedBox(height: 6),
+                                    Text(
+                                      'Pilih logo perusahaan',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                       ),
                     ),
@@ -218,8 +240,13 @@ class _EditPerusahaanScreenState extends State<EditPerusahaanScreen> {
                 isLoading: _isLoading,
                 onPressed: _simpan,
               ),
-            ],
-          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
