@@ -1,9 +1,6 @@
-﻿import 'dart:convert';
-
+﻿
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import '../models/lampiran_pengumuman.dart';
@@ -11,9 +8,7 @@ import '../widgets/lampiran_preview.dart';
 
 import '../services/app_session.dart';
 import '../services/hr_ticket_service.dart';
-import '../services/karyawan_service.dart';
 import '../theme/app_theme.dart';
-import '../utils/platform_file_io.dart' as platform_file;
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
@@ -58,7 +53,6 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
 
   List<HrTicket> _tickets = const <HrTicket>[];
   String _adminType = _adminTypes.first;
-  String _kategoriFilter = 'semua';
   DateTime? _neededDate;
   List<PlatformFile> _attachments = <PlatformFile>[];
   bool _isHr = AppSession.isHr;
@@ -86,13 +80,8 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
 
   bool get _hrMode => widget.isHrMode ?? _isHr;
 
-  List<HrTicket> _filteredTickets() {
-    final List<HrTicket> visible = _tickets.where((HrTicket t) {
-      if (_kategoriFilter == 'semua') return true;
-      final String j = (t.adminType.isNotEmpty ? t.adminType : t.type).toLowerCase();
-      final bool isSurat = j.contains('surat');
-      return _kategoriFilter == 'surat' ? isSurat : !isSurat;
-    }).toList();
+  List<HrTicket> _visibleTickets() {
+    final List<HrTicket> visible = List<HrTicket>.from(_tickets);
     int rank(HrTicket t) {
       switch (hrTicketStatusGroup(t.status)) {
         case 'pending':
@@ -212,17 +201,6 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
     }
   }
 
-  Future<String> _fileToDataUrl(PlatformFile file) async {
-    List<int> bytes = file.bytes?.toList() ?? const <int>[];
-    final String? safePath = kIsWeb ? null : file.path;
-    if (bytes.isEmpty && !kIsWeb && safePath != null && safePath.isNotEmpty) {
-      bytes = (await platform_file.readFileBytes(safePath))?.toList() ??
-          const <int>[];
-    }
-    final String mime = HrTicketService.mimeFromExtension(file.extension ?? '');
-    return 'data:$mime;base64,${base64Encode(bytes)}';
-  }
-
   Future<void> _markRead(HrTicket ticket) async {
     try {
       await HrTicketService.markRead(ticket.id, client: widget.httpClient);
@@ -235,258 +213,96 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
     }
   }
 
-  Future<void> _openReply(HrTicket ticket) async {
-    final Map<String, dynamic>? result = await showModalBottomSheet<Map<String, dynamic>>(
+  Future<void> _openDecision(HrTicket ticket, String status) async {
+    final bool approve = status == 'approved';
+    final TextEditingController noteController = TextEditingController();
+    final String? note = await showDialog<String>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (BuildContext ctx) => const _ReplySheet(),
+      builder: (BuildContext ctx) {
+        return AlertDialog(
+          title: Text(approve ? 'Setujui Pengajuan' : 'Tolak Pengajuan'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                approve
+                    ? 'Pengajuan akan disetujui. Anda dapat menambahkan penjelasan untuk karyawan.'
+                    : 'Pengajuan akan ditolak. Anda dapat menambahkan penjelasan untuk karyawan.',
+                style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: noteController,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  labelText: 'Penjelasan',
+                  alignLabelWithHint: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, noteController.text.trim()),
+              style: FilledButton.styleFrom(
+                backgroundColor: approve ? AppColors.success : AppColors.danger,
+                foregroundColor: Colors.white,
+              ),
+              child: Text(approve ? 'Lanjutkan' : 'Lanjutkan'),
+            ),
+          ],
+        );
+      },
     );
-    if (result == null) return;
+    noteController.dispose();
+    if (note == null || !mounted) return;
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: const Text('Konfirmasi Keputusan'),
+        content: Text(
+          approve
+              ? 'Simpan keputusan Setujui untuk pengajuan ini?'
+              : 'Simpan keputusan Tolak untuk pengajuan ini?',
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: approve ? AppColors.success : AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
     try {
-      final List<PlatformFile> files = (result['files'] as List<dynamic>?)
-              ?.whereType<PlatformFile>()
-              .toList() ??
-          <PlatformFile>[];
-      final HrTicketUpload? replyFile =
-          files.isEmpty ? null : await toTicketUpload(files.first);
       await HrTicketService.replyAdminTicket(
         id: ticket.id,
-        status: result['status'] as String,
-        hrReplyNote: result['note'] as String,
-        replyFile: replyFile,
+        status: status,
+        hrReplyNote: note,
+        replyFile: null,
         client: widget.httpClient,
       );
-      if (files.length > 1) {
-        for (final PlatformFile extra in files.skip(1)) {
-          await HrTicketService.attachFile(
-            ticketId: ticket.id,
-            fileName: extra.name,
-            mime: HrTicketService.mimeFromExtension(extra.extension ?? ''),
-            dataUrl: await _fileToDataUrl(extra),
-            client: widget.httpClient,
-          );
-        }
-      }
       if (!mounted) return;
-      AppToast.success('Balasan HR terkirim.');
+      AppToast.success(approve ? 'Pengajuan berhasil disetujui.' : 'Pengajuan berhasil ditolak.');
       await _load();
     } catch (e) {
       if (!mounted) return;
       final String msg = e.toString().replaceFirst('Exception: ', '').trim();
-      AppToast.error(msg.isEmpty ? 'Gagal mengirim balasan HR.' : msg);
+      AppToast.error(msg.isEmpty ? 'Gagal menyimpan keputusan.' : msg);
     }
-  }
-
-  Future<void> _showIssueSuratForm() async {
-    List<KaryawanItem> karyawan = const <KaryawanItem>[];
-    try {
-      karyawan = await KaryawanService.fetchAll();
-    } catch (_) {}
-    if (!mounted) return;
-    KaryawanItem? selected = karyawan.isNotEmpty ? karyawan.first : null;
-    String type = 'Surat Teguran';
-    final TextEditingController nomorController = TextEditingController();
-    final TextEditingController tanggalController = TextEditingController();
-    final TextEditingController alasanController = TextEditingController();
-    List<PlatformFile> lampiran = const <PlatformFile>[];
-    final List<String> suratTypes = const <String>[
-      'Surat Teguran',
-      'Surat Peringatan',
-      'Surat Keterangan Kerja',
-      'Surat Keterangan Aktif Kerja',
-    ];
-    final bool? dibuat = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (BuildContext ctx) => Padding(
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 20,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-        ),
-        child: StatefulBuilder(
-          builder: (BuildContext ctx, StateSetter setModalState) {
-            return SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  const Text(
-                    'Terbitkan Surat',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<KaryawanItem>(
-                    initialValue: selected,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Karyawan'),
-                    items: karyawan
-                        .map(
-                          (KaryawanItem e) => DropdownMenuItem<KaryawanItem>(
-                            value: e,
-                            child: Text(
-                              e.namaLengkap.isEmpty ? e.username : e.namaLengkap,
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (KaryawanItem? v) =>
-                        setModalState(() => selected = v),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: type,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Tipe Surat'),
-                    items: suratTypes
-                        .map(
-                          (String v) => DropdownMenuItem<String>(
-                            value: v,
-                            child: Text(v),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (String? v) {
-                      if (v != null) setModalState(() => type = v);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: nomorController,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-                    decoration: const InputDecoration(labelText: 'Nomor Surat', hintText: 'Contoh: 001'),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: tanggalController,
-                    readOnly: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Tanggal Efektif',
-                      hintText: 'Pilih tanggal',
-                      suffixIcon: Icon(Icons.calendar_today_outlined, size: 18),
-                    ),
-                    onTap: () async {
-                      final DateTime now = DateTime.now();
-                      DateTime initial = now;
-                      try { if (tanggalController.text.trim().isNotEmpty) initial = DateTime.parse(tanggalController.text.trim()); } catch (_) {}
-                      final DateTime? picked = await showDatePicker(
-                        context: ctx,
-                        initialDate: initial,
-                        firstDate: DateTime(2000),
-                        lastDate: DateTime(2100),
-                      );
-                      if (picked != null) {
-                        setModalState(() => tanggalController.text = DateFormat('yyyy-MM-dd').format(picked));
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: alasanController,
-                    maxLines: 4,
-                    decoration: const InputDecoration(
-                      labelText: 'Keterangan / Alasan',
-                      alignLabelWithHint: true,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final List<PlatformFile> picked = await pickTicketFiles();
-                      if (picked.isEmpty || !ctx.mounted) return;
-                      setModalState(() {
-                        lampiran = <PlatformFile>[...lampiran, ...picked];
-                      });
-                    },
-                    icon: const Icon(Icons.attach_file, size: 18),
-                    label: const Text('Lampiran File PDF/Dokumen'),
-                  ),
-                  if (lampiran.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 8),
-                    for (int i = 0; i < lampiran.length; i++)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: TicketAttachmentPreview(
-                          file: lampiran[i],
-                          onRemove: () => setModalState(
-                            () => lampiran = lampiran
-                                .asMap()
-                                .entries
-                                .where(
-                                  (MapEntry<int, PlatformFile> e) => e.key != i,
-                                )
-                                .map((MapEntry<int, PlatformFile> e) => e.value)
-                                .toList(),
-                          ),
-                        ),
-                      ),
-                  ],
-                  const SizedBox(height: 16),
-                  PrimaryButton(
-                    label: 'Terbitkan',
-                    icon: Icons.send_rounded,
-                    onPressed: () async {
-                      if (selected == null) {
-                        AppToast.warning('Pilih karyawan terlebih dahulu.');
-                        return;
-                      }
-                      if (alasanController.text.trim().isEmpty) {
-                        AppToast.warning('Keterangan wajib diisi.');
-                        return;
-                      }
-                      final NavigatorState navigator = Navigator.of(ctx);
-                      try {
-                        final List<HrTicketUpload> uploads =
-                            <HrTicketUpload>[];
-                        for (final PlatformFile file in lampiran) {
-                          uploads.add(await toTicketUpload(file));
-                        }
-                        await HrTicketService.createTicketWithAttachments(
-                          type: type,
-                          reason: alasanController.text,
-                          attachments: uploads,
-                          employeeId: selected!.id,
-                          nomorSurat: nomorController.text.trim(),
-                          tanggalEfektif: tanggalController.text.trim(),
-                          client: widget.httpClient,
-                        );
-                        if (!mounted) return;
-                        AppToast.success('Surat berhasil diterbitkan.');
-                        navigator.pop(true);
-                      } catch (e) {
-                        final String msg = e
-                            .toString()
-                            .replaceFirst('Exception: ', '')
-                            .trim();
-                        AppToast.error(msg.isEmpty
-                            ? 'Gagal menerbitkan surat. Coba lagi.'
-                            : msg);
-                      }
-                    },
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-    );
-    if (dibuat == true) await _load();
   }
 
   InputDecoration _dec(String label) => InputDecoration(
@@ -531,49 +347,16 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
               if (!_hrMode) ...<Widget>[
                 _buildFormCard(),
                 const SizedBox(height: 18),
-                const Text(
-                  'Riwayat Pengajuan Administrasi',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
+              ],
+              const Text(
+                'Riwayat Pengajuan Administrasi',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
                 ),
-                const SizedBox(height: 8),
-              ] else
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: _roleDiketahui
-                      ? PrimaryButton(
-                          label: 'Terbitkan Surat',
-                          icon: Icons.description_rounded,
-                          onPressed: _showIssueSuratForm,
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: <Widget>[
-                  ChoiceChip(
-                    label: const Text('Tiket HR'),
-                    selected: _kategoriFilter == 'tiket',
-                    onSelected: (_) => setState(() {
-                      _kategoriFilter =
-                          _kategoriFilter == 'tiket' ? 'semua' : 'tiket';
-                    }),
-                  ),
-                  ChoiceChip(
-                    label: const Text('Surat HR'),
-                    selected: _kategoriFilter == 'surat',
-                    onSelected: (_) => setState(() {
-                      _kategoriFilter =
-                          _kategoriFilter == 'surat' ? 'semua' : 'surat';
-                    }),
-                  ),
-                ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               if (_isLoading)
                 const SectionCard(
                   child: Padding(
@@ -602,7 +385,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                   ),
                 )
               else if (() {
-                final List<HrTicket> visible = _filteredTickets();
+                final List<HrTicket> visible = _visibleTickets();
                 return visible.isEmpty;
               }())
                 const SectionCard(
@@ -619,13 +402,13 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                   ),
                 )
               else
-                for (final HrTicket ticket in _filteredTickets())
+                for (final HrTicket ticket in _visibleTickets())
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: _AdminTicketCard(
                       ticket: ticket,
                       isHr: _hrMode,
-                      onReply: () => _openReply(ticket),
+                      onDecision: (String status) => _openDecision(ticket, status),
                       onRead: () => _markRead(ticket),
                     ),
                   ),
@@ -1071,13 +854,13 @@ class _AdminTicketCard extends StatelessWidget {
   const _AdminTicketCard({
     required this.ticket,
     required this.isHr,
-    required this.onReply,
+    required this.onDecision,
     required this.onRead,
   });
 
   final HrTicket ticket;
   final bool isHr;
-  final VoidCallback onReply;
+  final Future<void> Function(String status) onDecision;
   final Future<void> Function() onRead;
 
   @override
@@ -1150,7 +933,7 @@ class _AdminTicketCard extends StatelessWidget {
             dateLabel: tanggalPengajuan,
             statusLabel: (!isHr && ticket.hasReplyFromHr) ? (isRead ? 'Sudah Dibaca' : 'Belum Dibaca') : badgeLabel,
             statusColor: color,
-            showStatusBadge: false,
+            showStatusBadge: true,
             author: ticket.employeeName.isNotEmpty ? ticket.employeeName : 'HR',
             items: <RiwayatDetailItem>[
               RiwayatDetailItem(label: 'Jenis', value: jenis),
@@ -1179,15 +962,26 @@ class _AdminTicketCard extends StatelessWidget {
                   )
                 : null,
             actions: <Widget>[
-              if (isHr && !isSuratHr)
+              if (isHr && group == 'pending') ...<Widget>[
                 FilledButton.icon(
-                  onPressed: () {
+                  onPressed: () async {
                     Navigator.pop(context);
-                    onReply();
+                    await onDecision('approved');
                   },
-                  icon: const Icon(Icons.rate_review_outlined, size: 16),
-                  label: const Text('Proses / Balas Tiket'),
+                  icon: const Icon(Icons.check_circle_outline, size: 16),
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.success, foregroundColor: Colors.white),
+                  label: const Text('Setujui'),
                 ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    Navigator.pop(context);
+                    await onDecision('rejected');
+                  },
+                  icon: const Icon(Icons.cancel_outlined, size: 16),
+                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger, side: const BorderSide(color: AppColors.danger)),
+                  label: const Text('Tolak'),
+                ),
+              ],
               if (canRead)
                 FilledButton.icon(
                   onPressed: () async {
@@ -1229,13 +1023,25 @@ class _AdminTicketCard extends StatelessWidget {
       color: color,
       icon: isSuratHr ? Icons.mark_email_unread_outlined : Icons.confirmation_number_outlined,
       onTap: openDetail,
-      trailing: isHr && !isSuratHr
-          ? IconButton(
-              padding: EdgeInsets.zero,
-              visualDensity: VisualDensity.compact,
-              tooltip: 'Proses / Balas',
-              icon: const Icon(Icons.rate_review_outlined, size: 18, color: AppColors.textSecondary),
-              onPressed: onReply,
+      trailing: isHr && group == 'pending'
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Setujui',
+                  icon: const Icon(Icons.check_circle_outline, size: 18, color: AppColors.success),
+                  onPressed: () => onDecision('approved'),
+                ),
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Tolak',
+                  icon: const Icon(Icons.cancel_outlined, size: 18, color: AppColors.danger),
+                  onPressed: () => onDecision('rejected'),
+                ),
+              ],
             )
           : (canRead
               ? TextButton.icon(
@@ -1271,214 +1077,6 @@ class _AdminTicketCard extends StatelessWidget {
       default:
         return AppColors.pending;
     }
-  }
-}
-
-class _ReplySheet extends StatefulWidget {
-  const _ReplySheet();
-
-  @override
-  State<_ReplySheet> createState() => _ReplySheetState();
-}
-
-class _ReplySheetState extends State<_ReplySheet> {
-  final TextEditingController _note = TextEditingController();
-  String _status = 'approved';
-  @override
-  void dispose() {
-    _note.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final String note = _note.text.trim();
-    if (_status == 'rejected' && note.isEmpty) {
-      AppToast.warning('Alasan wajib diisi jika pengajuan ditolak.');
-      return;
-    }
-    Navigator.pop(
-      context,
-      <String, dynamic>{
-        'status': _status,
-        'note': note,
-        'files': const <PlatformFile>[],
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final Color activeColor =
-        _status == 'rejected' ? AppColors.danger : AppColors.success;
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 12,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Center(
-              child: Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Proses Pengajuan HR',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Pilih keputusan dan beri alasan untuk karyawan.',
-              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 18),
-            const Text(
-              'KEPUTUSAN',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.1,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: _decisionOption(
-                    value: 'approved',
-                    label: 'Disetujui',
-                    icon: Icons.check_circle_rounded,
-                    color: AppColors.success,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _decisionOption(
-                    value: 'rejected',
-                    label: 'Ditolak',
-                    icon: Icons.cancel_rounded,
-                    color: AppColors.danger,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            TextField(
-              controller: _note,
-              maxLines: 4,
-              decoration: InputDecoration(
-                labelText: _status == 'rejected'
-                    ? 'Alasan Penolakan'
-                    : 'Alasan / Catatan HR',
-                hintText: 'Tulis alasan untuk karyawan...',
-                alignLabelWithHint: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: AppColors.border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: activeColor, width: 1.4),
-                ),
-              ),
-            ),
-            const SizedBox(height: 22),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Text('Batal'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: _submit,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: activeColor,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: Text(
-                      _status == 'rejected' ? 'Tolak Pengajuan' : 'Setujui Pengajuan',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _decisionOption({
-    required String value,
-    required String label,
-    required IconData icon,
-    required Color color,
-  }) {
-    final bool selected = _status == value;
-    return InkWell(
-      onTap: () => setState(() => _status = value),
-      borderRadius: BorderRadius.circular(14),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.10) : AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: selected ? color : AppColors.border,
-            width: selected ? 1.6 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            Icon(icon, size: 18, color: selected ? color : AppColors.textSecondary),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: selected ? color : AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
 
