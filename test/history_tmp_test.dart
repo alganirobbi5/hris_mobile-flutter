@@ -11,6 +11,7 @@ void main() {
     final client = MockClient((r) async => http.Response('[]', 200));
     await tester.pumpWidget(MaterialApp(
       home: RoomChatScreen(
+        enabled: true,
         httpClient: client,
         roomLoader: () async => <ChatRoom>[],
         contactLoader: () async => <ChatContact>[ChatContact(employeeId: 5, name: 'Budi', role: 'employee')],

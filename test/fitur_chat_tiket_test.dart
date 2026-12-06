@@ -437,6 +437,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: RoomChatScreen(
+          enabled: true,
           httpClient: client,
           roomLoader: () async => <ChatRoom>[
             ChatRoom(

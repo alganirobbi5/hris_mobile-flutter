@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
@@ -27,11 +26,13 @@ class RoomChatScreen extends StatefulWidget {
     this.httpClient,
     this.roomLoader,
     this.contactLoader,
-  });
+    bool? enabled,
+  }) : enabled = enabled ?? kEnableRoomChatDev;
 
   final http.Client? httpClient;
   final ChatRoomLoader? roomLoader;
   final ChatContactLoader? contactLoader;
+  final bool enabled;
 
   @override
   State<RoomChatScreen> createState() => _RoomChatScreenState();
@@ -56,11 +57,14 @@ class _RoomChatScreenState extends State<RoomChatScreen>
   String _query = '';
   _ChatFilter _filter = _ChatFilter.semua;
   Timer? _pollingTimer;
+  bool _observingLifecycle = false;
 
   @override
   void initState() {
     super.initState();
+    if (!widget.enabled) return;
     WidgetsBinding.instance.addObserver(this);
+    _observingLifecycle = true;
     _loadRecent();
     _load();
     _pollingTimer = Timer.periodic(const Duration(seconds: 8), (_) {
@@ -78,7 +82,9 @@ class _RoomChatScreenState extends State<RoomChatScreen>
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    if (_observingLifecycle) {
+      WidgetsBinding.instance.removeObserver(this);
+    }
     _pollingTimer?.cancel();
     _searchController.dispose();
     super.dispose();
@@ -536,70 +542,8 @@ class _RoomChatScreenState extends State<RoomChatScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (!kEnableRoomChatDev && !kDebugMode) {
-      return Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: const GlassAppBar(title: Text('Room Chat')),
-        body: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 32,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Container(
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.08),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.build_circle_outlined,
-                          size: 36,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      const Text(
-                        'Fitur Sedang Maintenance',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      const Text(
-                        'Room Chat sedang dalam perbaikan.\nSilakan coba lagi nanti.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          height: 1.6,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
+    if (!widget.enabled) {
+      return const _RoomChatMaintenanceView();
     }
 
     return Scaffold(
@@ -1139,6 +1083,121 @@ class _ConversationCard extends StatelessWidget {
                 color: AppColors.textSecondary,
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RoomChatMaintenanceView extends StatefulWidget {
+  const _RoomChatMaintenanceView();
+
+  @override
+  State<_RoomChatMaintenanceView> createState() =>
+      _RoomChatMaintenanceViewState();
+}
+
+class _RoomChatMaintenanceViewState extends State<_RoomChatMaintenanceView>
+    with TickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _scale;
+  late final Animation<double> _rotation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 2200),
+      vsync: this,
+    )..repeat(reverse: true);
+    _scale = Tween<double>(begin: 0.88, end: 1.08).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+    _rotation = Tween<double>(begin: -0.06, end: 0.06).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool animasiDimatikan =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: const GlassAppBar(title: Text('Room Chat')),
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 32,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    ScaleTransition(
+                      scale: animasiDimatikan
+                          ? const AlwaysStoppedAnimation<double>(1)
+                          : _scale,
+                      child: RotationTransition(
+                        turns: animasiDimatikan
+                            ? const AlwaysStoppedAnimation<double>(0)
+                            : _rotation,
+                        child: Container(
+                          width: 84,
+                          height: 84,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.08),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.build_circle_outlined,
+                            size: 44,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'Fitur Sedang Maintenance',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Room Chat sedang dalam perbaikan.\nSilakan coba lagi nanti.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.6,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),
