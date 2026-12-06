@@ -78,11 +78,11 @@ void main() {
     expect(item!.namaFile, 'laporan-besar.png');
   });
 
-  test('path lampiran relatif diresolve ke storage base', () {
-    expect(
-      ApiConfig.resolveFileUrl('uploads/pengumuman/foto.png'),
-      'https://hris.deswaintegragroup.id/HRM/uploads/pengumuman/foto.png',
-    );
+  test('path lampiran relatif diresolve ke endpoint file proxy', () {
+    final String resolved =
+        ApiConfig.resolveFileUrl('uploads/pengumuman/foto.png');
+    expect(resolved, contains('lampiran_file.php?path='));
+    expect(resolved, contains('uploads%2Fpengumuman%2Ffoto.png'));
     expect(LampiranPengumuman.mimeDariNama('panduan.svg'), 'image/svg+xml');
     final String proxy = ApiConfig.lampiranProxyUrl(
       'uploads/pengumuman/foto.png',
