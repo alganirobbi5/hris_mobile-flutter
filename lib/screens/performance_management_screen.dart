@@ -788,7 +788,7 @@ class _PerformanceCard extends StatelessWidget {
             author: atasan.isNotEmpty ? atasan : 'SLT',
             description: deskripsi,
             attachment: adaLampiran
-                ? LampiranDaftar(value: attachmentsRaw, showDownload: true, showShare: true)
+                ? LampiranDaftar(value: attachmentsRaw, showDownload: true, showShare: true, showTitle: false)
                 : null,
             items: <RiwayatDetailItem>[
               if (periode.isNotEmpty) RiwayatDetailItem(label: 'Periode', value: periode),

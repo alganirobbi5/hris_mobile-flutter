@@ -1493,6 +1493,7 @@ class LampiranDaftar extends StatelessWidget {
     this.height = 110,
     this.showDownload = true,
     this.showShare = true,
+    this.showTitle = true,
   });
 
   final dynamic value;
@@ -1500,6 +1501,7 @@ class LampiranDaftar extends StatelessWidget {
   final double height;
   final bool showDownload;
   final bool showShare;
+  final bool showTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -1510,16 +1512,18 @@ class LampiranDaftar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
-          items.length > 1 ? '$title (${items.length})' : title,
-          style: const TextStyle(
-            fontSize: 9,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.6,
-            color: AppColors.textSecondary,
+        if (showTitle) ...<Widget>[
+          Text(
+            items.length > 1 ? '$title (${items.length})' : title,
+            style: const TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.6,
+              color: AppColors.textSecondary,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
+          const SizedBox(height: 8),
+        ],
         for (final LampiranPengumuman item in items) ...<Widget>[
           LampiranPreview(
             lampiran: item,
