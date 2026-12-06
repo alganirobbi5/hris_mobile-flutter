@@ -28,105 +28,90 @@ class CompanyRegulationCard extends StatelessWidget {
     final CompanyRegulationDoc data = CompanyRegulationDoc(doc);
     final List<LampiranPengumuman> lampiran = data.lampiran;
 
-    final Widget content = Column(
+    final Widget body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        if (featured)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 8),
-            child: Text(
-              'DOKUMEN UTAMA',
-              style: TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.4,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF4F6FA),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: const Icon(Icons.description_outlined, size: 18, color: AppColors.textPrimary),
+            ),
+            const SizedBox(width: 12),
             Expanded(
-              child: Text(
-                data.nomor.toUpperCase(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1,
-                  color: AppColors.textPrimary,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    data.nomor.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.1,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    data.judul,
+                    maxLines: featured ? 3 : 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: featured ? 20 : 15.5,
+                      fontWeight: FontWeight.w800,
+                      height: 1.3,
+                      letterSpacing: -0.2,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 8),
-            Text(
-              data.tanggal.toUpperCase(),
-              style: const TextStyle(
-                fontSize: 9.5,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.4,
-                color: AppColors.textSecondary,
+            if (isHr && (onEdit != null || onDelete != null))
+              PopupMenuButton<String>(
+                tooltip: 'Opsi dokumen',
+                padding: EdgeInsets.zero,
+                icon: const Icon(Icons.more_horiz_rounded, color: AppColors.textSecondary),
+                onSelected: (String value) {
+                  if (value == 'edit') onEdit?.call();
+                  if (value == 'delete') onDelete?.call();
+                },
+                itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                  if (onEdit != null)
+                    const PopupMenuItem<String>(value: 'edit', child: Text('Edit Dokumen')),
+                  if (onDelete != null)
+                    const PopupMenuItem<String>(value: 'delete', child: Text('Hapus Dokumen')),
+                ],
               ),
-            ),
-            if (isHr && (onEdit != null || onDelete != null)) ...<Widget>[
-              const SizedBox(width: 4),
-              if (onEdit != null)
-                SizedBox(
-                  width: 32,
-                  height: 32,
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                    tooltip: 'Edit',
-                    icon: const Icon(Icons.edit_outlined, size: 17),
-                    color: AppColors.textSecondary,
-                    onPressed: onEdit,
-                  ),
-                ),
-              if (onDelete != null)
-                SizedBox(
-                  width: 32,
-                  height: 32,
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                    tooltip: 'Hapus',
-                    icon: const Icon(Icons.delete_outline, size: 17),
-                    color: AppColors.textSecondary,
-                    onPressed: onDelete,
-                  ),
-                ),
-            ],
           ],
         ),
-        const SizedBox(height: 10),
-        const Divider(height: 1, thickness: 1, color: AppColors.border),
-        const SizedBox(height: 14),
-        Text(
-          data.judul,
-          maxLines: featured ? 3 : 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: featured ? 21 : 16,
-            fontWeight: FontWeight.w800,
-            height: 1.25,
-            letterSpacing: -0.3,
-            color: AppColors.textPrimary,
-          ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            _MetaChip(icon: Icons.apartment_outlined, label: data.divisiLabel),
+            _MetaChip(icon: Icons.calendar_today_outlined, label: data.tanggal),
+            if (lampiran.isNotEmpty)
+              _MetaChip(icon: Icons.attach_file_rounded, label: '${lampiran.length} Lampiran'),
+          ],
         ),
-
         if (data.deskripsi.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Text(
             data.deskripsi,
             maxLines: featured ? 3 : 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12.5,
-              height: 1.55,
-              color: AppColors.textSecondary,
-            ),
+            style: const TextStyle(fontSize: 12.5, height: 1.6, color: AppColors.textSecondary),
           ),
         ],
         if (lampiran.isNotEmpty) ...<Widget>[
@@ -144,46 +129,26 @@ class CompanyRegulationCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 '+${lampiran.length - 1} lampiran lainnya',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                ),
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
               ),
             ),
         ],
         const SizedBox(height: 14),
+        const Divider(height: 1, color: AppColors.border),
+        const SizedBox(height: 10),
         Row(
-          children: <Widget>[
-            const Icon(Icons.apartment_outlined, size: 14, color: AppColors.textSecondary),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                data.divisiLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ),
-            const Text(
-              'BACA',
+          children: const <Widget>[
+            Text(
+              'BACA DOKUMEN',
               style: TextStyle(
-                fontSize: 9.5,
+                fontSize: 10,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1,
                 color: AppColors.textPrimary,
               ),
             ),
-            const SizedBox(width: 4),
-            const Icon(
-              Icons.arrow_forward_rounded,
-              size: 14,
-              color: AppColors.textPrimary,
-            ),
+            Spacer(),
+            Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.textPrimary),
           ],
         ),
       ],
@@ -192,27 +157,59 @@ class CompanyRegulationCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border.all(color: AppColors.border, width: featured ? 1.4 : 1),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Material(
         color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
         child: InkWell(
           onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
           child: Padding(
             padding: EdgeInsets.all(featured ? 20 : 16),
             child: featured
-                ? content
+                ? Container(
+                    decoration: const BoxDecoration(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: AppColors.textPrimary,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Text(
+                            'DOKUMEN UTAMA',
+                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: Colors.white),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        body,
+                      ],
+                    ),
+                  )
                 : Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Container(
-                        width: 2,
-                        constraints: const BoxConstraints(minHeight: 96),
-                        color: AppColors.textPrimary,
+                        width: 4,
+                        height: 92,
+                        decoration: BoxDecoration(
+                          color: AppColors.textPrimary,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
                       ),
                       const SizedBox(width: 14),
-                      Expanded(child: content),
+                      Expanded(child: body),
                     ],
                   ),
           ),
@@ -220,6 +217,38 @@ class CompanyRegulationCard extends StatelessWidget {
       ),
     );
   }
+}
 
+class _MetaChip extends StatelessWidget {
+  const _MetaChip({required this.icon, required this.label});
 
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7F8FB),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(icon, size: 13, color: AppColors.textSecondary),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
