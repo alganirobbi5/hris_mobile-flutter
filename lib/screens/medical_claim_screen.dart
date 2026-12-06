@@ -889,12 +889,16 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                         current['created_at'] ??
                                         '')
                                     .toString();
-                            final String nominal = _rupiahLabel(
+                            final String nominalPengajuan = _rupiahLabel(
                               current['amount'] ??
                                   current['nominal'] ??
                                   current['nominal_klaim'] ??
                                   0,
                             );
+                            final dynamic approvedRaw = current['approved_amount'] ?? current['nominal_disetujui'];
+                            final String approvedText = (approvedRaw ?? '').toString().trim();
+                            final bool hasApproved = approvedText.isNotEmpty && approvedText != '0' && approvedText.toLowerCase() != 'null';
+                            final String nominal = hasApproved ? _rupiahLabel(approvedRaw) : nominalPengajuan;
                             final String catatan =
                                 (current['hr_notes'] ??
                                         current['catatan_hr'] ??
@@ -950,22 +954,11 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                   label: 'Pengaju',
                                   value: applicantName,
                                 ),
-                                RiwayatDetailItem(
-                                  label: 'Tanggal',
-                                  value: submitDate,
-                                ),
-                                RiwayatDetailItem(
-                                  label: 'Nominal',
-                                  value: nominal,
-                                ),
-                                RiwayatDetailItem(
-                                  label: 'Status',
-                                  value: status,
-                                ),
                                 if ((current['diagnosis'] ??
                                         current['diagnosa'] ??
                                         '')
                                     .toString()
+                                    .trim()
                                     .isNotEmpty)
                                   RiwayatDetailItem(
                                     label: 'Diagnosa',
@@ -978,6 +971,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                         current['nama_rs'] ??
                                         '')
                                     .toString()
+                                    .trim()
                                     .isNotEmpty)
                                   RiwayatDetailItem(
                                     label: 'RS/Klinik',
@@ -1054,13 +1048,14 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                               subtitle: 'Nominal: $nominal',
                               dateLabel: detail.dateLabel,
                               showAuthor: false,
-                              onTap: () {
-                                Navigator.push(
+                              onTap: () async {
+                                await Navigator.push(
                                   context,
                                   MaterialPageRoute<void>(
                                     builder: (_) => detail,
                                   ),
                                 );
+                                if (mounted) await _fetch();
                               },
                               trailing: _isHr
                                   ? IconButton(
@@ -1075,15 +1070,15 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                       onPressed: () async {
                                         final Map<String, dynamic>? updated =
                                             await _proses(claim);
-                                        if (updated != null &&
-                                            context.mounted) {
-                                          Navigator.push(
+                                        if (updated != null && context.mounted) {
+                                          await Navigator.push(
                                             context,
                                             MaterialPageRoute<void>(
                                               builder: (_) =>
                                                   buildDetail(updated),
                                             ),
                                           );
+                                          if (mounted) await _fetch();
                                         }
                                       },
                                     )
