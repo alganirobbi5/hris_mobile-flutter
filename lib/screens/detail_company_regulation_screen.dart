@@ -20,7 +20,7 @@ class DetailCompanyRegulationScreen extends StatelessWidget {
       appBar: const GlassAppBar(title: Text('Detail Regulasi')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+          padding: EdgeInsets.fromLTRB(MediaQuery.sizeOf(context).width < 420 ? 14 : 20, 16, MediaQuery.sizeOf(context).width < 420 ? 14 : 20, 40),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 860),
@@ -29,7 +29,7 @@ class DetailCompanyRegulationScreen extends StatelessWidget {
                 children: <Widget>[
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(22),
+                    padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 420 ? 16 : 22),
                     decoration: BoxDecoration(
                       color: AppColors.surface,
                       borderRadius: BorderRadius.circular(22),
@@ -79,7 +79,7 @@ class DetailCompanyRegulationScreen extends StatelessWidget {
                         const SizedBox(height: 8),
                         Text(
                           data.judul,
-                          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, height: 1.25, letterSpacing: -0.6, color: AppColors.textPrimary),
+                          style: TextStyle(fontSize: MediaQuery.sizeOf(context).width < 420 ? 22 : 28, fontWeight: FontWeight.w800, height: 1.25, letterSpacing: -0.6, color: AppColors.textPrimary),
                         ),
                         const SizedBox(height: 18),
                         Wrap(
