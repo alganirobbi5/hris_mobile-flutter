@@ -292,7 +292,7 @@ void main() {
     expect(find.text('ALASAN PENGAJUAN'), findsOneWidget);
     expect(find.text('BALASAN HR'), findsOneWidget);
     expect(find.text('BALASAN SLT'), findsNothing);
-    expect(find.text('Belum dilihat oleh Karyawan'), findsOneWidget);
+    expect(find.textContaining('Belum dibaca'), findsWidgets);
     expect(find.text('Tanggal Dibutuhkan'), findsNothing);
     expect(find.text('LAMPIRAN'), findsOneWidget);
     expect(

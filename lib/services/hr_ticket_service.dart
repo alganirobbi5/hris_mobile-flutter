@@ -156,6 +156,10 @@ class HrTicket {
     this.attachmentUrl = '',
     this.hrReplyNote = '',
     this.replyFileUrl = '',
+    this.replyReadAt = '',
+    this.hasHrReply = false,
+    this.createdByRole = '',
+    this.createdBy,
   });
 
   final int id;
@@ -174,8 +178,22 @@ class HrTicket {
   final String attachmentUrl;
   final String hrReplyNote;
   final String replyFileUrl;
+  final String replyReadAt;
+  final bool hasHrReply;
+  final String createdByRole;
+  final int? createdBy;
 
   String get statusLabel => hrTicketPipelineLabels[status] ?? status;
+
+  bool get isReplyRead => replyReadAt.trim().isNotEmpty;
+
+  bool get hasReplyFromHr {
+    if (hasHrReply) return true;
+    if (createdByRole.trim().toLowerCase() == 'hr') return true;
+    if (hrReplyNote.trim().isNotEmpty) return true;
+    if (replyFileUrl.trim().isNotEmpty) return true;
+    return const <String>{'approved', 'rejected', 'completed'}.contains(status.toLowerCase().trim());
+  }
 
   int get stageIndex {
     final int index = hrTicketPipeline.indexOf(status);
@@ -190,6 +208,35 @@ class HrTicket {
             .map(HrTicketAttachment.fromJson)
             .toList()
         : const <HrTicketAttachment>[];
+    final dynamic rawReplyAttachments = json['reply_attachments'] ?? json['balasan_lampiran'];
+    final List<HrTicketAttachment> replyAttachments = rawReplyAttachments is List
+        ? rawReplyAttachments
+            .whereType<Map<String, dynamic>>()
+            .map(HrTicketAttachment.fromJson)
+            .toList()
+        : const <HrTicketAttachment>[];
+    final String hrReplyNote = _textOf(
+      json['hr_reply_note'] ?? json['catatan_balasan_hr'] ?? json['catatan_hr'],
+      '',
+    );
+    final String replyFileUrl = _textOf(
+      json['reply_file_url'] ?? json['file_balasan_url'] ?? json['reply_url'],
+      '',
+    );
+    final String status = _textOf(json['status'] ?? json['pipeline'], 'submitted');
+    final String statusLower = status.toLowerCase();
+    final String replyReadAt = _textOf(
+      json['reply_read_at'] ?? json['read_at'] ?? json['seen_at'],
+      const <String>{'read', 'seen', 'opened'}.contains(statusLower) ? statusLower : '',
+    );
+    final bool hasHrReply = json['has_hr_reply'] == true ||
+        json['is_hr_reply'] == true ||
+        _textOf(json['created_by_role'] ?? json['creator_role'], '').toLowerCase() == 'hr' ||
+        _textOf(json['responded_at'], '').isNotEmpty ||
+        hrReplyNote.trim().isNotEmpty ||
+        replyFileUrl.trim().isNotEmpty ||
+        replyAttachments.isNotEmpty ||
+        const <String>{'approved', 'rejected', 'completed'}.contains(statusLower);
     return HrTicket(
       id: _intOf(json['id'] ?? json['ticket_id']),
       number: _textOf(
@@ -201,7 +248,7 @@ class HrTicket {
         json['reason'] ?? json['alasan'] ?? json['keterangan'],
         '',
       ),
-      status: _textOf(json['status'] ?? json['pipeline'], 'submitted'),
+      status: status,
       employeeName: _textOf(
         json['employee_name'] ?? json['nama_karyawan'] ?? json['nama'],
         '',
@@ -226,14 +273,12 @@ class HrTicket {
         json['attachment_url'] ?? json['lampiran_url'] ?? json['file_url'],
         '',
       ),
-      hrReplyNote: _textOf(
-        json['hr_reply_note'] ?? json['catatan_balasan_hr'] ?? json['catatan_hr'],
-        '',
-      ),
-      replyFileUrl: _textOf(
-        json['reply_file_url'] ?? json['file_balasan_url'] ?? json['reply_url'],
-        '',
-      ),
+      hrReplyNote: hrReplyNote,
+      replyFileUrl: replyFileUrl,
+      replyReadAt: replyReadAt,
+      hasHrReply: hasHrReply,
+      createdByRole: _textOf(json['created_by_role'] ?? json['creator_role'], '').toLowerCase(),
+      createdBy: _intOrNull(json['created_by']),
     );
   }
 }
@@ -406,62 +451,56 @@ class HrTicketService {
 
   static Future<void> markRead(int ticketId, {http.Client? client}) async {
     final http.Client effective = client ?? http.Client();
-    final bool ownsClient = client == null;
-    Object? lastError;
     try {
       final String? token = await AppSession.resolveToken();
       final Map<String, String> headers = ApiConfig.authHeaders(token);
-      final List<Map<String, dynamic>> payloads = <Map<String, dynamic>>[
-        <String, dynamic>{'action': 'mark_read', 'id': ticketId, 'ticket_id': ticketId, 'status': 'read'},
-        <String, dynamic>{'action': 'read', 'id': ticketId, 'ticket_id': ticketId},
-        <String, dynamic>{'action': 'seen', 'id': ticketId, 'ticket_id': ticketId},
-        <String, dynamic>{'action': 'update_status', 'id': ticketId, 'ticket_id': ticketId, 'status': 'read'},
-        <String, dynamic>{'action': 'update_status', 'ticket_id': ticketId, 'status': 'read'},
-      ];
-
-      for (final Map<String, dynamic> body in payloads) {
-        try {
-          final http.Response response = await effective
-              .post(
-                ApiConfig.uri(listEndpoint),
-                headers: headers,
-                body: jsonEncode(body),
-              )
-              .timeout(const Duration(seconds: 20));
-          dynamic decoded;
-          try {
-            decoded = jsonDecode(response.body);
-          } catch (_) {
-            decoded = null;
-          }
-          final bool statusOk = response.statusCode >= 200 && response.statusCode < 300;
-          final bool bodyOk = decoded is Map<String, dynamic>
-              ? (decoded['success'] == true ||
-                  (decoded['status'] ?? '').toString().toLowerCase() == 'ok' ||
-                  (decoded['status'] ?? '').toString().toLowerCase() == 'success' ||
-                  decoded['success'] == null)
-              : true;
-          if (statusOk && bodyOk) return;
-          if (decoded is Map<String, dynamic>) {
-            final String msg = (decoded['message'] ?? decoded['error'] ?? '').toString().trim();
-            if (msg.isNotEmpty) lastError = msg;
-          } else {
-            lastError = 'HTTP ${response.statusCode}';
-          }
-        } catch (e) {
-          lastError = e;
+      final Uri uri = ApiConfig.uri(listEndpoint);
+      final Map<String, dynamic> payload = <String, dynamic>{
+        'action': 'mark_read',
+        'id': ticketId,
+        'ticket_id': ticketId,
+      };
+      final http.Response response = await effective
+          .post(uri, headers: headers, body: jsonEncode(payload))
+          .timeout(const Duration(seconds: 20));
+      dynamic decoded;
+      try {
+        decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+      } catch (_) {
+        decoded = null;
+      }
+      String message =
+          'Gagal menandai surat sebagai dibaca (HTTP ${response.statusCode}).';
+      bool ok = response.statusCode >= 200 && response.statusCode < 300;
+      if (decoded is Map<String, dynamic>) {
+        message = _textOf(decoded['message'] ?? decoded['error'], message);
+        final dynamic rawSuccess = decoded['success'];
+        final bool? success = rawSuccess is bool
+            ? rawSuccess
+            : (rawSuccess is num
+                ? rawSuccess != 0
+                : (rawSuccess is String
+                    ? (rawSuccess.toLowerCase() == 'true' ||
+                        rawSuccess == '1' ||
+                        rawSuccess.toLowerCase() == 'ok')
+                    : null));
+        final String status = _textOf(decoded['status'], '').toLowerCase();
+        if (success == false ||
+            status == 'error' ||
+            status == 'fail' ||
+            status == 'failed') {
+          ok = false;
+        } else if (success == true || status == 'ok' || status == 'success') {
+          ok = true;
         }
       }
-
-      try {
-        await updateStatus(ticketId, 'read', client: effective);
-        return;
-      } catch (e) {
-        lastError = e;
+      if (!ok) {
+        throw Exception(message);
       }
-      throw Exception(lastError.toString() == 'null' ? 'Gagal menandai surat dilihat.' : lastError.toString());
     } finally {
-      if (ownsClient) effective.close();
+      if (client == null) {
+        effective.close();
+      }
     }
   }
 

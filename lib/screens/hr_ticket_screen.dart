@@ -20,7 +20,6 @@ import '../widgets/glass_app_bar.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
 import '../widgets/ticket_attachment_preview.dart';
-import '../widgets/riwayat_news_card.dart';
 import 'riwayat_detail_screen.dart';
 
 typedef HrTicketLoader = Future<List<HrTicket>> Function({
@@ -223,9 +222,6 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
     final String mime = HrTicketService.mimeFromExtension(file.extension ?? '');
     return 'data:$mime;base64,${base64Encode(bytes)}';
   }
-
-  Future<void> _openFile(String raw) =>
-      LampiranViewer.buka(context, sumber: raw);
 
   Future<void> _markRead(HrTicket ticket) async {
     try {
@@ -629,7 +625,6 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                     child: _AdminTicketCard(
                       ticket: ticket,
                       isHr: _hrMode,
-                      onOpenFile: _openFile,
                       onReply: () => _openReply(ticket),
                       onRead: () => _markRead(ticket),
                     ),
@@ -826,39 +821,290 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
   }
 }
 
+
+
+class _VoucherTicketCard extends StatelessWidget {
+  const _VoucherTicketCard({
+    required this.ticketNumber,
+    required this.jenis,
+    required this.title,
+    required this.subtitle,
+    required this.dateLabel,
+    required this.statusLabel,
+    required this.color,
+    required this.icon,
+    required this.onTap,
+    this.trailing,
+  });
+
+  final String ticketNumber;
+  final String jenis;
+  final String title;
+  final String subtitle;
+  final String dateLabel;
+  final String statusLabel;
+  final Color color;
+  final IconData icon;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color soft = color.withValues(alpha: 0.10);
+    final Color border = color.withValues(alpha: 0.22);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: border),
+            boxShadow: const <BoxShadow>[
+              BoxShadow(
+                color: Color(0x0C0F172A),
+                blurRadius: 14,
+                offset: Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Column(
+            children: <Widget>[
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: <Color>[soft, Colors.white],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(18)),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(icon, size: 18, color: color),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            ticketNumber.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                              color: color,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            jenis,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: color.withValues(alpha: 0.18)),
+                      ),
+                      child: Text(
+                        statusLabel,
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: color,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(
+                  children: <Widget>[
+                    _VoucherNotch(color: border),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final int count = (constraints.maxWidth / 10).floor();
+                          return Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: List<Widget>.generate(
+                              count > 0 ? count : 8,
+                              (_) => Container(
+                                width: 4,
+                                height: 1.2,
+                                color: color.withValues(alpha: 0.28),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    _VoucherNotch(color: border, right: true),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                              height: 1.25,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            subtitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                              height: 1.35,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: <Widget>[
+                              Icon(Icons.calendar_today_outlined,
+                                  size: 12, color: color.withValues(alpha: 0.85)),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: Text(
+                                  dateLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (trailing != null) ...<Widget>[
+                      const SizedBox(width: 8),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: trailing!,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VoucherNotch extends StatelessWidget {
+  const _VoucherNotch({required this.color, this.right = false});
+
+  final Color color;
+  final bool right;
+
+  @override
+  Widget build(BuildContext context) {
+    return Transform.translate(
+      offset: Offset(right ? 10 : -10, 0),
+      child: Container(
+        width: 16,
+        height: 16,
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          shape: BoxShape.circle,
+          border: Border.all(color: color),
+        ),
+      ),
+    );
+  }
+}
 class _AdminTicketCard extends StatelessWidget {
   const _AdminTicketCard({
     required this.ticket,
     required this.isHr,
-    required this.onOpenFile,
     required this.onReply,
     required this.onRead,
   });
 
   final HrTicket ticket;
   final bool isHr;
-  final Future<void> Function(String) onOpenFile;
   final VoidCallback onReply;
   final Future<void> Function() onRead;
 
   @override
   Widget build(BuildContext context) {
     final String group = hrTicketStatusGroup(ticket.status);
-    final Color color = _statusColor(group);
-    final String jenis = ticket.adminType.isNotEmpty ? ticket.adminType : ticket.type;
+    final String jenis =
+        ticket.adminType.isNotEmpty ? ticket.adminType : ticket.type;
     final String judul = ticket.title.isNotEmpty ? ticket.title : ticket.reason;
-    final String subtitle = ticket.description.isNotEmpty ? ticket.description : ticket.reason;
-    final bool isSuratHr = jenis.toLowerCase().contains('surat');
-    final String badgeLabel = (isSuratHr && group == 'read')
-        ? 'Dilihat'
-        : (hrTicketPipelineLabels[group] ?? ticket.statusLabel);
+    final String subtitle =
+        ticket.description.isNotEmpty ? ticket.description : ticket.reason;
+    final bool isIncomingFromHr = ticket.createdByRole == 'hr';
+    final bool isSuratHr = jenis.toLowerCase().contains('surat') || isIncomingFromHr || ticket.hasReplyFromHr;
+    final bool isRead = ticket.isReplyRead;
+    final bool canRead = !isHr && ticket.hasReplyFromHr && !ticket.isReplyRead;
+    final Color color = isRead
+        ? AppColors.primary
+        : (canRead ? AppColors.warning : _statusColor(group));
+    final String badgeLabel = isRead
+        ? 'Sudah Dibaca'
+        : (canRead
+            ? 'Belum Dibaca'
+            : (hrTicketPipelineLabels[group] ?? ticket.statusLabel));
+
     List<Widget> bangunLampiran(String sumber, String namaFallback) {
       final String namaDariUrl = sumber.split('?').first.trim().split('/').last;
       final String nama = namaDariUrl.contains('.') ? namaDariUrl : namaFallback;
-      return LampiranPengumuman.listFromJsonValue(
-        sumber,
-        namaFileFallback: nama,
-      )
+      return LampiranPengumuman.listFromJsonValue(sumber, namaFileFallback: nama)
           .map(
             (LampiranPengumuman item) => LampiranPreview(
               lampiran: item,
@@ -872,108 +1118,141 @@ class _AdminTicketCard extends StatelessWidget {
           )
           .toList();
     }
+
     final List<Widget> lampiranWidgets = <Widget>[
       ...bangunLampiran(ticket.attachmentUrl, 'Lampiran Pemohon'),
       ...bangunLampiran(ticket.replyFileUrl, 'Balasan HR'),
     ];
-    final String prosesStatus = (isSuratHr && group == 'read')
-        ? 'Dilihat'
+    final bool showReadStatus = !isHr && ticket.hasReplyFromHr;
+    final String prosesStatus = showReadStatus
+        ? (isRead ? 'Sudah Dibaca' : 'Belum Dibaca')
         : switch (group) {
             'approved' || 'completed' => 'Disetujui',
             'rejected' => 'Ditolak',
             _ => badgeLabel,
           };
-    final String pendingSubtitle = isSuratHr
-        ? 'Belum dilihat oleh ${ticket.employeeName.isNotEmpty ? ticket.employeeName : 'Karyawan'}'
+    final String pendingSubtitle = showReadStatus
+        ? (isRead
+            ? 'Sudah dibaca oleh ${ticket.employeeName.isNotEmpty ? ticket.employeeName : 'Karyawan'}'
+            : 'Belum dibaca oleh ${ticket.employeeName.isNotEmpty ? ticket.employeeName : 'Karyawan'}')
         : 'Menunggu persetujuan HR';
     final String tanggalPengajuan = ticket.createdAt.isNotEmpty
         ? RiwayatDetailScreen.formatDate(ticket.createdAt)
-        : (ticket.neededDate.isNotEmpty
-            ? RiwayatDetailScreen.formatDate(ticket.neededDate)
-            : '-');
-    return RiwayatNewsCard(
-      category: ticket.number.isEmpty ? 'PENGAJUAN' : ticket.number,
+        : (ticket.neededDate.isNotEmpty ? RiwayatDetailScreen.formatDate(ticket.neededDate) : '-');
+
+    void openDetail() {
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => RiwayatDetailScreen(
+            title: judul.isNotEmpty ? judul : jenis,
+            category: ticket.number.isEmpty ? 'PENGAJUAN' : ticket.number,
+            dateLabel: tanggalPengajuan,
+            statusLabel: (!isHr && ticket.hasReplyFromHr) ? (isRead ? 'Sudah Dibaca' : 'Belum Dibaca') : badgeLabel,
+            statusColor: color,
+            showStatusBadge: false,
+            author: ticket.employeeName.isNotEmpty ? ticket.employeeName : 'HR',
+            items: <RiwayatDetailItem>[
+              RiwayatDetailItem(label: 'Jenis', value: jenis),
+              if (ticket.employeeName.isNotEmpty)
+                RiwayatDetailItem(label: 'Pemohon', value: ticket.employeeName),
+            ],
+            processStatus: prosesStatus,
+            processReason: ticket.hrReplyNote,
+            processSubmissionTime: tanggalPengajuan,
+            processLeaderName: 'HR',
+            processApproverName: 'HR',
+            applicantReason: ticket.reason,
+            showApplicantReason: true,
+            processPendingSubtitle: pendingSubtitle,
+            processReplyTitle: 'BALASAN HR',
+            processReplyActor: 'HR',
+            attachment: lampiranWidgets.isNotEmpty
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      for (int i = 0; i < lampiranWidgets.length; i++) ...<Widget>[
+                        lampiranWidgets[i],
+                        if (i != lampiranWidgets.length - 1) const SizedBox(height: 10),
+                      ],
+                    ],
+                  )
+                : null,
+            actions: <Widget>[
+              if (isHr && !isSuratHr)
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    onReply();
+                  },
+                  icon: const Icon(Icons.rate_review_outlined, size: 16),
+                  label: const Text('Proses / Balas Tiket'),
+                ),
+              if (canRead)
+                FilledButton.icon(
+                  onPressed: () async {
+                    await onRead();
+                  },
+                  icon: const Icon(Icons.mark_email_read_outlined, size: 16),
+                  label: const Text('Read'),
+                )
+              else if (!isHr && ticket.hasReplyFromHr && isRead)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Icon(Icons.check_circle_outline, size: 16, color: AppColors.primary),
+                      SizedBox(width: 8),
+                      Text('Sudah Dibaca', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return _VoucherTicketCard(
+      ticketNumber: ticket.number.isEmpty ? 'PENGAJUAN' : ticket.number,
+      jenis: jenis,
       title: judul.isNotEmpty ? judul : jenis,
       subtitle: subtitle.isEmpty ? jenis : subtitle,
       dateLabel: tanggalPengajuan,
       statusLabel: badgeLabel,
-      statusColor: color,
-      author: ticket.employeeName.isNotEmpty ? ticket.employeeName : 'HR',
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (_) => RiwayatDetailScreen(
-              title: judul.isNotEmpty ? judul : jenis,
-              category: ticket.number.isEmpty ? 'PENGAJUAN' : ticket.number,
-              dateLabel: tanggalPengajuan,
-              statusLabel: badgeLabel,
-              statusColor: color,
-              showStatusBadge: false,
-              author: ticket.employeeName.isNotEmpty ? ticket.employeeName : 'HR',
-              items: <RiwayatDetailItem>[
-                RiwayatDetailItem(label: 'Jenis', value: jenis),
-                if (ticket.employeeName.isNotEmpty)
-                  RiwayatDetailItem(label: 'Pemohon', value: ticket.employeeName),
-              ],
-              processStatus: prosesStatus,
-              processReason: ticket.hrReplyNote,
-              processSubmissionTime: tanggalPengajuan,
-              processLeaderName: 'HR',
-              processApproverName: 'HR',
-              applicantReason: ticket.reason,
-              showApplicantReason: true,
-              processPendingSubtitle: pendingSubtitle,
-              processReplyTitle: 'BALASAN HR',
-              processReplyActor: 'HR',
-              attachment: lampiranWidgets.isNotEmpty
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        for (int i = 0; i < lampiranWidgets.length; i++) ...<Widget>[
-                          lampiranWidgets[i],
-                          if (i != lampiranWidgets.length - 1)
-                            const SizedBox(height: 10),
-                        ],
-                      ],
-                    )
-                  : null,
-              actions: <Widget>[
-                if (isHr && !isSuratHr)
-                  FilledButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      onReply();
-                    },
-                    icon: const Icon(Icons.rate_review_outlined, size: 16),
-                    label: const Text('Proses / Balas Tiket'),
-                  ),
-                if (!isHr && isSuratHr && group != 'read')
-                  FilledButton.icon(
-                    onPressed: () async {
-                      await onRead();
-                    },
-                    icon: const Icon(Icons.visibility_outlined, size: 16),
-                    label: const Text('Read'),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
+      color: color,
+      icon: isSuratHr ? Icons.mark_email_unread_outlined : Icons.confirmation_number_outlined,
+      onTap: openDetail,
       trailing: isHr && !isSuratHr
           ? IconButton(
               padding: EdgeInsets.zero,
               visualDensity: VisualDensity.compact,
               tooltip: 'Proses / Balas',
-              icon: const Icon(
-                Icons.rate_review_outlined,
-                size: 18,
-                color: AppColors.textSecondary,
-              ),
+              icon: const Icon(Icons.rate_review_outlined, size: 18, color: AppColors.textSecondary),
               onPressed: onReply,
             )
-          : null,
+          : (canRead
+              ? TextButton.icon(
+                  onPressed: () async {
+                    await onRead();
+                  },
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: const Icon(Icons.mark_email_read_outlined, size: 14),
+                  label: const Text('Read', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                )
+              : (isRead
+                  ? const Icon(Icons.verified_rounded, size: 18, color: AppColors.primary)
+                  : null)),
     );
   }
 
