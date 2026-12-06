@@ -885,14 +885,6 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
               ),
             ),
           ],
-          if (_isHrReadOnlyCutiIzin)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text(
-                'Mode Lihat Riwayat (Persetujuan oleh SLT)',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary.withValues(alpha: 0.9)),
-              ),
-            ),
           if (bisaApprove) ...[
             const SizedBox(height: 14),
             Row(
@@ -1718,21 +1710,6 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                     color: AppColors.textSecondary,
                   ),
                 ),
-                if (_isHrReadOnlyCutiIzin) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
-                    ),
-                    child: const Text(
-                      'Mode Lihat Riwayat (Persetujuan oleh SLT)',
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.primary),
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 20),
                 _buildLeaderCard(),
                 const SizedBox(height: 16),
@@ -2185,14 +2162,6 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
               ),
             ],
           ],
-          if (_isHrReadOnlyCutiIzin)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text(
-                'Mode Lihat Riwayat (Persetujuan oleh SLT)',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary.withValues(alpha: 0.9)),
-              ),
-            ),
           if (bisaApprove) ...[
             const SizedBox(height: 14),
             Row(
