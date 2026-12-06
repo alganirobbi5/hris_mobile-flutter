@@ -579,6 +579,14 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
         deskripsi: deskripsiController.text.trim(),
         lampiran: selectedFiles,
       );
+      if (!mounted) return;
+      setState(() {
+        _divisiFilter = 'Semua Divisi';
+        _kategoriFilter = 'Semua';
+        _search = '';
+        _searchController.clear();
+      });
+      AppToast.success(isEdit ? 'Dokumen regulasi berhasil diperbarui.' : 'Dokumen regulasi berhasil ditambahkan.');
       await _fetch();
     } catch (e) {
       if (!mounted) return;
