@@ -123,13 +123,14 @@ class _KelolaDivisiDepartemenScreenState
   late final TabController _tabController;
   List<_OrgItem> _divisi = const <_OrgItem>[];
   List<_OrgItem> _departemen = const <_OrgItem>[];
+  List<_OrgItem> _jabatan = const <_OrgItem>[];
   bool _isLoading = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) setState(() {});
     });
@@ -143,8 +144,13 @@ class _KelolaDivisiDepartemenScreenState
   }
 
   bool get _isDivisiTab => _tabController.index == 0;
-  String get _endpoint => _isDivisiTab ? 'divisions.php' : 'departments.php';
-  List<_OrgItem> get _activeList => _isDivisiTab ? _divisi : _departemen;
+  bool get _isJabatanTab => _tabController.index == 2;
+  String get _endpoint => _isDivisiTab
+      ? 'divisions.php'
+      : (_isJabatanTab ? 'designations.php' : 'departments.php');
+  List<_OrgItem> get _activeList =>
+      _isDivisiTab ? _divisi : (_isJabatanTab ? _jabatan : _departemen);
+  String get _label => _isDivisiTab ? 'Divisi' : (_isJabatanTab ? 'Jabatan' : 'Departemen');
 
   Future<void> _fetchAll() async {
     setState(() {
@@ -156,11 +162,13 @@ class _KelolaDivisiDepartemenScreenState
       final List<List<_OrgItem>> results = await Future.wait(<Future<List<_OrgItem>>>[
         _fetchItems('divisions.php', token),
         _fetchItems('departments.php', token),
+        _fetchItems('designations.php', token),
       ]);
       if (!mounted) return;
       setState(() {
         _divisi = results[0];
         _departemen = results[1];
+        _jabatan = results[2];
         _isLoading = false;
       });
     } catch (_) {
@@ -184,6 +192,7 @@ class _KelolaDivisiDepartemenScreenState
         raw = decoded['data'] ??
             decoded['divisions'] ??
             decoded['departments'] ??
+            decoded['designations'] ??
             decoded['result'] ??
             decoded['items'];
       }
@@ -401,6 +410,8 @@ class _KelolaDivisiDepartemenScreenState
   Future<void> _showForm({_OrgItem? item}) async {
     final bool isEdit = item != null;
     final bool isDivisi = _isDivisiTab;
+    final bool isJabatan = _isJabatanTab;
+    final String label = _label;
     final TextEditingController nameController =
         TextEditingController(text: item?.name ?? '');
     List<int> selectedDivisionIds = item == null
@@ -417,9 +428,7 @@ class _KelolaDivisiDepartemenScreenState
             insetPadding:
                 const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
             title: Text(
-              isEdit
-                  ? 'Edit ${isDivisi ? 'Divisi' : 'Departemen'}'
-                  : 'Tambah ${isDivisi ? 'Divisi' : 'Departemen'}',
+              isEdit ? 'Edit $label' : 'Tambah $label',
             ),
             content: SizedBox(
               width: MediaQuery.of(context).size.width,
@@ -429,11 +438,10 @@ class _KelolaDivisiDepartemenScreenState
                   children: <Widget>[
                     TextField(
                       controller: nameController,
-                      decoration: _fieldDecoration(
-                          'Nama ${isDivisi ? 'Divisi' : 'Departemen'}'),
+                      decoration: _fieldDecoration('Nama $label'),
                     ),
 
-                    if (!isDivisi && isEdit) ...<Widget>[
+                    if (!isDivisi && !isJabatan && isEdit) ...<Widget>[
                       const SizedBox(height: 14),
                       InkWell(
                         onTap: () async {
@@ -482,8 +490,20 @@ class _KelolaDivisiDepartemenScreenState
     if (ok != true) return;
     final String name = nameController.text.trim();
     if (name.isEmpty) {
-      AppToast.error('Nama ${isDivisi ? 'divisi' : 'departemen'} wajib diisi.');
+      AppToast.error('Nama ${label.toLowerCase()} wajib diisi.');
       return;
+    }
+    if (isJabatan) {
+      final int? selfId = isEdit ? item.id : null;
+      final bool duplikat = _jabatan.any(
+        (_OrgItem j) =>
+            j.name.trim().toLowerCase() == name.toLowerCase() &&
+            (selfId == null || j.id != selfId),
+      );
+      if (duplikat) {
+        AppToast.error('Nama jabatan sudah terdaftar.');
+        return;
+      }
     }
     try {
       final String? token = await AppSession.resolveToken();
@@ -495,6 +515,9 @@ class _KelolaDivisiDepartemenScreenState
       if (isEdit && item.id > 0) body['id'] = item.id;
       if (isDivisi) {
         body['divisi'] = name;
+      } else if (isJabatan) {
+        body['title'] = name;
+        body['jabatan'] = name;
       } else {
         body['departemen'] = name;
         body['department'] = name;
@@ -522,14 +545,14 @@ class _KelolaDivisiDepartemenScreenState
       if (!_responsSukses(response)) {
         AppToast.error(_pesanDariRespons(
           response,
-          'Gagal menyimpan ${isDivisi ? 'divisi' : 'departemen'}.',
+          'Gagal menyimpan ${label.toLowerCase()}.',
         ));
         return;
       }
       AppToast.success(
         isEdit
-            ? '${isDivisi ? 'Divisi' : 'Departemen'} berhasil diperbarui.'
-            : '${isDivisi ? 'Divisi' : 'Departemen'} berhasil ditambahkan.',
+            ? '$label berhasil diperbarui.'
+            : '$label berhasil ditambahkan.',
       );
       await _fetchAll();
     } catch (_) {
@@ -539,11 +562,11 @@ class _KelolaDivisiDepartemenScreenState
 
 
   Future<void> _hapus(_OrgItem item) async {
-    final bool isDivisi = _isDivisiTab;
+    final String label = _label;
     final bool? yakin = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
-        title: Text('Hapus ${isDivisi ? 'Divisi' : 'Departemen'}?'),
+        title: Text('Hapus $label?'),
         content: Text(
           '"${item.name}" akan dihapus. Tindakan ini tidak dapat dibatalkan.',
         ),
@@ -578,11 +601,11 @@ class _KelolaDivisiDepartemenScreenState
       if (!_responsSukses(response)) {
         AppToast.error(_pesanDariRespons(
           response,
-          'Gagal menghapus ${isDivisi ? 'divisi' : 'departemen'}.',
+          'Gagal menghapus ${label.toLowerCase()}.',
         ));
         return;
       }
-      AppToast.success('${isDivisi ? 'Divisi' : 'Departemen'} berhasil dihapus.');
+      AppToast.success('$label berhasil dihapus.');
       await _fetchAll();
     } catch (_) {
       AppToast.error('Gagal terhubung ke server.');
@@ -691,9 +714,31 @@ class _KelolaDivisiDepartemenScreenState
     );
   }
 
+  Widget _buildJabatanTile(_OrgItem item) {
+    return ListTile(
+      title: Text(item.name),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          IconButton(
+            tooltip: 'Edit',
+            icon: const Icon(Icons.edit_outlined, color: AppColors.primary),
+            onPressed: () => _showForm(item: item),
+          ),
+          IconButton(
+            tooltip: 'Hapus',
+            icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+            onPressed: () => _hapus(item),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final List<_OrgItem> items = _activeList;
+    final String label = _label;
     return Scaffold(
       appBar: const GlassAppBar(title: Text('Kelola Divisi & Departemen')),
       body: SafeArea(
@@ -705,6 +750,7 @@ class _KelolaDivisiDepartemenScreenState
               tabs: const <Tab>[
                 Tab(text: 'Divisi'),
                 Tab(text: 'Departemen'),
+                Tab(text: 'Jabatan'),
               ],
             ),
             Padding(
@@ -713,7 +759,7 @@ class _KelolaDivisiDepartemenScreenState
                 children: <Widget>[
                   Expanded(
                     child: Text(
-                      _isDivisiTab ? 'Daftar Divisi' : 'Daftar Departemen',
+                      'Daftar $label',
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -734,7 +780,7 @@ class _KelolaDivisiDepartemenScreenState
                       ),
                     ),
                     icon: const Icon(Icons.add_rounded, size: 16),
-                    label: Text('Tambah ${_isDivisiTab ? 'Divisi' : 'Departemen'}'),
+                    label: Text('Tambah $label'),
                   ),
                 ],
               ),
@@ -758,31 +804,32 @@ class _KelolaDivisiDepartemenScreenState
                         )
                       : RefreshIndicator(
                           onRefresh: _fetchAll,
-                          child: items.isEmpty
-                              ? ListView(
-                                  children: <Widget>[
-                                    const SizedBox(height: 80),
-                                    Center(
-                                      child: Text(
-                                        'Belum ada ${_isDivisiTab ? 'divisi' : 'departemen'}.',
-                                        style: const TextStyle(
-                                          color: AppColors.textSecondary,
-                                        ),
+                          child: ListView.separated(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            itemCount: items.isEmpty ? 1 : items.length,
+                            separatorBuilder: (_, _) => _isDivisiTab
+                                ? const SizedBox.shrink()
+                                : const Divider(height: 1),
+                            itemBuilder: (BuildContext context, int index) {
+                              if (items.isEmpty) {
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 48),
+                                  child: Center(
+                                    child: Text(
+                                      'Belum ada ${label.toLowerCase()}.',
+                                      style: const TextStyle(
+                                        color: AppColors.textSecondary,
                                       ),
                                     ),
-                                  ],
-                                )
-                              : ListView.separated(
-                                  itemCount: items.length,
-                                  separatorBuilder: (_, _) =>
-                                      _isDivisiTab ? const SizedBox.shrink() : const Divider(height: 1),
-                                  itemBuilder: (BuildContext context, int index) {
-                                    final _OrgItem item = items[index];
-                                    return _isDivisiTab
-                                        ? _buildDivisiTile(item)
-                                        : _buildDepartemenTile(item);
-                                  },
-                                ),
+                                  ),
+                                );
+                              }
+                              final _OrgItem item = items[index];
+                              if (_isDivisiTab) return _buildDivisiTile(item);
+                              if (_isJabatanTab) return _buildJabatanTile(item);
+                              return _buildDepartemenTile(item);
+                            },
+                          ),
                         ),
             ),
           ],
