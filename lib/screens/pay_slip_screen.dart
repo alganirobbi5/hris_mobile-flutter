@@ -409,7 +409,7 @@ class _SlipCard extends StatelessWidget {
                     height: 180,
                     allowPlayback: true,
                     allowOpen: true,
-                    showDownload: true,
+                    showDownload: isHr,
                     showShare: true,
                   ),
                   if (i < lampiran.length - 1) const SizedBox(height: 12),
@@ -417,16 +417,7 @@ class _SlipCard extends StatelessWidget {
               ],
             ),
       actions: <Widget>[
-        if (!isHr)
-          FilledButton.icon(
-            onPressed: () {
-              onMarkRead?.call(int.tryParse((slip['id'] ?? '').toString()) ?? 0);
-              Navigator.pop(context);
-            },
-            icon: const Icon(Icons.done_all_rounded, size: 16),
-            label: const Text('Read'),
-          ),
-        if (fileUrl.isNotEmpty)
+        if (isHr && fileUrl.isNotEmpty)
           OutlinedButton.icon(
             onPressed: () => onOpen(fileUrl),
             icon: const Icon(Icons.download_rounded, size: 16),
