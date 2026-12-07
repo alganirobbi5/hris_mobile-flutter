@@ -41,6 +41,7 @@ class RiwayatDetailScreen extends StatelessWidget {
     this.processStep1Title = 'Pengajuan',
     this.processStep2Title = 'Menunggu',
     this.medicalStyle = false,
+    this.pipelineStyle = false,
   });
 
   final String title;
@@ -71,6 +72,7 @@ class RiwayatDetailScreen extends StatelessWidget {
   final String processStep1Title;
   final String processStep2Title;
   final bool medicalStyle;
+  final bool pipelineStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -536,7 +538,9 @@ class RiwayatDetailScreen extends StatelessWidget {
   }
 
   Widget _buildProcessTimeline(String status, String? reason) {
-    if (medicalStyle) return _buildMedicalPipeline(status, reason);
+    if (medicalStyle || pipelineStyle) {
+      return _buildMedicalPipeline(status, reason);
+    }
     final String normalized = status.trim().toLowerCase();
     final bool isRejected = _isRejectedStatus(status);
     final bool isRead = normalized.contains('dilihat') ||

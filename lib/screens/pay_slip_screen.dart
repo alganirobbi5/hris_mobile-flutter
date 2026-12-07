@@ -415,6 +415,7 @@ class _SlipCard extends StatelessWidget {
       title: title,
       category: 'Pay Slip',
       dateLabel: tgl,
+      pipelineStyle: true,
       statusLabel: read ? 'Dilihat' : 'Menunggu',
       statusColor: read ? AppColors.success : AppColors.pending,
       showStatusBadge: false,
