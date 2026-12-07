@@ -40,6 +40,7 @@ class RiwayatDetailScreen extends StatelessWidget {
     this.processRejectedSubtitle,
     this.processStep1Title = 'Pengajuan',
     this.processStep2Title = 'Menunggu',
+    this.medicalStyle = false,
   });
 
   final String title;
@@ -69,6 +70,7 @@ class RiwayatDetailScreen extends StatelessWidget {
   final String? processRejectedSubtitle;
   final String processStep1Title;
   final String processStep2Title;
+  final bool medicalStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -220,33 +222,36 @@ class RiwayatDetailScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                for (final RiwayatDetailItem item in items)
-                  if (item.value.trim().isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            item.label,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textSecondary,
+                if (medicalStyle)
+                  _buildMedicalItems(items)
+                else
+                  for (final RiwayatDetailItem item in items)
+                    if (item.value.trim().isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              item.label,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textSecondary,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            item.value,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              height: 1.5,
-                              color: AppColors.textPrimary,
+                            const SizedBox(height: 4),
+                            Text(
+                              item.value,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                height: 1.5,
+                                color: AppColors.textPrimary,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
                 const SizedBox(height: 8),
                 const Divider(height: 1, color: AppColors.border),
                 const SizedBox(height: 16),
@@ -330,7 +335,208 @@ class RiwayatDetailScreen extends StatelessWidget {
     return normalized.contains('tolak') || normalized.contains('reject');
   }
 
+  Widget _buildMedicalItems(List<RiwayatDetailItem> items) {
+    return Column(
+      children: <Widget>[
+        for (final RiwayatDetailItem item in items)
+          if (item.value.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: AppColors.field,
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(
+                        _medicalItemIcon(item.label),
+                        size: 19,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            item.label.toUpperCase(),
+                            style: const TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            item.value,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              height: 1.35,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+
+  IconData _medicalItemIcon(String label) {
+    switch (label.trim()) {
+      case 'Pengaju':
+        return Icons.person_outline_rounded;
+      case 'Diagnosa':
+        return Icons.medical_information_outlined;
+      case 'RS/Klinik':
+        return Icons.local_hospital_outlined;
+      default:
+        return Icons.info_outline_rounded;
+    }
+  }
+
+  Widget _buildMedicalPipeline(String status, String? reason) {
+    final String normalized = status.trim().toLowerCase();
+    final bool isRejected = _isRejectedStatus(status);
+    final bool isRead = normalized.contains('dilihat') ||
+        normalized.contains('read') ||
+        normalized.contains('seen');
+    final bool isApproved =
+        normalized.contains('setuju') || normalized.contains('approve');
+    final bool isDone = isRejected || isApproved || isRead;
+    final Color finalColor = isRejected
+        ? AppColors.danger
+        : (isRead ? AppColors.primary : AppColors.success);
+    final String finalLabel =
+        isRejected ? 'Ditolak' : (isRead ? 'Dilihat' : 'Disetujui');
+    final IconData finalIcon = isRejected
+        ? Icons.cancel_rounded
+        : (isRead ? Icons.visibility_rounded : Icons.check_circle_rounded);
+    final String waktu = (processSubmissionTime ?? '').trim().isNotEmpty
+        ? processSubmissionTime!.trim()
+        : dateLabel;
+    final String approver =
+        ((processApproverName ?? '').trim().isNotEmpty
+                ? processApproverName
+                : processLeaderName)!
+            .trim();
+    final List<String> labels = <String>[
+      processStep1Title,
+      processStep2Title,
+      finalLabel,
+    ];
+    final List<String> subtitles = <String>[
+      waktu,
+      processPendingSubtitle.trim(),
+      isDone
+          ? (isRejected
+              ? (processRejectedSubtitle ?? 'Ditolak oleh $approver')
+              : (isRead ? 'Sudah dilihat' : (processApprovedSubtitle ?? 'Disetujui')))
+          : 'Menunggu keputusan',
+    ];
+    final List<IconData> icons = <IconData>[
+      Icons.check_circle_rounded,
+      isDone ? Icons.check_circle_rounded : Icons.hourglass_top_rounded,
+      isDone ? finalIcon : Icons.radio_button_unchecked_rounded,
+    ];
+    final List<bool> done = <bool>[true, isDone, isDone];
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        for (int i = 0; i < labels.length; i++) ...<Widget>[
+          if (i > 0)
+            Expanded(
+              child: Container(
+                margin: const EdgeInsets.only(top: 13),
+                height: 2,
+                color: done[i] ? finalColor : AppColors.border,
+              ),
+            ),
+          _medicalPipelineStep(
+            label: labels[i],
+            subtitle: subtitles[i],
+            icon: icons[i],
+            done: done[i],
+            color: i == 2 ? finalColor : AppColors.primary,
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _medicalPipelineStep({
+    required String label,
+    required String subtitle,
+    required IconData icon,
+    required bool done,
+    required Color color,
+  }) {
+    return SizedBox(
+      width: 96,
+      child: Column(
+        children: <Widget>[
+          Container(
+            width: 27,
+            height: 27,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: done ? color : AppColors.field,
+              border: Border.all(color: done ? color : AppColors.border, width: 1.5),
+            ),
+            child: Icon(
+              icon,
+              size: 15,
+              color: done ? Colors.white : AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: done ? AppColors.textPrimary : AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            maxLines: 3,
+            style: const TextStyle(
+              fontSize: 9.5,
+              height: 1.3,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildProcessTimeline(String status, String? reason) {
+    if (medicalStyle) return _buildMedicalPipeline(status, reason);
     final String normalized = status.trim().toLowerCase();
     final bool isRejected = _isRejectedStatus(status);
     final bool isRead = normalized.contains('dilihat') ||

@@ -960,6 +960,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                             return RiwayatDetailScreen(
                               title: pasien,
                               category: 'Medical Claim',
+                              medicalStyle: true,
                               dateLabel: submitDate,
                               statusLabel: status,
                               statusColor: statusColor,
