@@ -13,6 +13,7 @@ import '../config/api_config.dart';
 import '../services/app_session.dart';
 import '../services/employee_request.dart';
 import '../theme/app_theme.dart';
+import '../widgets/animated_empty_state.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/section_card.dart';
 import '../widgets/app_toast.dart';
@@ -905,6 +906,15 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
                   ? Center(child: Text(_error!))
+                  : _claims.isEmpty
+                  ? const Center(
+                      child: AnimatedEmptyState(
+                        message: 'Masih kosong nihhh',
+                        description:
+                            'Belum ada pengajuan medical claim untuk ditampilkan.',
+                        emoji: '😕',
+                      ),
+                    )
                   : RefreshIndicator(
                       onRefresh: _fetch,
                       child: ListView.builder(
