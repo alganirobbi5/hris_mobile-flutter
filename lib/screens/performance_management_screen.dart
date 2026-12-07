@@ -1073,7 +1073,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   Widget build(BuildContext context) {
     const List<String> reviewApis = <String>['need_revise', 'approved', 'feedback', 'need_action'];
     return AlertDialog(
-      title: const Text('Ubah Status'),
+      title: const Text('Beri Status'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
