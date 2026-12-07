@@ -552,6 +552,7 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
 
 
   Widget _buildItem(_AbsensiItem item) {
+    final bool compact = MediaQuery.sizeOf(context).width < 380;
     return InkWell(
       borderRadius: BorderRadius.circular(20),
       onTap: () {
@@ -592,28 +593,31 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: 42,
-                  height: 42,
+                  width: compact ? 36 : 42,
+                  height: compact ? 36 : 42,
                   decoration: BoxDecoration(
                     color: AppColors.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(13),
+                    borderRadius: BorderRadius.circular(compact ? 11 : 13),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.person_outline_rounded,
-                    size: 21,
+                    size: compact ? 18 : 21,
                     color: AppColors.primary,
                   ),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: compact ? 9 : 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         item.nama,
-                        style: const TextStyle(
-                          fontSize: 15,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: compact ? 13.5 : 15,
                           fontWeight: FontWeight.w700,
+                          height: 1.3,
                           color: AppColors.textPrimary,
                         ),
                       ),
@@ -621,8 +625,10 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                         const SizedBox(height: 3),
                         Text(
                           'Divisi: ${item.divisi}',
-                          style: const TextStyle(
-                            fontSize: 11.5,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: compact ? 10.5 : 11.5,
                             color: AppColors.textSecondary,
                           ),
                         ),
@@ -667,8 +673,11 @@ class SemuaAbsensiViewState extends State<SemuaAbsensiView> {
                           const SizedBox(height: 4),
                           Text(
                             sub,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.right,
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: compact ? 10 : 11,
                               fontWeight: FontWeight.w600,
                               color: subColor,
                             ),
