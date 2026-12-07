@@ -989,6 +989,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                               title: pasien,
                               category: 'Medical Claim',
                               medicalStyle: true,
+                              showStatusBadge: false,
                               dateLabel: submitDate,
                               statusLabel: status,
                               statusColor: statusColor,
