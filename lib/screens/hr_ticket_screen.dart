@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../services/app_session.dart';
 import '../services/hr_ticket_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/animated_empty_state.dart';
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
@@ -302,16 +303,10 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                 return visible.isEmpty;
               }())
                 const SectionCard(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 28),
-                    child: Text(
-                      'Belum ada pengajuan administrasi',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
+                  child: AnimatedEmptyState(
+                    message: 'Masih kosong nihhh',
+                    description: 'Belum ada pengajuan administrasi.',
+                    emoji: '😕',
                   ),
                 )
               else
