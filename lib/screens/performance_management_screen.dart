@@ -1212,8 +1212,8 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
 
   Widget _buildFileField() {
     return LampiranPicker(
-      label: 'Lampiran File Kinerja',
-      hint: 'Bisa tambah lebih dari satu dokumen pendukung.',
+      label: 'Lampiran Foto / Dokumen Kinerja',
+      hint: 'Foto dan semua jenis dokumen diperbolehkan. Video tidak diperbolehkan.',
       onChanged: (List<PlatformFile> files) => setState(() => _files = files),
     );
   }
