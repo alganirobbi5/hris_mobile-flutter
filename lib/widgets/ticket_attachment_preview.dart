@@ -28,6 +28,48 @@ bool isTicketVideoFile(PlatformFile file) {
   return mime.startsWith('video/');
 }
 
+const List<String> kTicketAllowedPhotoExtensions = <String>[
+  'jpg',
+  'jpeg',
+  'png',
+  'webp',
+];
+
+bool isTicketPhotoFile(PlatformFile file) {
+  final String ext = (file.extension ?? file.name.split('.').last)
+      .toLowerCase()
+      .trim();
+  return kTicketAllowedPhotoExtensions.contains(ext);
+}
+
+Future<List<PlatformFile>> pickTicketPhotos({List<PlatformFile>? rejected}) async {
+  final FilePickerResult? result = await FilePicker.platform.pickFiles(
+    type: FileType.image,
+    allowMultiple: true,
+    withData: true,
+  );
+  if (result == null) return const <PlatformFile>[];
+  final List<PlatformFile> files = <PlatformFile>[];
+  for (final PlatformFile file in result.files) {
+    if (file.name.isEmpty) continue;
+    if (!isTicketPhotoFile(file)) {
+      rejected?.add(file);
+      continue;
+    }
+    files.add(file);
+  }
+  return files;
+}
+
+Future<HrTicketUpload> toTicketPhotoUpload(PlatformFile file) async {
+  if (!isTicketPhotoFile(file)) {
+    throw const HrTicketException(
+      'Lampiran tiket hanya boleh foto (JPG, PNG, WEBP).',
+    );
+  }
+  return toTicketUpload(file);
+}
+
 Future<List<PlatformFile>> pickTicketFiles({bool blockVideo = false, List<PlatformFile>? rejected}) async {
   final FilePickerResult? result = await FilePicker.platform.pickFiles(
     type: FileType.any,

@@ -55,7 +55,6 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
   DateTime? _neededDate;
   List<PlatformFile> _attachments = <PlatformFile>[];
   bool _isHr = AppSession.isHr;
-  bool _roleDiketahui = AppSession.getRole() != null;
   bool _isLoading = true;
   bool _sending = false;
   String? _error;
@@ -65,7 +64,6 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
     super.initState();
     if (widget.isHrMode != null) {
       _isHr = widget.isHrMode!;
-      _roleDiketahui = true;
     }
     _load();
   }
@@ -126,7 +124,6 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
       if (!mounted) return;
       setState(() {
         _isHr = isHr;
-        _roleDiketahui = true;
         _tickets = tickets;
         _isLoading = false;
         _error = null;
@@ -142,16 +139,16 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
 
   Future<void> _pickAttachment() async {
     final List<PlatformFile> rejected = <PlatformFile>[];
-    final List<PlatformFile> picked = await pickTicketFiles(blockVideo: true, rejected: rejected);
+    final List<PlatformFile> picked = await pickTicketPhotos(rejected: rejected);
     if (!mounted) return;
     if (picked.isEmpty) {
       if (rejected.isNotEmpty) {
-        AppToast.warning('File video tidak diperbolehkan. Pilih file lain.');
+        AppToast.warning('Hanya foto JPG, PNG, atau WEBP yang diperbolehkan.');
       }
       return;
     }
     if (rejected.isNotEmpty) {
-      AppToast.warning('File video dilewati. File lain tetap ditambahkan.');
+      AppToast.warning('File bukan foto dilewati. Foto lain tetap ditambahkan.');
     }
     setState(() => _attachments = <PlatformFile>[..._attachments, ...picked]);
   }
@@ -179,7 +176,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
     try {
       final List<HrTicketUpload> uploads = <HrTicketUpload>[];
       for (final PlatformFile file in _attachments) {
-        uploads.add(await toTicketUpload(file));
+        uploads.add(await toTicketPhotoUpload(file));
       }
       await HrTicketService.createTicketWithAttachments(
         type: _adminType,
@@ -244,9 +241,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
         .length;
 
     return Scaffold(
-      appBar: GlassAppBar(
-        title: Text(_hrMode ? 'Open Tiket HR' : 'Pengajuan Administrasi'),
-      ),
+      appBar: const GlassAppBar(title: Text('Tiket HR')),
       body: SafeArea(
         top: false,
         child: AppRefreshIndicator(
@@ -255,8 +250,6 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 110),
             children: <Widget>[
-              _buildHeader(),
-              const SizedBox(height: 14),
               _StatusSummary(
                 menunggu: menunggu,
                 disetujui: disetujui,
@@ -347,65 +340,6 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: AppColors.primaryGradient,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.18),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Row(
-        children: <Widget>[
-          const Icon(Icons.confirmation_number_rounded,
-              size: 30, color: Colors.white),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                if (!_hrMode && _roleDiketahui)
-                  const Text(
-                    'Open Tiket HR',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white70,
-                    ),
-                  ),
-                Text(
-                  _hrMode ? 'Open Tiket HR' : 'Pengajuan Administrasi',
-                  style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _hrMode
-                      ? 'Pantau pengajuan administrasi karyawan dan lampirkan surat balasan.'
-                      : 'Ajukan kebutuhan surat & administrasi ke HR serta pantau statusnya.',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: Colors.white70,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -514,7 +448,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
           ),
           const SizedBox(height: 14),
           const Text(
-            'Lampirkan Dokumen Pendukung',
+            'Lampirkan Foto Pendukung',
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
@@ -523,7 +457,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Bisa lampirkan foto, dokumen, atau file lain. File video tidak diperbolehkan.',
+            'Hanya foto berformat JPG, PNG, atau WEBP yang diperbolehkan.',
             style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary, height: 1.4),
           ),
           const SizedBox(height: 10),
@@ -583,12 +517,14 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
                               Text(
-                                _attachments.isEmpty ? 'Pilih File Pendukung' : 'Tambah File Lain',
+                                _attachments.isEmpty ? 'Pilih Foto Pendukung' : 'Tambah Foto Lain',
                                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                _attachments.isEmpty ? 'Ketuk untuk memilih file' : '${_attachments.length} file dipilih',
+                                _attachments.isEmpty
+                                    ? 'Ketuk untuk memilih foto'
+                                    : '${_attachments.length} foto dipilih',
                                 style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
                               ),
                             ],
@@ -893,7 +829,7 @@ class _AdminTicketCard extends StatelessWidget {
         ? 'Sudah Dibaca'
         : (canRead
             ? 'Belum Dibaca'
-            : (hrTicketPipelineLabels[group] ?? ticket.statusLabel));
+            : (group == 'locked' ? 'Terkunci' : (hrTicketPipelineLabels[group] ?? ticket.statusLabel)));
 
     final String tanggalPengajuan = ticket.createdAt.isNotEmpty
         ? RiwayatDetailScreen.formatDate(ticket.createdAt)
@@ -942,6 +878,8 @@ class _AdminTicketCard extends StatelessWidget {
       case 'read':
       case 'attached':
         return AppColors.blue;
+      case 'locked':
+        return AppColors.textSecondary;
       default:
         return AppColors.pending;
     }

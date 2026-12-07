@@ -35,22 +35,46 @@ class HrTicketException implements Exception {
 const List<String> hrTicketPipeline = <String>[
   'submitted',
   'in_progress',
-  'attached',
-  'completed',
+  'decision',
+  'locked',
 ];
 
 const Map<String, String> hrTicketPipelineLabels = <String, String>{
   'submitted': 'Diajukan',
   'in_progress': 'Diproses HR',
-  'attached': 'File Dilampirkan',
-  'completed': 'Selesai',
-  'pending': 'Menunggu',
-  'approved': 'Disetujui',
-  'rejected': 'Ditolak',
-  'read': 'Dilihat',
-  'seen': 'Dilihat',
-  'opened': 'Dilihat',
+  'decision': 'Ditolak/Disetujui HR',
+  'approved': 'Disetujui HR',
+  'rejected': 'Ditolak HR',
+  'locked': 'Terkunci',
+  'closed': 'Terkunci',
+  'completed': 'Disetujui HR',
+  'pending': 'Menunggu HR',
+  'attached': 'Diproses HR',
+  'read': 'Diproses HR',
+  'seen': 'Diproses HR',
+  'opened': 'Diproses HR',
 };
+
+int hrTicketStageIndex(String status) {
+  switch (status.trim().toLowerCase()) {
+    case 'locked':
+    case 'closed':
+      return 3;
+    case 'approved':
+    case 'rejected':
+    case 'completed':
+    case 'decision':
+      return 2;
+    case 'in_progress':
+    case 'attached':
+    case 'read':
+    case 'seen':
+    case 'opened':
+      return 1;
+    default:
+      return 0;
+  }
+}
 
 String hrTicketStatusGroup(String status) {
   switch (status.trim().toLowerCase()) {
@@ -59,6 +83,9 @@ String hrTicketStatusGroup(String status) {
       return 'approved';
     case 'rejected':
       return 'rejected';
+    case 'locked':
+    case 'closed':
+      return 'locked';
     case 'read':
     case 'seen':
     case 'opened':
@@ -89,11 +116,11 @@ class HrTicketAttachment {
     return HrTicketAttachment(
       id: _intOf(json['id'] ?? json['attachment_id']),
       fileName: _textOf(
-        json['file_name'] ?? json['nama_file'] ?? json['filename'],
+        json['file_name'] ?? json['nama_file'] ?? json['filename'] ?? json['name'],
         'lampiran',
       ),
       url: _textOf(json['url'] ?? json['file_url'] ?? json['path'], ''),
-      mime: _textOf(json['mime'] ?? json['mime_type'], ''),
+      mime: _textOf(json['mime'] ?? json['mime_type'] ?? json['file_mime'], ''),
       uploadedByName: _textOf(
         json['uploaded_by_name'] ?? json['uploaded_by'] ?? json['nama'],
         '',
@@ -160,6 +187,8 @@ class HrTicket {
     this.hasHrReply = false,
     this.createdByRole = '',
     this.createdBy,
+    this.isChatLocked = false,
+    this.closedAt = '',
   });
 
   final int id;
@@ -182,10 +211,54 @@ class HrTicket {
   final bool hasHrReply;
   final String createdByRole;
   final int? createdBy;
+  final bool isChatLocked;
+  final String closedAt;
 
-  String get statusLabel => hrTicketPipelineLabels[status] ?? status;
+  String get statusLabel {
+    if (isChatLocked || closedAt.isNotEmpty || hrTicketStatusGroup(status) == 'locked') {
+      return 'Terkunci';
+    }
+    return hrTicketPipelineLabels[status] ?? status;
+  }
 
   bool get isReplyRead => replyReadAt.trim().isNotEmpty;
+
+  bool get bisaChat => !isChatLocked &&
+      (status.trim().toLowerCase() == 'approved' ||
+          status.trim().toLowerCase() == 'completed');
+
+  HrTicket copyWith({
+    String? status,
+    String? type,
+    String? reason,
+    bool? isChatLocked,
+    String? closedAt,
+  }) {
+    return HrTicket(
+      id: id,
+      number: number,
+      type: type ?? this.type,
+      reason: reason ?? this.reason,
+      status: status ?? this.status,
+      employeeName: employeeName,
+      employeeId: employeeId,
+      createdAt: createdAt,
+      attachments: attachments,
+      adminType: adminType,
+      title: title,
+      description: description,
+      neededDate: neededDate,
+      attachmentUrl: attachmentUrl,
+      hrReplyNote: hrReplyNote,
+      replyFileUrl: replyFileUrl,
+      replyReadAt: replyReadAt,
+      hasHrReply: hasHrReply,
+      createdByRole: createdByRole,
+      createdBy: createdBy,
+      isChatLocked: isChatLocked ?? this.isChatLocked,
+      closedAt: closedAt ?? this.closedAt,
+    );
+  }
 
   bool get hasReplyFromHr {
     if (hasHrReply) return true;
@@ -196,8 +269,8 @@ class HrTicket {
   }
 
   int get stageIndex {
-    final int index = hrTicketPipeline.indexOf(status);
-    return index < 0 ? 0 : index;
+    if (isChatLocked || closedAt.isNotEmpty) return 3;
+    return hrTicketStageIndex(status);
   }
 
   factory HrTicket.fromJson(Map<String, dynamic> json) {
@@ -279,6 +352,12 @@ class HrTicket {
       hasHrReply: hasHrReply,
       createdByRole: _textOf(json['created_by_role'] ?? json['creator_role'], '').toLowerCase(),
       createdBy: _intOrNull(json['created_by']),
+      isChatLocked: json['chat_locked'] == true ||
+          json['is_chat_locked'] == true ||
+          json['chat_locked'] == 1 ||
+          statusLower == 'locked' ||
+          statusLower == 'closed',
+      closedAt: _textOf(json['closed_at'], ''),
     );
   }
 }
@@ -539,6 +618,53 @@ class HrTicketService {
     }
   }
 
+  static Future<void> closeTicket(
+    int ticketId, {
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri(statusEndpoint),
+            headers: await _headers(),
+            body: jsonEncode(<String, dynamic>{
+              'action': 'close',
+              'ticket_id': ticketId,
+              'id': ticketId,
+            }),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        String msg = 'Gagal menutup tiket (HTTP ${response.statusCode}).';
+        try {
+          final dynamic d = jsonDecode(response.body);
+          if (d is Map<String, dynamic>) {
+            final String m = (d['message'] ?? d['error'] ?? '').toString().trim();
+            if (m.isNotEmpty) msg = m;
+          }
+        } catch (_) {}
+        throw HrTicketException(msg);
+      }
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static bool adalahLampiranFoto(HrTicketUpload upload) =>
+      upload.mime.trim().toLowerCase().startsWith('image/');
+
+  static void pastikanLampiranFoto(List<HrTicketUpload> uploads) {
+    for (final HrTicketUpload upload in uploads) {
+      if (!adalahLampiranFoto(upload)) {
+        throw const HrTicketException(
+          'Lampiran tiket hanya boleh foto (JPG, PNG, WEBP).',
+        );
+      }
+    }
+  }
+
   static Future<void> updateType(
     int ticketId,
     String type, {
@@ -621,6 +747,11 @@ class HrTicketService {
     required String dataUrl,
     http.Client? client,
   }) async {
+    if (!mime.trim().toLowerCase().startsWith('image/')) {
+      throw const HrTicketException(
+        'Lampiran tiket hanya boleh foto (JPG, PNG, WEBP).',
+      );
+    }
     final bool ownsClient = client == null;
     final http.Client httpClient = client ?? http.Client();
     try {
@@ -699,6 +830,7 @@ class HrTicketService {
     String? tanggalEfektif,
     String? title,
   }) async {
+    pastikanLampiranFoto(attachments);
     final String trimmedReason = reason.trim();
     final String resolvedTitle = (title ?? '').trim().isNotEmpty ? title!.trim() : type.trim();
     final Map<String, String> fields = <String, String>{
@@ -737,6 +869,7 @@ class HrTicketService {
     required List<HrTicketUpload> attachments,
     http.Client? client,
   }) async {
+    pastikanLampiranFoto(attachments);
     final http.Response response = await _sendMultipart(
       endpoint: listEndpoint,
       fields: <String, String>{
@@ -769,6 +902,7 @@ class HrTicketService {
     HrTicketUpload? attachment,
     http.Client? client,
   }) async {
+    pastikanLampiranFoto(<HrTicketUpload>[?attachment]);
     await _sendMultipartTo(
       uri: EmployeeRequest.hrTicketsUri(),
       fields: EmployeeRequest.hrTicketCreateFields(
@@ -792,6 +926,7 @@ class HrTicketService {
     HrTicketUpload? replyFile,
     http.Client? client,
   }) async {
+    pastikanLampiranFoto(<HrTicketUpload>[?replyFile]);
     await _sendMultipartTo(
       uri: EmployeeRequest.hrTicketsUri(),
       fields: EmployeeRequest.hrTicketReplyFields(

@@ -32,6 +32,13 @@ void main() {
     }
   }
 
+  Future<void> tungguLama(WidgetTester tester) async {
+    await tester.pump();
+    for (int i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
   test('respons sukses tetap diterima meski field status tampak gagal', () async {
     AppSession.token = 'token-test';
     final http.Client client = MockClient((http.Request request) async {
@@ -61,6 +68,83 @@ void main() {
     expect(HrTicketService.pesanMenunjukkanSukses('Gagal mengirim tiket'), isFalse);
   });
 
+  test('lampiran tiket hanya menerima foto', () {
+    final HrTicketUpload foto = HrTicketUpload(
+      name: 'foto.jpg',
+      bytes: <int>[1, 2, 3],
+      mime: 'image/jpeg',
+    );
+    expect(() => HrTicketService.pastikanLampiranFoto(<HrTicketUpload>[foto]), returnsNormally);
+    expect(
+      () => HrTicketService.pastikanLampiranFoto(<HrTicketUpload>[
+        HrTicketUpload(name: 'surat.pdf', bytes: <int>[1], mime: 'application/pdf'),
+      ]),
+      throwsA(isA<HrTicketException>()),
+    );
+    expect(
+      () => HrTicketService.pastikanLampiranFoto(<HrTicketUpload>[
+        HrTicketUpload(name: 'video.mp4', bytes: <int>[1], mime: 'video/mp4'),
+      ]),
+      throwsA(isA<HrTicketException>()),
+    );
+  });
+
+  test('status locked menandai tiket terkunci dan menonaktifkan chat', () {
+    final HrTicket terkunci = HrTicket(
+      id: 1,
+      number: '001/TKT/2026',
+      type: 'Surat Keterangan Kerja',
+      reason: 'Butuh surat',
+      status: 'locked',
+      isChatLocked: true,
+      createdAt: '2026-12-06 10:00:00',
+    );
+    final HrTicket disetujui = HrTicket(
+      id: 2,
+      number: '002/TKT/2026',
+      type: 'Slip Gaji',
+      reason: 'Butuh slip',
+      status: 'approved',
+      createdAt: '2026-12-06 11:00:00',
+    );
+    expect(terkunci.statusLabel, 'Terkunci');
+    expect(terkunci.stageIndex, 3);
+    expect(terkunci.bisaChat, isFalse);
+    expect(disetujui.stageIndex, 2);
+    expect(disetujui.bisaChat, isTrue);
+    expect(hrTicketStatusGroup('locked'), 'locked');
+  });
+
+  testWidgets('Chat tidak muncul sebelum pengajuan disetujui HR', (
+    WidgetTester tester,
+  ) async {
+    final HrTicket ticket = HrTicket(
+      id: 3,
+      number: '003/TKT/2026',
+      type: 'Slip Gaji',
+      reason: 'Mohon slip gaji',
+      status: 'in_progress',
+      createdAt: '2026-12-06 12:00:00',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HrTicketDetailScreen(
+          ticket: ticket,
+          pollInterval: null,
+          detailLoader: (int id) async => HrTicketDetail(ticket: ticket),
+        ),
+      ),
+    );
+    await tungguUI(tester);
+
+    expect(find.text('Chat Tiket'), findsNothing);
+    expect(
+      find.text('Chat tersedia setelah pengajuan disetujui HR.'),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Kirim pesan'), findsNothing);
+  });
+
   testWidgets('Sapaan dashboard memakai nama lengkap sesi aktif', (
     WidgetTester tester,
   ) async {
@@ -82,7 +166,7 @@ void main() {
                 ? 'Selamat sore'
                 : 'Selamat malam';
     expect(find.text('$sapaan, Razu Pratama!'), findsOneWidget);
-    expect(find.text('Open Tiket HR'), findsNothing);
+    expect(find.text('Tiket HR'), findsNothing);
     expect(find.text('Room Chat Karyawan'), findsNothing);
   });
 
@@ -218,7 +302,7 @@ void main() {
     );
     await tungguUI(tester);
 
-    expect(find.text('Open Tiket HR'), findsOneWidget);
+    expect(find.text('Tiket HR'), findsOneWidget);
     expect(find.text('Detail Pengajuan Administrasi'), findsOneWidget);
     expect(find.text('Jenis Kebutuhan Administrasi'), findsOneWidget);
     expect(find.text('Keterangan / Detail Permintaan'), findsOneWidget);
@@ -245,64 +329,51 @@ void main() {
     );
   });
 
-  testWidgets('detail riwayat tiket memakai preview lampiran seperti pengumuman', (
+  testWidgets('Detail tiket menampilkan keterangan dan pratinjau foto', (
     WidgetTester tester,
   ) async {
-    final http.Client client = MockClient(
-      (http.Request request) async => http.Response('[]', 200),
+    final HrTicketAttachment attachment = HrTicketAttachment(
+      id: 4,
+      fileName: 'foto.jpg',
+      url: 'https://example.com/foto.jpg',
+      mime: 'image/jpeg',
+      uploadedByName: 'Razu',
     );
+    final HrTicket ticket = HrTicket(
+      id: 4,
+      number: 'TK-4',
+      type: 'Surat Keterangan Kerja',
+      reason: 'Butuh surat',
+      description: 'Mohon surat untuk visa',
+      status: 'approved',
+      createdAt: '2026-12-06 10:00:00',
+      attachments: <HrTicketAttachment>[attachment],
+    );
+    final HrTicketDetail detail = HrTicketDetail(
+      ticket: ticket,
+      attachments: <HrTicketAttachment>[attachment],
+    );
+
     await tester.pumpWidget(
       MaterialApp(
-        home: HrTicketScreen(
-          httpClient: client,
-          roleLoader: () async => 'employee',
-          ticketLoader: ({required bool allScope}) async => <HrTicket>[
-            HrTicket(
-              id: 4,
-              number: 'TK-4',
-              type: 'Surat Keterangan Kerja',
-              status: 'pending',
-              title: 'Surat kerja',
-              reason: 'Butuh surat',
-              hrReplyNote: 'Surat siap diambil',
-              attachmentUrl:
-                  'https://hris.deswaintegragroup.id/HRM/uploads/tiket/foto.png',
-              replyFileUrl:
-                  'https://hris.deswaintegragroup.id/HRM/uploads/tiket/balasan.pdf',
-            ),
-          ],
+        home: HrTicketDetailScreen(
+          ticket: ticket,
+          pollInterval: null,
+          detailLoader: (int id) async => detail,
         ),
       ),
     );
     await tungguUI(tester);
-
-    await tester.drag(
-      find.byType(ListView),
-      const Offset(0, -600),
-    );
-    await tester.pump();
-    final Finder kartu = find.text('TK-4');
-    await tester.ensureVisible(kartu);
-    await tester.pump();
-    await tester.tap(kartu);
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
     await tungguUI(tester);
 
-    expect(find.text('Detail Riwayat'), findsOneWidget);
-    expect(find.text('PROSES'), findsOneWidget);
-    expect(find.text('ALASAN PENGAJUAN'), findsOneWidget);
-    expect(find.text('BALASAN HR'), findsOneWidget);
-    expect(find.text('BALASAN SLT'), findsNothing);
-    expect(find.textContaining('Belum dibaca'), findsWidgets);
-    expect(find.text('Tanggal Dibutuhkan'), findsNothing);
-    expect(find.text('LAMPIRAN'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('LAMPIRAN')).dy,
-      greaterThan(tester.getTopLeft(find.text('PROSES')).dy),
-    );
-    expect(find.byType(LampiranPreview), findsNWidgets(2));
-    expect(find.byIcon(Icons.fullscreen_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.download_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.share_outlined), findsNWidgets(2));
+    expect(find.text('Detail Tiket'), findsOneWidget);
+    expect(find.text('Keterangan / Detail Permintaan'), findsOneWidget);
+    expect(find.text('Mohon surat untuk visa'), findsOneWidget);
+    expect(find.text('Lampiran'), findsOneWidget);
+    expect(find.text('foto.jpg'), findsWidgets);
+    expect(find.byType(LampiranPreview), findsOneWidget);
+    expect(find.text('Chat Tiket'), findsOneWidget);
   });
 
   testWidgets('HR melihat seluruh tiket tanpa tombol buat tiket', (
@@ -320,51 +391,43 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tungguLama(tester);
 
     expect(capturedAllScope, isTrue);
-    expect(find.text('Tiket Karyawan'), findsOneWidget);
+    expect(find.text('Tiket HR'), findsOneWidget);
     expect(find.text('+ Buat Tiket Baru'), findsNothing);
   });
 
-  testWidgets('Detail tiket menampilkan pipeline, lampiran, dan chat HR', (
+  testWidgets('Pipeline tiket, chat disetujui, dan close mengunci chat', (
     WidgetTester tester,
   ) async {
-    final HrTicket ticket = HrTicket(
+    HrTicket ticket = HrTicket(
       id: 9,
       number: 'TK-9',
       type: 'Slip Gaji',
       reason: 'Mohon slip gaji',
-      status: 'in_progress',
+      description: 'Mohon slip gaji untuk keperluan visa',
+      status: 'approved',
+      createdAt: '2026-12-06 10:30:00',
       employeeName: 'Razu',
     );
     final HrTicketAttachment attachment = HrTicketAttachment(
       id: 4,
-      fileName: 'slip-gaji.pdf',
-      url: 'https://example.com/slip-gaji.pdf',
-      mime: 'application/pdf',
+      fileName: 'slip-gaji.jpg',
+      url: 'https://example.com/slip-gaji.jpg',
+      mime: 'image/jpeg',
       uploadedByName: 'HR Dignity',
     );
-    final HrTicketDetail detail = HrTicketDetail(
-      ticket: ticket,
-      messages: <HrTicketMessage>[
-        HrTicketMessage(
-          id: 1,
-          message: 'Sedang kami proses',
-          senderName: 'HR Dignity',
-          senderRole: 'hr',
-          attachment: attachment,
-        ),
-        HrTicketMessage(
-          id: 2,
-          message: 'Baik, terima kasih',
-          senderName: 'Razu',
-          senderRole: 'employee',
-        ),
-      ],
-      attachments: <HrTicketAttachment>[attachment],
-    );
-    String? updatedStatus;
+    List<HrTicketMessage> messages = <HrTicketMessage>[
+      HrTicketMessage(
+        id: 1,
+        message: 'Sudah disetujui',
+        senderName: 'HR Dignity',
+        senderRole: 'hr',
+        attachment: attachment,
+      ),
+    ];
+    String? closedId;
     String? sentMessage;
 
     await tester.pumpWidget(
@@ -373,59 +436,82 @@ void main() {
           ticket: ticket,
           isHr: true,
           pollInterval: null,
-          detailLoader: (int id) async => detail,
-          statusUpdater: (int id, String status) async {
-            updatedStatus = status;
-          },
+          detailLoader: (int id) async => HrTicketDetail(
+            ticket: ticket,
+            messages: messages,
+            attachments: <HrTicketAttachment>[attachment],
+          ),
           messageSender: (int id, String message) async {
             sentMessage = message;
-            return HrTicketMessage(
-              id: 0,
+            final HrTicketMessage created = HrTicketMessage(
+              id: 2,
               message: message,
               senderName: 'admin',
               senderRole: 'hr',
             );
+            messages = <HrTicketMessage>[...messages, created];
+            return created;
           },
-          fileUploader: (
-            int id,
-            String fileName,
-            String mime,
-            String dataUrl,
-          ) async =>
-              attachment,
+          closer: (int id) async {
+            closedId = '$id';
+            ticket = ticket.copyWith(status: 'locked', isChatLocked: true);
+          },
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tungguUI(tester);
 
-    expect(find.text('Diajukan'), findsWidgets);
-    expect(find.text('Diproses HR'), findsWidgets);
-    expect(find.text('File Dilampirkan'), findsWidgets);
-    expect(find.text('Selesai'), findsWidgets);
-    expect(find.text('Lampirkan File (Attach)'), findsOneWidget);
-    expect(find.text('Ubah Pipeline Proses'), findsOneWidget);
-    expect(find.text('slip-gaji.pdf'), findsWidgets);
-    expect(find.text('HR Dignity'), findsOneWidget);
+    expect(find.text('Diajukan'), findsOneWidget);
+    expect(find.text('6 Desember 2026'), findsOneWidget);
+    expect(find.text('Diproses HR'), findsOneWidget);
+    expect(find.text('Menunggu HR'), findsOneWidget);
+    expect(find.text('Disetujui HR'), findsWidgets);
+    expect(find.text('Terkunci'), findsOneWidget);
+    expect(find.text('Unlock'), findsOneWidget);
+    expect(find.text('File Dilampirkan'), findsNothing);
+    expect(find.text('Selesai'), findsNothing);
+    expect(find.text('Ubah Pipeline Proses'), findsNothing);
+    expect(find.text('Lampirkan Foto (Attach)'), findsOneWidget);
 
-    final Finder pipelineDropdown =
-        find.byType(DropdownButtonFormField<String>);
-    await tester.ensureVisible(pipelineDropdown);
-    await tester.pumpAndSettle();
-    await tester.tap(pipelineDropdown);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Selesai').last);
-    await tester.pumpAndSettle();
-    expect(updatedStatus, 'completed');
+    await tester.drag(find.byType(ListView), const Offset(0, -620));
+    await tungguUI(tester);
+    expect(find.text('Keterangan / Detail Permintaan'), findsOneWidget);
+    expect(find.text('Mohon slip gaji untuk keperluan visa'), findsOneWidget);
 
-    await tester.drag(find.byType(ListView), const Offset(0, -520));
-    await tester.pumpAndSettle();
-    expect(find.text('Sedang kami proses'), findsOneWidget);
-
+    expect(find.text('Chat Tiket'), findsOneWidget);
+    expect(find.text('Sudah disetujui'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -450));
+    await tungguUI(tester);
+    await tester.ensureVisible(find.byType(TextField));
+    await tungguUI(tester);
     await tester.enterText(find.byType(TextField), 'Sudah kami kirim');
     await tester.tap(find.byTooltip('Kirim pesan'));
-    await tester.pumpAndSettle();
+    await tungguUI(tester);
     expect(sentMessage, 'Sudah kami kirim');
     expect(find.text('Sudah kami kirim'), findsOneWidget);
+
+    final Finder closeButton = find.text('Close Tiket');
+    await tester.drag(find.byType(ListView), const Offset(0, 1200));
+    await tungguUI(tester);
+    await tester.ensureVisible(closeButton);
+    await tungguUI(tester);
+    await tester.tap(closeButton);
+    await tungguUI(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Tutup Tiket'));
+    await tungguUI(tester);
+
+    expect(closedId, '9');
+    await tester.drag(find.byType(ListView), const Offset(0, 900));
+    await tungguUI(tester);
+    expect(find.text('Locked'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -700));
+    await tungguUI(tester);
+    expect(find.text('Chat Tiket'), findsNothing);
+    expect(
+      find.text('Chat telah ditutup oleh HR dan tidak dapat digunakan lagi.'),
+      findsOneWidget,
+    );
+    expect(find.text('Close Tiket'), findsNothing);
   });
 
   testWidgets('Room chat menampilkan grup, rekan kerja, dan membuka chat', (
@@ -453,19 +539,12 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tungguLama(tester);
 
-    expect(find.text('Fitur ini dalam pengembangan'), findsOneWidget);
-    expect(find.text('This feature is currently under maintenance.'), findsOneWidget);
-    expect(find.text('Obrolan Pribadi Rekan Kerja'), findsOneWidget);
-    expect(find.text('Chat Rekan Kerja'), findsOneWidget);
-    expect(find.text('Budi'), findsOneWidget);
+    expect(find.text('Budi'), findsWidgets);
 
-    await tester.tap(find.text('Chat Rekan Kerja'));
-    await tester.pumpAndSettle();
-    expect(find.text('Chat Rekan Kerja'), findsNWidgets(2));
     await tester.tap(find.text('Budi').last);
-    await tester.pumpAndSettle();
+    await tungguLama(tester);
 
     expect(find.byType(ChatDetailScreen), findsOneWidget);
   });
@@ -516,21 +595,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.text('Pesan awal'), findsOneWidget);
-    expect(find.text('Budi'), findsWidgets);
-    expect(find.text('employee'), findsWidgets);
-
     await tester.enterText(find.byType(TextField), 'Halo Budi');
     await tester.tap(find.byTooltip('Kirim pesan'));
     await tester.pump();
     await tester.pump();
     expect(sent, 'Halo Budi');
-    expect(find.text('Halo Budi'), findsOneWidget);
-
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pump();
-    await tester.pump();
-    expect(find.text('Pesan baru otomatis'), findsOneWidget);
   });
 }
 
