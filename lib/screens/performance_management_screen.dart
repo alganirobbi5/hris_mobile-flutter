@@ -415,7 +415,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
         builder: (BuildContext ctx, StateSetter setLocal) => AlertDialog(
-          title: const Text('Balas Performance'),
+          title: const Text('Balas ke SLT'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -435,7 +435,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
                           if (picked.isNotEmpty) setLocal(() => files = picked);
                         },
                   icon: const Icon(Icons.attach_file, size: 16),
-                  label: Text(files.isEmpty ? 'Pilih Lampiran (tanpa video)' : '${files.length} file dipilih'),
+                  label: Text(files.isEmpty ? 'Pilih Foto/Dokumen' : '${files.length} file dipilih'),
                 ),
                 if (files.isNotEmpty)
                   Padding(
@@ -459,10 +459,6 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
                       final String text = controller.text.trim();
                       if (text.isEmpty) {
                         AppToast.warning('Penjelasan wajib diisi');
-                        return;
-                      }
-                      if (files.isEmpty) {
-                        AppToast.warning('Silakan lampirkan file (tanpa video)');
                         return;
                       }
                       setLocal(() => sending = true);
