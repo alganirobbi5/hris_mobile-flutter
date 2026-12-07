@@ -16,7 +16,6 @@ import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/lampiran_preview.dart';
-import '../widgets/riwayat_news_card.dart';
 import 'riwayat_detail_screen.dart';
 
 const List<String> _bulanNama = <String>[
@@ -486,14 +485,12 @@ class _SlipCard extends StatelessWidget {
     final Color statusColor = isRead ? AppColors.success : AppColors.pending;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: RiwayatNewsCard(
-        category: 'PAY SLIP',
+      child: _PaySlipEnvelopeCard(
         title: title,
         subtitle: subtitle,
         dateLabel: uploadDate.isEmpty ? periodLabel : uploadDate,
         statusLabel: statusLabel,
         statusColor: statusColor,
-        showAuthor: false,
         onTap: () {
           if (!isHr) onMarkRead?.call(slipId);
           Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _buildDetail(context, readNow: !isHr)));
@@ -787,4 +784,218 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
       ],
     );
   }
+}
+
+class _PaySlipEnvelopeCard extends StatelessWidget {
+  const _PaySlipEnvelopeCard({
+    required this.title,
+    required this.subtitle,
+    required this.dateLabel,
+    required this.statusLabel,
+    required this.statusColor,
+    required this.onTap,
+    this.trailing,
+  });
+
+  final String title;
+  final String subtitle;
+  final String dateLabel;
+  final String statusLabel;
+  final Color statusColor;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: statusColor.withValues(alpha: 0.16)),
+            boxShadow: const <BoxShadow>[
+              BoxShadow(
+                color: Color(0x0C0F172A),
+                blurRadius: 14,
+                offset: Offset(0, 6),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Column(
+              children: <Widget>[
+                SizedBox(
+                  height: 38,
+                  child: Stack(
+                    children: <Widget>[
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _PaySlipFlapPainter(color: statusColor),
+                        ),
+                      ),
+                      Positioned(
+                        left: 14,
+                        top: 10,
+                        child: Row(
+                          children: <Widget>[
+                            Icon(
+                              Icons.mark_email_unread_outlined,
+                              size: 13,
+                              color: statusColor,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'PAY SLIP',
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.4,
+                                color: statusColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Positioned(
+                        right: 12,
+                        top: 4,
+                        child: Text('💰', style: TextStyle(fontSize: 18)),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+                  child: Row(
+                    children: <Widget>[
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: Icon(
+                          Icons.payments_outlined,
+                          size: 21,
+                          color: statusColor,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: <Widget>[
+                                const Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 11,
+                                  color: AppColors.textSecondary,
+                                ),
+                                const SizedBox(width: 5),
+                                Expanded(
+                                  child: Text(
+                                    dateLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: statusColor.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    statusLabel,
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                      color: statusColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      trailing ??
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 20,
+                            color: AppColors.textSecondary,
+                          ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PaySlipFlapPainter extends CustomPainter {
+  const _PaySlipFlapPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Path flap = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width / 2, 24)
+      ..lineTo(size.width, 0)
+      ..close();
+    canvas.drawPath(flap, Paint()..color = color.withValues(alpha: 0.07));
+    final Paint line = Paint()
+      ..color = color.withValues(alpha: 0.22)
+      ..strokeWidth = 1.2
+      ..style = PaintingStyle.stroke;
+    canvas.drawLine(Offset.zero, Offset(size.width / 2, 24), line);
+    canvas.drawLine(Offset(size.width, 0), Offset(size.width / 2, 24), line);
+  }
+
+  @override
+  bool shouldRepaint(_PaySlipFlapPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
