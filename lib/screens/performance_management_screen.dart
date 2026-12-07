@@ -11,6 +11,7 @@ import '../config/api_config.dart';
 import '../models/lampiran_pengumuman.dart';
 import '../services/app_session.dart';
 import '../services/employee_request.dart';
+import '../services/karyawan_service.dart';
 import '../services/leave_leader_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
@@ -543,6 +544,69 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
     if (ok) await _loadData();
   }
 
+  Future<void> _openAssignTarget(Map<String, dynamic> item) async {
+    final int id = int.tryParse('${item['id']}') ?? 0;
+    if (id <= 0) return;
+    List<KaryawanItem> employees = <KaryawanItem>[];
+    try {
+      employees = await KaryawanService.fetchAll();
+    } catch (_) {
+      if (mounted) AppToast.error('Gagal memuat daftar karyawan');
+      return;
+    }
+    if (!mounted) return;
+    employees = employees.where((KaryawanItem e) => e.statusAktif).toList();
+    if (employees.isEmpty) {
+      AppToast.warning('Belum ada karyawan tersedia');
+      return;
+    }
+    int? selected;
+    final int? chosen = await showDialog<int>(
+      context: context,
+      builder: (BuildContext ctx) => StatefulBuilder(
+        builder: (BuildContext ctx, StateSetter setLocal) => AlertDialog(
+          title: const Text('Pilih Karyawan Tujuan'),
+          content: DropdownButtonFormField<int>(
+            initialValue: selected,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Karyawan'),
+            items: employees
+                .map(
+                  (KaryawanItem e) => DropdownMenuItem<int>(
+                    value: e.id,
+                    child: Text(e.namaLengkap, overflow: TextOverflow.ellipsis),
+                  ),
+                )
+                .toList(),
+            onChanged: (int? v) => setLocal(() => selected = v),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: selected == null
+                  ? null
+                  : () => Navigator.pop(ctx, selected),
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    final bool ok = await _postJson(
+      <String, dynamic>{
+        'action': 'assign_target',
+        'id': id,
+        'target_employee_id': chosen,
+      },
+      'Karyawan tujuan berhasil dipilih',
+    );
+    if (ok) await _loadData();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -758,6 +822,8 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
             onReview: () => _openReview(item),
             onDownload: () => _downloadSubmission(item),
             canReply: canReply,
+            canAssign: _canReview && _truthy(item['can_assign']),
+            onAssign: () => _openAssignTarget(item),
           );
         },
       ),
@@ -870,6 +936,8 @@ class _PerformanceCard extends StatelessWidget {
     required this.onReview,
     required this.onDownload,
     required this.canReply,
+    required this.canAssign,
+    required this.onAssign,
   });
 
   final Map<String, dynamic> item;
@@ -881,12 +949,15 @@ class _PerformanceCard extends StatelessWidget {
   final VoidCallback onReview;
   final VoidCallback onDownload;
   final bool canReply;
+  final bool canAssign;
+  final VoidCallback onAssign;
 
   @override
   Widget build(BuildContext context) {
     final String status = (item['status'] ?? 'submitted').toString();
     final String title = _pick(item, <String>['judul', 'title']);
     final String atasan = _pick(item, <String>['atasan_tujuan', 'atasan', 'slt_name', 'reviewer_name', 'nama_atasan']);
+    final String targetName = _pick(item, <String>['target_employee_name', 'karyawan_tujuan', 'target_name']);
     final String periode = _pick(item, <String>['periode', 'period']);
     final String deskripsi = _pick(item, <String>['deskripsi', 'description']);
     final String fileUrl = _pick(item, <String>['file_url', 'attachment', 'url', 'file', 'path', 'lampiran']);
@@ -920,6 +991,8 @@ class _PerformanceCard extends StatelessWidget {
             items: <RiwayatDetailItem>[
               if (periode.isNotEmpty) RiwayatDetailItem(label: 'Periode', value: periode),
               if (atasan.isNotEmpty) RiwayatDetailItem(label: 'Atasan', value: atasan),
+              if (targetName.isNotEmpty)
+                RiwayatDetailItem(label: 'Karyawan Tujuan', value: targetName),
               RiwayatDetailItem(label: 'Status', value: _perfLabel(status)),
               for (final Map<String, dynamic> c in comments)
                 RiwayatDetailItem(label: 'Komentar ${_pick(c, <String>['nama','nama_lengkap','user_name','name','slt_name'])}', value: _pick(c, <String>['komentar','comment','isi','catatan','message'])),
@@ -931,17 +1004,23 @@ class _PerformanceCard extends StatelessWidget {
                   icon: const Icon(Icons.download_rounded, size: 16),
                   label: const Text('Unduh Lampiran'),
                 ),
+              if (canAssign)
+                FilledButton.icon(
+                  onPressed: () { Navigator.pop(context); onAssign(); },
+                  icon: const Icon(Icons.person_search_outlined, size: 16),
+                  label: const Text('Pilih Karyawan Tujuan'),
+                ),
               if (canReply)
                 FilledButton.icon(
                   onPressed: () { Navigator.pop(context); onComment(); },
                   icon: const Icon(Icons.reply_rounded, size: 16),
-                  label: const Text('Balas'),
+                  label: const Text('Balas ke SLT'),
                 ),
               if (canReview)
                 FilledButton.icon(
                   onPressed: () { Navigator.pop(context); onReview(); },
                   icon: const Icon(Icons.rate_review_outlined, size: 16),
-                  label: const Text('Review / Ubah Status'),
+                  label: const Text('Beri Status'),
                 ),
             ],
           )));
