@@ -13,6 +13,7 @@ import '../services/app_session.dart';
 import '../services/employee_request.dart';
 import '../services/karyawan_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/animated_empty_state.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/lampiran_preview.dart';
@@ -333,7 +334,13 @@ class _PaySlipScreenState extends State<PaySlipScreen> {
     if (_error != null) return Center(child: Text(_error!));
     if (_slips.isEmpty) {
       if (_isLoading) return const Center(child: CircularProgressIndicator());
-      return const Center(child: Text('Belum ada slip gaji.'));
+      return const Center(
+        child: AnimatedEmptyState(
+          message: 'Masih kosong nihhh',
+          description: 'Belum ada slip gaji untuk periode ini.',
+          emoji: '😕',
+        ),
+      );
     }
     return Stack(
       children: <Widget>[
