@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -18,17 +17,9 @@ import '../widgets/status_badge.dart';
 import '../widgets/ticket_attachment_preview.dart';
 
 typedef HrTicketDetailLoader = Future<HrTicketDetail> Function(int ticketId);
-typedef HrTicketStatusUpdater = Future<void> Function(int id, String status);
-typedef HrTicketTypeUpdater = Future<void> Function(int id, String type);
 typedef HrTicketMessageSender = Future<HrTicketMessage> Function(
   int id,
   String message,
-);
-typedef HrTicketFileUploader = Future<HrTicketAttachment> Function(
-  int id,
-  String fileName,
-  String mime,
-  String dataUrl,
 );
 typedef HrTicketDecisionUpdater = Future<void> Function(
   int id,
@@ -44,10 +35,7 @@ class HrTicketDetailScreen extends StatefulWidget {
     this.isHr = false,
     this.httpClient,
     this.detailLoader,
-    this.statusUpdater,
-    this.typeUpdater,
     this.messageSender,
-    this.fileUploader,
     this.decisionUpdater,
     this.closer,
     this.pollInterval = const Duration(seconds: 6),
@@ -57,10 +45,7 @@ class HrTicketDetailScreen extends StatefulWidget {
   final bool isHr;
   final http.Client? httpClient;
   final HrTicketDetailLoader? detailLoader;
-  final HrTicketStatusUpdater? statusUpdater;
-  final HrTicketTypeUpdater? typeUpdater;
   final HrTicketMessageSender? messageSender;
-  final HrTicketFileUploader? fileUploader;
   final HrTicketDecisionUpdater? decisionUpdater;
   final HrTicketCloser? closer;
   final Duration? pollInterval;
@@ -224,28 +209,6 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
     }
   }
 
-  Future<void> _updateType(String type) async {
-    final HrTicket previous = _ticket;
-    setState(() => _ticket = previous.copyWith(type: type));
-    try {
-      if (widget.typeUpdater != null) {
-        await widget.typeUpdater!(widget.ticket.id, type);
-      } else {
-        await HrTicketService.updateType(
-          widget.ticket.id,
-          type,
-          client: widget.httpClient,
-        );
-      }
-      if (!mounted) return;
-      AppToast.success('Jenis request tiket diperbarui.');
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _ticket = previous);
-      AppToast.error('Gagal memperbarui jenis request tiket.');
-    }
-  }
-
   Future<void> _closeTicket() async {
     final bool? confirmed = await showDialog<bool>(
       context: context,
@@ -287,60 +250,6 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
       setState(() => _ticket = previous);
       final String msg = e.toString().replaceFirst('Exception: ', '').trim();
       AppToast.error(msg.isEmpty ? 'Gagal menutup tiket.' : msg);
-    }
-  }
-
-  Future<void> _pickAndAttach() async {
-    try {
-      final List<PlatformFile> rejected = <PlatformFile>[];
-      final List<PlatformFile> picked = await pickTicketPhotos(rejected: rejected);
-      if (!mounted || picked.isEmpty) {
-        if (mounted && rejected.isNotEmpty) {
-          AppToast.warning('Hanya foto JPG, PNG, atau WEBP yang diperbolehkan.');
-        }
-        return;
-      }
-      for (final PlatformFile file in picked) {
-        final HrTicketUpload upload = await toTicketPhotoUpload(file);
-        final String dataUrl =
-            'data:${upload.mime};base64,${base64Encode(upload.bytes)}';
-        final HrTicketAttachment attachment = widget.fileUploader != null
-            ? await widget.fileUploader!(
-                widget.ticket.id,
-                upload.name,
-                upload.mime,
-                dataUrl,
-              )
-            : await HrTicketService.attachFile(
-                ticketId: widget.ticket.id,
-                fileName: upload.name,
-                mime: upload.mime,
-                dataUrl: dataUrl,
-                client: widget.httpClient,
-              );
-        if (!mounted) return;
-        setState(() {
-          _attachments = <HrTicketAttachment>[..._attachments, attachment];
-          _messages = <HrTicketMessage>[
-            ..._messages,
-            HrTicketMessage(
-              id: attachment.id > 0 ? -attachment.id : 0,
-              message: 'Lampiran: ${attachment.fileName}',
-              senderName: AppSession.username ?? 'HR',
-              senderRole: 'hr',
-              attachment: attachment,
-            ),
-          ];
-        });
-      }
-      if (rejected.isNotEmpty && mounted) {
-        AppToast.warning('File bukan foto dilewati.');
-      }
-      if (mounted) AppToast.success('Foto berhasil diunggah.');
-    } catch (e) {
-      if (!mounted) return;
-      final String msg = e.toString().replaceFirst('Exception: ', '').trim();
-      AppToast.error(msg.isEmpty ? 'Gagal mengunggah foto.' : msg);
     }
   }
 
@@ -765,35 +674,6 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
               fontWeight: FontWeight.w800,
               color: AppColors.textPrimary,
             ),
-          ),
-          const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
-            initialValue: _ticket.type,
-            isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Ubah Tipe Request',
-              prefixIcon: Icon(Icons.category_outlined),
-            ),
-            items: <String>{
-              if (_ticket.type.isNotEmpty) _ticket.type,
-              ...HrTicketService.requestTypes,
-            }
-                .map(
-                  (String type) => DropdownMenuItem<String>(
-                    value: type,
-                    child: Text(type, overflow: TextOverflow.ellipsis),
-                  ),
-                )
-                .toList(),
-            onChanged: (String? value) {
-              if (value != null) _updateType(value);
-            },
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: _pickAndAttach,
-            icon: const Icon(Icons.attach_file_rounded, size: 18),
-            label: const Text('Lampirkan Foto (Attach)'),
           ),
           if (hrTicketStatusGroup(_ticket.status) == 'pending') ...<Widget>[
             const SizedBox(height: 10),
