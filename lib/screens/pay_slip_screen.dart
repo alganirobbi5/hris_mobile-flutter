@@ -481,7 +481,6 @@ class _SlipCard extends StatelessWidget {
     final String subtitle = catatan.isNotEmpty ? catatan : 'Periode $periodLabel';
     final int slipId = int.tryParse((slip['id'] ?? '').toString()) ?? 0;
     final bool isRead = isReadStatus;
-    final String statusLabel = isRead ? 'Dilihat' : 'Menunggu';
     final Color statusColor = isRead ? AppColors.success : AppColors.pending;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -489,7 +488,6 @@ class _SlipCard extends StatelessWidget {
         title: title,
         subtitle: subtitle,
         dateLabel: uploadDate.isEmpty ? periodLabel : uploadDate,
-        statusLabel: statusLabel,
         statusColor: statusColor,
         onTap: () {
           if (!isHr) onMarkRead?.call(slipId);
@@ -791,7 +789,6 @@ class _PaySlipEnvelopeCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.dateLabel,
-    required this.statusLabel,
     required this.statusColor,
     required this.onTap,
     this.trailing,
@@ -800,7 +797,6 @@ class _PaySlipEnvelopeCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final String dateLabel;
-  final String statusLabel;
   final Color statusColor;
   final VoidCallback onTap;
   final Widget? trailing;
@@ -929,24 +925,6 @@ class _PaySlipEnvelopeCard extends StatelessWidget {
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: statusColor.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    statusLabel,
-                                    style: TextStyle(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w800,
-                                      color: statusColor,
                                     ),
                                   ),
                                 ),
