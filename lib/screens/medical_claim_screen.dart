@@ -1061,7 +1061,9 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                     )
                                   : null,
                               actions: <Widget>[
-                                if (_isHr)
+                                if (_isHr &&
+                                    status != 'Disetujui' &&
+                                    status != 'Ditolak')
                                   FilledButton.icon(
                                     onPressed: () async {
                                       final Map<String, dynamic>? updated =
@@ -1080,7 +1082,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                       Icons.fact_check_outlined,
                                       size: 16,
                                     ),
-                                    label: const Text('Proses Klaim'),
+                                    label: const Text('Proses Claim'),
                                   ),
                               ],
                             );
@@ -1115,7 +1117,9 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                 );
                                 if (mounted) await _fetch();
                               },
-                              trailing: _isHr
+                              trailing: _isHr &&
+                                      _statusLabel(claim) != 'Disetujui' &&
+                                      _statusLabel(claim) != 'Ditolak'
                                   ? IconButton(
                                       padding: EdgeInsets.zero,
                                       visualDensity: VisualDensity.compact,
