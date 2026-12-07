@@ -8,7 +8,6 @@ import '../services/pengajuan_kategori_service.dart';
 import '../services/riwayat_cuti_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/section_card.dart';
-import '../widgets/riwayat_news_card.dart';
 import '../screens/riwayat_detail_screen.dart';
 
 class RiwayatCutiIzinKeluar extends StatefulWidget {
@@ -466,15 +465,12 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
         : '-';
     final bool bisaLihatAlasan =
         AppSession.isHr || AppSession.isLeader || AppSession.isSuperAdmin;
-    return RiwayatNewsCard(
-      category: item.jenis.toUpperCase(),
-      title: item.judul,
-      subtitle: subtitle,
+    return _CutiEnvelopeCard(
+      item: item,
       dateLabel: dateLabel,
-      statusLabel: item.status,
       statusColor: statusColor,
-      author: 'Ditujukan ke $ditujukanKe',
-      authorIcon: Icons.person_outline_rounded,
+      subtitle: subtitle,
+      ditujukanKe: ditujukanKe,
       onTap: () {
         Navigator.push(
           context,
@@ -534,4 +530,259 @@ class _RiwayatItem {
   final DateTime urutan;
   final String kategoriCuti;
   final String jamCuti;
+}
+
+class _CutiEnvelopeCard extends StatelessWidget {
+  const _CutiEnvelopeCard({
+    required this.item,
+    required this.dateLabel,
+    required this.statusColor,
+    required this.subtitle,
+    required this.ditujukanKe,
+    required this.onTap,
+  });
+
+  final _RiwayatItem item;
+  final String dateLabel;
+  final Color statusColor;
+  final String subtitle;
+  final String ditujukanKe;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isCuti = item.jenis == 'Cuti';
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(3),
+            border: Border.all(color: AppColors.border),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          child: Column(
+            children: <Widget>[
+              SizedBox(
+                height: 34,
+                child: Stack(
+                  children: <Widget>[
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: _CutiFlapPainter(color: statusColor),
+                      ),
+                    ),
+                    Positioned(
+                      left: 14,
+                      top: 9,
+                      child: Row(
+                        children: <Widget>[
+                          Icon(
+                            isCuti
+                                ? Icons.event_available_outlined
+                                : Icons.badge_outlined,
+                            size: 13,
+                            color: statusColor,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            item.jenis.toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.6,
+                              color: statusColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      right: 14,
+                      top: 9,
+                      child: Text(
+                        dateLabel,
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      item.judul,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        height: 1.3,
+                        letterSpacing: -0.3,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      item.waktu,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    if (subtitle.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Alasan: $subtitle',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          height: 1.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                    if (item.kategoriCuti.isNotEmpty &&
+                        item.kategoriCuti != '-') ...<Widget>[
+                      const SizedBox(height: 5),
+                      Text(
+                        'Kategori: ${item.kategoriCuti}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                    if (item.jamCuti.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 5),
+                      Text(
+                        'Jam: ${item.jamCuti}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    Row(
+                      children: <Widget>[
+                        const Icon(
+                          Icons.person_outline_rounded,
+                          size: 13,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            'Ditujukan ke: $ditujukanKe',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (item.keputusan.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 6),
+                      Text(
+                        item.keputusan,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: statusColor,
+                        ),
+                      ),
+                    ],
+                    if (item.catatan.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 6),
+                      Text(
+                        'Catatan: ${item.catatan}',
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          height: 1.45,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    const Divider(height: 1, color: AppColors.border),
+                    const SizedBox(height: 8),
+                    const Row(
+                      children: <Widget>[
+                        Text(
+                          'BUKA SURAT',
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.2,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        Spacer(),
+                        Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 14,
+                          color: AppColors.textPrimary,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CutiFlapPainter extends CustomPainter {
+  const _CutiFlapPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Path flap = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width / 2, 24)
+      ..lineTo(size.width, 0)
+      ..close();
+    canvas.drawPath(flap, Paint()..color = color.withValues(alpha: 0.06));
+    final Paint line = Paint()
+      ..color = color.withValues(alpha: 0.20)
+      ..strokeWidth = 1.1
+      ..style = PaintingStyle.stroke;
+    canvas.drawLine(Offset.zero, Offset(size.width / 2, 24), line);
+    canvas.drawLine(Offset(size.width, 0), Offset(size.width / 2, 24), line);
+  }
+
+  @override
+  bool shouldRepaint(_CutiFlapPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
