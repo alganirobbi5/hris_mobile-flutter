@@ -209,28 +209,44 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
               try {
                 final FilePickerResult? result = await FilePicker.platform
                     .pickFiles(
-                      type: FileType.custom,
+                      type: FileType.image,
                       allowedExtensions: const <String>[
                         'jpg',
                         'jpeg',
                         'png',
                         'webp',
-                        'pdf',
-                        'doc',
-                        'docx',
                       ],
                       allowMultiple: true,
                       withData: true,
                     );
                 if (result != null) {
-                  setModalState(() {
-                    selectedFiles = result.files
-                        .where((PlatformFile f) => f.name.isNotEmpty)
-                        .toList();
-                  });
+                  const Set<String> izinFoto = <String>{
+                    'jpg',
+                    'jpeg',
+                    'png',
+                    'webp',
+                  };
+                  final List<PlatformFile> foto = result.files
+                      .where(
+                        (PlatformFile f) =>
+                            f.name.isNotEmpty &&
+                            izinFoto.contains(
+                              (f.extension ?? f.name.split('.').last)
+                                  .toLowerCase()
+                                  .trim(),
+                            ),
+                      )
+                      .toList();
+                  if (foto.isEmpty && result.files.isNotEmpty) {
+                    AppToast.warning(
+                      'Lampiran medical claim hanya boleh foto JPG, PNG, atau WEBP',
+                    );
+                    return;
+                  }
+                  setModalState(() => selectedFiles = foto);
                 }
               } catch (_) {
-                AppToast.error('Gagal memilih file');
+                AppToast.error('Gagal memilih foto');
               }
             }
 
@@ -314,7 +330,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                     ),
                     const SizedBox(height: 16),
                     const Text(
-                      'Lampirkan Bukti Kwitansi / Dokumen',
+                      'Lampirkan Foto Bukti Kwitansi',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -416,7 +432,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                               ),
                               SizedBox(width: 8),
                               Text(
-                                'Lampirkan File',
+                                'Lampirkan Foto',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textSecondary,
@@ -431,7 +447,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                       TextButton.icon(
                         onPressed: pickFiles,
                         icon: const Icon(Icons.add),
-                        label: const Text('Tambah File'),
+                        label: const Text('Tambah Foto'),
                       ),
                     ],
                     const SizedBox(height: 20),
@@ -463,7 +479,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                     }
                                     if (selectedFiles.isEmpty) {
                                       AppToast.warning(
-                                        'Silakan lampirkan setidaknya satu file bukti',
+                                        'Silakan lampirkan setidaknya satu foto bukti',
                                       );
                                       return;
                                     }
