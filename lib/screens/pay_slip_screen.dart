@@ -417,6 +417,7 @@ class _SlipCard extends StatelessWidget {
       dateLabel: tgl,
       statusLabel: read ? 'Dilihat' : 'Menunggu',
       statusColor: read ? AppColors.success : AppColors.pending,
+      showStatusBadge: false,
       author: 'HR',
       authorIcon: Icons.admin_panel_settings_outlined,
       description: catatan,
