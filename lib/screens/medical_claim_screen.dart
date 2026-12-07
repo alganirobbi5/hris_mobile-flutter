@@ -981,7 +981,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                             final String approverName = (current['approved_by_name'] ??
                                         current['approver_name'] ??
                                         current['processed_by_name'] ??
-                                        'Atasan')
+                                        'HR')
                                     .toString()
                                     .trim();
                             final String submitDate = RiwayatDetailScreen.formatDate(tanggal);
@@ -993,8 +993,8 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                               dateLabel: submitDate,
                               statusLabel: status,
                               statusColor: statusColor,
-                              author: approverName.isEmpty ? 'HR' : approverName,
-                              authorIcon: Icons.admin_panel_settings_outlined,
+                              author: 'Dituju ke HR',
+                              authorIcon: Icons.badge_outlined,
                               items: <RiwayatDetailItem>[
                                 RiwayatDetailItem(
                                   label: 'Pengaju',
@@ -1031,13 +1031,13 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                               processReason: catatan.isNotEmpty ? catatan : null,
                               processSubmissionTime: submitDate,
                               processSubmissionSubtitle: submitDate,
-                              processLeaderName: approverName.isEmpty ? 'Atasan' : approverName,
-                              processApproverName: approverName.isEmpty ? 'Atasan' : approverName,
+                              processLeaderName: approverName.isEmpty ? 'HR' : approverName,
+                              processApproverName: approverName.isEmpty ? 'HR' : approverName,
                               processPendingSubtitle: 'Belum dilihat oleh HR',
-                              processApprovedSubtitle: 'Telah disetujui oleh ${approverName.isEmpty ? 'Atasan' : approverName} dengan nominal $nominal',
-                              processRejectedSubtitle: 'Ditolak oleh ${approverName.isEmpty ? 'Atasan' : approverName}',
-                              processReplyTitle: 'BALASAN ATASAN',
-                              processReplyActor: 'Atasan',
+                              processApprovedSubtitle: 'Telah disetujui oleh ${approverName.isEmpty ? 'HR' : approverName} dengan nominal $nominal',
+                              processRejectedSubtitle: 'Ditolak oleh ${approverName.isEmpty ? 'HR' : approverName}',
+                              processReplyTitle: 'BALASAN HR',
+                              processReplyActor: 'HR',
                               applicantReason: (current['note'] ?? current['keterangan'] ?? current['description'] ?? '').toString(),
                               showApplicantReason: true,
                               attachment: lampiranBukti != null
