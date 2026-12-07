@@ -14,6 +14,7 @@ import '../services/employee_request.dart';
 import '../services/karyawan_service.dart';
 import '../services/leave_leader_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/animated_empty_state.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/section_card.dart';
@@ -796,7 +797,11 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
     final List<Map<String, dynamic>> list = _visibleList;
     if (list.isEmpty) {
       return const Center(
-        child: Text('Belum ada pengajuan untuk status yang dipilih.'),
+        child: AnimatedEmptyState(
+          message: 'Masih kosong nihhh',
+          description: 'Belum ada pengajuan performance untuk status ini.',
+          emoji: '😕',
+        ),
       );
     }
     return RefreshIndicator(
