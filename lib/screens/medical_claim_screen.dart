@@ -16,7 +16,6 @@ import '../theme/app_theme.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/section_card.dart';
 import '../widgets/app_toast.dart';
-import '../widgets/riwayat_news_card.dart';
 import 'riwayat_detail_screen.dart';
 
 class MedicalClaimScreen extends StatefulWidget {
@@ -180,6 +179,19 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
     if (raw == '3' || raw == 'rejected' || raw == 'ditolak') return 'Ditolak';
     if (raw == 'hold' || raw == 'jeda' || raw == 'ditunda') return 'Jeda';
     return 'Menunggu';
+  }
+
+  Color _statusColor(String status) {
+    switch (status) {
+      case 'Disetujui':
+        return AppColors.success;
+      case 'Ditolak':
+        return AppColors.danger;
+      case 'Jeda':
+        return AppColors.warning;
+      default:
+        return AppColors.pending;
+    }
   }
 
   Future<void> _ajukan() async {
@@ -1070,17 +1082,19 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
                                 claim['nominal_klaim'] ??
                                 0,
                           );
+                          final String cardStatus = _statusLabel(claim);
+                          final Color cardStatusColor = _statusColor(cardStatus);
                           return Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
                               vertical: 6,
                             ),
-                            child: RiwayatNewsCard(
-                              category: 'MEDICAL CLAIM',
+                            child: _MedicalEnvelopeCard(
                               title: detail.title,
-                              subtitle: 'Nominal: $nominal',
+                              subtitle: nominal,
                               dateLabel: detail.dateLabel,
-                              showAuthor: false,
+                              statusLabel: cardStatus,
+                              statusColor: cardStatusColor,
                               onTap: () async {
                                 await Navigator.push(
                                   context,
@@ -1262,4 +1276,223 @@ class _StatusCount extends StatelessWidget {
       ),
     );
   }
+}
+
+class _MedicalEnvelopeCard extends StatelessWidget {
+  const _MedicalEnvelopeCard({
+    required this.title,
+    required this.subtitle,
+    required this.dateLabel,
+    required this.statusLabel,
+    required this.statusColor,
+    required this.onTap,
+    this.trailing,
+  });
+
+  final String title;
+  final String subtitle;
+  final String dateLabel;
+  final String statusLabel;
+  final Color statusColor;
+  final Future<void> Function() onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: statusColor.withValues(alpha: 0.18)),
+            boxShadow: const <BoxShadow>[
+              BoxShadow(
+                color: Color(0x0C0F172A),
+                blurRadius: 14,
+                offset: Offset(0, 6),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Column(
+              children: <Widget>[
+                SizedBox(
+                  height: 38,
+                  child: Stack(
+                    children: <Widget>[
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _EnvelopeFlapPainter(color: statusColor),
+                        ),
+                      ),
+                      Positioned(
+                        left: 14,
+                        top: 10,
+                        child: Row(
+                          children: <Widget>[
+                            Icon(
+                              Icons.mark_email_unread_outlined,
+                              size: 13,
+                              color: statusColor,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'MEDICAL CLAIM',
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.4,
+                                color: statusColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Positioned(
+                        right: 14,
+                        top: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: statusColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: statusColor.withValues(alpha: 0.24),
+                            ),
+                          ),
+                          child: Text(
+                            statusLabel,
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              color: statusColor,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+                  child: Row(
+                    children: <Widget>[
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: Icon(
+                          Icons.local_hospital_outlined,
+                          size: 21,
+                          color: statusColor,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Nominal: $subtitle',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: <Widget>[
+                                const Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 11,
+                                  color: AppColors.textSecondary,
+                                ),
+                                const SizedBox(width: 5),
+                                Expanded(
+                                  child: Text(
+                                    dateLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      trailing ??
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 20,
+                            color: AppColors.textSecondary,
+                          ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EnvelopeFlapPainter extends CustomPainter {
+  const _EnvelopeFlapPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Path flap = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width / 2, 24)
+      ..lineTo(size.width, 0)
+      ..close();
+    canvas.drawPath(
+      flap,
+      Paint()..color = color.withValues(alpha: 0.07),
+    );
+    final Paint line = Paint()
+      ..color = color.withValues(alpha: 0.22)
+      ..strokeWidth = 1.2
+      ..style = PaintingStyle.stroke;
+    canvas.drawLine(Offset.zero, Offset(size.width / 2, 24), line);
+    canvas.drawLine(Offset(size.width, 0), Offset(size.width / 2, 24), line);
+  }
+
+  @override
+  bool shouldRepaint(_EnvelopeFlapPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
