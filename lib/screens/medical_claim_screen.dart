@@ -785,20 +785,36 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
         try {
           d = jsonDecode(res.body);
         } catch (_) {}
-        if (d is Map<String, dynamic>) {
-          final dynamic data = d['data'] ?? d['claim'];
-          if (data is Map<String, dynamic>) {
-            await _fetch();
-            return data;
-          }
-        }
-        await _fetch();
-        return <String, dynamic>{
+        Map<String, dynamic> updated = <String, dynamic>{
           ...claim,
           'status': body['status'],
           'hr_notes': catatan.text.trim(),
           if (approved.isNotEmpty) 'approved_amount': approved,
         };
+        if (d is Map<String, dynamic>) {
+          final dynamic data = d['data'] ?? d['claim'];
+          if (data is Map<String, dynamic>) {
+            updated = <String, dynamic>{
+              ...updated,
+              ...data,
+              'status': data['status'] ?? body['status'],
+            };
+          }
+        }
+        if (mounted) {
+          final dynamic targetId = claim['id'] ?? claim['claim_id'];
+          setState(() {
+            final List<Map<String, dynamic>> next =
+                List<Map<String, dynamic>>.from(_claims);
+            final int index = next.indexWhere(
+              (Map<String, dynamic> c) => (c['id'] ?? c['claim_id']) == targetId,
+            );
+            if (index >= 0) next[index] = updated;
+            _claims = next;
+          });
+        }
+        await _fetch();
+        return updated;
       } else {
         String msg = 'Gagal memproses klaim (HTTP ${res.statusCode})';
         try {
