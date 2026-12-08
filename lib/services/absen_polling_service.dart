@@ -132,18 +132,49 @@ class AbsenPollingService {
     );
   }
 
-  /// Hanya pengumuman yang ditampilkan sebagai notifikasi latar belakang.
-  static bool bolehTampilkan({required String type}) {
-    return type.trim().toLowerCase() == 'announcement';
+  /// Tipe notifikasi pengajuan cuti/izin keluar dari backend.
+  static bool isPengajuanType(String type) {
+    final String normalized = type.trim().toLowerCase();
+    return normalized == 'leave_request' ||
+        normalized == 'izin_keluar' ||
+        normalized == 'izin_keluar_request';
+  }
+
+  /// Pengumuman selalu ditampilkan; pengajuan cuti/izin keluar hanya untuk
+  /// SLT (leader cuti) dan HR.
+  static bool bolehTampilkan({
+    required String type,
+    bool isHr = false,
+    bool isLeader = false,
+  }) {
+    final String normalized = type.trim().toLowerCase();
+    if (normalized == 'announcement') return true;
+    if (isPengajuanType(normalized)) return isHr || isLeader;
+    return false;
   }
 
   static Future<void> _tampilkanNotifikasi(_NotifRow row) async {
-    if (!bolehTampilkan(type: row.type)) return;
-    await AppNotificationService.showAnnouncement(
+    final String type = row.type.trim().toLowerCase();
+    if (type == 'announcement') {
+      await AppNotificationService.showAnnouncement(
+        title: row.title,
+        body: row.message,
+      );
+      PengumumanService.notifyPerubahan();
+      return;
+    }
+    if (!isPengajuanType(type)) return;
+
+    final String? role = await AppSession.resolveRole();
+    final bool isLeader = await AppSession.resolveIsLeaveLeader();
+    final bool isHr = AppSession.isHrRole(role);
+    if (!bolehTampilkan(type: type, isHr: isHr, isLeader: isLeader)) return;
+
+    await AppNotificationService.showPengajuan(
+      id: row.id,
       title: row.title,
       body: row.message,
     );
-    PengumumanService.notifyPerubahan();
   }
 }
 

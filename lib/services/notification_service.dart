@@ -4,8 +4,9 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
-/// Notifikasi lokal aplikasi. Hanya pengumuman yang dikirim sebagai
-/// notifikasi latar belakang; fitur lain memakai tampilan di dalam aplikasi.
+/// Notifikasi lokal aplikasi untuk pengumuman dan pengajuan cuti/izin keluar.
+/// Pengajuan hanya ditampilkan untuk SLT dan HR (lihat AbsenPollingService);
+/// fitur lain memakai tampilan di dalam aplikasi.
 class AppNotificationService {
   AppNotificationService._();
 
@@ -127,6 +128,48 @@ class AppNotificationService {
       );
     } catch (e) {
       debugPrint('Gagal menampilkan notifikasi: $e');
+    }
+  }
+
+  static const NotificationDetails _pengajuanDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'pengajuan_hr',
+      'Pengajuan Cuti & Izin',
+      channelDescription: 'Pengajuan cuti dan izin keluar baru untuk SLT dan HR',
+      importance: Importance.high,
+      priority: Priority.high,
+      icon: '@mipmap/ic_launcher',
+      playSound: true,
+      enableVibration: true,
+    ),
+    iOS: DarwinNotificationDetails(
+      presentAlert: true,
+      presentBadge: true,
+      presentSound: true,
+    ),
+  );
+
+  /// Notifikasi pengajuan cuti/izin keluar. [id] memakai id notifikasi server
+  /// agar beberapa pengajuan tidak saling menimpa.
+  static Future<void> showPengajuan({
+    required int id,
+    required String title,
+    required String body,
+  }) async {
+    if (!_supported) return;
+    await initialize();
+    if (!_initialized) return;
+    if (!await _ensurePermission()) return;
+    try {
+      await _plugin.show(
+        100000 + id,
+        title,
+        body,
+        _pengajuanDetails,
+        payload: 'pengajuan',
+      );
+    } catch (e) {
+      debugPrint('Gagal menampilkan notifikasi pengajuan: $e');
     }
   }
 

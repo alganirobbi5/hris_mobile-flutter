@@ -29,20 +29,45 @@ void main() {
     );
   });
 
-  test('hanya pengumuman yang ditampilkan sebagai notifikasi', () {
+  test('pengumuman selalu tampil, pengajuan cuti/izin hanya untuk SLT dan HR',
+      () {
     expect(AbsenPollingService.bolehTampilkan(type: 'announcement'), isTrue);
+
     for (final String type in <String>[
-      'attendance',
-      'attendance_self',
       'leave_request',
       'izin_keluar',
       'izin_keluar_request',
+    ]) {
+      expect(
+        AbsenPollingService.bolehTampilkan(type: type),
+        isFalse,
+        reason: '$type tanpa role',
+      );
+      expect(
+        AbsenPollingService.bolehTampilkan(type: type, isHr: true),
+        isTrue,
+        reason: 'HR $type',
+      );
+      expect(
+        AbsenPollingService.bolehTampilkan(type: type, isLeader: true),
+        isTrue,
+        reason: 'SLT $type',
+      );
+    }
+
+    for (final String type in <String>[
+      'attendance',
+      'attendance_self',
       'attendance_reminder',
       'login',
       'general',
     ]) {
       expect(
-        AbsenPollingService.bolehTampilkan(type: type),
+        AbsenPollingService.bolehTampilkan(
+          type: type,
+          isHr: true,
+          isLeader: true,
+        ),
         isFalse,
         reason: type,
       );
