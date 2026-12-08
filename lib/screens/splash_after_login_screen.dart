@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -11,12 +12,17 @@ class SplashAfterLoginScreen extends StatefulWidget {
   const SplashAfterLoginScreen({super.key});
 
   @override
-  State<SplashAfterLoginScreen> createState() =>
-      _SplashAfterLoginScreenState();
+  State<SplashAfterLoginScreen> createState() => _SplashAfterLoginScreenState();
 }
 
 class _SplashAfterLoginScreenState extends State<SplashAfterLoginScreen>
     with TickerProviderStateMixin {
+  static const List<String> _statuses = <String>[
+    'Menyiapkan workspace',
+    'Memuat data perusahaan',
+    'Menyesuaikan hak akses',
+  ];
+
   late final AnimationController _entrance;
   late final AnimationController _loop;
   Timer? _navigateTimer;
@@ -27,16 +33,22 @@ class _SplashAfterLoginScreenState extends State<SplashAfterLoginScreen>
     return name.isEmpty ? 'HRIS Dignity' : name;
   }
 
+  String get _initial {
+    final String name = _companyName.trim();
+    if (name.isEmpty) return 'H';
+    return String.fromCharCode(name.runes.first).toUpperCase();
+  }
+
   @override
   void initState() {
     super.initState();
     _entrance = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
+      duration: const Duration(milliseconds: 1000),
     )..forward();
     _loop = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2200),
+      duration: const Duration(milliseconds: 2600),
     )..repeat();
 
     _navigateTimer = Timer(const Duration(milliseconds: 3000), () {
@@ -55,317 +67,345 @@ class _SplashAfterLoginScreenState extends State<SplashAfterLoginScreen>
     super.dispose();
   }
 
+  double _stage(double start, double end) {
+    final double value =
+        ((_entrance.value - start) / (end - start)).clamp(0.0, 1.0);
+    return Curves.easeOutCubic.transform(value);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final double ghostSize =
+        (MediaQuery.sizeOf(context).shortestSide * 0.9).clamp(220.0, 380.0);
+
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: <Color>[
-              Color(0xFF0B1220),
-              Color(0xFF1E1B4B),
-              Color(0xFF4C1D95),
-            ],
-            stops: <double>[0, 0.55, 1],
-          ),
-        ),
-        child: Stack(
-          children: <Widget>[
-            const Positioned.fill(child: CustomPaint(painter: _CorporatePatternPainter())),
-            SafeArea(
-              child: AnimatedBuilder(
-                animation: Listenable.merge(<Listenable>[_entrance, _loop]),
-                builder: (BuildContext context, Widget? child) {
-                  final double t =
-                      Curves.easeOutCubic.transform(_entrance.value);
-                  return Padding(
-                    padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
-                    child: Column(
-                      children: <Widget>[
-                        const Spacer(flex: 3),
-                        Opacity(
-                          opacity: 0.2 + t * 0.8,
-                          child: Transform.translate(
-                            offset: Offset(0, (1 - t) * 22),
-                            child: _buildLogo(),
-                          ),
-                        ),
-                        const SizedBox(height: 30),
-                        Opacity(
-                          opacity: 0.2 + t * 0.8,
-                          child: Transform.translate(
-                            offset: Offset(0, (1 - t) * 16),
-                            child: Column(
-                              children: <Widget>[
-                                Text(
-                                  _companyName,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 25,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.4,
-                                    height: 1.2,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.08),
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(alpha: 0.18),
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    'HRIS DIGNITY',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 2.6,
-                                      color: Colors.white70,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 30),
-                        SizedBox(
-                          width: 200,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(999),
-                            child: Container(
-                              height: 4,
-                              color: Colors.white.withValues(alpha: 0.12),
-                              child: ShimmerLine(
-                                controller: _loop,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Menyiapkan workspace Anda',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white70,
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        const Text(
-                          'Memuat data perusahaan dan hak akses',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.white38,
-                          ),
-                        ),
-                        const Spacer(flex: 4),
-                        Opacity(
-                          opacity: t,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+      backgroundColor: const Color(0xFFF7F8FC),
+      body: AnimatedBuilder(
+        animation: Listenable.merge(<Listenable>[_entrance, _loop]),
+        builder: (BuildContext context, Widget? child) {
+          final double logoIn = _stage(0, 0.55);
+          final double textIn = _stage(0.2, 0.75);
+          final double footIn = _stage(0.45, 1);
+          final double pulse =
+              (math.sin(_loop.value * math.pi * 2) + 1) / 2;
+
+          return Stack(
+            children: <Widget>[
+              Positioned.fill(
+                child: CustomPaint(painter: _AuroraPainter(_loop)),
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Center(
+                    child: Text(
+                      _initial,
+                      style: TextStyle(
+                        fontSize: ghostSize,
+                        fontWeight: FontWeight.w900,
+                        height: 1,
+                        color: AppColors.textPrimary.withValues(alpha: 0.035),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(28, 24, 28, 22),
+                  child: Column(
+                    children: <Widget>[
+                      const Spacer(flex: 5),
+                      _LogoMark(progress: logoIn, pulse: pulse),
+                      const SizedBox(height: 30),
+                      Opacity(
+                        opacity: textIn,
+                        child: Transform.translate(
+                          offset: Offset(0, (1 - textIn) * 14),
+                          child: Column(
                             children: <Widget>[
-                              const Icon(
-                                Icons.shield_outlined,
-                                size: 13,
-                                color: Colors.white54,
-                              ),
-                              const SizedBox(width: 6),
                               Text(
-                                'Koneksi aman',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white.withValues(alpha: 0.54),
+                                _companyName,
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.6,
+                                  height: 1.18,
+                                  color: AppColors.textPrimary,
                                 ),
                               ),
-                              const SizedBox(width: 10),
-                              Container(
-                                width: 3,
-                                height: 3,
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.35),
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
+                              const SizedBox(height: 10),
                               Text(
-                                'HRIS Dignity',
+                                'HRIS DIGNITY',
                                 style: TextStyle(
                                   fontSize: 10.5,
-                                  color: Colors.white.withValues(alpha: 0.45),
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 3.4,
+                                  color: AppColors.textSecondary
+                                      .withValues(alpha: 0.9),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                  );
-                },
+                      ),
+                      const Spacer(flex: 4),
+                      Opacity(
+                        opacity: footIn,
+                        child: _LoadingStatus(
+                          progress: _loop.value,
+                          statuses: _statuses,
+                        ),
+                      ),
+                      const Spacer(flex: 2),
+                      Opacity(
+                        opacity: footIn * 0.9,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: <Widget>[
+                            Icon(
+                              Icons.lock_outline_rounded,
+                              size: 12,
+                              color: AppColors.textSecondary
+                                  .withValues(alpha: 0.65),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              'Koneksi aman',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textSecondary
+                                    .withValues(alpha: 0.65),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Container(
+                              width: 3,
+                              height: 3,
+                              decoration: BoxDecoration(
+                                color: AppColors.textSecondary
+                                    .withValues(alpha: 0.35),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              'HRIS Dignity',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: AppColors.textSecondary
+                                    .withValues(alpha: 0.55),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _LogoMark extends StatelessWidget {
+  const _LogoMark({required this.progress, required this.pulse});
+
+  final double progress;
+  final double pulse;
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: progress,
+      child: Transform.translate(
+        offset: Offset(0, (1 - progress) * 24),
+        child: Transform.scale(
+          scale: 0.92 + progress * 0.08,
+          child: SizedBox(
+            width: 168,
+            height: 168,
+            child: Stack(
+              alignment: Alignment.center,
+              children: <Widget>[
+                Container(
+                  width: 126 + pulse * 38,
+                  height: 126 + pulse * 38,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColors.primary
+                          .withValues(alpha: 0.16 * (1 - pulse)),
+                    ),
+                  ),
+                ),
+                Container(
+                  width: 144,
+                  height: 144,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0x0F1B1B2F)),
+                  ),
+                ),
+                Container(
+                  width: 104,
+                  height: 104,
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(32),
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.20),
+                        blurRadius: 40,
+                        spreadRadius: -6,
+                        offset: const Offset(0, 18),
+                      ),
+                      const BoxShadow(
+                        color: Color(0x141B1B2F),
+                        blurRadius: 12,
+                        spreadRadius: -4,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(27),
+                    child: Image.asset(
+                      'assets/logo/icon-dignity.png',
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
-
-  Widget _buildLogo() {
-    return SizedBox(
-      width: 142,
-      height: 142,
-      child: Stack(
-        alignment: Alignment.center,
-        children: <Widget>[
-          Container(
-            width: 116,
-            height: 116,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: AppColors.primaryGradient,
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.42),
-                  blurRadius: 42,
-                  offset: const Offset(0, 16),
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.badge_rounded,
-              size: 50,
-              color: Colors.white,
-            ),
-          ),
-          Positioned.fill(
-            child: RotationTransition(
-              turns: _loop,
-              child: CustomPaint(painter: const _OrbitPainter()),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
-class ShimmerLine extends StatelessWidget {
-  const ShimmerLine({
-    super.key,
-    required this.controller,
-    this.color = AppColors.primary,
-  });
+class _LoadingStatus extends StatelessWidget {
+  const _LoadingStatus({required this.progress, required this.statuses});
 
-  final AnimationController controller;
-  final Color color;
+  final double progress;
+  final List<String> statuses;
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (BuildContext context, Widget? child) {
-        final double value = controller.value;
-        return Transform.translate(
-          offset: Offset(-120 + value * 300, 0),
-          child: Container(
-            width: 110,
-            height: 4,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: <Color>[
-                  Colors.transparent,
-                  color.withValues(alpha: 0.95),
-                  Colors.transparent,
-                ],
-              ),
-              borderRadius: BorderRadius.circular(999),
+    final int index = (progress * statuses.length).floor() % statuses.length;
+    final double sweep = Curves.easeInOut.transform(progress);
+
+    return Column(
+      children: <Widget>[
+        SizedBox(
+          width: 168,
+          height: 3,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: Stack(
+              children: <Widget>[
+                const Positioned.fill(
+                  child: ColoredBox(color: Color(0x0F1B1B2F)),
+                ),
+                Positioned(
+                  left: sweep * 232 - 64,
+                  top: 0,
+                  bottom: 0,
+                  width: 64,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: <Color>[
+                          AppColors.primary.withValues(alpha: 0),
+                          AppColors.primary,
+                          AppColors.blue,
+                          AppColors.blue.withValues(alpha: 0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        );
-      },
+        ),
+        const SizedBox(height: 18),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 280),
+          child: Text(
+            statuses[index],
+            key: ValueKey<int>(index),
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Memuat data perusahaan dan hak akses',
+          style: TextStyle(
+            fontSize: 11,
+            color: AppColors.textSecondary.withValues(alpha: 0.8),
+          ),
+        ),
+      ],
     );
   }
 }
 
-class _OrbitPainter extends CustomPainter {
-  const _OrbitPainter();
+class _AuroraPainter extends CustomPainter {
+  _AuroraPainter(this.progress) : super(repaint: progress);
+
+  final Animation<double> progress;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final Offset center = Offset(size.width / 2, size.height / 2);
-    final Paint ring = Paint()
-      ..color = Colors.white.withValues(alpha: 0.24)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4;
-    canvas.drawCircle(center, size.width / 2 - 4, ring);
-
-    final Paint arc = Paint()
-      ..color = Colors.white.withValues(alpha: 0.85)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: size.width / 2 - 4),
-      -1.2,
-      1.1,
-      false,
-      arc,
+    final double t = progress.value * math.pi * 2;
+    final double shortest = size.shortestSide;
+    _drawGlow(
+      canvas,
+      center: Offset(
+        size.width * (0.16 + 0.06 * math.sin(t)),
+        size.height * (0.14 + 0.05 * math.cos(t)),
+      ),
+      radius: shortest * 0.75,
+      color: AppColors.primary.withValues(alpha: 0.10),
     );
-
-    final Paint dot = Paint()..color = Colors.white;
-    canvas.drawCircle(Offset(size.width / 2, 6), 4.5, dot);
+    _drawGlow(
+      canvas,
+      center: Offset(
+        size.width * (0.88 + 0.05 * math.cos(t)),
+        size.height * (0.84 + 0.05 * math.sin(t)),
+      ),
+      radius: shortest * 0.85,
+      color: AppColors.blue.withValues(alpha: 0.08),
+    );
   }
 
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _CorporatePatternPainter extends CustomPainter {
-  const _CorporatePatternPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final Paint line = Paint()
-      ..color = Colors.white.withValues(alpha: 0.035)
-      ..strokeWidth = 1;
-    const double gap = 46;
-    for (double x = 0; x <= size.width; x += gap) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), line);
-    }
-    for (double y = 0; y <= size.height; y += gap) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), line);
-    }
-    final Paint glow = Paint()
+  void _drawGlow(
+    Canvas canvas, {
+    required Offset center,
+    required double radius,
+    required Color color,
+  }) {
+    final Paint paint = Paint()
       ..shader = RadialGradient(
-        colors: <Color>[
-          AppColors.primary.withValues(alpha: 0.18),
-          Colors.transparent,
-        ],
-      ).createShader(
-        Rect.fromCircle(center: Offset(size.width * 0.8, size.height * 0.2), radius: 220),
-      );
-    canvas.drawCircle(
-      Offset(size.width * 0.8, size.height * 0.2),
-      220,
-      glow,
-    );
+        colors: <Color>[color, color.withValues(alpha: 0)],
+      ).createShader(Rect.fromCircle(center: center, radius: radius));
+    canvas.drawCircle(center, radius, paint);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _AuroraPainter oldDelegate) => false;
 }
