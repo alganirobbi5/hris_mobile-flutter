@@ -62,7 +62,7 @@ class AbsenPollingService {
       await _syncSeen(prefs);
       final String? token = await AppSession.resolveToken();
       final Map<String, String> headers = ApiConfig.authHeaders(token);
-      await _pollNotifications(httpClient, headers, prefs, role);
+      await _pollNotifications(httpClient, headers, prefs);
     } catch (_) {
       // Polling gagal tidak boleh mengganggu aplikasi.
     } finally {
@@ -74,7 +74,6 @@ class AbsenPollingService {
     http.Client client,
     Map<String, String> headers,
     SharedPreferences prefs,
-    String role,
   ) async {
     final http.Response response = await client
         .get(
@@ -122,10 +121,9 @@ class AbsenPollingService {
     }
     if (baru.isEmpty) return;
 
-    final bool isLeaveLeader = await AppSession.resolveIsLeaveLeader();
     for (final _NotifRow row in baru) {
       _seenNotif.add(row.id);
-      await _tampilkanNotifikasi(row, role, isLeaveLeader);
+      await _tampilkanNotifikasi(row);
     }
 
     await prefs.setStringList(
@@ -134,73 +132,18 @@ class AbsenPollingService {
     );
   }
 
-  static bool bolehTampilkan({
-    required String type,
-    required String role,
-    required bool isLeaveLeader,
-  }) {
-    final String t = type.trim().toLowerCase();
-    final String r = role.trim().toLowerCase();
-    if (r == 'super_admin') return t == 'announcement';
-    final bool hr = r == 'hr' || r == 'admin';
-
-    switch (t) {
-      case 'attendance':
-        return hr;
-      case 'attendance_self':
-      case 'announcement':
-        return true;
-      case 'leave_request':
-      case 'izin_keluar':
-      case 'izin_keluar_request':
-        return isLeaveLeader;
-      default:
-        return false;
-    }
+  /// Hanya pengumuman yang ditampilkan sebagai notifikasi latar belakang.
+  static bool bolehTampilkan({required String type}) {
+    return type.trim().toLowerCase() == 'announcement';
   }
 
-  static Future<void> _tampilkanNotifikasi(
-    _NotifRow row,
-    String role,
-    bool isLeaveLeader,
-  ) async {
-    final String type = row.type.trim().toLowerCase();
-    if (!bolehTampilkan(
-      type: type,
-      role: role,
-      isLeaveLeader: isLeaveLeader,
-    )) {
-      return;
-    }
-
-    if (type == 'attendance') {
-      await AppNotificationService.showHrAttendance(
-        id: 2000 + row.id,
-        title: row.title,
-        body: row.message,
-      );
-      return;
-    }
-    if (type == 'attendance_self') {
-      await AppNotificationService.showAttendanceReminderNow(
-        id: 6000 + row.id,
-        title: row.title,
-        body: row.message,
-      );
-      return;
-    }
-    if (type == 'announcement') {
-      await AppNotificationService.showAnnouncement(
-        title: row.title,
-        body: row.message,
-      );
-      PengumumanService.notifyPerubahan();
-      return;
-    }
-    await AppNotificationService.showLeaveStatus(
+  static Future<void> _tampilkanNotifikasi(_NotifRow row) async {
+    if (!bolehTampilkan(type: row.type)) return;
+    await AppNotificationService.showAnnouncement(
       title: row.title,
       body: row.message,
     );
+    PengumumanService.notifyPerubahan();
   }
 }
 

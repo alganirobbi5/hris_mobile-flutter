@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hris_mobile/screens/absen_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
-import 'package:hris_mobile/services/notification_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,15 +12,6 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await AppSession.clear();
-  });
-
-  test('pesan notifikasi pulang memuat waktu kerja JJ:MM:DD', () {
-    final String pesan = AppNotificationService.checkOutBody(
-      jamPulang: '16:15 WIB',
-      waktuKerja: '08:15:32',
-    );
-    expect(pesan, contains('Waktu Kerja: 08:15:32'));
-    expect(pesan, contains('16:15 WIB'));
   });
 
   testWidgets('absen pulang menampilkan kartu dan konfirmasi waktu kerja', (

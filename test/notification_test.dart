@@ -20,138 +20,31 @@ void main() {
     expect(AppToast.typeFromMessage('Info kuota cuti'), AppToastType.info);
   });
 
-  test('jadwal notifikasi memakai jam tetap yang valid', () {
-    expect(AppNotificationService.defaultCheckIn, '08:00');
-    expect(AppNotificationService.defaultCheckOut, '17:00');
-    expect(AppNotificationService.checkInId, 1001);
-    expect(AppNotificationService.checkOutId, 1002);
-  });
-
   test('tidak ada error saat notifikasi dipanggil di lingkungan test', () async {
     await AppNotificationService.initialize();
-    await AppNotificationService.scheduleDefaultReminders();
     await AppNotificationService.cancelReminders();
-    await AppNotificationService.showAttendanceReminderNow(
-      title: 'Tes',
-      body: 'Tes notifikasi',
+    await AppNotificationService.showAnnouncement(
+      title: 'Pengumuman',
+      body: 'Tes notifikasi pengumuman',
     );
   });
 
-  test('HR hanya menerima absen dan pengumuman', () {
+  test('hanya pengumuman yang ditampilkan sebagai notifikasi', () {
+    expect(AbsenPollingService.bolehTampilkan(type: 'announcement'), isTrue);
     for (final String type in <String>[
       'attendance',
       'attendance_self',
-      'announcement',
-    ]) {
-      expect(
-        AbsenPollingService.bolehTampilkan(
-          type: type,
-          role: 'hr',
-          isLeaveLeader: false,
-        ),
-        isTrue,
-        reason: type,
-      );
-    }
-    for (final String type in <String>[
-      'leave_request',
-      'izin_keluar',
-      'login',
-      'attendance_reminder',
-    ]) {
-      expect(
-        AbsenPollingService.bolehTampilkan(
-          type: type,
-          role: 'hr',
-          isLeaveLeader: false,
-        ),
-        isFalse,
-        reason: type,
-      );
-    }
-  });
-
-  test('SLT menerima pengajuan cuti dan izin keluar', () {
-    for (final String type in <String>[
-      'attendance_self',
-      'announcement',
       'leave_request',
       'izin_keluar',
       'izin_keluar_request',
-    ]) {
-      expect(
-        AbsenPollingService.bolehTampilkan(
-          type: type,
-          role: 'employee',
-          isLeaveLeader: true,
-        ),
-        isTrue,
-        reason: type,
-      );
-    }
-    expect(
-      AbsenPollingService.bolehTampilkan(
-        type: 'attendance',
-        role: 'employee',
-        isLeaveLeader: true,
-      ),
-      isFalse,
-    );
-    expect(
-      AbsenPollingService.bolehTampilkan(
-        type: 'login',
-        role: 'employee',
-        isLeaveLeader: true,
-      ),
-      isFalse,
-    );
-  });
-
-  test('employee hanya menerima absen diri sendiri dan pengumuman', () {
-    for (final String type in <String>['attendance_self', 'announcement']) {
-      expect(
-        AbsenPollingService.bolehTampilkan(
-          type: type,
-          role: 'employee',
-          isLeaveLeader: false,
-        ),
-        isTrue,
-        reason: type,
-      );
-    }
-    for (final String type in <String>[
-      'attendance',
-      'leave_request',
-      'izin_keluar',
+      'attendance_reminder',
       'login',
+      'general',
     ]) {
       expect(
-        AbsenPollingService.bolehTampilkan(
-          type: type,
-          role: 'employee',
-          isLeaveLeader: false,
-        ),
+        AbsenPollingService.bolehTampilkan(type: type),
         isFalse,
         reason: type,
-      );
-    }
-  });
-
-  test('notifikasi login tidak pernah ditampilkan', () {
-    for (final String role in <String>[
-      'employee',
-      'hr',
-      'admin',
-      'super_admin',
-    ]) {
-      expect(
-        AbsenPollingService.bolehTampilkan(
-          type: 'login',
-          role: role,
-          isLeaveLeader: true,
-        ),
-        isFalse,
-        reason: role,
       );
     }
   });

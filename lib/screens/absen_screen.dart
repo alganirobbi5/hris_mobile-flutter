@@ -14,10 +14,8 @@ import '../services/absen_error_message.dart';
 import '../services/absen_location_service.dart';
 import '../services/absen_status.dart';
 import '../services/app_session.dart';
-import '../services/attendance_reminder_service.dart';
 import '../services/employee_request.dart';
 import '../services/location_service.dart';
-import '../services/notification_service.dart';
 import '../services/selfie_storage.dart';
 import '../services/work_duration.dart';
 import '../theme/app_theme.dart';
@@ -168,7 +166,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       _cekStatusAbsen(),
       _fetchJamKerja(),
     ]);
-    await _syncAttendanceReminders();
   }
 
   void _resetStateAbsenLokal() {
@@ -243,16 +240,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _jadwalkanPengingatAbsen({
-    String? jamMasuk,
-    String? jamKeluar,
-  }) async {
-    await AppNotificationService.scheduleAttendanceReminders(
-      checkIn: jamMasuk ?? AppNotificationService.defaultCheckIn,
-      checkOut: jamKeluar ?? AppNotificationService.defaultCheckOut,
-    );
-  }
-
   DateTime? _batasKerja(String hhmm) {
     final RegExpMatch? m =
         RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(hhmm.trim());
@@ -277,25 +264,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     }
     final DateTime? batas = _batasKerja(_jamKeluarKerja);
     return batas != null && DateTime.now().isAfter(batas);
-  }
-
-  Future<void> _syncAttendanceReminders() async {
-    try {
-      final bool isLoggedIn = await AppSession.resolveToken() != null;
-      await AttendanceReminderService.syncDailyReminders(
-        isLoggedIn: isLoggedIn,
-        workStartTime: _jamMasukKerja == '00:00'
-            ? AppNotificationService.defaultCheckIn
-            : _jamMasukKerja,
-        workEndTime: _jamKeluarKerja == '00:00'
-            ? AppNotificationService.defaultCheckOut
-            : _jamKeluarKerja,
-        hasClockIn: _sudahAbsenMasuk,
-        hasClockOut: _sudahAbsenPulang,
-      );
-    } catch (e) {
-      debugPrint('Gagal sync pengingat absen: $e');
-    }
   }
 
   DateTime _wibSekarang() => DateTime.now().toUtc().add(const Duration(hours: 7));
@@ -605,10 +573,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         _jamMasukKerja = jamMasuk ?? '08:00';
         _jamKeluarKerja = jamKeluar ?? '17:00';
       });
-      await _jadwalkanPengingatAbsen(
-        jamMasuk: _jamMasukKerja,
-        jamKeluar: _jamKeluarKerja,
-      );
     } catch (e) {
       debugPrint('Gagal memuat jam kerja: $e');
     }
@@ -801,7 +765,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
             }
           });
           await _bersihkanSelfieLokalSesuaiServer();
-          await _syncAttendanceReminders();
         }
       } else if (response.statusCode == 401) {
         await _handleUnauthorized();
@@ -1310,11 +1273,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         await _simpanSelfieLokal('masuk', null, selfieBytes);
         await _simpanWaktuLokal('masuk', now);
         await _cekStatusAbsen();
-        await _syncAttendanceReminders();
-        await AppNotificationService.showAttendanceReminderNow(
-          title: 'Absen Masuk Berhasil',
-          body: 'Absen masuk tercatat pukul $_jamAbsenTeks. Selamat bekerja!',
-        );
         if (!mounted) return;
 
         await Navigator.of(context).push(
@@ -1492,11 +1450,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
           });
         }
         await _cekStatusAbsen();
-        await _syncAttendanceReminders();
-        await AppNotificationService.showAttendanceReminderNow(
-          title: 'Absen Kedua Berhasil',
-          body: 'Absen kedua tercatat pukul $_jamAbsenKeduaTeks.',
-        );
         if (!mounted) return;
         _showMessage('Absen kedua berhasil dicatat.');
       } else {
@@ -1636,11 +1589,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         await _simpanWaktuLokal('pulang', now);
         _terapkanWaktuPulangDariRespons(response.body);
         await _cekStatusAbsen();
-        await _syncAttendanceReminders();
-        await AppNotificationService.showCheckOutSuccess(
-          jamPulang: _jamPulangTeks,
-          waktuKerja: _waktuKerjaTeks,
-        );
         if (!mounted) return;
 
         await Navigator.of(context).push(
@@ -1770,7 +1718,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
               _fetchJamKerja(),
               _cekStatusAbsen(),
             ]);
-            await _syncAttendanceReminders();
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),

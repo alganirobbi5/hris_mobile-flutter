@@ -61,7 +61,7 @@ void main() async {
     }
 
     if (isLoggedIn) {
-      unawaited(BirthdayService.checkAndNotify().catchError((Object e, StackTrace s) {
+      unawaited(BirthdayService.checkAndShowSurprise().catchError((Object e, StackTrace s) {
         debugPrint('Gagal cek ulang tahun: $e');
         debugPrintStack(stackTrace: s);
       }));

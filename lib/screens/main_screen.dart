@@ -85,7 +85,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       AbsenPollingService.pollOnce();
-      BirthdayService.checkAndNotify();
+      BirthdayService.checkAndShowSurprise();
       PengumumanService.notifyPerubahan();
     }
   }

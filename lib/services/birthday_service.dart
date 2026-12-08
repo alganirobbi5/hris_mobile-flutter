@@ -8,7 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
 import 'app_session.dart';
 import 'employee_request.dart';
-import 'notification_service.dart';
 import 'profile_avatar_store.dart';
 
 class BirthdayPerson {
@@ -299,7 +298,7 @@ class BirthdayService {
     return hasil;
   }
 
-  static Future<void> checkAndNotify({http.Client? client}) async {
+  static Future<void> checkAndShowSurprise({http.Client? client}) async {
     try {
       final DateTime now = DateTime.now();
       final String hariIni = DateFormat('yyyy-MM-dd').format(now);
@@ -313,23 +312,8 @@ class BirthdayService {
           .toList();
 
       if (self != null && self.isHariIni(now)) {
-        await AppNotificationService.showBirthday(
-          title: 'Selamat Ulang Tahun!',
-          body: 'Selamat ulang tahun, ${self.nama}. Semoga harinya menyenangkan.',
-        );
         surprise.value = self;
       } else if (ulangTahunHariIni.isNotEmpty) {
-        final List<String> nama = ulangTahunHariIni
-            .take(3)
-            .map((BirthdayPerson person) => person.nama)
-            .toList();
-        final String sisa = ulangTahunHariIni.length > 3
-            ? ' dan ${ulangTahunHariIni.length - 3} lainnya'
-            : '';
-        await AppNotificationService.showBirthday(
-          title: 'Ulang Tahun Karyawan Hari Ini',
-          body: '${nama.join(', ')}$sisa merayakan ulang tahun hari ini.',
-        );
         surprise.value = ulangTahunHariIni.first;
       }
 
