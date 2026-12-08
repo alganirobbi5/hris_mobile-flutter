@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
 import '../services/app_session.dart';
 import '../theme/app_theme.dart';
+import '../widgets/animated_empty_state.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
 
@@ -118,9 +119,12 @@ class KelolaDivisiDepartemenScreen extends StatefulWidget {
 }
 
 class _KelolaDivisiDepartemenScreenState
-    extends State<KelolaDivisiDepartemenScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+    extends State<KelolaDivisiDepartemenScreen> {
+  static const List<String> _tabLabels = <String>['Divisi', 'Departemen', 'Jabatan'];
+  static const Duration _slideDuration = Duration(milliseconds: 380);
+
+  final PageController _pageController = PageController();
+  int _activeTab = 0;
   List<_OrgItem> _divisi = const <_OrgItem>[];
   List<_OrgItem> _departemen = const <_OrgItem>[];
   List<_OrgItem> _jabatan = const <_OrgItem>[];
@@ -130,21 +134,27 @@ class _KelolaDivisiDepartemenScreenState
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
-    _tabController.addListener(() {
-      if (!_tabController.indexIsChanging) setState(() {});
-    });
     _fetchAll();
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _pageController.dispose();
     super.dispose();
   }
 
-  bool get _isDivisiTab => _tabController.index == 0;
-  bool get _isJabatanTab => _tabController.index == 2;
+  void _selectTab(int index) {
+    if (index == _activeTab) return;
+    setState(() => _activeTab = index);
+    _pageController.animateToPage(
+      index,
+      duration: _slideDuration,
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  bool get _isDivisiTab => _activeTab == 0;
+  bool get _isJabatanTab => _activeTab == 2;
   String get _endpoint => _isDivisiTab
       ? 'divisions.php'
       : (_isJabatanTab ? 'designations.php' : 'departments.php');
@@ -218,16 +228,26 @@ class _KelolaDivisiDepartemenScreenState
   InputDecoration _fieldDecoration(String label) {
     return InputDecoration(
       labelText: label,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      labelStyle: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: AppColors.textSecondary,
+      ),
+      filled: true,
+      fillColor: AppColors.field,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Colors.transparent),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(color: AppColors.primary, width: 1.4),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       isDense: true,
     );
   }
@@ -241,9 +261,9 @@ class _KelolaDivisiDepartemenScreenState
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (BuildContext sheetContext) {
         final TextEditingController search = TextEditingController();
@@ -256,95 +276,219 @@ class _KelolaDivisiDepartemenScreenState
                 .toList();
             return Padding(
               padding: EdgeInsets.only(
-                left: 16,
-                right: 16,
-                top: 12,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+                bottom: MediaQuery.of(context).viewInsets.bottom,
               ),
               child: SizedBox(
-                height: MediaQuery.of(context).size.height * 0.72,
+                height: MediaQuery.of(context).size.height * 0.78,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
+                    const SizedBox(height: 10),
                     Center(
                       child: Container(
-                        width: 42,
-                        height: 4,
+                        width: 44,
+                        height: 4.5,
                         decoration: BoxDecoration(
                           color: AppColors.border,
-                          borderRadius: BorderRadius.circular(2),
+                          borderRadius: BorderRadius.circular(99),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: <Widget>[
-                        const Expanded(
-                          child: Text(
-                            'Pilih Divisi',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 12, 0),
+                      child: Row(
+                        children: <Widget>[
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.09),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(
+                              Icons.account_tree_rounded,
+                              size: 20,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                const Text(
+                                  'Pilih Divisi',
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                Text(
+                                  '${current.length} dipilih',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => setSheetState(current.clear),
+                            child: const Text('Reset'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                      child: TextField(
+                        controller: search,
+                        onChanged: (_) => setSheetState(() {}),
+                        decoration: InputDecoration(
+                          hintText: 'Cari nama divisi...',
+                          prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                          filled: true,
+                          fillColor: AppColors.field,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(
+                              color: AppColors.primary,
+                              width: 1.3,
                             ),
                           ),
                         ),
-                        TextButton(
-                          onPressed: () => setSheetState(current.clear),
-                          child: const Text('Reset'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: search,
-                      onChanged: (_) => setSheetState(() {}),
-                      decoration: InputDecoration(
-                        hintText: 'Cari nama divisi...',
-                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        isDense: true,
                       ),
                     ),
-                    const SizedBox(height: 8),
                     Expanded(
-                      child: ListView(
-                        children: <Widget>[
-                          for (final _OrgItem d in filtered)
-                            CheckboxListTile(
-                              value: current.contains(d.id),
-                              controlAffinity: ListTileControlAffinity.leading,
-                              title: Text(d.name),
-                              onChanged: (bool? checked) {
-                                setSheetState(() {
-                                  if (checked == true) {
-                                    current.add(d.id);
-                                  } else {
-                                    current.remove(d.id);
-                                  }
-                                });
-                              },
-                            ),
-                          if (filtered.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.all(16),
+                      child: filtered.isEmpty
+                          ? const Center(
                               child: Text(
                                 'Divisi tidak ditemukan.',
                                 style: TextStyle(color: AppColors.textSecondary),
                               ),
+                            )
+                          : ListView.separated(
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                              itemCount: filtered.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 8),
+                              itemBuilder: (
+                                BuildContext context,
+                                int index,
+                              ) {
+                                final _OrgItem d = filtered[index];
+                                final bool selected = current.contains(d.id);
+                                return GestureDetector(
+                                  onTap: () => setSheetState(() {
+                                    if (selected) {
+                                      current.remove(d.id);
+                                    } else {
+                                      current.add(d.id);
+                                    }
+                                  }),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 220),
+                                    curve: Curves.easeOut,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 13,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: selected
+                                          ? AppColors.primary
+                                              .withValues(alpha: 0.06)
+                                          : AppColors.field,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: selected
+                                            ? AppColors.primary
+                                                .withValues(alpha: 0.45)
+                                            : Colors.transparent,
+                                        width: 1.2,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: <Widget>[
+                                        Expanded(
+                                          child: Text(
+                                            d.name,
+                                            style: TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: selected
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                              color: selected
+                                                  ? AppColors.primary
+                                                  : AppColors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        AnimatedSwitcher(
+                                          duration: const Duration(
+                                            milliseconds: 180,
+                                          ),
+                                          transitionBuilder: (
+                                            Widget child,
+                                            Animation<double> animation,
+                                          ) =>
+                                              ScaleTransition(
+                                            scale: animation,
+                                            child: child,
+                                          ),
+                                          child: selected
+                                              ? const Icon(
+                                                  Icons.check_circle_rounded,
+                                                  key: ValueKey<String>('cek'),
+                                                  size: 20,
+                                                  color: AppColors.primary,
+                                                )
+                                              : const Icon(
+                                                  Icons.circle_outlined,
+                                                  key: ValueKey<String>('kosong'),
+                                                  size: 20,
+                                                  color: AppColors.border,
+                                                ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
-                        ],
-                      ),
                     ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: () =>
-                            Navigator.pop(sheetContext, current.toList()),
-                        child: const Text('Simpan Pilihan'),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          onPressed: () =>
+                              Navigator.pop(sheetContext, current.toList()),
+                          child: Text(
+                            current.isEmpty
+                                ? 'Tanpa Divisi'
+                                : 'Simpan ${current.length} Divisi',
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -427,20 +571,72 @@ class _KelolaDivisiDepartemenScreenState
           return AlertDialog(
             insetPadding:
                 const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-            title: Text(
-              isEdit ? 'Edit $label' : 'Tambah $label',
+            backgroundColor: AppColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+            titlePadding: const EdgeInsets.fromLTRB(22, 22, 22, 0),
+            contentPadding: const EdgeInsets.fromLTRB(22, 16, 22, 0),
+            actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            title: Row(
+              children: <Widget>[
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.09),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(
+                    isDivisi
+                        ? Icons.account_tree_rounded
+                        : (isJabatan
+                            ? Icons.badge_outlined
+                            : Icons.apartment_rounded),
+                    size: 21,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        isEdit ? 'Edit $label' : 'Tambah $label',
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        isEdit
+                            ? 'Perbarui data $label'
+                            : 'Lengkapi data $label baru',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
             content: SizedBox(
-              width: MediaQuery.of(context).size.width,
+              width: double.maxFinite,
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     TextField(
                       controller: nameController,
+                      autofocus: !isEdit,
                       decoration: _fieldDecoration('Nama $label'),
                     ),
-
                     if (!isDivisi && !isJabatan && isEdit) ...<Widget>[
                       const SizedBox(height: 14),
                       InkWell(
@@ -451,20 +647,55 @@ class _KelolaDivisiDepartemenScreenState
                           );
                           setDialogState(() => selectedDivisionIds = picked);
                         },
-                        borderRadius: BorderRadius.circular(12),
-                        child: InputDecorator(
-                          decoration: _fieldDecoration('Divisi').copyWith(
-                            suffixIcon: const Icon(Icons.arrow_drop_down_rounded),
+                        borderRadius: BorderRadius.circular(14),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 13,
                           ),
-                          child: Text(
-                            selectedDivisionIds.isEmpty
-                                ? 'Tanpa Divisi'
-                                : _divisionNamesByIds(selectedDivisionIds),
-                            style: TextStyle(
+                          decoration: BoxDecoration(
+                            color: AppColors.field,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
                               color: selectedDivisionIds.isEmpty
-                                  ? AppColors.textSecondary
-                                  : AppColors.textPrimary,
+                                  ? Colors.transparent
+                                  : AppColors.primary.withValues(alpha: 0.35),
+                              width: 1.2,
                             ),
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              const Icon(
+                                Icons.account_tree_outlined,
+                                size: 19,
+                                color: AppColors.textSecondary,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  selectedDivisionIds.isEmpty
+                                      ? 'Tanpa Divisi'
+                                      : _divisionNamesByIds(
+                                          selectedDivisionIds),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: selectedDivisionIds.isEmpty
+                                        ? FontWeight.w500
+                                        : FontWeight.w700,
+                                    color: selectedDivisionIds.isEmpty
+                                        ? AppColors.textSecondary
+                                        : AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                              const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                color: AppColors.textSecondary,
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -479,8 +710,15 @@ class _KelolaDivisiDepartemenScreenState
                 child: const Text('Batal'),
               ),
               FilledButton(
+                style: FilledButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
                 onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Simpan'),
+                child: Text(isEdit ? 'Simpan Perubahan' : 'Tambah $label'),
               ),
             ],
           );
@@ -612,64 +850,112 @@ class _KelolaDivisiDepartemenScreenState
     }
   }
 
-  Widget _buildDivisiTile(_OrgItem item) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Card(
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Row(
+  Widget _buildItemCard(_OrgItem item, int tabIndex) {
+    final bool isDivisi = tabIndex == 0;
+    final bool isJabatan = tabIndex == 2;
+    final IconData icon = isDivisi
+        ? Icons.account_tree_rounded
+        : (isJabatan ? Icons.badge_outlined : Icons.apartment_rounded);
+    final Color accent = isDivisi
+        ? AppColors.primary
+        : (isJabatan ? AppColors.blue : AppColors.success);
+
+    return _SlideIn(
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.border),
+          boxShadow: const <BoxShadow>[
+            BoxShadow(
+              color: Color(0x0A0F172A),
+              blurRadius: 14,
+              offset: Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => _showForm(item: item),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+              child: Row(
                 children: <Widget>[
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(icon, color: accent, size: 21),
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      item.name,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          item.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        if (!isDivisi && !isJabatan) ...<Widget>[
+                          const SizedBox(height: 5),
+                          _buildDivisionChips(item),
+                        ] else if (isDivisi && item.description.isNotEmpty) ...<Widget>[
+                          const SizedBox(height: 3),
+                          Text(
+                            item.description,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              height: 1.4,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  IconButton(
+                  _buildIconAction(
+                    icon: Icons.edit_outlined,
+                    color: AppColors.primary,
                     tooltip: 'Edit',
-                    icon: const Icon(Icons.edit_outlined, color: AppColors.primary),
-                    onPressed: () => _showForm(item: item),
+                    onTap: () => _showForm(item: item),
                   ),
-                  IconButton(
+                  _buildIconAction(
+                    icon: Icons.delete_outline_rounded,
+                    color: AppColors.danger,
                     tooltip: 'Hapus',
-                    icon: const Icon(Icons.delete_outline, color: AppColors.danger),
-                    onPressed: () => _hapus(item),
+                    onTap: () => _hapus(item),
                   ),
                 ],
               ),
-              if (item.description.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    item.description,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-
-
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildDepartemenTile(_OrgItem item) {
+  Widget _buildDivisionChips(_OrgItem item) {
     final List<String> names = <String>[];
     if (item.divisionIds.isNotEmpty) {
-      names.addAll(item.divisionIds.map(_divisionNameById).where((String n) => n.trim().isNotEmpty));
+      names.addAll(
+        item.divisionIds
+            .map(_divisionNameById)
+            .where((String n) => n.trim().isNotEmpty),
+      );
     }
     if (names.isEmpty && item.divisionName.isNotEmpty) {
       for (final String part in item.divisionName.split(RegExp(r'[,;|]'))) {
@@ -681,160 +967,428 @@ class _KelolaDivisiDepartemenScreenState
       final String n = _divisionNameById(item.divisionId);
       if (n.isNotEmpty) names.add(n);
     }
-    final String divisiName = names.join(', ');
-    return ListTile(
-      title: Text(item.name),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Text(
-          divisiName.isNotEmpty ? 'Divisi: $divisiName' : 'Tanpa Divisi',
-          style: const TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-            color: AppColors.primary,
-            height: 1.4,
-          ),
+    if (names.isEmpty) {
+      return const Text(
+        'Tanpa Divisi',
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textSecondary,
         ),
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          IconButton(
-            tooltip: 'Edit',
-            icon: const Icon(Icons.edit_outlined, color: AppColors.primary),
-            onPressed: () => _showForm(item: item),
+      );
+    }
+    final List<String> tampil = names.take(3).toList();
+    final int sisa = names.length - tampil.length;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: <Widget>[
+        for (final String name in tampil)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.07),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              name,
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+              ),
+            ),
           ),
-          IconButton(
-            tooltip: 'Hapus',
-            icon: const Icon(Icons.delete_outline, color: AppColors.danger),
-            onPressed: () => _hapus(item),
+        if (sisa > 0)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: AppColors.field,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              '+$sisa',
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textSecondary,
+              ),
+            ),
           ),
-        ],
-      ),
+      ],
     );
   }
 
-  Widget _buildJabatanTile(_OrgItem item) {
-    return ListTile(
-      title: Text(item.name),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          IconButton(
-            tooltip: 'Edit',
-            icon: const Icon(Icons.edit_outlined, color: AppColors.primary),
-            onPressed: () => _showForm(item: item),
-          ),
-          IconButton(
-            tooltip: 'Hapus',
-            icon: const Icon(Icons.delete_outline, color: AppColors.danger),
-            onPressed: () => _hapus(item),
-          ),
-        ],
+  Widget _buildIconAction({
+    required IconData icon,
+    required Color color,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onTap,
+      iconSize: 18,
+      visualDensity: VisualDensity.compact,
+      style: IconButton.styleFrom(
+        foregroundColor: color,
+        backgroundColor: color.withValues(alpha: 0.07),
+        minimumSize: const Size(34, 34),
+        padding: EdgeInsets.zero,
       ),
+      icon: Icon(icon),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final List<_OrgItem> items = _activeList;
-    final String label = _label;
     return Scaffold(
       appBar: const GlassAppBar(title: Text('Kelola Divisi & Departemen')),
       body: SafeArea(
         top: false,
         child: Column(
           children: <Widget>[
-            TabBar(
-              controller: _tabController,
-              tabs: const <Tab>[
-                Tab(text: 'Divisi'),
-                Tab(text: 'Departemen'),
-                Tab(text: 'Jabatan'),
-              ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: _buildHeader(),
             ),
             Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      'Daftar $label',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                  FilledButton.icon(
-                    onPressed: () => _showForm(),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      minimumSize: const Size(0, 38),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
-                      textStyle: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    icon: const Icon(Icons.add_rounded, size: 16),
-                    label: Text('Tambah $label'),
-                  ),
-                ],
-              ),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              child: _buildSegmentedTabs(),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 16, 6),
+              child: _buildToolbar(),
             ),
             Expanded(
-              child: _isLoading && items.isEmpty
-                  ? const Center(child: CircularProgressIndicator())
-                  : _error != null && items.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              Text(_error!),
-                              const SizedBox(height: 8),
-                              TextButton(
-                                onPressed: _fetchAll,
-                                child: const Text('Muat Ulang'),
-                              ),
-                            ],
-                          ),
-                        )
-                      : RefreshIndicator(
-                          onRefresh: _fetchAll,
-                          child: ListView.separated(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            itemCount: items.isEmpty ? 1 : items.length,
-                            separatorBuilder: (_, _) => _isDivisiTab
-                                ? const SizedBox.shrink()
-                                : const Divider(height: 1),
-                            itemBuilder: (BuildContext context, int index) {
-                              if (items.isEmpty) {
-                                return Padding(
-                                  padding: const EdgeInsets.only(top: 48),
-                                  child: Center(
-                                    child: Text(
-                                      'Belum ada ${label.toLowerCase()}.',
-                                      style: const TextStyle(
-                                        color: AppColors.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }
-                              final _OrgItem item = items[index];
-                              if (_isDivisiTab) return _buildDivisiTile(item);
-                              if (_isJabatanTab) return _buildJabatanTile(item);
-                              return _buildDepartemenTile(item);
-                            },
-                          ),
-                        ),
+              child: PageView(
+                controller: _pageController,
+                physics: const NeverScrollableScrollPhysics(),
+                onPageChanged: (int index) {
+                  if (index != _activeTab) {
+                    setState(() => _activeTab = index);
+                  }
+                },
+                children: <Widget>[
+                  _buildTabPage(0),
+                  _buildTabPage(1),
+                  _buildTabPage(2),
+                ],
+              ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: AppColors.primaryGradient,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.22),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: const Icon(
+              Icons.account_tree_rounded,
+              color: Colors.white,
+              size: 25,
+            ),
+          ),
+          const SizedBox(width: 14),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'Struktur Organisasi',
+                  style: TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+                SizedBox(height: 3),
+                Text(
+                  'Kelola divisi, departemen, dan jabatan perusahaan',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.4,
+                    color: Colors.white70,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSegmentedTabs() {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final double tabWidth = (constraints.maxWidth - 8) / 3;
+        return Container(
+          height: 46,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Stack(
+            children: <Widget>[
+              AnimatedAlign(
+                alignment: Alignment(-1 + _activeTab.toDouble(), 0),
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeOutCubic,
+                child: Container(
+                  width: tabWidth,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    gradient: AppColors.primaryGradient,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.25),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Row(
+                children: <Widget>[
+                  for (int i = 0; i < _tabLabels.length; i++)
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _selectTab(i),
+                        child: Center(
+                          child: AnimatedDefaultTextStyle(
+                            duration: const Duration(milliseconds: 220),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: _activeTab == i
+                                  ? Colors.white
+                                  : AppColors.textSecondary,
+                            ),
+                            child: Text(_tabLabels[i]),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildToolbar() {
+    final String label = _label;
+    final int count = _activeList.length;
+    return Row(
+      children: <Widget>[
+        Text(
+          'Daftar $label',
+          style: const TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            '$count',
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: AppColors.primary,
+            ),
+          ),
+        ),
+        const Spacer(),
+        FilledButton.icon(
+          onPressed: () => _showForm(),
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            minimumSize: const Size(0, 38),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.compact,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            textStyle: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          icon: const Icon(Icons.add_rounded, size: 17),
+          label: const Text('Tambah'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTabPage(int tabIndex) {
+    final List<_OrgItem> items = tabIndex == 0
+        ? _divisi
+        : (tabIndex == 2 ? _jabatan : _departemen);
+    final String label = tabIndex == 0
+        ? 'divisi'
+        : (tabIndex == 2 ? 'jabatan' : 'departemen');
+
+    if (_isLoading && items.isEmpty) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            CircularProgressIndicator(color: AppColors.primary),
+            SizedBox(height: 14),
+            Text(
+              'Memuat data organisasi...',
+              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+            ),
+          ],
+        ),
+      );
+    }
+    if (_error != null && items.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: AppColors.danger.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: const Icon(
+                  Icons.cloud_off_rounded,
+                  color: AppColors.danger,
+                  size: 28,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: _fetchAll,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Muat Ulang'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _fetchAll,
+      color: AppColors.primary,
+      child: items.isEmpty
+          ? ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: <Widget>[
+                const SizedBox(height: 40),
+                AnimatedEmptyState(
+                  message: 'Belum ada $label.',
+                  description:
+                      'Tambahkan $label pertama lewat tombol di atas.',
+                  emoji: tabIndex == 0
+                      ? '🗂️'
+                      : (tabIndex == 2 ? '🪪' : '🏢'),
+                ),
+              ],
+            )
+          : ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 110),
+              itemCount: items.length,
+              itemBuilder: (BuildContext context, int index) {
+                return _buildItemCard(items[index], tabIndex);
+              },
+            ),
+    );
+  }
+}
+
+class _SlideIn extends StatefulWidget {
+  const _SlideIn({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SlideIn> createState() => _SlideInState();
+}
+
+class _SlideInState extends State<_SlideIn>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  )..forward();
+  late final Animation<double> _opacity = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOut,
+  );
+  late final Animation<Offset> _offset = Tween<Offset>(
+    begin: const Offset(0.06, 0),
+    end: Offset.zero,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _opacity,
+      child: SlideTransition(position: _offset, child: widget.child),
     );
   }
 }
