@@ -1230,6 +1230,7 @@ class LampiranPicker extends StatefulWidget {
     this.allowedExtensions,
     this.fileType = FileType.any,
     this.invalidMessage,
+    this.canAddFile,
   });
 
   final void Function(List<PlatformFile> files) onChanged;
@@ -1239,6 +1240,9 @@ class LampiranPicker extends StatefulWidget {
   final List<String>? allowedExtensions;
   final FileType fileType;
   final String? invalidMessage;
+
+  /// Validasi tambahan saat file dipilih. Return false untuk menolak file.
+  final bool Function(PlatformFile file)? canAddFile;
 
   @override
   State<LampiranPicker> createState() => _LampiranPickerState();
@@ -1302,6 +1306,10 @@ class _LampiranPickerState extends State<LampiranPicker> {
             AppToast.error(widget.invalidMessage ?? 'Format file tidak didukung.');
             continue;
           }
+        }
+        if (widget.canAddFile != null && !widget.canAddFile!(file)) {
+          AppToast.error(widget.invalidMessage ?? 'Format file tidak didukung.');
+          continue;
         }
         final String? safePath = kIsWeb ? null : file.path;
         if (!kIsWeb && (safePath == null || safePath.isEmpty)) {

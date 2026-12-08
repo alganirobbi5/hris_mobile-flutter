@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -560,21 +559,19 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
     super.dispose();
   }
 
-  bool _isAllowedPayslipImage(PlatformFile file) {
+  static const Set<String> _imageExtensions = <String>{
+    'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'heic', 'heif',
+    'svg', 'tif', 'tiff', 'ico', 'avif',
+  };
+
+  /// Lampiran pay slip hanya dokumen: semua jenis dokumen diterima,
+  /// foto/gambar ditolak.
+  bool _isPayslipDocument(PlatformFile file) {
     final String ext = file.name.contains('.')
         ? file.name.split('.').last.toLowerCase()
         : '';
-    const Set<String> allowedExt = <String>{'jpg', 'jpeg', 'png'};
-    if (!allowedExt.contains(ext)) return false;
-    final Uint8List? bytes = file.bytes;
-    if (bytes != null && bytes.length >= 4) {
-      final bool isJpeg = bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF;
-      final bool isPng = bytes.length >= 8 &&
-          bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47 &&
-          bytes[4] == 0x0D && bytes[5] == 0x0A && bytes[6] == 0x1A && bytes[7] == 0x0A;
-      return isJpeg || isPng;
-    }
-    return true;
+    if (_imageExtensions.contains(ext)) return false;
+    return !LampiranPengumuman.mimeDariNama(file.name).startsWith('image/');
   }
 
   Future<void> _submit() async {
@@ -587,8 +584,8 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
       return;
     }
     for (final PlatformFile file in _files) {
-      if (!_isAllowedPayslipImage(file)) {
-        AppToast.error('Format file tidak didukung. Silakan unggah file JPG, JPEG, atau PNG.');
+      if (!_isPayslipDocument(file)) {
+        AppToast.error('Lampiran harus berupa dokumen. Foto tidak didukung.');
         return;
       }
     }
@@ -756,10 +753,10 @@ class _PaySlipFormSheetState extends State<_PaySlipFormSheet> {
   Widget _buildFileField() {
     return LampiranPicker(
       label: 'Lampiran Slip Gaji (opsional)',
-      hint: 'Hanya JPG, JPEG, atau PNG. Bisa tambah lebih dari satu file.',
-      allowedExtensions: const <String>['jpg', 'jpeg', 'png'],
-      invalidMessage:
-          'Format file tidak didukung. Silakan unggah file JPG, JPEG, atau PNG.',
+      hint:
+          'Semua jenis dokumen (PDF, Word, Excel, PowerPoint, dll). Foto tidak didukung. Bisa tambah lebih dari satu file.',
+      canAddFile: _isPayslipDocument,
+      invalidMessage: 'Lampiran harus berupa dokumen. Foto tidak didukung.',
       onChanged: (List<PlatformFile> files) => setState(() => _files = files),
     );
   }
