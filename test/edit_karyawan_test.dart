@@ -96,16 +96,18 @@ void main() {
     expect(body!['password'], 'rahasia123');
   });
 
-  testWidgets('Settings HR menampilkan Edit Karyawan setelah Tambah Karyawan', (
+  testWidgets('Settings HR menampilkan menu Manajemen Karyawan', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
       const MaterialApp(home: SettingsScreen(isHr: true, canApprove: false)),
     );
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
-    expect(find.text('Tambah Karyawan'), findsOneWidget);
-    expect(find.text('Edit Karyawan'), findsOneWidget);
+    expect(find.text('Manajemen Karyawan'), findsOneWidget);
+    await tester.tap(find.text('Manajemen Karyawan'));
+    await _settle(tester);
+    expect(find.text('Update Karyawan'), findsOneWidget);
   });
 
   testWidgets('Pilih Karyawan mengisi form, simpan, dan chat WhatsApp', (
@@ -153,22 +155,21 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: EditKaryawanScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
     expect(find.text('PILIH KARYAWAN'), findsOneWidget);
     expect(find.text('PASSWORD'), findsNothing);
 
     await tester.tap(find.text('Pilih Karyawan'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
-    expect(find.text('andi.hr'), findsOneWidget);
+    expect(find.text('@andi.hr'), findsOneWidget);
     expect(find.text('Andi Pratama'), findsWidgets);
 
     final Finder kolomCari = find.byWidgetPredicate(
       (Widget widget) =>
           widget is TextField &&
-          widget.decoration?.hintText ==
-              'Cari username atau nama karyawan...',
+          widget.decoration?.hintText == 'Cari nama, username, atau NIK...',
     );
     expect(kolomCari, findsOneWidget);
     await tester.enterText(kolomCari, 'tidakada');
@@ -176,13 +177,13 @@ void main() {
       tester.widget<TextField>(kolomCari).controller!.text,
       'tidakada',
     );
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.text('Tidak ada karyawan yang cocok'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Bersihkan pencarian'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('andi.hr'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
+    await tester.tap(find.text('@andi.hr'));
+    await _settle(tester);
 
     expect(
       tester.widget<TextFormField>(find.byType(TextFormField).at(0))
@@ -208,8 +209,9 @@ void main() {
           .text,
       '08123456789',
     );
-    expect(find.text('STATUS AKTIF'), findsOneWidget);
-    expect(find.text('Chat WhatsApp'), findsOneWidget);
+    expect(find.text('NIK'), findsOneWidget);
+    expect(find.text('STATUS AKTIF'), findsNothing);
+    expect(find.byTooltip('Chat WhatsApp'), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField).at(2), 'andi.baru@example.com');
     await tester.ensureVisible(find.text('Simpan Perubahan'));
@@ -256,13 +258,18 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: EditKaryawanScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
     await tester.tap(find.text('Pilih Karyawan'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
-    expect(find.text('Karyawan'), findsOneWidget);
+    expect(find.text('Tanpa username'), findsOneWidget);
     expect(find.text('Karyawan #7'), findsNothing);
     expect(find.textContaining('#7'), findsNothing);
   });
+}
+
+Future<void> _settle(WidgetTester tester, [int milliseconds = 400]) async {
+  await tester.pump();
+  await tester.pump(Duration(milliseconds: milliseconds));
 }

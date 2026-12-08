@@ -8,6 +8,7 @@ import '../services/app_session.dart';
 import '../services/employee_service.dart';
 import '../services/karyawan_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/validators.dart';
 import '../utils/whatsapp_helper.dart';
 import '../widgets/app_form_field.dart';
 import '../widgets/app_toast.dart';
@@ -39,25 +40,14 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
   final _emailController = TextEditingController();
   final _mobileController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _posisiController = TextEditingController();
   final _nikController = TextEditingController();
-  final _tempatLahirController = TextEditingController();
   final _tanggalLahirController = TextEditingController();
-  final _alamatController = TextEditingController();
-  final _tanggalBergabungController = TextEditingController();
-  final _noKtpController = TextEditingController();
-  final _npwpController = TextEditingController();
-  final _bpjsKesController = TextEditingController();
-  final _bpjsTkController = TextEditingController();
-  final _bankController = TextEditingController();
-  final _noRekController = TextEditingController();
   final _kontakDaruratNamaController = TextEditingController();
   final _kontakDaruratHpController = TextEditingController();
 
   String? _divisi;
   String? _departemen;
   String? _jabatan;
-  String? _statusKaryawan;
   bool _divisiOtomatis = false;
 
   List<_OrgOption> _divisiOptions = const <_OrgOption>[];
@@ -73,7 +63,6 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
   bool _isLoading = false;
   bool _isSaving = false;
   String? _error;
-  String _status = '1';
   KaryawanItem? _selected;
   List<KaryawanItem> _karyawan = const <KaryawanItem>[];
 
@@ -92,18 +81,8 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
     _emailController.dispose();
     _mobileController.dispose();
     _passwordController.dispose();
-    _posisiController.dispose();
     _nikController.dispose();
-    _tempatLahirController.dispose();
     _tanggalLahirController.dispose();
-    _alamatController.dispose();
-    _tanggalBergabungController.dispose();
-    _noKtpController.dispose();
-    _npwpController.dispose();
-    _bpjsKesController.dispose();
-    _bpjsTkController.dispose();
-    _bankController.dispose();
-    _noRekController.dispose();
     _kontakDaruratNamaController.dispose();
     _kontakDaruratHpController.dispose();
     super.dispose();
@@ -130,17 +109,29 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
       final dynamic decoded = jsonDecode(response.body);
       dynamic raw = decoded;
       if (decoded is Map<String, dynamic>) {
-        raw = decoded['data'] ?? decoded['divisions'] ?? decoded['departments'] ?? decoded['result'] ?? decoded['items'];
+        raw = decoded['data'] ??
+            decoded['divisions'] ??
+            decoded['departments'] ??
+            decoded['result'] ??
+            decoded['items'];
       }
       if (raw is! List) return const <_OrgOption>[];
       final List<_OrgOption> out = <_OrgOption>[];
       for (final dynamic item in raw) {
         if (item is! Map) continue;
         final Map<String, dynamic> m = Map<String, dynamic>.from(item);
-        final int id = _toInt(m['id'] ?? m['division_id'] ?? m['department_id']) ?? 0;
-        final String name = _toText(m['name'] ?? m['nama'] ?? m['divisi'] ?? m['departemen'] ?? m['division'] ?? m['department']);
+        final int id =
+            _toInt(m['id'] ?? m['division_id'] ?? m['department_id']) ?? 0;
+        final String name = _toText(m['name'] ??
+            m['nama'] ??
+            m['divisi'] ??
+            m['departemen'] ??
+            m['division'] ??
+            m['department']);
         final int? divId = _toInt(m['division_id'] ?? m['divisi_id']);
-        if (name.isNotEmpty) out.add(_OrgOption(id: id, name: name, divisionId: divId));
+        if (name.isNotEmpty) {
+          out.add(_OrgOption(id: id, name: name, divisionId: divId));
+        }
       }
       return out;
     } catch (_) {
@@ -149,7 +140,8 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
   }
 
   Future<void> _fetchOrgOptions() async {
-    final List<List<_OrgOption>> res = await Future.wait(<Future<List<_OrgOption>>>[
+    final List<List<_OrgOption>> res =
+        await Future.wait(<Future<List<_OrgOption>>>[
       _fetchOptions('divisions.php'),
       _fetchOptions('departments.php'),
     ]);
@@ -212,11 +204,12 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
     final KaryawanItem? hasil = await showModalBottomSheet<KaryawanItem>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: AppColors.surface,
-      builder: (_) => _KaryawanPickerSheet(
-        items: _karyawan,
-        onToggleStatus: _toggleStatusCepat,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
+      builder: (_) => _KaryawanPickerSheet(items: _karyawan),
     );
     if (hasil == null || !mounted) return;
     setState(() {
@@ -225,15 +218,34 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
       _usernameController.text = hasil.username;
       _emailController.text = hasil.email;
       _mobileController.text = hasil.mobileNo;
-      _status = hasil.statusAktif ? '1' : '0';
       _passwordController.clear();
       _divisi = hasil.divisi.isNotEmpty ? hasil.divisi : null;
       _departemen = hasil.departemen.isNotEmpty ? hasil.departemen : null;
-      final String jabatanVal = hasil.jabatan.isNotEmpty ? hasil.jabatan : hasil.displayJabatan;
+      final String jabatanVal =
+          hasil.jabatan.isNotEmpty ? hasil.jabatan : hasil.displayJabatan;
       _jabatan = jabatanVal.isNotEmpty ? jabatanVal : 'Employee';
-      _posisiController.text = hasil.posisi;
+      _nikController.text = hasil.nik;
+      _tanggalLahirController.text = hasil.birthDate;
+      _kontakDaruratNamaController.text = hasil.emergencyContactName;
+      _kontakDaruratHpController.text = hasil.emergencyContactPhone;
       _divisiOtomatis = false;
     });
+  }
+
+  Future<void> _pickTanggalLahir() async {
+    final DateTime now = DateTime.now();
+    final DateTime? current = DateTime.tryParse(_tanggalLahirController.text.trim());
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: current ?? now,
+      firstDate: DateTime(1950),
+      lastDate: now,
+    );
+    if (picked == null) return;
+    _tanggalLahirController.text =
+        '${picked.year.toString().padLeft(4, '0')}-'
+        '${picked.month.toString().padLeft(2, '0')}-'
+        '${picked.day.toString().padLeft(2, '0')}';
   }
 
   String? _wajib(String? value, String label) {
@@ -259,12 +271,15 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
         username: _usernameController.text.trim(),
         email: _emailController.text.trim(),
         mobileNo: _mobileController.text.trim(),
-        statusAktif: _status == '1',
+        statusAktif: karyawan.statusAktif,
         password: _passwordController.text,
-        jabatan: _jabatan ?? 'Employee',
-        posisi: _posisiController.text.trim(),
+        jabatan: _jabatan,
         divisi: _divisi ?? '',
         departemen: _departemen ?? '',
+        nik: _nikController.text.trim(),
+        tanggalLahir: _tanggalLahirController.text.trim(),
+        kontakDaruratNama: _kontakDaruratNamaController.text.trim(),
+        kontakDaruratHp: _kontakDaruratHpController.text.trim(),
         client: _httpClient,
       );
       if (!mounted) return;
@@ -278,59 +293,71 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
     }
   }
 
-  Future<bool> _toggleStatusCepat(KaryawanItem item) async {
-    final bool statusBaru = !item.statusAktif;
-    try {
-      await EmployeeService.update(
-        id: item.id,
-        employeeId: item.id,
-        userId: item.userId > 0 ? item.userId : item.id,
-        namaLengkap: item.namaLengkap,
-        username: item.username,
-        email: item.email,
-        mobileNo: item.mobileNo,
-        statusAktif: statusBaru,
-        client: _httpClient,
-      );
-      if (!mounted) return statusBaru;
-      setState(() {
-        _karyawan = _karyawan
-            .map(
-              (KaryawanItem existing) => existing.id == item.id
-                  ? existing.copyWith(statusAktif: statusBaru)
-                  : existing,
-            )
-            .toList();
-        if (_selected?.id == item.id) {
-          _selected = _selected!.copyWith(statusAktif: statusBaru);
-          _status = statusBaru ? '1' : '0';
-        }
-      });
-      AppToast.success(
-        statusBaru ? 'Akun karyawan diaktifkan' : 'Akun karyawan dinonaktifkan',
-      );
-      return true;
-    } on EmployeeServiceException catch (e) {
-      if (mounted) AppToast.error(e.message);
-      return false;
-    } catch (_) {
-      if (mounted) AppToast.error('Gagal terhubung ke server');
-      return false;
-    }
-  }
-
   List<DropdownMenuItem<String>> _divisiItems() {
-    final Set<String> names = <String>{..._divisiOptions.map((_OrgOption e) => e.name)};
+    final Set<String> names = <String>{
+      ..._divisiOptions.map((_OrgOption e) => e.name),
+    };
     if (_divisi != null && _divisi!.isNotEmpty) names.add(_divisi!);
-    if (names.isEmpty) names.addAll(const <String>['Umum', 'HR', 'Finance', 'Operasional', 'IT']);
-    return names.map((String n) => DropdownMenuItem<String>(value: n, child: Text(n))).toList();
+    if (names.isEmpty) {
+      names.addAll(const <String>[
+        'Umum',
+        'HR',
+        'Finance',
+        'Operasional',
+        'IT',
+      ]);
+    }
+    return names
+        .map((String n) => DropdownMenuItem<String>(value: n, child: Text(n)))
+        .toList();
   }
 
   List<DropdownMenuItem<String>> _departemenItems() {
-    final Set<String> names = <String>{..._departemenOptions.map((_OrgOption e) => e.name)};
-    if (_departemen != null && _departemen!.isNotEmpty) names.add(_departemen!);
-    if (names.isEmpty) names.addAll(const <String>['Umum', 'HRD', 'Keuangan', 'Operasional', 'IT']);
-    return names.map((String n) => DropdownMenuItem<String>(value: n, child: Text(n))).toList();
+    final Set<String> names = <String>{
+      ..._departemenOptions.map((_OrgOption e) => e.name),
+    };
+    if (_departemen != null && _departemen!.isNotEmpty) {
+      names.add(_departemen!);
+    }
+    if (names.isEmpty) {
+      names.addAll(const <String>[
+        'Umum',
+        'HRD',
+        'Keuangan',
+        'Operasional',
+        'IT',
+      ]);
+    }
+    return names
+        .map((String n) => DropdownMenuItem<String>(value: n, child: Text(n)))
+        .toList();
+  }
+
+  List<DropdownMenuItem<String>> _jabatanItems() {
+    final Set<String> values = <String>{
+      'Employee',
+      'Staff',
+      'Supervisor',
+      'Manager',
+      'Leader',
+    };
+    final String current = (_jabatan ?? '').trim();
+    if (current.isNotEmpty) values.add(current);
+    return values
+        .map((String v) => DropdownMenuItem<String>(value: v, child: Text(v)))
+        .toList();
+  }
+
+  String _initials(String name) {
+    final List<String> parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((String p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
+    return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
+        .toUpperCase();
   }
 
   @override
@@ -344,109 +371,86 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              SectionCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    const FormSectionHeader(
-                      title: 'Pilih Karyawan',
-                      icon: Icons.person_search_rounded,
-                    ),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Row(
-                          children: <Widget>[
-                            Expanded(
-                              child: Text(
-                                _error!,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.danger,
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: _fetchKaryawan,
-                              child: const Text('Coba lagi'),
-                            ),
-                          ],
+              _buildPickerCard(),
+              const SizedBox(height: 16),
+              if (_selected == null)
+                SectionCard(
+                  padding: const EdgeInsets.all(18),
+                  child: Row(
+                    children: <Widget>[
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: const Icon(
+                          Icons.touch_app_outlined,
+                          color: AppColors.primary,
                         ),
                       ),
-                    OutlinedButton.icon(
-                      onPressed: _isLoading ? null : _pilihKaryawan,
-                      icon: const Icon(Icons.search_rounded, size: 18),
-                      label: const Text('Pilih Karyawan'),
-                    ),
-                    if (_selected != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 10),
+                      const SizedBox(width: 12),
+                      const Expanded(
                         child: Text(
-                          'Terpilih: ${_selected!.username} • '
-                          '${_selected!.namaLengkap}',
-                          style: const TextStyle(
+                          'Pilih karyawan terlebih dahulu untuk menampilkan form edit.',
+                          style: TextStyle(
                             fontSize: 12.5,
+                            height: 1.45,
                             color: AppColors.textSecondary,
                           ),
                         ),
                       ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              SectionCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                    ],
+                  ),
+                )
+              else ...<Widget>[
+                _buildSection(
+                  nomor: '01',
+                  icon: Icons.manage_accounts_outlined,
+                  title: 'Data Akun',
+                  subtitle: 'Identitas login dan kontak karyawan',
                   children: <Widget>[
-                    const FormSectionHeader(
-                      title: 'Data Karyawan',
-                      icon: Icons.person_outline_rounded,
-                    ),
                     AppTextField(
                       label: 'Nama Lengkap',
                       hint: 'Masukkan nama lengkap',
                       controller: _namaController,
-                      maxLength: 60,
                       prefixIcon: Icons.badge_outlined,
                       validator: (String? value) =>
                           _wajib(value, 'Nama Lengkap'),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     AppTextField(
                       label: 'Username',
                       hint: 'Masukkan username',
                       controller: _usernameController,
-                      maxLength: 30,
                       prefixIcon: Icons.person_outline_rounded,
                       validator: (String? value) => _wajib(value, 'Username'),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     AppTextField(
                       label: 'Email',
                       hint: 'contoh: budi@perusahaan.com',
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
-                      maxLength: 40,
                       prefixIcon: Icons.mail_outline_rounded,
-                      validator: (String? value) => _wajib(value, 'Email'),
+                      validator: AppValidators.email,
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     AppTextField(
                       label: 'No. HP (WhatsApp)',
                       hint: 'Contoh: 08123456789 atau 628123456789',
                       controller: _mobileController,
                       keyboardType: TextInputType.phone,
-                      maxLength: 15,
                       prefixIcon: Icons.phone_outlined,
                       validator: WhatsAppHelper.validatePhone,
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     AppTextField(
                       label: 'Password Baru (Opsional)',
                       hint: 'Kosongkan jika tidak diubah',
                       controller: _passwordController,
                       obscureText: true,
-                      maxLength: 20,
                       prefixIcon: Icons.lock_outline_rounded,
                       validator: (String? value) {
                         final String teks = value ?? '';
@@ -457,7 +461,15 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 16),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                _buildSection(
+                  nomor: '02',
+                  icon: Icons.work_outline_rounded,
+                  title: 'Data Kepegawaian',
+                  subtitle: 'Penempatan dan data pendukung',
+                  children: <Widget>[
                     AppFormDropdown<String>(
                       label: 'Divisi',
                       value: _divisi,
@@ -474,10 +486,13 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
                         padding: EdgeInsets.only(top: 6),
                         child: Text(
                           'Otomatis mengikuti divisi dari departemen terpilih',
-                          style: TextStyle(fontSize: 11.5, color: AppColors.primary),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.primary,
+                          ),
                         ),
                       ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     AppFormDropdown<String>(
                       label: 'Departemen',
                       value: _departemen,
@@ -486,111 +501,426 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
                       items: _departemenItems(),
                       onChanged: _onDepartemenChanged,
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     AppFormDropdown<String>(
                       label: 'Jabatan',
                       value: _jabatan,
                       hint: 'Pilih jabatan (default: Employee)',
                       prefixIcon: Icons.badge_outlined,
-                      items: <DropdownMenuItem<String>>[
-                        const DropdownMenuItem(value: 'Employee', child: Text('Employee')),
-                        const DropdownMenuItem(value: 'Staff', child: Text('Staff')),
-                        const DropdownMenuItem(value: 'Supervisor', child: Text('Supervisor')),
-                        const DropdownMenuItem(value: 'Manager', child: Text('Manager')),
-                        const DropdownMenuItem(value: 'Leader', child: Text('Leader')),
-                        if (_jabatan != null &&
-                            !const <String>['Employee', 'Staff', 'Supervisor', 'Manager', 'Leader']
-                                .contains(_jabatan))
-                          DropdownMenuItem(value: _jabatan, child: Text(_jabatan!)),
-                      ],
+                      items: _jabatanItems(),
                       onChanged: (String? v) => setState(() => _jabatan = v),
                     ),
-                    const SizedBox(height: 16),
-                    AppTextField(label: 'Nama Posisi', hint: 'Kosongkan untuk otomatis terisi Employee', controller: _posisiController, prefixIcon: Icons.work_outline_rounded),
-                    const SizedBox(height: 16),
-                    AppTextField(label: 'NIK', hint: 'Masukkan NIK', controller: _nikController, prefixIcon: Icons.numbers_rounded),
-                    const SizedBox(height: 16),
-                    AppTextField(label: 'Tempat Lahir', hint: 'Masukkan tempat lahir', controller: _tempatLahirController, prefixIcon: Icons.location_city_outlined),
-                    const SizedBox(height: 16),
-                    AppTextField(label: 'Tanggal Lahir', hint: 'YYYY-MM-DD', controller: _tanggalLahirController, prefixIcon: Icons.cake_outlined),
-                    const SizedBox(height: 16),
-                    AppTextField(label: 'Alamat Lengkap', hint: 'Masukkan alamat lengkap', controller: _alamatController, maxLines: 3, prefixIcon: Icons.home_outlined),
-                    const SizedBox(height: 16),
-                    AppFormDropdown<String>(
-                      label: 'Status Karyawan',
-                      value: _statusKaryawan,
-                      hint: 'Pilih status karyawan',
-                      prefixIcon: Icons.verified_user_outlined,
-                      items: const <DropdownMenuItem<String>>[
-                        DropdownMenuItem(value: 'PKWTT / Tetap', child: Text('PKWTT / Tetap')),
-                        DropdownMenuItem(value: 'PKWT / Kontrak', child: Text('PKWT / Kontrak')),
-                        DropdownMenuItem(value: 'Probation', child: Text('Probation')),
-                        DropdownMenuItem(value: 'Magang', child: Text('Magang')),
-                      ],
-                      onChanged: (String? v) => setState(() => _statusKaryawan = v),
+                    const SizedBox(height: 14),
+                    AppTextField(
+                      label: 'NIK',
+                      hint: 'Masukkan NIK karyawan',
+                      controller: _nikController,
+                      prefixIcon: Icons.numbers_rounded,
                     ),
-                    const SizedBox(height: 16),
-                    AppTextField(label: 'Tanggal Bergabung', hint: 'YYYY-MM-DD', controller: _tanggalBergabungController, prefixIcon: Icons.event_available_outlined),
-                    const SizedBox(height: 16),
-                    AppTextField(label: 'No. KTP', hint: 'Masukkan No. KTP', controller: _noKtpController, prefixIcon: Icons.credit_card_outlined),
-                    const SizedBox(height: 16),
-                    AppTextField(label: 'NPWP', hint: 'Masukkan NPWP', controller: _npwpController, prefixIcon: Icons.receipt_long_outlined),
-                    const SizedBox(height: 16),
-                    AppTextField(label: 'BPJS Kesehatan', hint: 'Masukkan BPJS Kesehatan', controller: _bpjsKesController, prefixIcon: Icons.health_and_safety_outlined),
-                    const SizedBox(height: 16),
-                    AppTextField(label: 'BPJS Ketenagakerjaan', hint: 'Masukkan BPJS Ketenagakerjaan', controller: _bpjsTkController, prefixIcon: Icons.work_history_outlined),
-                    const SizedBox(height: 16),
-                    AppTextField(label: 'Nama Bank', hint: 'Masukkan nama bank', controller: _bankController, prefixIcon: Icons.account_balance_outlined),
-                    const SizedBox(height: 16),
-                    AppTextField(label: 'No. Rekening', hint: 'Masukkan no. rekening', controller: _noRekController, prefixIcon: Icons.account_balance_wallet_outlined),
-                    const SizedBox(height: 16),
-                    AppTextField(label: 'Nama Kontak Darurat', hint: 'Masukkan nama kontak darurat', controller: _kontakDaruratNamaController, prefixIcon: Icons.contact_emergency_outlined),
-                    const SizedBox(height: 16),
-                    AppTextField(label: 'No. HP Kontak Darurat', hint: 'Masukkan no. HP kontak darurat', controller: _kontakDaruratHpController, prefixIcon: Icons.phone_in_talk_outlined),
-                    const SizedBox(height: 16),
-                    AppFormDropdown<String>(
-                      label: 'Status Aktif',
-                      value: _status,
-                      hint: 'Pilih status',
-                      prefixIcon: Icons.toggle_on_outlined,
-                      items: const <DropdownMenuItem<String>>[
-                        DropdownMenuItem<String>(
-                          value: '1',
-                          child: Text('Aktif'),
+                    const SizedBox(height: 14),
+                    AppTextField(
+                      label: 'Tanggal Lahir',
+                      hint: 'Pilih tanggal',
+                      controller: _tanggalLahirController,
+                      prefixIcon: Icons.cake_outlined,
+                      readOnly: true,
+                      onTap: _pickTanggalLahir,
+                    ),
+                    const SizedBox(height: 14),
+                    AppTextField(
+                      label: 'Nama Kontak Darurat',
+                      hint: 'Masukkan nama kontak darurat',
+                      controller: _kontakDaruratNamaController,
+                      prefixIcon: Icons.contact_emergency_outlined,
+                    ),
+                    const SizedBox(height: 14),
+                    AppTextField(
+                      label: 'No. HP Kontak Darurat',
+                      hint: 'Masukkan no. HP kontak darurat',
+                      controller: _kontakDaruratHpController,
+                      prefixIcon: Icons.phone_in_talk_outlined,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                PrimaryButton(
+                  label: 'Simpan Perubahan',
+                  icon: Icons.save_rounded,
+                  isLoading: _isSaving,
+                  onPressed: _simpan,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPickerCard() {
+    final KaryawanItem? selected = _selected;
+    if (selected == null) {
+      return SectionCard(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const FormSectionHeader(
+              title: 'Pilih Karyawan',
+              icon: Icons.person_search_rounded,
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        _error!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.danger,
                         ),
-                        DropdownMenuItem<String>(
-                          value: '0',
-                          child: Text('Nonaktif'),
-                        ),
-                      ],
-                      onChanged: (String? value) =>
-                          setState(() => _status = value ?? '1'),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _fetchKaryawan,
+                      child: const Text('Coba lagi'),
                     ),
                   ],
                 ),
               ),
-              if (_selected != null && _selected!.mobileNo.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 14),
-                OutlinedButton.icon(
-                  onPressed: () => WhatsAppHelper.openChat(
-                    context,
-                    phone: _selected!.mobileNo,
-                    message: 'Halo ${_selected!.namaLengkap}, terkait data '
-                        'karyawan Anda.',
-                  ),
-                  icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                  label: const Text('Chat WhatsApp'),
+            InkWell(
+              onTap: _isLoading ? null : _pilihKaryawan,
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.field,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.border),
                 ),
-              ],
-              const SizedBox(height: 24),
-              PrimaryButton(
-                label: 'Simpan Perubahan',
-                icon: Icons.save_rounded,
-                isLoading: _isSaving,
-                onPressed: _simpan,
+                child: Row(
+                  children: <Widget>[
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.09),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: _isLoading
+                          ? const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(
+                              Icons.search_rounded,
+                              color: AppColors.primary,
+                            ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'Pilih Karyawan',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Cari berdasarkan nama, username, atau NIK',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColors.textSecondary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final List<String> chips = <String>[
+      if (selected.divisi.isNotEmpty) selected.divisi,
+      if (selected.departemen.isNotEmpty) selected.departemen,
+      if (selected.displayJabatan.isNotEmpty) selected.displayJabatan,
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: AppColors.primaryGradient,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.22),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              _AvatarCircle(
+                initials: _initials(selected.namaLengkap),
+                size: 50,
+                background: Colors.white.withValues(alpha: 0.18),
+                foreground: Colors.white,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      selected.namaLengkap.isEmpty
+                          ? 'Tanpa Nama'
+                          : selected.namaLengkap,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      selected.username.isEmpty
+                          ? 'Tanpa username'
+                          : '@${selected.username}',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: Colors.white70,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  selected.statusAktif ? 'Aktif' : 'Nonaktif',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
               ),
             ],
           ),
+          if (selected.email.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 10),
+            Row(
+              children: <Widget>[
+                const Icon(
+                  Icons.mail_outline_rounded,
+                  size: 14,
+                  color: Colors.white70,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    selected.email,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: Colors.white70,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (chips.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: <Widget>[
+                for (final String chip in chips)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      chip,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 14),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _pilihKaryawan,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.35),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.swap_horiz_rounded, size: 17),
+                  label: const Text('Ganti Karyawan'),
+                ),
+              ),
+              if (selected.mobileNo.isNotEmpty) ...<Widget>[
+                const SizedBox(width: 8),
+                IconButton(
+                  tooltip: 'Chat WhatsApp',
+                  onPressed: () => WhatsAppHelper.openChat(
+                    context,
+                    phone: selected.mobileNo,
+                    message:
+                        'Halo ${selected.namaLengkap}, terkait data karyawan Anda.',
+                  ),
+                  style: IconButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    backgroundColor: Colors.white.withValues(alpha: 0.16),
+                  ),
+                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSection({
+    required String nomor,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required List<Widget> children,
+  }) {
+    return SectionCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.09),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, size: 19, color: AppColors.primary),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                nomor,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary.withValues(alpha: 0.18),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+class _AvatarCircle extends StatelessWidget {
+  const _AvatarCircle({
+    required this.initials,
+    this.size = 42,
+    this.background,
+    this.foreground,
+  });
+
+  final String initials;
+  final double size;
+  final Color? background;
+  final Color? foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: background ?? AppColors.primary.withValues(alpha: 0.1),
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        initials,
+        style: TextStyle(
+          fontSize: size * 0.32,
+          fontWeight: FontWeight.w800,
+          color: foreground ?? AppColors.primary,
         ),
       ),
     );
@@ -598,13 +928,9 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
 }
 
 class _KaryawanPickerSheet extends StatefulWidget {
-  const _KaryawanPickerSheet({
-    required this.items,
-    required this.onToggleStatus,
-  });
+  const _KaryawanPickerSheet({required this.items});
 
   final List<KaryawanItem> items;
-  final Future<bool> Function(KaryawanItem item) onToggleStatus;
 
   @override
   State<_KaryawanPickerSheet> createState() => _KaryawanPickerSheetState();
@@ -613,34 +939,6 @@ class _KaryawanPickerSheet extends StatefulWidget {
 class _KaryawanPickerSheetState extends State<_KaryawanPickerSheet> {
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
-  late List<KaryawanItem> _items;
-  final Set<int> _processing = <int>{};
-
-  @override
-  void initState() {
-    super.initState();
-    _items = List<KaryawanItem>.from(widget.items);
-  }
-
-  Future<void> _toggle(KaryawanItem item) async {
-    if (_processing.contains(item.id)) return;
-    setState(() => _processing.add(item.id));
-    final bool berhasil = await widget.onToggleStatus(item);
-    if (!mounted) return;
-    if (berhasil) {
-      setState(() {
-        final int index = _items.indexWhere(
-          (KaryawanItem existing) => existing.id == item.id,
-        );
-        if (index >= 0) {
-          _items[index] = _items[index].copyWith(
-            statusAktif: !item.statusAktif,
-          );
-        }
-      });
-    }
-    setState(() => _processing.remove(item.id));
-  }
 
   @override
   void dispose() {
@@ -650,144 +948,219 @@ class _KaryawanPickerSheetState extends State<_KaryawanPickerSheet> {
 
   List<KaryawanItem> get _filtered {
     final String keyword = _query.trim().toLowerCase();
-    if (keyword.isEmpty) return _items;
-    return _items
+    if (keyword.isEmpty) return widget.items;
+    return widget.items
         .where(
           (KaryawanItem item) =>
               item.username.toLowerCase().contains(keyword) ||
-              item.namaLengkap.toLowerCase().contains(keyword),
+              item.namaLengkap.toLowerCase().contains(keyword) ||
+              item.nik.toLowerCase().contains(keyword),
         )
         .toList();
+  }
+
+  String _initials(String name) {
+    final List<String> parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((String p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
+    return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
+        .toUpperCase();
   }
 
   @override
   Widget build(BuildContext context) {
     final List<KaryawanItem> tampil = _filtered;
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.78,
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.78,
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 12,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 16,
         ),
-        child: Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 12,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(999),
                 ),
               ),
-              const SizedBox(height: 14),
-              const Text(
-                'Pilih Karyawan',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Pilih Karyawan',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
               ),
-              const SizedBox(height: 4),
-              const Text(
-                'Ketuk nama untuk edit, ikon kanan untuk aktif/nonaktif',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: AppColors.textSecondary,
-                ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Pilih satu karyawan untuk mulai mengedit datanya.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textSecondary,
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _searchController,
-                onChanged: (String value) => setState(() => _query = value),
-                decoration: InputDecoration(
-                  hintText: 'Cari username atau nama karyawan...',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: _query.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'Bersihkan pencarian',
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _query = '');
-                          },
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _searchController,
+              onChanged: (String value) => setState(() => _query = value),
+              decoration: InputDecoration(
+                hintText: 'Cari nama, username, atau NIK...',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Bersihkan pencarian',
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _query = '');
+                        },
+                        icon: const Icon(Icons.close_rounded),
+                      ),
               ),
-              const SizedBox(height: 8),
-              Flexible(
-                child: tampil.isEmpty
-                    ? const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 28),
-                        child: Center(
-                          child: Text(
+            ),
+            const SizedBox(height: 10),
+            Flexible(
+              child: tampil.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(
+                            Icons.person_search_rounded,
+                            size: 34,
+                            color: AppColors.textSecondary.withValues(alpha: 0.6),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
                             'Tidak ada karyawan yang cocok',
                             style: TextStyle(
                               fontSize: 13,
                               color: AppColors.textSecondary,
                             ),
                           ),
-                        ),
-                      )
-                    : ListView.builder(
-                        itemCount: tampil.length,
-                        itemBuilder: (BuildContext context, int index) {
-                          final KaryawanItem item = tampil[index];
-                          return ListTile(
+                        ],
+                      ),
+                    )
+                  : ListView.separated(
+                      itemCount: tampil.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (BuildContext context, int index) {
+                        final KaryawanItem item = tampil[index];
+                        return Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
                             onTap: () => Navigator.of(context).pop(item),
-                            title: Text(
-                              item.username.isEmpty
-                                  ? 'Karyawan'
-                                  : item.username,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
+                            child: Ink(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: AppColors.border),
                               ),
-                            ),
-                            subtitle: Text(item.namaLengkap),
-                            trailing: _processing.contains(item.id)
-                                ? const Padding(
-                                    padding: EdgeInsets.all(12),
-                                    child: SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
+                              child: Row(
+                                children: <Widget>[
+                                  _AvatarCircle(
+                                    initials: _initials(item.namaLengkap),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: <Widget>[
+                                        Text(
+                                          item.namaLengkap.isEmpty
+                                              ? 'Tanpa Nama'
+                                              : item.namaLengkap,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          item.username.isEmpty
+                                              ? 'Tanpa username'
+                                              : '@${item.username}',
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                        ),
+                                        if (item.email.isNotEmpty) ...<Widget>[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            item.email,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: AppColors.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: (item.statusAktif
+                                              ? AppColors.success
+                                              : AppColors.textSecondary)
+                                          .withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      item.statusAktif ? 'Aktif' : 'Nonaktif',
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: item.statusAktif
+                                            ? AppColors.success
+                                            : AppColors.textSecondary,
                                       ),
                                     ),
-                                  )
-                                : IconButton(
-                                    tooltip: item.statusAktif
-                                        ? 'Nonaktifkan akun'
-                                        : 'Aktifkan akun',
-                                    icon: Icon(
-                                      item.statusAktif
-                                          ? Icons.person_off_outlined
-                                          : Icons.person_outline_rounded,
-                                      color: item.statusAktif
-                                          ? AppColors.danger
-                                          : AppColors.success,
-                                    ),
-                                    onPressed: () => _toggle(item),
                                   ),
-                          );
-                        },
-                      ),
-              ),
-            ],
-          ),
+                                  const SizedBox(width: 4),
+                                  const Icon(
+                                    Icons.chevron_right_rounded,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
         ),
       ),
     );

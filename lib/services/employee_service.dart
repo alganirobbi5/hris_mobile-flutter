@@ -31,6 +31,10 @@ class EmployeeService {
     String? posisi,
     String? divisi,
     String? departemen,
+    String? nik,
+    String? tanggalLahir,
+    String? kontakDaruratNama,
+    String? kontakDaruratHp,
     http.Client? client,
   }) async {
     final http.Client httpClient = client ?? http.Client();
@@ -50,6 +54,12 @@ class EmployeeService {
       if (posisi != null) 'posisi': posisi.trim(),
       if (divisi != null) 'divisi': divisi.trim(),
       if (departemen != null) 'departemen': departemen.trim(),
+      if (nik != null) 'nik': nik.trim(),
+      if (tanggalLahir != null) 'birth_date': tanggalLahir.trim(),
+      if (kontakDaruratNama != null)
+        'emergency_contact_name': kontakDaruratNama.trim(),
+      if (kontakDaruratHp != null)
+        'emergency_contact_phone': kontakDaruratHp.trim(),
     };
     try {
       final String? token = await AppSession.resolveToken();

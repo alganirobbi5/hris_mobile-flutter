@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hris_mobile/screens/tambah_karyawan_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
 import 'package:hris_mobile/utils/whatsapp_helper.dart';
+import 'package:hris_mobile/widgets/app_text_field.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,26 +30,49 @@ void main() {
     );
   });
 
-  testWidgets('form menampilkan field tanpa departemen dan jabatan', (
+  testWidgets('form menampilkan field yang dibutuhkan dan validasi wajib', (
     WidgetTester tester,
   ) async {
     final List<Map<String, dynamic>> terkirim = <Map<String, dynamic>>[];
     await tester.pumpWidget(
       MaterialApp(home: TambahKaryawanScreen(httpClient: _client(terkirim))),
     );
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
-    expect(find.text('NAMA DEPAN'), findsOneWidget);
-    expect(find.text('NAMA BELAKANG'), findsOneWidget);
-    expect(find.text('JENIS KELAMIN'), findsOneWidget);
-    expect(find.text('EMAIL'), findsOneWidget);
-    expect(find.text('NO. HP (WHATSAPP)'), findsOneWidget);
-    expect(find.text('DEPARTEMEN'), findsNothing);
-    expect(find.text('JABATAN'), findsNothing);
-    expect(find.text('Status'), findsNothing);
-    expect(find.text('Nonaktif'), findsNothing);
-    expect(find.text('USERNAME (UNTUK LOGIN)'), findsOneWidget);
-    expect(find.text('PASSWORD'), findsOneWidget);
+    for (final String label in <String>[
+      'NAMA DEPAN',
+      'NAMA BELAKANG',
+      'JENIS KELAMIN',
+      'EMAIL',
+      'NO. HP (WHATSAPP)',
+      'DIVISI',
+      'DEPARTEMEN',
+      'JABATAN',
+      'NIK',
+      'TANGGAL LAHIR',
+      'TANGGAL BERGABUNG',
+      'NAMA KONTAK DARURAT',
+      'NO. HP KONTAK DARURAT',
+      'USERNAME (UNTUK LOGIN)',
+      'PASSWORD',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+
+    for (final String label in <String>[
+      'NAMA POSISI',
+      'TEMPAT LAHIR',
+      'ALAMAT LENGKAP',
+      'STATUS KARYAWAN',
+      'NO. KTP',
+      'NPWP',
+      'BPJS KESEHATAN',
+      'BPJS KETENAGAKERJAAN',
+      'NAMA BANK',
+      'NO. REKENING',
+    ]) {
+      expect(find.text(label), findsNothing, reason: label);
+    }
 
     await tester.ensureVisible(find.text('Simpan Karyawan'));
     await tester.tap(find.text('Simpan Karyawan'));
@@ -58,11 +82,24 @@ void main() {
     expect(find.text('Nama Belakang wajib diisi'), findsOneWidget);
     expect(find.text('Jenis Kelamin wajib dipilih'), findsOneWidget);
     expect(find.text('Email wajib diisi'), findsOneWidget);
-    expect(find.text('No. HP wajib diisi'), findsNothing);
-    expect(find.text('Departemen wajib dipilih'), findsNothing);
-    expect(find.text('Jabatan wajib dipilih'), findsNothing);
     expect(find.text('Username wajib diisi'), findsOneWidget);
     expect(find.text('Password wajib diisi'), findsOneWidget);
+    expect(terkirim, isEmpty);
+  });
+
+  testWidgets('email wajib berformat valid', (WidgetTester tester) async {
+    final List<Map<String, dynamic>> terkirim = <Map<String, dynamic>>[];
+    await tester.pumpWidget(
+      MaterialApp(home: TambahKaryawanScreen(httpClient: _client(terkirim))),
+    );
+    await _settle(tester);
+
+    await _isiWajib(tester, email: 'budi');
+    await tester.ensureVisible(find.text('Simpan Karyawan'));
+    await tester.tap(find.text('Simpan Karyawan'));
+    await tester.pump();
+
+    expect(find.textContaining('Format email tidak valid'), findsOneWidget);
     expect(terkirim, isEmpty);
   });
 
@@ -73,67 +110,28 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: TambahKaryawanScreen(httpClient: _client(terkirim))),
     );
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'Budi');
-    await tester.enterText(find.byType(TextFormField).at(1), 'Santoso');
-    await tester.enterText(
-      find.byType(TextFormField).at(2),
-      'budi@perusahaan.com',
-    );
-    await tester.enterText(find.byType(TextFormField).at(4), 'budi.s');
-    await tester.enterText(find.byType(TextFormField).at(5), 'rahasia123');
-    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>).first);
-    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Laki-laki').last);
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextFormField).at(3), '12345');
+    await _isiWajib(tester);
+    await tester.enterText(_field('No. HP (WhatsApp)'), '12345');
     await tester.ensureVisible(find.text('Simpan Karyawan'));
     await tester.tap(find.text('Simpan Karyawan'));
     await tester.pump();
-    expect(
-      find.text('No. HP harus diawali 08 atau 628'),
-      findsOneWidget,
-    );
+    expect(find.text('No. HP harus diawali 08 atau 628'), findsOneWidget);
     expect(terkirim, isEmpty);
-
-    await tester.enterText(find.byType(TextFormField).at(3), '');
-    await tester.tap(find.text('Simpan Karyawan'));
-    await tester.pump();
-    await tester.pump();
-
-    expect(terkirim, hasLength(1));
-    expect(terkirim.single.containsKey('department_id'), isFalse);
-    expect(terkirim.single.containsKey('designation_id'), isFalse);
-    expect(terkirim.single['mobile_no'], '');
   });
 
-  testWidgets('Simpan Karyawan mengirim seluruh field ke backend', (
+  testWidgets('Simpan Karyawan mengirim data yang dibutuhkan ke backend', (
     WidgetTester tester,
   ) async {
     final List<Map<String, dynamic>> terkirim = <Map<String, dynamic>>[];
     await tester.pumpWidget(
       MaterialApp(home: TambahKaryawanScreen(httpClient: _client(terkirim))),
     );
-    await tester.pumpAndSettle();
+    await _settle(tester);
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'Budi');
-    await tester.enterText(find.byType(TextFormField).at(1), 'Santoso');
-    await tester.enterText(
-      find.byType(TextFormField).at(2),
-      'budi@perusahaan.com',
-    );
-    await tester.enterText(find.byType(TextFormField).at(3), '08123456789');
-    await tester.enterText(find.byType(TextFormField).at(4), 'budi.s');
-    await tester.enterText(find.byType(TextFormField).at(5), 'rahasia123');
-
-    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>).first);
-    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Laki-laki').last);
-    await tester.pumpAndSettle();
+    await _isiWajib(tester);
+    await tester.enterText(_field('NIK'), '3201012345678901');
 
     await tester.ensureVisible(find.text('Simpan Karyawan'));
     await tester.tap(find.text('Simpan Karyawan'));
@@ -141,17 +139,57 @@ void main() {
     await tester.pump();
 
     expect(terkirim, hasLength(1));
-    expect(terkirim.single, <String, dynamic>{
-      'first_name': 'Budi',
-      'last_name': 'Santoso',
-      'gender': 'Male',
-      'email': 'budi@perusahaan.com',
-      'mobile_no': '08123456789',
-      'status': '1',
-      'user_name': 'budi.s',
-      'password': 'rahasia123',
-    });
+    final Map<String, dynamic> body = terkirim.single;
+    expect(body['first_name'], 'Budi');
+    expect(body['last_name'], 'Santoso');
+    expect(body['gender'], 'Male');
+    expect(body['email'], 'budi@perusahaan.com');
+    expect(body['user_name'], 'budi.s');
+    expect(body['password'], 'rahasia123');
+    expect(body['status'], '1');
+    expect(body['mobile_no'], '');
+    expect(body['nik'], '3201012345678901');
+    for (final String removed in <String>[
+      'posisi',
+      'no_ktp',
+      'npwp',
+      'bpjs_kesehatan',
+      'bpjs_ketenagakerjaan',
+      'nama_bank',
+      'no_rekening',
+      'status_karyawan',
+    ]) {
+      expect(body.containsKey(removed), isFalse, reason: removed);
+    }
   });
+}
+
+Future<void> _settle(WidgetTester tester, [int milliseconds = 400]) async {
+  await tester.pump();
+  await tester.pump(Duration(milliseconds: milliseconds));
+}
+
+Finder _field(String label) => find.descendant(
+      of: find.widgetWithText(AppTextField, label.toUpperCase()),
+      matching: find.byType(TextFormField),
+    );
+
+Future<void> _isiWajib(
+  WidgetTester tester, {
+  String email = 'budi@perusahaan.com',
+}) async {
+  await tester.enterText(_field('Nama Depan'), 'Budi');
+  await tester.enterText(_field('Nama Belakang'), 'Santoso');
+  await tester.enterText(_field('Email'), email);
+  await tester.enterText(_field('Username (untuk Login)'), 'budi.s');
+  await tester.enterText(_field('Password'), 'rahasia123');
+  await tester.ensureVisible(
+    find.byType(DropdownButtonFormField<String>).first,
+  );
+  await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+  await _settle(tester);
+  await tester.tap(find.text('Laki-laki').last);
+  await _settle(tester);
 }
 
 http.Client _client(List<Map<String, dynamic>> terkirim) {

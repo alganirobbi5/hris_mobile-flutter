@@ -31,6 +31,9 @@ class KaryawanItem {
     this.departemen = '',
     this.posisi = '',
     this.nik = '',
+    this.birthDate = '',
+    this.emergencyContactName = '',
+    this.emergencyContactPhone = '',
   });
 
   final int id;
@@ -48,6 +51,9 @@ class KaryawanItem {
   final String departemen;
   final String posisi;
   final String nik;
+  final String birthDate;
+  final String emergencyContactName;
+  final String emergencyContactPhone;
 
   KaryawanItem copyWith({bool? statusAktif}) {
     return KaryawanItem(
@@ -66,6 +72,9 @@ class KaryawanItem {
       departemen: departemen,
       posisi: posisi,
       nik: nik,
+      birthDate: birthDate,
+      emergencyContactName: emergencyContactName,
+      emergencyContactPhone: emergencyContactPhone,
     );
   }
 
@@ -142,6 +151,13 @@ class KaryawanItem {
       departemen: _text(json['departemen'] ?? json['department'] ?? json['dept']),
       posisi: _text(json['posisi'] ?? json['position'] ?? json['nama_posisi']),
       nik: _text(json['nik'] ?? json['NIK']),
+      birthDate: _text(json['birth_date'] ?? json['tanggal_lahir']),
+      emergencyContactName: _text(
+        json['emergency_contact_name'] ?? json['kontak_darurat_nama'],
+      ),
+      emergencyContactPhone: _text(
+        json['emergency_contact_phone'] ?? json['kontak_darurat_hp'],
+      ),
       avatar: _text(
         json['avatar'] ??
             json['avatar_url'] ??
