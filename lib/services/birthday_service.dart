@@ -258,6 +258,10 @@ class BirthdayService {
         value.startsWith('assets/')) {
       return value;
     }
+    final String? managed = ApiConfig.managedRelativePath(value);
+    if (managed != null) {
+      return ApiConfig.lampiranProxyUrl(managed);
+    }
     return ApiConfig.secureWebUrl(
       'https://hris.deswaintegragroup.id/hris/uploads/$value',
     );

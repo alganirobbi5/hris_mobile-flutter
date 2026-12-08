@@ -43,9 +43,8 @@ class LampiranPengumuman {
     if (resolved == null || resolved.isEmpty) return resolved;
     final Uri? uri = Uri.tryParse(resolved);
     if (uri == null) return resolved;
-    final int indeks = uri.path.indexOf('/uploads/');
-    if (indeks >= 0) {
-      final String relative = uri.path.substring(indeks + 1);
+    final String? relative = ApiConfig.managedRelativePath(uri.path);
+    if (relative != null) {
       return ApiConfig.lampiranProxyUrl(relative);
     }
     return resolved;
@@ -200,7 +199,9 @@ class LampiranPengumuman {
     if (raw.startsWith('http://') ||
         raw.startsWith('https://') ||
         raw.startsWith('uploads/') ||
-        raw.contains('/uploads/')) {
+        raw.contains('/uploads/') ||
+        raw.startsWith('storage/') ||
+        raw.contains('/storage/')) {
       final String nama = namaFileFallback ?? raw.split('/').last;
       return LampiranPengumuman(
         dataUrl: '',

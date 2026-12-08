@@ -111,6 +111,21 @@ class ApiConfig {
     return '${base}lampiran_file.php?path=${Uri.encodeComponent(clean)}';
   }
 
+  /// Bagian path mulai dari folder lampiran terkelola (`uploads/` lama atau
+  /// `storage/` baru), atau null bila path bukan lampiran.
+  static String? managedRelativePath(String path) {
+    final String normalized = path.replaceAll('\\', '/');
+    int? best;
+    for (final String root in const <String>['uploads/', 'storage/']) {
+      int pos = normalized.indexOf(root);
+      while (pos > 0 && normalized[pos - 1] != '/') {
+        pos = normalized.indexOf(root, pos + 1);
+      }
+      if (pos >= 0 && (best == null || pos < best)) best = pos;
+    }
+    return best == null ? null : normalized.substring(best);
+  }
+
   static String resolveFileUrl(String? rawValue) {
     final String raw = (rawValue ?? '').trim();
     if (raw.isEmpty) return '';
@@ -118,11 +133,8 @@ class ApiConfig {
     if (raw.startsWith('http://') || raw.startsWith('https://')) {
       final Uri? uri = Uri.tryParse(raw);
       if (uri != null) {
-        final int idx = uri.path.indexOf('/uploads/');
-        if (idx >= 0) {
-          final String rel = uri.path.substring(idx + 1);
-          return lampiranProxyUrl(rel);
-        }
+        final String? rel = managedRelativePath(uri.path);
+        if (rel != null) return lampiranProxyUrl(rel);
       }
       return secureWebUrl(raw);
     }
@@ -133,8 +145,9 @@ class ApiConfig {
     if (clean.startsWith('/')) clean = clean.substring(1);
     if (clean.startsWith('HRM/')) clean = clean.substring(4);
     if (clean.startsWith('src/api/')) clean = clean.substring('src/api/'.length);
-    if (clean.startsWith('uploads/')) {
-      return lampiranProxyUrl(clean);
+    final String? managed = managedRelativePath(clean);
+    if (managed != null) {
+      return lampiranProxyUrl(managed);
     }
     return '$storageBaseUrl/$clean';
   }

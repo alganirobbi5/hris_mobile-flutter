@@ -547,9 +547,14 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
   String _resolveAvatarUrl(String value) {
     final String trimmed = value.trim();
-    if (trimmed.startsWith('data:') ||
-        trimmed.startsWith('http://') ||
-        trimmed.startsWith('https://')) {
+    if (trimmed.startsWith('data:')) {
+      return trimmed;
+    }
+    final String? managed = ApiConfig.managedRelativePath(trimmed);
+    if (managed != null) {
+      return ApiConfig.lampiranProxyUrl(managed);
+    }
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
       return ApiConfig.secureWebUrl(trimmed);
     }
     final String fileName = _avatarFileName(trimmed);

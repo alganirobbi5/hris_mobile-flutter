@@ -133,6 +133,10 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
       return NetworkImage(value);
     }
     if (value.startsWith('assets/')) return AssetImage(value);
+    final String? managed = ApiConfig.managedRelativePath(value);
+    if (managed != null) {
+      return NetworkImage(ApiConfig.lampiranProxyUrl(managed));
+    }
     final String fileName = value.split('/').last;
     return NetworkImage(
       ApiConfig.secureWebUrl('https://hris.deswaintegragroup.id/hris/uploads/$fileName'),
