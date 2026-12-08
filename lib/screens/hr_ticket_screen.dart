@@ -262,13 +262,37 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                 _buildFormCard(),
                 const SizedBox(height: 18),
               ],
-              const Text(
-                'Riwayat Pengajuan Administrasi',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
+              Row(
+                children: <Widget>[
+                  const Expanded(
+                    child: Text(
+                      'Riwayat Pengajuan Administrasi',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.07),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      _hrMode ? 'Semua Karyawan' : 'Milik Saya',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
               if (_isLoading)

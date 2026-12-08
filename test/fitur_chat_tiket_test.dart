@@ -396,6 +396,28 @@ void main() {
     expect(capturedAllScope, isTrue);
     expect(find.text('Tiket HR'), findsOneWidget);
     expect(find.text('+ Buat Tiket Baru'), findsNothing);
+    expect(find.text('Semua Karyawan'), findsOneWidget);
+  });
+
+  testWidgets('SLT hanya memuat tiket HR milik sendiri', (
+    WidgetTester tester,
+  ) async {
+    bool? capturedAllScope;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HrTicketScreen(
+          isHrMode: false,
+          roleLoader: () async => 'leader',
+          ticketLoader: ({required bool allScope}) async {
+            capturedAllScope = allScope;
+            return const <HrTicket>[];
+          },
+        ),
+      ),
+    );
+    await tungguLama(tester);
+
+    expect(capturedAllScope, isFalse);
   });
 
   testWidgets('Pipeline tiket, chat disetujui, dan close mengunci chat', (
