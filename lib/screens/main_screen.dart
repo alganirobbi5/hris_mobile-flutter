@@ -208,9 +208,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       ),
       if (akses.isHr)
         const AppNavItem(
-          icon: Icons.apps_outlined,
-          activeIcon: Icons.apps_rounded,
-          label: 'Menu Lainnya',
+          icon: Icons.settings_outlined,
+          activeIcon: Icons.settings_rounded,
+          label: 'Settings',
         )
       else
         const AppNavItem(
