@@ -87,23 +87,23 @@ class KaryawanItem {
       orElse: () => '',
     );
     if (kustom.isNotEmpty) return kustom;
-    if (isLeader || roleText == 'leader') return 'Leader';
+    if (isLeader || roleText == 'leader') return 'SLT';
     if (roleText == 'hr' ||
         roleText == 'super_admin' ||
         roleText == 'superadmin') {
       return 'HR';
     }
-    return 'Employee';
+    return 'EMPLOYEE';
   }
 
   String get jabatanTampil => displayJabatan;
 
   String get roleLabel {
     final String value = role.trim().toLowerCase();
-    if (isLeader || value == 'leader') return 'Leader';
+    if (isLeader || value == 'leader') return 'SLT';
     if (value == 'hr' || value == 'admin') return 'HR';
-    if (value == 'super_admin' || value == 'superadmin') return 'Super Admin';
-    return 'Employee';
+    if (value == 'super_admin' || value == 'superadmin') return 'SUPER ADMIN';
+    return 'EMPLOYEE';
   }
 
   static KaryawanItem fromJson(Map<String, dynamic> json) {
