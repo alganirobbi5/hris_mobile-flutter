@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// sementara test dengan animasi berhingga tetap menunggu sampai tenang.
 Future<void> pumpHinggaTenang(
   WidgetTester tester, {
-  Duration max = const Duration(seconds: 5),
+  Duration max = const Duration(seconds: 2),
   Duration step = const Duration(milliseconds: 100),
 }) async {
   await tester.pump(step);

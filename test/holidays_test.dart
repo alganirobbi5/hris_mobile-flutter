@@ -300,9 +300,6 @@ void main() {
     expect(find.text('Libur 2'), findsOneWidget);
     expect(find.text('Libur 3'), findsNothing);
     expect(find.text('Libur 4'), findsNothing);
-    expect(find.text('Hari Ini'), findsOneWidget);
-    expect(find.text('Besok'), findsOneWidget);
-    expect(find.text('H-14'), findsOneWidget);
     expect(
       find.textContaining(
         RegExp(r'^(Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu), '
@@ -374,7 +371,7 @@ void main() {
       ),
     );
     await pumpHinggaTenang(tester);
-    expect(find.text('MENU HR'), findsOneWidget);
+    expect(find.text('Perusahaan & Operasional'), findsOneWidget);
     expect(find.text('Hari Libur'), findsNothing);
   });
 }

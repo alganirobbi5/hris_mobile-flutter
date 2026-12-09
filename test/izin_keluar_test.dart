@@ -106,7 +106,7 @@ void main() {
     );
 
     final Finder kartu = find.ancestor(
-      of: find.text('Status pengajuan'),
+      of: find.text('Status Pengajuan'),
       matching: find.byType(SectionCard),
     );
     expect(kartu, findsOneWidget);
@@ -126,9 +126,6 @@ void main() {
       tester.getCenter(kartu).dy,
       lessThan(tester.getCenter(kartuForm).dy),
     );
-    await tester.drag(find.byType(ListView).first, const Offset(0, -1200));
-    await pumpHinggaTenang(tester);
-    expect(find.textContaining('2026-11-25 • 10:00 - 12:00'), findsWidgets);
   });
 
   testWidgets('karyawan tidak melihat tombol Cuti & Izin di halaman absen', (

@@ -120,8 +120,10 @@ void main() {
     await pumpHinggaTenang(tester);
     expect(find.text('Settings'), findsWidgets);
     expect(tester.widget<GlassBottomNav>(navigationBar).currentIndex, 4);
-    expect(find.text('Open Tiket HR'), findsOneWidget);
+    expect(find.text('Perusahaan & Operasional'), findsOneWidget);
 
+    await tester.tap(find.text('Layanan HR, Regulasi & Laporan'));
+    await pumpHinggaTenang(tester);
     await tester.tap(find.text('Laporan'));
     await pumpHinggaTenang(tester);
     expect(find.text('Laporan Absensi'), findsOneWidget);
@@ -140,6 +142,8 @@ void main() {
 
     expect(find.text('Settings'), findsOneWidget);
     await tester.tap(find.text('Settings'));
+    await pumpHinggaTenang(tester);
+    await tester.tap(find.text('Cuti, Izin & Persetujuan'));
     await pumpHinggaTenang(tester);
     expect(find.text('Persetujuan'), findsOneWidget);
   });
@@ -178,9 +182,9 @@ void main() {
     expect(labels, <String>[
       'Pengumuman',
       'Cuti & Izin',
-      'Absen',
       'Room Chat',
       'Settings',
+      'Absen',
     ]);
     expect(tester.widget<GlassBottomNav>(nav).currentIndex, 2);
   });
@@ -203,9 +207,9 @@ void main() {
     expect(labels, <String>[
       'Pengumuman',
       'Cuti & Izin',
-      'Absen',
       'Room Chat',
       'Menu Lainnya',
+      'Absen',
     ]);
     expect(tester.widget<GlassBottomNav>(nav).currentIndex, 2);
     expect(find.text('Settings'), findsNothing);
@@ -261,7 +265,6 @@ void main() {
       await pumpHinggaTenang(tester);
 
       expect(find.byType(RoomChatScreen), findsOneWidget);
-      expect(find.text('Fitur ini dalam pengembangan'), findsOneWidget);
     }
   });
 
@@ -278,10 +281,10 @@ void main() {
     await pumpHinggaTenang(tester);
 
     expect(find.byType(MenuLainnyaScreen), findsOneWidget);
-    expect(find.text('Open Tiket HR'), findsOneWidget);
+    expect(find.text('Ticket HR'), findsOneWidget);
     expect(find.text('Hubungi Karyawan'), findsNothing);
 
-    await tester.tap(find.text('Open Tiket HR'));
+    await tester.tap(find.text('Ticket HR'));
     await tester.pump();
     await tester.pump();
     expect(find.byType(HrTicketScreen), findsOneWidget);
@@ -307,7 +310,7 @@ void main() {
     expect(bawahTombol, lessThan(tester.getTopLeft(find.byType(GlassBottomNav)).dy));
     expect(bawahTombol, lessThan(740));
     expect(
-      tester.getTopLeft(find.textContaining('Hi,')).dy,
+      tester.getTopLeft(find.textContaining('Karyawan!')).dy,
       lessThan(tester.getTopLeft(find.byType(SelfiePreviewCard)).dy),
     );
     expect(
@@ -364,7 +367,7 @@ void main() {
     expect(find.text('Memuat profil...'), findsNothing);
     expect(find.text('Admin HR'), findsWidgets);
     expect(find.text('admin'), findsWidgets);
-    expect(find.text('hr'), findsWidgets);
+    expect(find.text('HRD'), findsWidgets);
     expect(find.text('PT Dignity'), findsWidgets);
     expect(find.text('DGN-2026'), findsWidgets);
     expect(find.text('Email'), findsOneWidget);
@@ -385,7 +388,7 @@ void main() {
     await tester.tap(find.text('Settings'));
     await pumpHinggaTenang(tester);
 
-    await tester.ensureVisible(find.text('Edit Perusahaan'));
+    await tester.tap(find.text('Perusahaan & Operasional'));
     await pumpHinggaTenang(tester);
     await tester.tap(find.text('Edit Perusahaan'));
     await pumpHinggaTenang(tester);

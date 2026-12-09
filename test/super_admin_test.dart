@@ -161,7 +161,7 @@ void main() {
     await pumpHinggaTenang(tester);
 
     expect(find.text('Andi Admin'), findsOneWidget);
-    expect(find.text('andi • andi@example.com • CMJ'), findsOneWidget);
+    expect(find.text('andi • andi@example.com • CMJ • Aktif'), findsOneWidget);
 
     await tester.tap(find.text('Tambah HR / Admin'));
     await pumpHinggaTenang(tester);
@@ -283,7 +283,7 @@ void main() {
     expect(posts.last, <String, dynamic>{'id': 5, 'company_id': 11});
   });
 
-  testWidgets('Settings HR menaruh Tambah Lokasi di bawah Edit Perusahaan', (
+  testWidgets('Settings HR menaruh Ubah Lokasi setelah Edit Perusahaan', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -291,11 +291,14 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
+    await tester.tap(find.text('Perusahaan & Operasional'));
+    await pumpHinggaTenang(tester);
+
     final double edit = tester.getCenter(find.text('Edit Perusahaan')).dy;
-    final double lokasi = tester.getCenter(find.text('Tambah Lokasi')).dy;
-    final double karyawan = tester.getCenter(find.text('Tambah Karyawan')).dy;
+    final double lokasi = tester.getCenter(find.text('Ubah Lokasi')).dy;
+    final double jam = tester.getCenter(find.text('Atur Jam Kerja')).dy;
     expect(lokasi, greaterThan(edit));
-    expect(lokasi, lessThan(karyawan));
+    expect(lokasi, lessThan(jam));
   });
 
   testWidgets('Tambah perusahaan menyimpan lokasi untuk company_id baru', (
@@ -340,20 +343,19 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(0), 'BAR-2026');
     await tester.enterText(find.byType(TextFormField).at(1), 'Perusahaan Baru');
 
-    await tester.tap(find.text('+ Tambah Lokasi'));
+    await tester.tap(find.text('Tambah Lokasi'));
     await pumpHinggaTenang(tester);
-    await tester.enterText(_dialogField(tester, 'Tambah Lokasi', 0), 'Kantor Cabang');
-    await tester.enterText(_dialogField(tester, 'Tambah Lokasi', 1), '-6.200000');
-    await tester.enterText(_dialogField(tester, 'Tambah Lokasi', 2), '106.816666');
-    await tester.enterText(_dialogField(tester, 'Tambah Lokasi', 3), '150');
+    await tester.enterText(_dialogField(tester, 0), 'Kantor Cabang');
+    await tester.enterText(_dialogField(tester, 1), '-6.200000');
+    await tester.enterText(_dialogField(tester, 2), '106.816666');
+    await tester.enterText(_dialogField(tester, 3), '150');
     await tester.tap(find.text('Simpan Lokasi'));
     await pumpHinggaTenang(tester);
     expect(find.text('Kantor Cabang'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Simpan'));
     await tester.tap(find.text('Simpan'));
-    await tester.pump();
-    await tester.pump();
+    await pumpHinggaTenang(tester);
 
     expect(lokasiPosts, hasLength(1));
     expect(lokasiPosts.single, <String, dynamic>{
@@ -427,11 +429,11 @@ void main() {
     expect(find.text('Kantor Pusat'), findsOneWidget);
     expect(find.text('-6.2, 106.8 • 100 m'), findsOneWidget);
 
-    await tester.tap(find.text('+ Tambah Lokasi'));
+    await tester.tap(find.text('Tambah Lokasi'));
     await pumpHinggaTenang(tester);
-    await tester.enterText(_dialogField(tester, 'Tambah Lokasi', 0), 'Kantor Baru');
-    await tester.enterText(_dialogField(tester, 'Tambah Lokasi', 1), '-6.3');
-    await tester.enterText(_dialogField(tester, 'Tambah Lokasi', 2), '106.9');
+    await tester.enterText(_dialogField(tester, 0), 'Kantor Baru');
+    await tester.enterText(_dialogField(tester, 1), '-6.3');
+    await tester.enterText(_dialogField(tester, 2), '106.9');
     await tester.tap(find.text('Simpan Lokasi'));
     await pumpHinggaTenang(tester);
 
@@ -444,11 +446,13 @@ void main() {
   });
 }
 
-Finder _dialogField(WidgetTester tester, String judul, int index) {
-  final Finder dialog = find.ancestor(
-    of: find.text(judul),
-    matching: find.byType(AlertDialog),
-  );
+Finder _dialogField(WidgetTester tester, int index) {
+  final Finder dialog = find
+      .ancestor(
+        of: find.text('Simpan Lokasi'),
+        matching: find.byType(AlertDialog),
+      )
+      .first;
   return find
       .descendant(of: dialog, matching: find.byType(TextFormField))
       .at(index);

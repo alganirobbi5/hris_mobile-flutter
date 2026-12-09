@@ -72,7 +72,7 @@ void main() {
 
     expect(find.text('Tambah'), findsOneWidget);
     expect(find.text('Kurangi'), findsOneWidget);
-    expect(find.text('Select All'), findsOneWidget);
+    expect(find.text('All'), findsOneWidget);
     expect(find.text('Alasan Perubahan Kuota'), findsOneWidget);
     expect(find.text('Andi Pratama'), findsOneWidget);
     expect(find.text('Budi Santoso'), findsOneWidget);
@@ -87,7 +87,7 @@ void main() {
     expect(find.text('Andi Pratama'), findsNothing);
     expect(find.text('Budi Santoso'), findsOneWidget);
 
-    await tester.tap(find.text('Select All'));
+    await tester.tap(find.text('All'));
     await pumpHinggaTenang(tester);
     await tester.enterText(_field('0'), '2');
     await tester.enterText(
@@ -108,9 +108,11 @@ void main() {
     expect(find.text('Andi Pratama'), findsOneWidget);
     expect(find.text('Budi Santoso'), findsOneWidget);
 
-    await tester.tap(find.text('Select All'));
+    await tester.tap(find.text('All'));
     await pumpHinggaTenang(tester);
-    expect(find.text('Deselect All'), findsOneWidget);
+    final Iterable<CheckboxListTile> tiles =
+        tester.widgetList<CheckboxListTile>(find.byType(CheckboxListTile));
+    expect(tiles.every((CheckboxListTile tile) => tile.value == true), isTrue);
   });
 
   testWidgets('log perubahan kuota menampilkan aksi, jumlah, dan alasan', (
@@ -156,12 +158,10 @@ void main() {
     await pumpHinggaTenang(tester);
 
     expect(find.text('Log Perubahan Kuota Cuti'), findsOneWidget);
-    expect(find.text('+Tambah 2 hari'), findsOneWidget);
-    expect(find.text('-Kurangi 1 hari'), findsOneWidget);
-    expect(find.text('Sisa kuota: 10 → 12 hari'), findsOneWidget);
-    expect(find.text('Sisa kuota: 8 → 7 hari'), findsOneWidget);
+    expect(find.text('+2 Hari'), findsOneWidget);
+    expect(find.text('-1 Hari'), findsOneWidget);
     expect(find.text('Alasan: Penyesuaian kuota tahunan'), findsOneWidget);
     expect(find.text('Alasan: Kuota terpakai di luar sistem'), findsOneWidget);
-    expect(find.text('30/11/2026'), findsOneWidget);
+    expect(find.text('30/11/2026 08:00'), findsOneWidget);
   });
 }

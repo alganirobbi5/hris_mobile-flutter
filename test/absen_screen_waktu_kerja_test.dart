@@ -30,11 +30,8 @@ void main() {
       const Offset(0, -2000),
     );
     await tester.pump();
-    expect(
-      find.text('Anda sudah menyelesaikan absensi hari ini. '
-          'Waktu Kerja: 08:15:32.000'),
-      findsOneWidget,
-    );
+    expect(find.text('Anda sudah menyelesaikan absen hari ini'), findsOneWidget);
+    expect(find.text('Waktu Kerja: 08:15:32'), findsOneWidget);
     expect(find.text('Absen Pulang'), findsNothing);
     expect(find.text('Ambil Foto & Absen Masuk'), findsNothing);
   });
@@ -59,7 +56,7 @@ void main() {
     expect(tombol, findsOneWidget);
     expect(tester.getBottomLeft(tombol).dy, lessThan(740));
     expect(
-      tester.getTopLeft(find.text('Hi, Karyawan')).dy,
+      tester.getTopLeft(find.textContaining(', Karyawan!')).dy,
       lessThan(tester.getTopLeft(find.text('Belum ada foto selfie hari ini')).dy),
     );
     expect(
@@ -91,7 +88,7 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
-    expect(find.text('Waktu Kerja: 08:15:32.000'), findsWidgets);
+    expect(find.text('Waktu Kerja: 08:15:32'), findsWidgets);
   });
 
   testWidgets('durasi memakai working_seconds dari server bila tersedia', (
@@ -108,7 +105,7 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
-    expect(find.text('Waktu Kerja: 08:03:20.000'), findsWidgets);
+    expect(find.text('Waktu Kerja: 08:03:20'), findsWidgets);
     expect(find.text('Waktu Kerja: 00:00:00'), findsNothing);
   });
 
@@ -120,7 +117,7 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
-    expect(find.text('Waktu Kerja: 08:15:32.000'), findsWidgets);
+    expect(find.text('Waktu Kerja: 08:15:32'), findsWidgets);
     expect(find.text('Waktu Kerja: 00:00:00'), findsNothing);
   });
 

@@ -55,14 +55,14 @@ void main() {
     final Finder nav = find.byType(GlassBottomNav);
     expect(nav, findsOneWidget);
     expect(
-      find.descendant(of: nav, matching: find.text('Settings')),
+      find.descendant(of: nav, matching: find.text('Menu Lainnya')),
       findsOneWidget,
     );
     expect(
       find.descendant(of: nav, matching: find.text('Laporan')),
       findsNothing,
     );
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.text('Menu Lainnya'));
     await pumpHinggaTenang(tester);
     expect(find.text('Persetujuan'), findsOneWidget);
   });
@@ -180,9 +180,9 @@ void main() {
 
     expect(find.text('Tambah SLT'), findsOneWidget);
     expect(find.byTooltip('Hapus SLT'), findsOneWidget);
-    expect(find.text('Jabatan'), findsNothing);
+    expect(find.text('Jabatan'), findsWidgets);
     expect(find.text('Leader Satu'), findsOneWidget);
-    expect(find.text('Kepala Bagian'), findsNothing);
+    expect(find.text('Kepala Bagian'), findsWidgets);
     expect(find.text('Setujui'), findsNothing);
     expect(find.text('Tolak'), findsNothing);
     expect(scopes, contains('all'));
@@ -379,7 +379,7 @@ void main() {
     await tester.tap(find.text('Hapus'));
     await pumpHinggaTenang(tester);
 
-    expect(find.text('Gagal menghapus Leader'), findsOneWidget);
+    expect(find.text('Gagal menghapus SLT'), findsOneWidget);
     expect(find.text('Leader masih memiliki pengajuan pending'), findsOneWidget);
     client.close();
   });
@@ -492,7 +492,27 @@ http.Client _approvalClient({
     }
     if (path.endsWith('/employees.php')) {
       return http.Response(
-        jsonEncode(<String, dynamic>{'data': <dynamic>[]}),
+        jsonEncode(<String, dynamic>{
+          'data': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 11,
+              'user_id': 11,
+              'username': 'calon',
+              'nama_lengkap': 'Calon Leader',
+              'status': '1',
+            },
+          ],
+        }),
+        200,
+      );
+    }
+    if (path.endsWith('/designations.php')) {
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'data': <Map<String, dynamic>>[
+            <String, dynamic>{'id': 1, 'name': 'Kepala Bagian'},
+          ],
+        }),
         200,
       );
     }

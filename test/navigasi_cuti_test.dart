@@ -27,7 +27,7 @@ void main() {
     await AppSession.clear();
   });
 
-  testWidgets('tab Cuti & Izin berada tepat di sebelah Absen', (
+  testWidgets('navigasi bawah menampilkan lima menu dengan Absen di tengah', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
@@ -44,9 +44,9 @@ void main() {
     expect(labels, <String>[
       'Pengumuman',
       'Cuti & Izin',
-      'Absen',
       'Room Chat',
       'Menu Lainnya',
+      'Absen',
     ]);
     expect(find.byType(ProfileAvatarButton), findsOneWidget);
   });
@@ -54,10 +54,12 @@ void main() {
   testWidgets('halaman Cuti & Izin menyusunleader, libur, log, username, tombol, lalu riwayat', (
     WidgetTester tester,
   ) async {
-    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.physicalSize = const Size(800, 4000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues(<String, Object>{'username': 'andi'});
+    AppSession.username = 'andi';
 
     await tester.pumpWidget(
       MaterialApp(
@@ -79,7 +81,7 @@ void main() {
     expect(find.text('SLT Pemberi Izin Cuti'), findsOneWidget);
     expect(find.text('Hari Libur Terdekat'), findsOneWidget);
     expect(find.text('Log Perubahan Kuota Cuti'), findsOneWidget);
-    expect(find.text('@andi'), findsOneWidget);
+    expect(find.text('andi'), findsOneWidget);
     expect(find.text('Pengajuan Cuti'), findsOneWidget);
     expect(find.text('Izin Keluar'), findsWidgets);
     expect(find.text('Riwayat Cuti & Izin Keluar'), findsOneWidget);
@@ -87,7 +89,7 @@ void main() {
     final double leaderY = _y(tester, 'SLT Pemberi Izin Cuti');
     final double liburY = _y(tester, 'Hari Libur Terdekat');
     final double logY = _y(tester, 'Log Perubahan Kuota Cuti');
-    final double usernameY = _y(tester, '@andi');
+    final double usernameY = _y(tester, 'andi');
     final double pengajuanY = _y(tester, 'Pengajuan Cuti');
     final double izinY = _y(tester, 'Izin Keluar');
     final double riwayatY = _y(tester, 'Riwayat Cuti & Izin Keluar');
@@ -258,9 +260,9 @@ void main() {
       expect(labels, <String>[
         'Pengumuman',
         'Cuti & Izin',
-        'Absen',
         'Room Chat',
         expected,
+        'Absen',
       ]);
       expect(tester.widget<GlassBottomNav>(nav).currentIndex, 2);
 
@@ -282,6 +284,9 @@ void main() {
         home: SettingsScreen(isHr: true, canApprove: false),
       ),
     );
+    await pumpHinggaTenang(tester);
+
+    await tester.tap(find.text('Cuti, Izin & Persetujuan'));
     await pumpHinggaTenang(tester);
 
     expect(find.text('Kelola Kuota Cuti'), findsOneWidget);

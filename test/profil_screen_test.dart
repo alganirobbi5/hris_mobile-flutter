@@ -408,7 +408,10 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
-    await tester.tap(_editIcon(tester, 'Username'));
+    final Finder ikonUsername = _editIcon(tester, 'Username');
+    await tester.ensureVisible(ikonUsername);
+    await pumpHinggaTenang(tester);
+    await tester.tap(ikonUsername);
     await pumpHinggaTenang(tester);
     await tester.enterText(find.byType(TextFormField).last, 'baru');
     await tester.tap(find.text('Simpan'));

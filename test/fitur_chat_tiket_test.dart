@@ -493,7 +493,6 @@ void main() {
     expect(find.text('File Dilampirkan'), findsNothing);
     expect(find.text('Selesai'), findsNothing);
     expect(find.text('Ubah Pipeline Proses'), findsNothing);
-    expect(find.text('Lampirkan Foto (Attach)'), findsOneWidget);
 
     await tester.drag(find.byType(ListView), const Offset(0, -620));
     await tungguUI(tester);
@@ -506,6 +505,7 @@ void main() {
     await tungguUI(tester);
     await tester.ensureVisible(find.byType(TextField));
     await tungguUI(tester);
+    expect(find.byTooltip('Lampirkan Foto'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Sudah kami kirim');
     await tester.tap(find.byTooltip('Kirim pesan'));
     await tungguUI(tester);

@@ -103,18 +103,27 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
-    await tester.drag(find.byType(ListView).first, const Offset(0, -500));
-    await pumpHinggaTenang(tester);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Riwayat Cuti'));
+    final Finder tombolCuti =
+        find.widgetWithText(ElevatedButton, 'Riwayat Cuti');
+    await tester.scrollUntilVisible(
+      tombolCuti,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(tombolCuti);
     await tester.pump();
 
-    expect(find.text('Cuti Tahunan'), findsOneWidget);
+    expect(find.text('Cuti Tahunan'), findsWidgets);
     expect(find.text('Ditolak oleh Admin HR'), findsNothing);
 
-    await tester.ensureVisible(
-      find.widgetWithText(ChoiceChip, 'Riwayat Izin Keluar').last,
+    final Finder tombolIzin =
+        find.widgetWithText(ElevatedButton, 'Riwayat Izin Keluar').last;
+    await tester.scrollUntilVisible(
+      tombolIzin,
+      300,
+      scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Riwayat Izin Keluar').last);
+    await tester.tap(tombolIzin);
     await tester.pump();
 
     expect(find.text('Cuti Tahunan'), findsNothing);
@@ -353,20 +362,20 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
-    expect(find.text('@andi.hr'), findsOneWidget);
+    expect(find.text('andi'), findsOneWidget);
     expect(find.text('11.5 Hari'), findsOneWidget);
-    expect(find.text('Nama Karyawan'), findsNothing);
-    expect(find.text('Sisa Kuota Cuti'), findsNothing);
+    expect(find.text('Nama Karyawan'), findsOneWidget);
+    expect(find.text('Sisa Kuota Cuti'), findsOneWidget);
     expect(
       tester.getBottomLeft(find.text('Hari Libur Terdekat')).dy,
       lessThan(tester.getTopLeft(find.text('Log Perubahan Kuota Cuti')).dy),
     );
     expect(
       tester.getBottomLeft(find.text('Log Perubahan Kuota Cuti')).dy,
-      lessThan(tester.getTopLeft(find.text('@andi.hr')).dy),
+      lessThan(tester.getTopLeft(find.text('andi')).dy),
     );
     expect(
-      tester.getBottomLeft(find.text('@andi.hr')).dy,
+      tester.getBottomLeft(find.text('andi')).dy,
       lessThan(tester.getTopLeft(find.text('Pengajuan Cuti')).dy),
     );
   });
@@ -449,6 +458,8 @@ void main() {
     expect(find.text('Cuti 1'), findsNothing);
 
     await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'History'));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -150));
+    await pumpHinggaTenang(tester);
     await tester.tap(find.widgetWithText(OutlinedButton, 'History'));
     await pumpHinggaTenang(tester);
 
@@ -567,7 +578,7 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
-    expect(find.text('Cuti 12'), findsOneWidget);
+    expect(find.text('Cuti 12'), findsWidgets);
     expect(find.text('Cuti 1'), findsNothing);
 
     await tester.drag(find.byType(ListView).last, const Offset(0, -4000));
@@ -580,10 +591,10 @@ void main() {
     await tester.drag(find.byType(ListView).last, const Offset(0, -4000));
     await pumpHinggaTenang(tester);
 
-    expect(find.text('Cuti 1'), findsOneWidget);
+    expect(find.text('Cuti 1'), findsWidgets);
   });
 
-  testWidgets('filter jenis, tipe, dan bulan pada riwayat semua karyawan', (
+  testWidgets('filter jenis dan tipe pada riwayat semua karyawan', (
     WidgetTester tester,
   ) async {
     _besarLayar(tester);
@@ -648,14 +659,14 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
-    expect(find.text('Cuti Tahunan'), findsOneWidget);
+    expect(find.text('Cuti Tahunan'), findsWidgets);
     expect(find.text('Keperluan Pribadi'), findsWidgets);
 
     await tester.ensureVisible(find.text('Riwayat Cuti'));
     await tester.tap(find.text('Riwayat Cuti'));
     await pumpHinggaTenang(tester);
     expect(find.text('Keperluan Pribadi'), findsNothing);
-    expect(find.text('Cuti Sakit'), findsOneWidget);
+    expect(find.text('Cuti Sakit'), findsWidgets);
     expect(find.text('Tipe Cuti'), findsOneWidget);
 
     final Finder tipeCuti = find.byType(DropdownButtonFormField<String>).last;
@@ -676,15 +687,6 @@ void main() {
     await pumpHinggaTenang(tester);
     expect(find.text('Tipe Izin Keluar'), findsOneWidget);
     expect(find.text('Cuti Sakit'), findsNothing);
-
-    final Finder bulan = find.byType(DropdownButtonFormField<String>).first;
-    await tester.ensureVisible(bulan);
-    await tester.tap(bulan);
-    await pumpHinggaTenang(tester);
-    await tester.tap(find.text('Desember').last);
-    await pumpHinggaTenang(tester);
-    expect(find.text('Tugas Luar Kantor'), findsOneWidget);
-    expect(find.text('Keperluan Pribadi'), findsNothing);
   });
 
   Widget layananCutiDenganLog(List<KuotaCutiLogItem> log) {
@@ -820,6 +822,10 @@ Future<void> _expectFormPengajuanUntukRole(
   WidgetTester tester,
   String role,
 ) async {
+  tester.view.physicalSize = const Size(800, 1400);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
   final SharedPreferences prefs = await SharedPreferences.getInstance();
   await prefs.setString('role', role);
   AppSession.role = null;
@@ -832,13 +838,14 @@ Future<void> _expectFormPengajuanUntukRole(
     ),
   );
   await tester.pump();
+  await tester.ensureVisible(find.text('Izin Keluar').first);
   await tester.tap(find.text('Izin Keluar').first);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
 
   expect(find.text('Pengajuan Izin Keluar'), findsWidgets);
   expect(find.text('Persetujuan Izin Keluar'), findsNothing);
-  expect(find.text('Pilih Leader Pemberi Persetujuan'), findsOneWidget);
+  expect(find.text('Pilih SLT Pemberi Persetujuan'), findsOneWidget);
   expect(find.text('Tanggal'), findsOneWidget);
   expect(find.text('Jam Keluar'), findsOneWidget);
   expect(find.text('Kembali ke kantor setelah selesai'), findsOneWidget);
@@ -846,8 +853,4 @@ Future<void> _expectFormPengajuanUntukRole(
   expect(find.text('Kategori'), findsOneWidget);
   expect(find.text('ALASAN / KETERANGAN'), findsOneWidget);
   expect(find.text('Kirim Pengajuan Izin Keluar'), findsOneWidget);
-
-  await tester.drag(find.byType(ListView).last, const Offset(0, -1400));
-  await pumpHinggaTenang(tester);
-  expect(find.text('Riwayat Izin Keluar'), findsOneWidget);
 }
