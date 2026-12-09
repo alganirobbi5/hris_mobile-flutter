@@ -83,17 +83,37 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
       leaderUserId == 0 || leaderUserId == AppSession.getUserId();
 
   List<_PengajuanCuti> _visiblePengajuan() {
-    if (!_isLeaveLeader) return _pengajuan;
-    return _pengajuan
-        .where((_PengajuanCuti item) => _isTargeted(item.leaderUserId))
-        .toList();
+    final List<_PengajuanCuti> items = _isLeaveLeader
+        ? _pengajuan
+            .where((_PengajuanCuti item) => _isTargeted(item.leaderUserId))
+            .toList()
+        : List<_PengajuanCuti>.from(_pengajuan);
+    return _menungguDiAtas(items, (_PengajuanCuti item) => item.status);
   }
 
   List<IzinKeluarItem> _visibleIzin() {
-    if (!_isLeaveLeader) return _izinItems;
-    return _izinItems
-        .where((IzinKeluarItem item) => _isTargeted(item.leaderUserId))
-        .toList();
+    final List<IzinKeluarItem> items = _isLeaveLeader
+        ? _izinItems
+            .where((IzinKeluarItem item) => _isTargeted(item.leaderUserId))
+            .toList()
+        : List<IzinKeluarItem>.from(_izinItems);
+    return _menungguDiAtas(items, (IzinKeluarItem item) => item.status);
+  }
+
+  /// Menaruh pengajuan berstatus menunggu di paling atas tanpa mengubah
+  /// urutan relatif item lain.
+  List<T> _menungguDiAtas<T>(
+    List<T> items,
+    String Function(T item) statusOf,
+  ) {
+    final List<MapEntry<int, T>> entries = items.asMap().entries.toList();
+    entries.sort((MapEntry<int, T> a, MapEntry<int, T> b) {
+      final bool aMenunggu = _statusCode(statusOf(a.value)) == 1;
+      final bool bMenunggu = _statusCode(statusOf(b.value)) == 1;
+      if (aMenunggu != bMenunggu) return aMenunggu ? -1 : 1;
+      return a.key.compareTo(b.key);
+    });
+    return entries.map((MapEntry<int, T> entry) => entry.value).toList();
   }
 
   Future<void> _refreshIdentity() async {
