@@ -1,7 +1,7 @@
 ﻿import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
@@ -633,7 +633,9 @@ class HrTicketService {
             if (m.isNotEmpty) msg = m;
           }
         } catch (_) {}
-        throw HrTicketException(msg);
+        throw HrTicketException(
+          pesanAman(msg, fallback: 'Gagal menutup tiket.'),
+        );
       }
     } finally {
       if (ownsClient) httpClient.close();
@@ -711,7 +713,9 @@ class HrTicketService {
             if (m.isNotEmpty) msg = m;
           }
         } catch (_) {}
-        throw HrTicketException(msg);
+        throw HrTicketException(
+          pesanAman(msg, fallback: 'Gagal mengirim pesan.'),
+        );
       }
       final dynamic payload = _payload(response.body);
       if (payload is Map<String, dynamic>) {
@@ -943,6 +947,44 @@ class HrTicketService {
     );
   }
 
+  /// Pesan server yang layak ditampilkan ke pengguna.
+  ///
+  /// Detail teknis (SQL, exception, nama driver database) tidak boleh bocor ke
+  /// UI; pesan seperti itu diganti dengan pesan yang ramah.
+  static String pesanAman(
+    String message, {
+    String fallback = 'Terjadi kesalahan. Silakan coba lagi.',
+  }) {
+    final String text = message.trim();
+    if (text.isEmpty) return fallback;
+    final String lower = text.toLowerCase();
+    const List<String> penandaTeknis = <String>[
+      'sqlstate',
+      'sqlite',
+      'sqllite',
+      'sqflite',
+      'pdo',
+      'mysql',
+      'postgres',
+      'syntax error',
+      'stack trace',
+      'exception',
+      'undefined',
+      'no such table',
+      'no such column',
+      'column not found',
+      'database',
+      'driver',
+      'failed to connect',
+    ];
+    if (penandaTeknis.any(lower.contains)) {
+      debugPrint('Pesan teknis tiket HR disembunyikan: $text');
+      return 'Terjadi kesalahan pada server tiket. '
+          'Silakan coba lagi atau hubungi HR.';
+    }
+    return text;
+  }
+
   static bool pesanMenunjukkanSukses(String pesan) {
     final String p = pesan.toLowerCase().trim();
     if (p.isEmpty) return false;
@@ -1008,9 +1050,10 @@ class HrTicketService {
           (!statusGagal || suksesEksplisit || pesanSukses);
       if (!ok) {
         throw HrTicketException(
-          serverMsg.isNotEmpty
-              ? serverMsg
-              : 'Gagal mengirim tiket (HTTP ${response.statusCode}).',
+          pesanAman(
+            serverMsg,
+            fallback: 'Gagal mengirim tiket (HTTP ${response.statusCode}).',
+          ),
         );
       }
       return response;

@@ -204,8 +204,12 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
       await _load();
     } catch (e) {
       if (!mounted) return;
-      final String msg = e.toString().replaceFirst('Exception: ', '').trim();
-      AppToast.error(msg.isEmpty ? 'Gagal menyimpan keputusan.' : msg);
+      AppToast.error(
+        HrTicketService.pesanAman(
+          e.toString().replaceFirst('Exception: ', ''),
+          fallback: 'Gagal menyimpan keputusan.',
+        ),
+      );
     }
   }
 
@@ -248,8 +252,12 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _ticket = previous);
-      final String msg = e.toString().replaceFirst('Exception: ', '').trim();
-      AppToast.error(msg.isEmpty ? 'Gagal menutup tiket.' : msg);
+      AppToast.error(
+        HrTicketService.pesanAman(
+          e.toString().replaceFirst('Exception: ', ''),
+          fallback: 'Gagal menutup tiket.',
+        ),
+      );
     }
   }
 
@@ -322,8 +330,12 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isSending = false);
-      final String msg = e.toString().replaceFirst('Exception: ', '').trim();
-      AppToast.error(msg.isEmpty ? 'Gagal mengirim pesan.' : msg);
+      AppToast.error(
+        HrTicketService.pesanAman(
+          e.toString().replaceFirst('Exception: ', ''),
+          fallback: 'Gagal mengirim pesan.',
+        ),
+      );
     }
   }
 
