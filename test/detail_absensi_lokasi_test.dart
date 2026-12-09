@@ -163,8 +163,8 @@ void main() {
     final Text judulLokasi = tester.widget<Text>(
       find.text(namaTempat).last,
     );
-    expect(judulLokasi.style?.fontWeight, FontWeight.w800);
-    expect(judulLokasi.style?.fontSize, 16);
+    expect(judulLokasi.style?.fontWeight, FontWeight.w700);
+    expect(judulLokasi.style?.fontSize, 14);
   });
 
   testWidgets('Detail Absensi memakai timestamp lengkap untuk durasi kerja', (
