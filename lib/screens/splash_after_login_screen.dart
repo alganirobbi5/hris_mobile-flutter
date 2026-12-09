@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../config/api_config.dart';
 import '../services/app_session.dart';
 import '../services/company_profile.dart';
 import '../theme/app_theme.dart';
@@ -39,6 +41,64 @@ class _SplashAfterLoginScreenState extends State<SplashAfterLoginScreen>
     return String.fromCharCode(name.runes.first).toUpperCase();
   }
 
+  String _logo = '';
+
+  void _muatLogoDariPenyimpanan() {
+    CompanyProfile.load().then((CompanyProfileData data) {
+      if (!mounted) return;
+      setState(() => _logo = data.logo);
+    });
+  }
+
+  /// Logo perusahaan untuk layar loading; bukan logo aplikasi.
+  Widget _logoPerusahaan() {
+    final String logo = _logo.trim();
+    if (logo.startsWith('data:image/')) {
+      final int comma = logo.indexOf(',');
+      if (comma > 0) {
+        try {
+          return Padding(
+            padding: const EdgeInsets.all(8),
+            child: Image.memory(
+              base64Decode(logo.substring(comma + 1)),
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => _logoFallback(),
+            ),
+          );
+        } catch (_) {
+          // lanjut ke fallback
+        }
+      }
+    }
+    if (logo.isNotEmpty) {
+      final String url = ApiConfig.resolveFileUrl(logo);
+      if (url.isNotEmpty) {
+        return Padding(
+          padding: const EdgeInsets.all(8),
+          child: Image.network(
+            url,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => _logoFallback(),
+          ),
+        );
+      }
+    }
+    return _logoFallback();
+  }
+
+  Widget _logoFallback() {
+    return Center(
+      child: Text(
+        _initial,
+        style: const TextStyle(
+          fontSize: 46,
+          fontWeight: FontWeight.w900,
+          color: AppColors.primary,
+        ),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -57,10 +117,15 @@ class _SplashAfterLoginScreenState extends State<SplashAfterLoginScreen>
         MaterialPageRoute<void>(builder: (_) => const MainScreen()),
       );
     });
+
+    _muatLogoDariPenyimpanan();
+    CompanyProfile.revision.addListener(_muatLogoDariPenyimpanan);
+    unawaited(CompanyProfile.fetch().catchError((Object _) => null));
   }
 
   @override
   void dispose() {
+    CompanyProfile.revision.removeListener(_muatLogoDariPenyimpanan);
     _navigateTimer?.cancel();
     _entrance.dispose();
     _loop.dispose();
@@ -115,7 +180,11 @@ class _SplashAfterLoginScreenState extends State<SplashAfterLoginScreen>
                   child: Column(
                     children: <Widget>[
                       const Spacer(flex: 5),
-                      _LogoMark(progress: logoIn, pulse: pulse),
+                      _LogoMark(
+                        progress: logoIn,
+                        pulse: pulse,
+                        logo: _logoPerusahaan(),
+                      ),
                       const SizedBox(height: 30),
                       Opacity(
                         opacity: textIn,
@@ -216,10 +285,15 @@ class _SplashAfterLoginScreenState extends State<SplashAfterLoginScreen>
 }
 
 class _LogoMark extends StatelessWidget {
-  const _LogoMark({required this.progress, required this.pulse});
+  const _LogoMark({
+    required this.progress,
+    required this.pulse,
+    required this.logo,
+  });
 
   final double progress;
   final double pulse;
+  final Widget logo;
 
   @override
   Widget build(BuildContext context) {
@@ -278,9 +352,9 @@ class _LogoMark extends StatelessWidget {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(27),
-                    child: Image.asset(
-                      'assets/logo/icon-dignity.png',
-                      fit: BoxFit.cover,
+                    child: Semantics(
+                      label: 'Logo perusahaan',
+                      child: logo,
                     ),
                   ),
                 ),
