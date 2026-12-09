@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../services/company_option_service.dart';
 import '../services/cuti_kategori.dart';
 import '../services/karyawan_option_service.dart';
+import '../services/pengajuan_kategori_service.dart';
 import '../services/riwayat_cuti_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/section_card.dart';
@@ -45,6 +47,7 @@ class _RiwayatCutiPaginatedState extends State<RiwayatCutiPaginated> {
   String _search = '';
   DateTime? _selectedDate;
   String _category = 'Semua Tipe';
+  List<String> _categories = CutiKategori.daftarDenganSemua;
   static const String _semuaDepartemen = 'Semua Departemen';
   String _department = _semuaDepartemen;
   List<KaryawanOption> _departments = const <KaryawanOption>[];
@@ -58,8 +61,29 @@ class _RiwayatCutiPaginatedState extends State<RiwayatCutiPaginated> {
   @override
   void initState() {
     super.initState();
+    _muatKategori();
+    CompanyOptionService.revision.addListener(_onOptionsChanged);
     _fetchDepartments();
     _fetch();
+  }
+
+  void _onOptionsChanged() {
+    _muatKategori();
+  }
+
+  Future<void> _muatKategori() async {
+    try {
+      final List<String> hasil = await PengajuanKategoriService.cuti(
+        client: widget.httpClient,
+      );
+      if (!mounted || hasil.isEmpty) return;
+      setState(() {
+        _categories = <String>['Semua Tipe', ...hasil];
+        if (!_categories.contains(_category)) _category = _categories.first;
+      });
+    } catch (_) {
+      // Daftar bawaan tetap dipakai bila server tidak tersedia.
+    }
   }
 
   Future<void> _fetchDepartments() async {
@@ -76,6 +100,7 @@ class _RiwayatCutiPaginatedState extends State<RiwayatCutiPaginated> {
 
   @override
   void dispose() {
+    CompanyOptionService.revision.removeListener(_onOptionsChanged);
     _searchController.dispose();
     super.dispose();
   }
@@ -248,7 +273,7 @@ class _RiwayatCutiPaginatedState extends State<RiwayatCutiPaginated> {
                   labelText: 'Tipe Cuti',
                   prefixIcon: Icon(Icons.category_outlined),
                 ),
-                items: CutiKategori.daftarDenganSemua
+                items: _categories
                     .map(
                       (String value) => DropdownMenuItem<String>(
                         value: value,
