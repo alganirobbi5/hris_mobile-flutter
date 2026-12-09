@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'helpers/pump.dart';
 import 'package:hris_mobile/screens/kelola_hari_libur_screen.dart';
 import 'package:hris_mobile/screens/layanan_cuti_screen.dart';
 import 'package:hris_mobile/screens/settings_screen.dart';
@@ -117,7 +118,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: KelolaHariLiburScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Tahun Baru'), findsOneWidget);
     expect(find.text('Libur Perusahaan'), findsOneWidget);
@@ -139,12 +140,12 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: KelolaHariLiburScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.byIcon(Icons.delete_outline_rounded), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.delete_outline_rounded));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('Hapus hari libur?'), findsOneWidget);
 
     await tester.tap(find.text('Hapus'));
@@ -162,7 +163,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: KelolaHariLiburScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     final Finder nasional = find.ancestor(
       of: find.text('Tahun Baru'),
@@ -201,18 +202,18 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: KelolaHariLiburScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     await tester.tap(find.text('Tambah Hari Libur'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('TANGGAL LIBUR'), findsOneWidget);
     expect(find.text('NAMA HARI LIBUR'), findsOneWidget);
     expect(find.text('KETERANGAN (OPSIONAL)'), findsOneWidget);
 
     await tester.tap(find.byType(TextFormField).at(0));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     await tester.enterText(
       find.byType(TextFormField).at(1),
@@ -290,7 +291,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Hari Libur Terdekat'), findsOneWidget);
     expect(find.text('Libur Lalu'), findsNothing);
@@ -340,7 +341,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(
       find.text('Belum ada hari libur nasional terdekat.'),
@@ -363,7 +364,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('Kelola HR / Admin'), findsOneWidget);
     expect(find.text('Hari Libur Nasional'), findsNothing);
 
@@ -372,7 +373,7 @@ void main() {
         home: SettingsScreen(isHr: true, canApprove: false),
       ),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('MENU HR'), findsOneWidget);
     expect(find.text('Hari Libur'), findsNothing);
   });

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'helpers/pump.dart';
 import 'package:hris_mobile/screens/kelola_hr_admin_screen.dart';
 import 'package:hris_mobile/screens/kelola_perusahaan_screen.dart';
 import 'package:hris_mobile/screens/main_screen.dart';
@@ -91,7 +92,7 @@ void main() {
         home: SettingsScreen(isHr: false, canApprove: false, isSuperAdmin: true),
       ),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('MENU SUPER ADMIN'), findsOneWidget);
     expect(find.text('Kelola Perusahaan'), findsOneWidget);
@@ -108,14 +109,14 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: KelolaPerusahaanScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('CMJ • Contoh Maju'), findsOneWidget);
     expect(find.text('Aktif'), findsOneWidget);
     expect(find.text('Nonaktif'), findsOneWidget);
 
     await tester.tap(find.text('Tambah Perusahaan'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.enterText(find.byType(TextFormField).at(0), 'BAR-2026');
     await tester.enterText(find.byType(TextFormField).at(1), 'Perusahaan Baru');
     await tester.tap(find.text('Simpan'));
@@ -134,14 +135,14 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: KelolaPerusahaanScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     await tester.tap(find.text('Tambah Perusahaan'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.enterText(find.byType(TextFormField).at(0), 'BARU');
     await tester.enterText(find.byType(TextFormField).at(1), 'Perusahaan Baru');
     await tester.tap(find.text('Simpan'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(
       find.text('Kode harus 8 karakter dengan format CMJ-2026 (3 huruf, "-", 4 angka)'),
@@ -157,18 +158,18 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: KelolaHrAdminScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Andi Admin'), findsOneWidget);
     expect(find.text('andi • andi@example.com • CMJ'), findsOneWidget);
 
     await tester.tap(find.text('Tambah HR / Admin'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     await tester.tap(find.byType(DropdownButtonFormField<int>));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.tap(find.text('CMJ • Contoh Maju').last);
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     await tester.enterText(find.byType(TextFormField).at(0), 'Budi');
     await tester.enterText(find.byType(TextFormField).at(1), 'HR');
@@ -198,12 +199,12 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: KelolaPerusahaanScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.byTooltip('Hapus perusahaan'), findsNWidgets(2));
 
     await tester.tap(find.byTooltip('Hapus perusahaan').first);
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.tap(find.text('Hapus'));
     await tester.pump();
     await tester.pump();
@@ -223,11 +224,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: KelolaHrAdminScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.byTooltip('Hapus akun HR/Admin'), findsOneWidget);
     await tester.tap(find.byTooltip('Hapus akun HR/Admin'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.tap(find.text('Hapus'));
     await tester.pump();
     await tester.pump();
@@ -288,7 +289,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: SettingsScreen(isHr: true, canApprove: false)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     final double edit = tester.getCenter(find.text('Edit Perusahaan')).dy;
     final double lokasi = tester.getCenter(find.text('Tambah Lokasi')).dy;
@@ -332,21 +333,21 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: KelolaPerusahaanScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     await tester.tap(find.text('Tambah Perusahaan'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.enterText(find.byType(TextFormField).at(0), 'BAR-2026');
     await tester.enterText(find.byType(TextFormField).at(1), 'Perusahaan Baru');
 
     await tester.tap(find.text('+ Tambah Lokasi'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.enterText(_dialogField(tester, 'Tambah Lokasi', 0), 'Kantor Cabang');
     await tester.enterText(_dialogField(tester, 'Tambah Lokasi', 1), '-6.200000');
     await tester.enterText(_dialogField(tester, 'Tambah Lokasi', 2), '106.816666');
     await tester.enterText(_dialogField(tester, 'Tambah Lokasi', 3), '150');
     await tester.tap(find.text('Simpan Lokasi'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('Kantor Cabang'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Simpan'));
@@ -419,26 +420,26 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: KelolaPerusahaanScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     await tester.tap(find.byTooltip('Edit perusahaan'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('Kantor Pusat'), findsOneWidget);
     expect(find.text('-6.2, 106.8 • 100 m'), findsOneWidget);
 
     await tester.tap(find.text('+ Tambah Lokasi'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.enterText(_dialogField(tester, 'Tambah Lokasi', 0), 'Kantor Baru');
     await tester.enterText(_dialogField(tester, 'Tambah Lokasi', 1), '-6.3');
     await tester.enterText(_dialogField(tester, 'Tambah Lokasi', 2), '106.9');
     await tester.tap(find.text('Simpan Lokasi'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(lokasiPosts.first['company_id'], 11);
     expect(lokasiPosts.first['nama_lokasi'], 'Kantor Baru');
 
     await tester.tap(find.byTooltip('Hapus lokasi'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(lokasiPosts.last, <String, dynamic>{'id': 5, 'company_id': 11});
   });
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'helpers/pump.dart';
 import 'package:hris_mobile/screens/kelola_kuota_cuti_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
 import 'package:hris_mobile/services/kuota_cuti_log_service.dart';
@@ -67,7 +68,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: KelolaKuotaCutiScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Tambah'), findsOneWidget);
     expect(find.text('Kurangi'), findsOneWidget);
@@ -82,12 +83,12 @@ void main() {
     );
 
     await tester.enterText(_field('Cari nama atau username karyawan...'), 'budi');
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('Andi Pratama'), findsNothing);
     expect(find.text('Budi Santoso'), findsOneWidget);
 
     await tester.tap(find.text('Select All'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.enterText(_field('0'), '2');
     await tester.enterText(
       _field('Contoh: Penyesuaian kuota tahunan'),
@@ -95,7 +96,7 @@ void main() {
     );
     await tester.tap(find.text('Tambah'));
     await tester.pump();
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(terkirim, hasLength(1));
     expect(terkirim.single['employee_ids'], <int>[2]);
@@ -103,12 +104,12 @@ void main() {
     expect(terkirim.single['reason'], 'Penyesuaian kuota tahunan');
 
     await tester.tap(find.byTooltip('Bersihkan pencarian'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('Andi Pratama'), findsOneWidget);
     expect(find.text('Budi Santoso'), findsOneWidget);
 
     await tester.tap(find.text('Select All'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('Deselect All'), findsOneWidget);
   });
 
@@ -152,7 +153,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Log Perubahan Kuota Cuti'), findsOneWidget);
     expect(find.text('+Tambah 2 hari'), findsOneWidget);

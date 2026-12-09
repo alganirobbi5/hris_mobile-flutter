@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'helpers/pump.dart';
 import 'package:hris_mobile/screens/profil_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
 import 'package:hris_mobile/services/employee_request.dart';
@@ -139,7 +140,7 @@ void main() {
     AppSession.role = 'super_admin';
 
     await tester.pumpWidget(const MaterialApp(home: ProfilScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Ubah Username & Password'), findsNothing);
     expect(find.text('Username'), findsOneWidget);
@@ -154,7 +155,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: ProfilScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Ubah Username & Password'), findsNothing);
     expect(find.text('Username'), findsOneWidget);
@@ -172,7 +173,7 @@ void main() {
     );
 
     await tester.pumpWidget(const MaterialApp(home: ProfilScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Sisa Kuota Cuti'), findsOneWidget);
     expect(find.text('11.5 Hari'), findsOneWidget);
@@ -186,7 +187,7 @@ void main() {
     AppSession.role = 'leader';
 
     await tester.pumpWidget(const MaterialApp(home: ProfilScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(_editIcon(tester, 'Username'), findsNothing);
     expect(_editIcon(tester, 'Password'), findsOneWidget);
@@ -196,12 +197,12 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: ProfilScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     final Finder tombolEditHp = _editIcon(tester, 'No. HP (WhatsApp)');
     await tester.ensureVisible(tombolEditHp);
     await tester.tap(tombolEditHp);
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Ubah No. HP (WhatsApp)'), findsOneWidget);
     expect(find.text('NO. HP (WHATSAPP)'), findsOneWidget);
@@ -211,7 +212,7 @@ void main() {
     await tester.pump();
     expect(find.text('No. HP harus diawali 08 atau 628'), findsOneWidget);
     await tester.tap(find.text('Batal'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
   });
 
   testWidgets('HR mengubah username lewat dialog khusus', (
@@ -238,12 +239,12 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ProfilScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     final Finder tombolEditUsername = _editIcon(tester, 'Username');
     await tester.ensureVisible(tombolEditUsername);
     await tester.tap(tombolEditUsername);
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Ubah Username'), findsOneWidget);
     expect(find.text('PASSWORD LAMA'), findsNothing);
@@ -283,12 +284,12 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ProfilScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     final Finder tombolEditPassword = _editIcon(tester, 'Password');
     await tester.ensureVisible(tombolEditPassword);
     await tester.tap(tombolEditPassword);
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Ubah Password'), findsOneWidget);
     expect(find.text('PASSWORD LAMA'), findsOneWidget);
@@ -323,7 +324,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ProfilScreen(httpClient: _profilClient())),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     await _expectDialogRingkas(
       tester,
@@ -361,13 +362,13 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ProfilScreen(httpClient: _profilClient())),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     await tester.tap(_tombolUbahNama());
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.enterText(find.byType(TextFormField).last, 'Nama Baru');
     await tester.tap(find.text('Simpan'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Nama berhasil diperbarui'), findsOneWidget);
     expect(find.text('Nama berhasil disimpan.'), findsNothing);
@@ -377,16 +378,16 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ProfilScreen(httpClient: _profilClient())),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     await tester.tap(_editIcon(tester, 'Email'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.enterText(
       find.byType(TextFormField).last,
       'baru@perusahaan.com',
     );
     await tester.tap(find.text('Simpan'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Email berhasil diperbarui'), findsOneWidget);
     expect(find.text('Email profil berhasil disimpan.'), findsNothing);
@@ -405,13 +406,13 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     await tester.tap(_editIcon(tester, 'Username'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.enterText(find.byType(TextFormField).last, 'baru');
     await tester.tap(find.text('Simpan'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Username berhasil diperbarui'), findsOneWidget);
     expect(find.text('Username berhasil disimpan.'), findsNothing);
@@ -429,17 +430,17 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     final Finder tombolPassword = _editIcon(tester, 'Password');
     await tester.ensureVisible(tombolPassword);
     await tester.tap(tombolPassword);
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.enterText(find.byType(TextFormField).at(0), 'lama123');
     await tester.enterText(find.byType(TextFormField).at(1), 'rahasia123');
     await tester.enterText(find.byType(TextFormField).at(2), 'rahasia123');
     await tester.tap(find.text('Simpan'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Password berhasil diperbarui'), findsOneWidget);
     expect(
@@ -452,15 +453,15 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ProfilScreen(httpClient: _profilClient())),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     final Finder tombolHp = _editIcon(tester, 'No. HP (WhatsApp)');
     await tester.ensureVisible(tombolHp);
     await tester.tap(tombolHp);
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.enterText(find.byType(TextFormField).last, '08123456789');
     await tester.tap(find.text('Simpan'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('No. HP (WhatsApp) berhasil diperbarui'), findsOneWidget);
     expect(find.text('No. HP profil berhasil disimpan.'), findsNothing);
@@ -512,7 +513,7 @@ Future<void> _expectDialogRingkas(
 }) async {
   await tester.ensureVisible(pembuka);
   await tester.tap(pembuka);
-  await tester.pumpAndSettle();
+  await pumpHinggaTenang(tester);
 
   final Finder dialog = find.byType(AlertDialog);
   expect(dialog, findsOneWidget);
@@ -545,5 +546,5 @@ Future<void> _expectDialogRingkas(
   );
 
   await tester.tap(find.text('Batal'));
-  await tester.pumpAndSettle();
+  await pumpHinggaTenang(tester);
 }

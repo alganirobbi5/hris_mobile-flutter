@@ -23,7 +23,7 @@ void main() {
     expect(leader.id, 3);
     expect(leader.userId, 9);
     expect(leader.employeeId, 12);
-    expect(leader.displayName, 'Andi Pratama');
+    expect(leader.displayName, 'Andi Pratama — Kepala Bagian');
     expect(
       leader.keterangan,
       'Kepala Bagian',

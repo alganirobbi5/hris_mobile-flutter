@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'helpers/pump.dart';
 import 'package:hris_mobile/screens/layanan_cuti_screen.dart';
 import 'package:hris_mobile/screens/main_screen.dart';
 import 'package:hris_mobile/screens/menu_lainnya_screen.dart';
@@ -73,7 +74,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('SLT Pemberi Izin Cuti'), findsOneWidget);
     expect(find.text('Hari Libur Terdekat'), findsOneWidget);
@@ -133,7 +134,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Jabatan'), findsOneWidget);
     expect(find.text('Andi Pratama'), findsOneWidget);
@@ -180,7 +181,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     final Finder kartuCuti = find.ancestor(
       of: find.text('Pengajuan Cuti'),
@@ -212,7 +213,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     final Finder kartuCuti = find.ancestor(
       of: find.text('Pengajuan Cuti'),
@@ -246,7 +247,7 @@ void main() {
       AppSession.isLeaveLeader = false;
 
       await tester.pumpWidget(const MaterialApp(home: MainScreen()));
-      await tester.pumpAndSettle();
+      await pumpHinggaTenang(tester);
 
       final Finder nav = find.byType(GlassBottomNav);
       final List<String> labels = tester
@@ -264,7 +265,7 @@ void main() {
       expect(tester.widget<GlassBottomNav>(nav).currentIndex, 2);
 
       await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpAndSettle();
+      await pumpHinggaTenang(tester);
     }
   });
 
@@ -281,7 +282,7 @@ void main() {
         home: SettingsScreen(isHr: true, canApprove: false),
       ),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Kelola Kuota Cuti'), findsOneWidget);
     final Finder menu = find.text('Riwayat Cuti & Izin Keluar');
@@ -292,7 +293,7 @@ void main() {
     );
 
     await tester.tap(menu);
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.byType(RiwayatCutiIzinSemuaScreen), findsOneWidget);
   });
 
@@ -302,13 +303,13 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: MenuLainnyaScreen(isLeader: true)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('Riwayat Cuti & Izin Keluar'), findsOneWidget);
 
     await tester.pumpWidget(
       const MaterialApp(home: MenuLainnyaScreen(isLeader: false)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('Riwayat Cuti & Izin Keluar'), findsNothing);
   });
 
@@ -328,14 +329,14 @@ void main() {
     );
 
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     await tester.tap(find.text('Cuti & Izin'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     final int sebelum = pemberitahuan;
 
     await tester.tap(find.text('Cuti & Izin'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(pemberitahuan, greaterThan(sebelum));
   });

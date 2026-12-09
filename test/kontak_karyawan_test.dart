@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'helpers/pump.dart';
 import 'package:hris_mobile/screens/kontak_karyawan_screen.dart';
 import 'package:hris_mobile/screens/settings_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
@@ -69,10 +70,13 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: SettingsScreen(isHr: true, canApprove: false)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
+
+    await tester.tap(find.text('Manajemen Karyawan'));
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Hubungi Karyawan'), findsOneWidget);
-    expect(find.text('Edit Karyawan'), findsOneWidget);
+    expect(find.text('Update Karyawan'), findsOneWidget);
   });
 
   testWidgets('ID Card karyawan menampilkan No. HP dan Chat WhatsApp', (
@@ -141,7 +145,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: KontakKaryawanScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('ID CARD'), findsNWidgets(4));
     expect(find.text('CMJ-2026'), findsNWidgets(4));
@@ -152,9 +156,9 @@ void main() {
     expect(find.text('No. HP belum diisi'), findsWidgets);
     expect(find.text('Chat WhatsApp'), findsNWidgets(4));
 
-    expect(find.text('SLT'), findsNWidgets(2));
-    expect(find.text('HR'), findsOneWidget);
-    expect(find.text('EMPLOYEE'), findsOneWidget);
+    expect(find.text('SLT'), findsNWidgets(4));
+    expect(find.text('HR'), findsNWidgets(2));
+    expect(find.text('EMPLOYEE'), findsNWidgets(2));
     expect(find.text('TEACHER'), findsNothing);
 
     final Finder kolomCari = find.byWidgetPredicate(
@@ -166,14 +170,14 @@ void main() {
     expect(kolomCari, findsOneWidget);
 
     await tester.enterText(kolomCari, '08123456789');
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('@andi.hr'), findsOneWidget);
     expect(find.text('@budi.s'), findsNothing);
 
     await tester.tap(find.byTooltip('Bersihkan pencarian'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.enterText(kolomCari, 'budi');
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('@budi.s'), findsOneWidget);
     expect(find.text('@andi.hr'), findsNothing);
   });

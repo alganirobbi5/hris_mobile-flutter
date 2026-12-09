@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'helpers/pump.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:hris_mobile/screens/approval_cuti_screen.dart';
@@ -49,7 +50,7 @@ void main() {
     await prefs.setBool(AppSession.isLeaveLeaderPrefKey, true);
 
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     final Finder nav = find.byType(GlassBottomNav);
     expect(nav, findsOneWidget);
@@ -62,7 +63,7 @@ void main() {
       findsNothing,
     );
     await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('Persetujuan'), findsOneWidget);
   });
 
@@ -85,7 +86,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ApprovalCutiScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Persetujuan Cuti (1)'), findsOneWidget);
     expect(find.text('Persetujuan Izin Keluar (1)'), findsOneWidget);
@@ -107,7 +108,7 @@ void main() {
     expect(_statValue('Ditolak', '0'), findsOneWidget);
 
     await tester.tap(find.text('Persetujuan Izin Keluar (1)'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(
       find.text(
@@ -135,25 +136,25 @@ void main() {
 
     await tester.ensureVisible(_statLabel('Disetujui'));
     await tester.tap(_statLabel('Disetujui'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('Tidak ada pengajuan untuk filter ini'), findsOneWidget);
     expect(find.text('Setujui'), findsNothing);
 
     await tester.ensureVisible(_statLabel('Total'));
     await tester.tap(_statLabel('Total'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.textContaining('Budi Santoso'), findsOneWidget);
 
     final int bulanAwal = int.parse(izinParams.last['bulan']!);
     await tester.ensureVisible(find.byTooltip('Bulan berikutnya'));
     await tester.tap(find.byTooltip('Bulan berikutnya'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(izinParams.last['bulan'], '${bulanAwal % 12 + 1}');
     expect(find.textContaining('Budi Santoso'), findsOneWidget);
 
     await tester.ensureVisible(find.byTooltip('Bulan sebelumnya'));
     await tester.tap(find.byTooltip('Bulan sebelumnya'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(izinParams.last['bulan'], '$bulanAwal');
     client.close();
   });
@@ -175,7 +176,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ApprovalCutiScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Tambah SLT'), findsOneWidget);
     expect(find.byTooltip('Hapus SLT'), findsOneWidget);
@@ -188,7 +189,7 @@ void main() {
     expect(scopes.where((String scope) => scope == 'all').length, 2);
 
     await tester.tap(find.text('Persetujuan Izin Keluar (1)'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(
       find.text('Statistik pengajuan izin keluar karyawan'),
@@ -203,7 +204,7 @@ void main() {
 
     await tester.ensureVisible(_statLabel('Menunggu'));
     await tester.tap(_statLabel('Menunggu'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.textContaining('Budi Santoso'), findsOneWidget);
     expect(find.text('Setujui'), findsNothing);
     client.close();
@@ -228,13 +229,13 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ApprovalCutiScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Disetujui oleh Admin HR'), findsOneWidget);
     expect(find.text('Setujui'), findsNothing);
 
     await tester.tap(find.text('Persetujuan Izin Keluar (0)'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Ditolak oleh Admin HR'), findsOneWidget);
     expect(find.text('Setujui'), findsNothing);
@@ -258,7 +259,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ApprovalCutiScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Tambah SLT'), findsOneWidget);
     expect(find.text('Setujui'), findsOneWidget);
@@ -266,7 +267,7 @@ void main() {
     expect(scopes.where((String scope) => scope == 'leader').length, 2);
 
     await tester.tap(find.text('Persetujuan Izin Keluar (1)'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Setujui'), findsOneWidget);
     expect(find.text('Tolak'), findsOneWidget);
@@ -291,11 +292,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ApprovalCutiScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Setujui'), findsOneWidget);
     await tester.tap(find.text('Persetujuan Izin Keluar (1)'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Ditujukan ke: Leader Dua'), findsOneWidget);
     expect(find.text('Setujui'), findsOneWidget);
@@ -321,10 +322,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ApprovalCutiScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     await tester.tap(find.text('Tambah SLT'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Tambah SLT'), findsWidgets);
     expect(find.text('Cari Karyawan'), findsOneWidget);
@@ -332,21 +333,21 @@ void main() {
     expect(find.text('Jabatan'), findsWidgets);
 
     await tester.tap(find.text('Simpan').last);
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('Karyawan wajib dipilih'), findsOneWidget);
     expect(find.text('Jabatan wajib dipilih'), findsOneWidget);
     expect(addBodies, isEmpty);
 
     await tester.tap(find.byType(DropdownButtonFormField<int>));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.tap(find.textContaining('Calon Leader').last);
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.tap(find.byType(DropdownButtonFormField<String>));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.tap(find.text('Kepala Bagian').last);
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.tap(find.text('Simpan').last);
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(addBodies, hasLength(1));
     expect(addBodies.first['user_id'], 11);
@@ -371,12 +372,12 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ApprovalCutiScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     await tester.tap(find.byTooltip('Hapus SLT'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.tap(find.text('Hapus'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Gagal menghapus Leader'), findsOneWidget);
     expect(find.text('Leader masih memiliki pengajuan pending'), findsOneWidget);
@@ -402,7 +403,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ApprovalCutiScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Kategori: Cuti Setengah Hari'), findsOneWidget);
     expect(find.text('Jam: 08:00 - 12:00'), findsOneWidget);

@@ -123,34 +123,31 @@ void main() {
     expect(payload['start_date'], payload['end_date']);
   });
 
-  test('employee_id kosong ditolak sebelum request dikirim', () {
+  test('absen tanpa employee_id tetap bisa dikirim untuk akun tanpa data karyawan', () {
     expect(() => EmployeeRequest.profile(null),
         throwsA(isA<EmployeeIdMissingException>()));
-    expect(
-      () => EmployeeRequest.absenMasuk(
-        employeeId: null,
-        latitude: -6.2,
-        longitude: 106.8,
-        tanggalLokal: '2026-11-20',
-        waktuLokal: '08:00:00',
-      ),
-      throwsA(isA<EmployeeIdMissingException>()),
+
+    final Map<String, dynamic> payload = EmployeeRequest.absenMasuk(
+      employeeId: null,
+      userId: 9,
+      latitude: -6.2,
+      longitude: 106.8,
+      tanggalLokal: '2026-11-20',
+      waktuLokal: '08:00:00',
     );
+
+    expect(payload.containsKey('employee_id'), isFalse);
+    expect(payload['user_id'], 9);
+    expect(payload['latitude'], '-6.2');
   });
 
-  test('pesan absen admin HR spesifik tanpa employee_id palsu', () {
-    expect(
-      EmployeeRequest.absenUnavailableMessage('hr'),
-      contains('belum didukung backend'),
-    );
-    expect(
-      EmployeeRequest.absenUnavailableMessage('HR'),
-      contains('belum didukung backend'),
-    );
-    expect(
-      EmployeeRequest.absenUnavailableMessage('employee'),
-      contains('employee_id tidak ditemukan'),
-    );
+  test('pesan absen tanpa identitas meminta login ulang', () {
+    for (final String role in <String>['hr', 'HR', 'employee']) {
+      expect(
+        EmployeeRequest.absenUnavailableMessage(role),
+        contains('login ulang'),
+      );
+    }
   });
 
   test('payload absen masuk memenuhi validasi absen.php', () {

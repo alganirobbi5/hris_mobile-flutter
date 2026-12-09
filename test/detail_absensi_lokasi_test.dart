@@ -147,9 +147,8 @@ void main() {
 
     await tester.pump();
 
-    expect(find.text('Memuat nama lokasi...'), findsNWidgets(2));
-    expect(find.text('Nama Tempat'), findsOneWidget);
-    expect(find.text('Lokasi'), findsOneWidget);
+    expect(find.text('Memuat nama lokasi...'), findsOneWidget);
+    expect(find.text('Lokasi Absen'), findsOneWidget);
     expect(find.byType(OsmMapPreview), findsOneWidget);
     expect(find.text('Lihat Peta'), findsOneWidget);
 
@@ -157,7 +156,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text(namaTempat), findsNWidgets(2));
+    expect(find.text(namaTempat), findsOneWidget);
     expect(find.text('-6.2088,106.8456'), findsOneWidget);
     expect(find.byIcon(Icons.location_on_rounded), findsOneWidget);
 

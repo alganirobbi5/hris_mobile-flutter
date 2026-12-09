@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'helpers/pump.dart';
 import 'package:hris_mobile/main.dart';
 import 'package:hris_mobile/screens/absen_success_screen.dart';
 import 'package:hris_mobile/screens/edit_perusahaan_screen.dart';
@@ -65,9 +66,9 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(1), 'razu');
     await tester.enterText(find.byType(TextFormField).at(2), 'rahasia');
     await tester.ensureVisible(find.text('Masuk'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.tap(find.text('Masuk'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(
       find.text('Kode perusahaan tidak sesuai dengan data HR'),
@@ -105,7 +106,7 @@ void main() {
         matching: find.byIcon(Icons.campaign_outlined),
       ),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('SOROTAN BERITA'), findsOneWidget);
 
     expect(find.byType(ProfileAvatarButton), findsOneWidget);
@@ -116,13 +117,13 @@ void main() {
         matching: find.byIcon(Icons.settings_outlined),
       ),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('Settings'), findsWidgets);
     expect(tester.widget<GlassBottomNav>(navigationBar).currentIndex, 4);
     expect(find.text('Open Tiket HR'), findsOneWidget);
 
     await tester.tap(find.text('Laporan'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('Laporan Absensi'), findsOneWidget);
   });
 
@@ -135,11 +136,11 @@ void main() {
     });
 
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Settings'), findsOneWidget);
     await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('Persetujuan'), findsOneWidget);
   });
 
@@ -149,7 +150,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{'role': 'employee'});
 
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Settings'), findsNothing);
     expect(find.byIcon(Icons.settings_outlined), findsNothing);
@@ -166,7 +167,7 @@ void main() {
     AppSession.role = null;
 
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     final Finder nav = find.byType(GlassBottomNav);
     final List<String> labels = tester
@@ -191,7 +192,7 @@ void main() {
     AppSession.role = null;
 
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     final Finder nav = find.byType(GlassBottomNav);
     final List<String> labels = tester
@@ -217,7 +218,7 @@ void main() {
     AppSession.role = null;
 
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     final Finder nav = find.byType(GlassBottomNav);
     final Finder tombolAbsen = find.descendant(
@@ -237,7 +238,7 @@ void main() {
     expect(tester.getTopLeft(tombolAbsen).dy, lessThan(atasBar));
 
     await tester.tap(tombolAbsen);
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(tester.widget<GlassBottomNav>(nav).currentIndex, 2);
     expect(find.text('Ambil Foto & Absen Masuk'), findsOneWidget);
   });
@@ -249,7 +250,7 @@ void main() {
       SharedPreferences.setMockInitialValues(<String, Object>{'role': role});
       AppSession.role = null;
       await tester.pumpWidget(const MaterialApp(home: MainScreen()));
-      await tester.pumpAndSettle();
+      await pumpHinggaTenang(tester);
 
       await tester.tap(
         find.descendant(
@@ -257,7 +258,7 @@ void main() {
           matching: find.text('Room Chat'),
         ),
       );
-      await tester.pumpAndSettle();
+      await pumpHinggaTenang(tester);
 
       expect(find.byType(RoomChatScreen), findsOneWidget);
       expect(find.text('Fitur ini dalam pengembangan'), findsOneWidget);
@@ -271,10 +272,10 @@ void main() {
     AppSession.role = null;
 
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     await tester.tap(find.text('Menu Lainnya'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.byType(MenuLainnyaScreen), findsOneWidget);
     expect(find.text('Open Tiket HR'), findsOneWidget);
@@ -297,7 +298,7 @@ void main() {
     AppSession.role = null;
 
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     final Finder tombol = find.text('Ambil Foto & Absen Masuk');
     expect(tombol, findsOneWidget);
@@ -325,13 +326,13 @@ void main() {
     });
 
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Cuti & Izin'), findsWidgets);
     expect(find.text('Ambil Foto & Absen Masuk'), findsOneWidget);
 
     await tester.tap(find.byType(ProfileAvatarButton));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Profil'), findsWidgets);
     expect(find.byType(DangerButton), findsOneWidget);
@@ -351,14 +352,14 @@ void main() {
     await prefs.setString('company_code', 'DGN-2026');
 
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Ambil Foto & Absen Masuk'), findsOneWidget);
     expect(find.text('Pengumuman'), findsWidgets);
     expect(find.text('Settings'), findsWidgets);
 
     await tester.tap(find.byType(ProfileAvatarButton));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Memuat profil...'), findsNothing);
     expect(find.text('Admin HR'), findsWidgets);
@@ -380,14 +381,14 @@ void main() {
     await prefs.setString('username', 'admin');
 
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     await tester.ensureVisible(find.text('Edit Perusahaan'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.tap(find.text('Edit Perusahaan'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.byType(EditPerusahaanScreen), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
@@ -408,16 +409,16 @@ void main() {
     await prefs.setString('nama_lengkap', 'Admin HR');
 
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.tap(find.byType(ProfileAvatarButton));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     await tester.ensureVisible(find.byType(DangerButton));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.tap(find.byType(DangerButton));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.tap(find.text('Ya'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Selamat datang'), findsOneWidget);
     expect(AppSession.getRole(), isNull);

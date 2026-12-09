@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'helpers/pump.dart';
 import 'package:hris_mobile/screens/room_chat_screen.dart';
 import 'package:hris_mobile/services/room_chat_service.dart';
 import 'package:hris_mobile/models/chat_room.dart';
@@ -17,14 +18,14 @@ void main() {
         contactLoader: () async => <ChatContact>[ChatContact(employeeId: 5, name: 'Budi', role: 'employee')],
       ),
     ));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.tap(find.text('Chat Rekan Kerja'));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     await tester.tap(find.text('Budi').last);
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     final nav = tester.state<NavigatorState>(find.byType(Navigator));
     nav.pop();
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.text('Budi'), findsWidgets);
   });
 }

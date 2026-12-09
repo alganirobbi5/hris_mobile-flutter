@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'helpers/pump.dart';
 import 'package:hris_mobile/screens/absen_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
 import 'package:http/http.dart' as http;
@@ -20,7 +21,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: AbsenScreen(httpClient: _absenClient())),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Waktu Kerja Hari Ini'), findsOneWidget);
 
@@ -52,7 +53,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: AbsenScreen(httpClient: client)),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     final Finder tombol = find.text('Ambil Foto & Absen Masuk');
     expect(tombol, findsOneWidget);
@@ -88,7 +89,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: AbsenScreen(httpClient: _absenClient(dariApi: false))),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Waktu Kerja: 08:15:32.000'), findsWidgets);
   });
@@ -105,7 +106,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Waktu Kerja: 08:03:20.000'), findsWidgets);
     expect(find.text('Waktu Kerja: 00:00:00'), findsNothing);
@@ -117,7 +118,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: AbsenScreen(httpClient: _absenClient(dariApi: false))),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Waktu Kerja: 08:15:32.000'), findsWidgets);
     expect(find.text('Waktu Kerja: 00:00:00'), findsNothing);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'helpers/pump.dart';
 import 'package:hris_mobile/screens/absen_screen.dart';
 import 'package:hris_mobile/screens/izin_keluar_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
@@ -96,7 +97,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Pengajuan Izin Keluar'), findsNWidgets(2));
     expect(
@@ -126,7 +127,7 @@ void main() {
       lessThan(tester.getCenter(kartuForm).dy),
     );
     await tester.drag(find.byType(ListView).first, const Offset(0, -1200));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
     expect(find.textContaining('2026-11-25 • 10:00 - 12:00'), findsWidgets);
   });
 
@@ -138,7 +139,7 @@ void main() {
     await prefs.setInt('user_id', 1);
 
     await tester.pumpWidget(const MaterialApp(home: AbsenScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Cuti & Izin Keluar'), findsNothing);
     expect(find.text('MENU HR'), findsNothing);
@@ -153,7 +154,7 @@ void main() {
     await prefs.setInt('user_id', 2);
 
     await tester.pumpWidget(const MaterialApp(home: AbsenScreen()));
-    await tester.pumpAndSettle();
+    await pumpHinggaTenang(tester);
 
     expect(find.text('MENU HR'), findsNothing);
     expect(find.text('Persetujuan Cuti'), findsNothing);
