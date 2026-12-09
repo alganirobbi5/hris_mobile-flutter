@@ -125,7 +125,11 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
       ]..sort((_RiwayatItem a, _RiwayatItem b) => b.urutan.compareTo(a.urutan));
       if (!mounted) return;
       setState(() {
-        _items = merged;
+        // Riwayat hanya memuat pengajuan yang sudah diproses; yang masih
+        // menunggu ditampilkan pada alur persetujuan.
+        _items = merged
+            .where((_RiwayatItem item) => item.status != 'Menunggu')
+            .toList();
         _isLoading = false;
       });
     } catch (_) {
