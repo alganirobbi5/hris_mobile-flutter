@@ -17,6 +17,7 @@ import 'performance_management_screen.dart';
 import 'kontak_karyawan_screen.dart';
 import 'kelola_perusahaan_screen.dart';
 import 'laporan_screen.dart';
+import 'plan_rute_screen.dart';
 import 'riwayat_cuti_izin_semua_screen.dart';
 import 'ubah_lokasi_screen.dart';
 import 'update_karyawan_screen.dart';
@@ -248,6 +249,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   List<_MenuEntry> _layananEntries() {
     if (!widget.isHr) return <_MenuEntry>[];
     return <_MenuEntry>[
+      _MenuEntry(
+        icon: Icons.route_outlined,
+        label: 'Plan Rute',
+        subtitle: 'Agenda perjalanan seluruh karyawan',
+        onTap: () => _push(const PlanRuteScreen()),
+      ),
       _MenuEntry(
         icon: Icons.support_agent_outlined,
         label: 'Open Tiket HR',

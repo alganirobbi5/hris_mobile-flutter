@@ -9,6 +9,7 @@ import 'company_regulation_screen.dart';
 import 'medical_claim_screen.dart';
 import 'pay_slip_screen.dart';
 import 'performance_management_screen.dart';
+import 'plan_rute_screen.dart';
 import 'riwayat_cuti_izin_semua_screen.dart';
 
 class MenuLainnyaScreen extends StatelessWidget {
@@ -66,6 +67,17 @@ class MenuLainnyaScreen extends StatelessWidget {
                   ),
                 ),
               ),
+            _buildMenuCard(
+              context: context,
+              icon: Icons.route_outlined,
+              label: 'Plan Rute',
+              subtitle: 'Agenda catatan perjalanan Anda',
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PlanRuteScreen(),
+                ),
+              ),
+            ),
             _buildMenuCard(
               context: context,
               icon: Icons.gavel_rounded,

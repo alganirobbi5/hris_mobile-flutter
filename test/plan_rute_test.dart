@@ -1,0 +1,150 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hris_mobile/screens/plan_rute_screen.dart';
+import 'package:hris_mobile/services/app_session.dart';
+import 'package:hris_mobile/services/plan_rute_service.dart';
+
+import 'helpers/pump.dart';
+
+void main() {
+  setUp(() {
+    AppSession.role = null;
+    AppSession.userId = null;
+    AppSession.employeeId = null;
+  });
+
+  test('PlanRuteItem membaca data API', () {
+    final PlanRuteItem item = PlanRuteItem.fromJson(<String, dynamic>{
+      'id': '7',
+      'judul': 'Kunjungan klien',
+      'tanggal': '2026-12-09',
+      'alamat': 'Jl. Sudirman 1',
+      'created_by': 'Andi HR',
+      'user_id': 3,
+    });
+
+    expect(item.id, 7);
+    expect(item.judul, 'Kunjungan klien');
+    expect(item.tanggalDate, DateTime(2026, 12, 9));
+    expect(item.alamat, 'Jl. Sudirman 1');
+    expect(item.createdBy, 'Andi HR');
+  });
+
+  testWidgets('karyawan melihat agenda sendiri tanpa pembuat', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlanRuteScreen(
+          loader: () async => const PlanRuteResult(
+            isHr: false,
+            items: <PlanRuteItem>[
+              PlanRuteItem(
+                id: 1,
+                judul: 'Meeting kantor',
+                tanggal: '2026-12-09',
+                alamat: 'Kantor Pusat',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await pumpHinggaTenang(tester);
+
+    expect(find.text('Meeting kantor'), findsOneWidget);
+    expect(find.text('Kantor Pusat'), findsOneWidget);
+    expect(find.textContaining('Dibuat oleh'), findsNothing);
+    expect(find.text('Buat Plan'), findsOneWidget);
+  });
+
+  testWidgets('HR melihat pembuat agenda dan dapat mencari', (
+    WidgetTester tester,
+  ) async {
+    AppSession.role = 'hr';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlanRuteScreen(
+          loader: () async => const PlanRuteResult(
+            isHr: true,
+            items: <PlanRuteItem>[
+              PlanRuteItem(
+                id: 1,
+                judul: 'Kunjungan Bandung',
+                tanggal: '2026-12-09',
+                alamat: 'Bandung',
+                createdBy: 'Andi HR',
+              ),
+              PlanRuteItem(
+                id: 2,
+                judul: 'Survey lokasi',
+                tanggal: '2026-12-08',
+                alamat: 'Jakarta',
+                createdBy: 'Budi SLT',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await pumpHinggaTenang(tester);
+
+    expect(find.text('Andi HR'), findsOneWidget);
+    expect(find.text('Budi SLT'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'bandung');
+    await tester.pump();
+
+    expect(find.text('Kunjungan Bandung'), findsOneWidget);
+    expect(find.text('Survey lokasi'), findsNothing);
+  });
+
+  testWidgets('form Plan Rute menyimpan data HR beserta pembuat otomatis', (
+    WidgetTester tester,
+  ) async {
+    AppSession.role = 'hr';
+    int? savedId;
+    String? savedJudul;
+    String? savedTanggal;
+    String? savedAlamat;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlanRuteScreen(
+          loader: () async =>
+              const PlanRuteResult(isHr: true, items: <PlanRuteItem>[]),
+          saver: ({
+            int? id,
+            required String judul,
+            required String tanggal,
+            required String alamat,
+          }) async {
+            savedId = id;
+            savedJudul = judul;
+            savedTanggal = tanggal;
+            savedAlamat = alamat;
+          },
+        ),
+      ),
+    );
+    await pumpHinggaTenang(tester);
+
+    await tester.tap(find.text('Buat Plan'));
+    await pumpHinggaTenang(tester);
+
+    expect(find.text('Plan Baru'), findsOneWidget);
+    expect(find.text('Dibuat oleh'), findsOneWidget);
+    expect(find.text('Otomatis'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Kunjungan klien');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Jl. Merdeka 10');
+    await tester.tap(find.text('Simpan Plan'));
+    await pumpHinggaTenang(tester);
+
+    expect(savedId, isNull);
+    expect(savedJudul, 'Kunjungan klien');
+    expect(savedAlamat, 'Jl. Merdeka 10');
+    expect(savedTanggal, isNotEmpty);
+    expect(find.text('Plan Baru'), findsNothing);
+  });
+}
