@@ -146,6 +146,11 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
   }
 
   bool _milikSendiri({required int? employeeId, required int? userId}) {
+    // Tanpa identitas sesi (mis. Admin HR tanpa employee_id), data dari
+    // endpoint yang sudah dibatasi server tidak boleh ikut tersaring habis.
+    final bool punyaIdentitas = _ownUserId != null ||
+        (_ownEmployeeId != null && _ownEmployeeId! > 0);
+    if (!punyaIdentitas) return true;
     final bool matchUser =
         _ownUserId != null && userId != null && userId == _ownUserId;
     final bool matchEmployee =
