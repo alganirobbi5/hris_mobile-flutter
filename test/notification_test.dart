@@ -88,6 +88,62 @@ void main() {
     expect(LaporanTanggal.tanggalNotifikasi('2026-12-01T17:15:03Z'), isNotNull);
   });
 
+  test('notifikasi yang sudah dibaca tidak diulang dan yang baru ditandai', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'role': 'hr',
+      'api_token': 'token-notif',
+      'user_id': 99,
+    });
+    AppSession.role = null;
+    AppSession.userId = null;
+    await AppSession.restore();
+
+    final String hariIni = LaporanTanggal.hariIni();
+    final List<Map<String, dynamic>> ditandai = <Map<String, dynamic>>[];
+    final http.Client client = MockClient((http.Request request) async {
+      if (request.url.path.endsWith('/notifications.php')) {
+        if (request.method == 'POST') {
+          ditandai.add(jsonDecode(request.body) as Map<String, dynamic>);
+          return http.Response(
+            jsonEncode(<String, dynamic>{'success': true}),
+            200,
+          );
+        }
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 9001,
+                'title': 'Sudah dilihat',
+                'message': 'lama',
+                'type': 'general',
+                'created_at': '$hariIni 07:00:00',
+                'read_at': '$hariIni 07:05:00',
+              },
+              <String, dynamic>{
+                'id': 9002,
+                'title': 'Baru',
+                'message': 'baru',
+                'type': 'general',
+                'created_at': '$hariIni 07:10:00',
+                'read_at': null,
+              },
+            ],
+          }),
+          200,
+        );
+      }
+      return http.Response(jsonEncode(<String, dynamic>{'success': true}), 200);
+    });
+
+    await AbsenPollingService.pollOnce(client: client);
+
+    expect(ditandai, hasLength(1));
+    expect(ditandai.single['id'], 9002);
+    expect(ditandai.single['action'], 'mark_read');
+  });
+
   test('polling notifikasi dipanggil untuk semua peran', () async {
     for (final String peran in <String>['employee', 'hr', 'super_admin']) {
       SharedPreferences.setMockInitialValues(<String, Object>{

@@ -34,6 +34,16 @@ class AbsenPollingService {
         prefs.getString(_seenUserKey) == userKey) {
       return;
     }
+    if (userKey.isEmpty) {
+      // Identitas belum termuat (mis. tepat setelah aplikasi dibuka): jangan
+      // hapus daftar yang sudah dilihat agar notifikasi tidak tampil ulang.
+      final List<String>? tersimpan = prefs.getStringList(_seenNotifKey);
+      _seenNotif = tersimpan == null
+          ? <int>{}
+          : tersimpan.map(int.tryParse).whereType<int>().toSet();
+      _tanggalSeen = hariIni;
+      return;
+    }
     _tanggalSeen = hariIni;
     if (prefs.getString(_seenTanggalKey) != hariIni ||
         prefs.getString(_seenUserKey) != userKey) {
@@ -94,6 +104,7 @@ class AbsenPollingService {
         .map(_NotifRow.fromJson)
         .where((_NotifRow row) =>
             row.id > 0 &&
+            !row.sudahDibaca &&
             !_seenNotif.contains(row.id) &&
             LaporanTanggal.adalahHariIni(row.createdAt))
         .toList();
@@ -123,13 +134,40 @@ class AbsenPollingService {
 
     for (final _NotifRow row in baru) {
       _seenNotif.add(row.id);
+      // Simpan segera agar tidak tampil ulang bila aplikasi berhenti mendadak.
+      await _simpanSeen(prefs);
       await _tampilkanNotifikasi(row);
+      // Tandai dibaca di server supaya tidak dikirim lagi di perangkat lain
+      // atau setelah data aplikasi dibersihkan.
+      await _tandaiDibaca(client, headers, row.id);
     }
+  }
 
-    await prefs.setStringList(
-      _seenNotifKey,
-      _seenNotif.map((int id) => id.toString()).toList(),
-    );
+  static Future<void> _simpanSeen(SharedPreferences prefs) =>
+      prefs.setStringList(
+        _seenNotifKey,
+        _seenNotif.map((int id) => id.toString()).toList(),
+      );
+
+  static Future<void> _tandaiDibaca(
+    http.Client client,
+    Map<String, String> headers,
+    int id,
+  ) async {
+    try {
+      await client
+          .post(
+            ApiConfig.uri('notifications.php'),
+            headers: headers,
+            body: jsonEncode(<String, dynamic>{
+              'action': 'mark_read',
+              'id': id,
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+    } catch (_) {
+      // Gagal menandai dibaca tidak boleh mengganggu aplikasi.
+    }
   }
 
   /// Tipe notifikasi pengajuan cuti/izin keluar dari backend.
@@ -218,6 +256,7 @@ class _NotifRow {
     required this.type,
     this.relatedEntityId,
     this.createdAt,
+    this.readAt,
   });
 
   factory _NotifRow.fromJson(Map<String, dynamic> json) {
@@ -238,8 +277,11 @@ class _NotifRow {
               json['waktu'])
           ?.toString()
           .trim(),
+      readAt: (json['read_at'] ?? json['readAt'])?.toString().trim(),
     );
   }
+
+  bool get sudahDibaca => (readAt ?? '').isNotEmpty;
 
   final int id;
   final String title;
@@ -247,4 +289,5 @@ class _NotifRow {
   final String type;
   final int? relatedEntityId;
   final String? createdAt;
+  final String? readAt;
 }
