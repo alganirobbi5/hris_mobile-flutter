@@ -212,8 +212,41 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _gpsStatusSubscription?.cancel();
     _bannerTimer?.cancel();
+    for (final Timer timer in _timeoutTimers) {
+      timer.cancel();
+    }
+    _timeoutTimers.clear();
     _ownedClient?.close();
     super.dispose();
+  }
+
+  final Set<Timer> _timeoutTimers = <Timer>{};
+
+  /// Timeout yang bisa dibatalkan saat widget dilepas, dipakai untuk panggilan
+  /// platform lokasi yang bisa menggantung tanpa jawaban.
+  Future<T> _timeoutLokasi<T>(Future<T> future, Duration duration) {
+    final Completer<T> completer = Completer<T>();
+    late final Timer timer;
+    timer = Timer(duration, () {
+      _timeoutTimers.remove(timer);
+      if (!completer.isCompleted) {
+        completer.completeError(TimeoutException('Waktu lokasi habis'));
+      }
+    });
+    _timeoutTimers.add(timer);
+    future.then(
+      (T value) {
+        timer.cancel();
+        _timeoutTimers.remove(timer);
+        if (!completer.isCompleted) completer.complete(value);
+      },
+      onError: (Object error, StackTrace stack) {
+        timer.cancel();
+        _timeoutTimers.remove(timer);
+        if (!completer.isCompleted) completer.completeError(error, stack);
+      },
+    );
+    return completer.future;
   }
 
   @override
@@ -831,8 +864,10 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     if (_memintaIzinLokasi) return;
     if (mounted) setState(() => _memintaIzinLokasi = dariTombol);
     try {
-      final bool serviceEnabled = await Geolocator.isLocationServiceEnabled()
-          .timeout(const Duration(seconds: 6));
+      final bool serviceEnabled = await _timeoutLokasi(
+        Geolocator.isLocationServiceEnabled(),
+        const Duration(seconds: 6),
+      );
       if (!serviceEnabled) {
         if (!mounted) return;
         setState(() {
@@ -854,8 +889,10 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         setState(() => _isGpsEnabled = true);
       }
 
-      LocationPermission permission = await Geolocator.checkPermission()
-          .timeout(const Duration(seconds: 6));
+      LocationPermission permission = await _timeoutLokasi(
+        Geolocator.checkPermission(),
+        const Duration(seconds: 6),
+      );
       if (kIsWeb &&
           permission == LocationPermission.unableToDetermine &&
           !dariTombol) {
@@ -878,8 +915,10 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
           });
           return;
         }
-        permission = await Geolocator.requestPermission()
-            .timeout(const Duration(seconds: 6));
+        permission = await _timeoutLokasi(
+          Geolocator.requestPermission(),
+          const Duration(seconds: 6),
+        );
       }
 
       if (permission == LocationPermission.denied ||
@@ -913,12 +952,15 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
 
       Position position;
       try {
-        position = await Geolocator.getCurrentPosition(
-          locationSettings: LocationSettings(
-            accuracy: kIsWeb ? LocationAccuracy.medium : LocationAccuracy.high,
-            timeLimit: const Duration(seconds: 8),
+        position = await _timeoutLokasi(
+          Geolocator.getCurrentPosition(
+            locationSettings: LocationSettings(
+              accuracy: kIsWeb ? LocationAccuracy.medium : LocationAccuracy.high,
+              timeLimit: const Duration(seconds: 8),
+            ),
           ),
-        ).timeout(const Duration(seconds: 10));
+          const Duration(seconds: 10),
+        );
       } catch (e) {
         if (!kIsWeb) {
           final Position? lastKnown = await Geolocator.getLastKnownPosition();
@@ -1626,11 +1668,15 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   }
 
   Future<bool> _ensureLocationPermission() async {
-    LocationPermission permission = await Geolocator.checkPermission()
-        .timeout(const Duration(seconds: 6));
+    LocationPermission permission = await _timeoutLokasi(
+      Geolocator.checkPermission(),
+      const Duration(seconds: 6),
+    );
     if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission()
-          .timeout(const Duration(seconds: 6));
+      permission = await _timeoutLokasi(
+        Geolocator.requestPermission(),
+        const Duration(seconds: 6),
+      );
     }
     if (!mounted) return false;
     if (permission == LocationPermission.denied ||
@@ -1658,8 +1704,10 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       }
       return false;
     }
-    final bool serviceEnabled = await Geolocator.isLocationServiceEnabled()
-        .timeout(const Duration(seconds: 6));
+    final bool serviceEnabled = await _timeoutLokasi(
+      Geolocator.isLocationServiceEnabled(),
+      const Duration(seconds: 6),
+    );
     if (!mounted) return false;
     if (!serviceEnabled) {
       if (kIsWeb) {
