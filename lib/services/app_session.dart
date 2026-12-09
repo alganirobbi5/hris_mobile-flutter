@@ -415,17 +415,16 @@ class AppSession {
   static Future<bool> handleSessionExpired({String? message}) async {
     final bool hadSession = token != null && token!.trim().isNotEmpty;
     if (_sedangRedirectLogin) return true;
+    final GlobalKey<NavigatorState>? navKey = navigatorKey;
+    final BuildContext? navContext = navKey?.currentContext;
     // Sesi harus selalu dibersihkan, termasuk saat startup sebelum Navigator
     // tersedia: token kedaluwarsa tidak boleh tetap dipakai.
     await clear();
-    final GlobalKey<NavigatorState>? navKey = navigatorKey;
-    final BuildContext? navContext = navKey?.currentContext;
-    if (navContext == null) return hadSession;
+    if (navContext == null || !navContext.mounted) return hadSession;
     final ScaffoldMessengerState? messenger =
         ScaffoldMessenger.maybeOf(navContext);
     final NavigatorState navigator =
         Navigator.of(navContext, rootNavigator: true);
-    if (!navContext.mounted) return hadSession;
     _sedangRedirectLogin = true;
     try {
       final String msg =
