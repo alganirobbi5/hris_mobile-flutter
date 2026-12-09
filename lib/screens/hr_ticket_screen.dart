@@ -5,7 +5,9 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
 import '../services/app_session.dart';
+import '../services/company_option_service.dart';
 import '../services/hr_ticket_service.dart';
+import '../services/pengajuan_kategori_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/animated_empty_state.dart';
 import '../widgets/app_refresh_indicator.dart';
@@ -40,19 +42,13 @@ class HrTicketScreen extends StatefulWidget {
 }
 
 class _HrTicketScreenState extends State<HrTicketScreen> {
-  static const List<String> _adminTypes = <String>[
-    'Surat Keterangan Kerja',
-    'Surat Keterangan Penghasilan / Referensi Bank',
-    'Surat Pengantar Administrasi (BPJS / KPR / Visa)',
-    'Surat Tugas / Rekomendasi Resmi',
-    'Kebutuhan Administrasi Lainnya',
-  ];
-
   final TextEditingController _judulController = TextEditingController();
   final TextEditingController _deskripsiController = TextEditingController();
 
   List<HrTicket> _tickets = const <HrTicket>[];
-  String _adminType = _adminTypes.first;
+  List<String> _adminTypes = const <String>[];
+  String? _adminType;
+  bool _memuatJenis = true;
   DateTime? _neededDate;
   List<PlatformFile> _attachments = <PlatformFile>[];
   bool _isHr = AppSession.isHr;
@@ -66,14 +62,35 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
     if (widget.isHrMode != null) {
       _isHr = widget.isHrMode!;
     }
+    _muatJenisKebutuhan();
+    CompanyOptionService.revision.addListener(_onOptionsChanged);
     _load();
   }
 
   @override
   void dispose() {
+    CompanyOptionService.revision.removeListener(_onOptionsChanged);
     _judulController.dispose();
     _deskripsiController.dispose();
     super.dispose();
+  }
+
+  void _onOptionsChanged() {
+    _muatJenisKebutuhan();
+  }
+
+  Future<void> _muatJenisKebutuhan() async {
+    final List<String> hasil = await PengajuanKategoriService.requestTypes(
+      client: widget.httpClient,
+    );
+    if (!mounted) return;
+    setState(() {
+      _adminTypes = hasil;
+      _memuatJenis = false;
+      if (_adminType == null || !hasil.contains(_adminType)) {
+        _adminType = hasil.isEmpty ? null : hasil.first;
+      }
+    });
   }
 
   bool get _hrMode => widget.isHrMode ?? _isHr;
@@ -165,6 +182,12 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
   }
 
   Future<void> _submit() async {
+    if (_adminType == null) {
+      AppToast.warning(
+        'Jenis kebutuhan administrasi belum tersedia. Hubungi HR.',
+      );
+      return;
+    }
     if (_judulController.text.trim().isEmpty) {
       AppToast.warning('Judul kebutuhan wajib diisi.');
       return;
@@ -180,7 +203,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
         uploads.add(await toTicketPhotoUpload(file));
       }
       await HrTicketService.createTicketWithAttachments(
-        type: _adminType,
+        type: _adminType!,
         reason: _deskripsiController.text,
         attachments: uploads,
         nomorSurat: _judulController.text.trim(),
@@ -412,10 +435,20 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
                   ),
                 )
                 .toList(),
-            onChanged: (String? value) {
-              if (value != null) setState(() => _adminType = value);
-            },
+            onChanged: _memuatJenis || _adminTypes.isEmpty
+                ? null
+                : (String? value) {
+                    if (value != null) setState(() => _adminType = value);
+                  },
           ),
+          if (!_memuatJenis && _adminTypes.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Belum ada jenis kebutuhan. Tambahkan di Kelola Kategori Pengajuan.',
+                style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+              ),
+            ),
           const SizedBox(height: 12),
           TextField(
             controller: _judulController,

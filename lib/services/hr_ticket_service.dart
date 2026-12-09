@@ -377,18 +377,6 @@ class HrTicketDetail {
 class HrTicketService {
   HrTicketService._();
 
-  static const List<String> requestTypes = <String>[
-    'Slip Gaji',
-    'Surat Teguran',
-    'Surat Peringatan',
-    'Surat Keterangan Kerja',
-    'Surat Keterangan Aktif Kerja',
-    'Perubahan Data Pribadi',
-    'BPJS & Asuransi',
-    'Reimbursement / Klaim',
-    'Lainnya',
-  ];
-
   static const String listEndpoint = 'hr_tickets.php';
   static const String detailEndpoint = 'hr_tickets.php';
   static const String createEndpoint = 'hr_tickets.php';

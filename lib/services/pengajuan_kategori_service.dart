@@ -1,37 +1,29 @@
-import 'company_option_service.dart';
-import 'cuti_kategori.dart';
+import 'package:http/http.dart' as http;
 
+import 'company_option_service.dart';
+
+/// Satu pintu untuk semua daftar kategori pengajuan.
+///
+/// Semua halaman (Cuti, Izin Keluar, Tiket HR, riwayat, dan Kelola Kategori)
+/// membaca daftar yang sama dari [CompanyOptionService] agar perubahan yang
+/// dilakukan HR langsung berlaku di seluruh aplikasi.
 class PengajuanKategoriService {
   const PengajuanKategoriService._();
 
-  static const List<String> defaultRequestTypes = <String>[
-    'Slip Gaji',
-    'Surat Teguran',
-    'Surat Peringatan',
-    'Surat Keterangan Kerja',
-    'Surat Keterangan Aktif Kerja',
-    'Perubahan Data Pribadi',
-    'BPJS & Asuransi',
-    'Reimbursement / Klaim',
-    'Lainnya',
-  ];
-  static const List<String> defaultCuti = CutiKategori.daftar;
-  static const List<String> defaultIzin = IzinKeluarKategori.daftar;
+  static Future<List<String>> requestTypes({http.Client? client}) async =>
+      (await CompanyOptionService.fetch(client: client)).requestTypes;
 
-  static Future<List<String>> requestTypes() async =>
-      (await CompanyOptionService.fetch()).requestTypes;
+  static Future<List<String>> cuti({http.Client? client}) async =>
+      (await CompanyOptionService.fetch(client: client)).leaveCategories;
 
-  static Future<List<String>> cuti() async =>
-      (await CompanyOptionService.fetch()).leaveCategories;
+  static Future<List<String>> izin({http.Client? client}) async =>
+      (await CompanyOptionService.fetch(client: client)).izinKeluarCategories;
 
-  static Future<List<String>> izin() async =>
-      (await CompanyOptionService.fetch()).izinKeluarCategories;
+  static Future<List<String>> cutiDenganSemua({http.Client? client}) async =>
+      <String>['Semua Tipe Cuti', ...await cuti(client: client)];
 
-  static Future<List<String>> cutiDenganSemua() async =>
-      <String>['Semua Tipe Cuti', ...await cuti()];
-
-  static Future<List<String>> izinDenganSemua() async =>
-      <String>['Semua Tipe Izin', ...await izin()];
+  static Future<List<String>> izinDenganSemua({http.Client? client}) async =>
+      <String>['Semua Tipe Izin', ...await izin(client: client)];
 
   static Future<void> tambahRequestType(String value) =>
       CompanyOptionService.add(

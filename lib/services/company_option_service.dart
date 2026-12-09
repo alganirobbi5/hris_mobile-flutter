@@ -22,7 +22,7 @@ class CompanyOptions {
 class CompanyOptionService {
   const CompanyOptionService._();
 
-  static const List<String> _defaultRequestTypes = <String>[
+  static const List<String> defaultRequestTypes = <String>[
     'Slip Gaji',
     'Surat Teguran',
     'Surat Peringatan',
@@ -93,7 +93,7 @@ class CompanyOptionService {
           'ticket_types',
           'tipe_request',
         ],
-        _defaultRequestTypes,
+        defaultRequestTypes,
       ),
       leaveCategories: _group(
         source,
@@ -190,7 +190,7 @@ class CompanyOptionService {
   }
 
   static CompanyOptions _default() => CompanyOptions(
-        requestTypes: _defaultRequestTypes,
+        requestTypes: defaultRequestTypes,
         leaveCategories: CutiKategori.daftar,
         izinKeluarCategories: IzinKeluarKategori.daftar,
       );
