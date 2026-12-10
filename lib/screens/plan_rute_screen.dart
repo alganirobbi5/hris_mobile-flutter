@@ -859,16 +859,6 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
       '${_tanggal.month.toString().padLeft(2, '0')}-'
       '${_tanggal.day.toString().padLeft(2, '0')}';
 
-  Future<void> _pilihTanggal() async {
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: _tanggal,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-    );
-    if (picked != null && mounted) setState(() => _tanggal = picked);
-  }
-
   Future<void> _simpan() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _isSaving = true);
@@ -981,26 +971,6 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
                   hintText: 'Jelaskan maksud atau detail perjalanan',
                   prefixIcon: Icon(Icons.notes_rounded),
                   alignLabelWithHint: true,
-                ),
-              ),
-              const SizedBox(height: 12),
-              InkWell(
-                onTap: _pilihTanggal,
-                borderRadius: BorderRadius.circular(14),
-                child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Tanggal',
-                    prefixIcon: Icon(Icons.event_outlined),
-                    suffixIcon: Icon(Icons.expand_more_rounded),
-                  ),
-                  child: Text(
-                    '${_tanggal.day} ${_PlanRuteScreenState._bulan[_tanggal.month - 1]} ${_tanggal.year}',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
                 ),
               ),
               const SizedBox(height: 12),
