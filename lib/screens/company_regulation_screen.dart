@@ -855,8 +855,31 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                   _heroStat('$jumlah', 'Dokumen'),
                   _heroDivider(),
                   _heroStat(adaFilterAktif ? 'Aktif' : 'Semua', 'Filter'),
-                  _heroDivider(),
-                  _heroStat(diperbarui, 'Diperbarui'),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Icon(
+                      Icons.update_rounded,
+                      size: 12,
+                      color: Colors.white.withValues(alpha: 0.78),
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      'Diperbarui $diperbarui',
+                      style: TextStyle(
+                        fontSize: 10,
+                        height: 1.35,
+                        color: Colors.white.withValues(alpha: 0.78),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ],
