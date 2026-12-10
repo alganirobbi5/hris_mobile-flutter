@@ -171,6 +171,53 @@ void main() {
     expect(find.text('Hapus'), findsNothing);
   });
 
+  testWidgets('urutan agenda bisa dibalik berdasarkan tanggal', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlanRuteScreen(
+          loader: () async => const PlanRuteResult(
+            isHr: false,
+            items: <PlanRuteItem>[
+              PlanRuteItem(
+                id: 1,
+                judul: 'Agenda Lama',
+                tanggal: '2026-12-01',
+                alamat: 'A',
+              ),
+              PlanRuteItem(
+                id: 2,
+                judul: 'Agenda Baru',
+                tanggal: '2026-12-09',
+                alamat: 'B',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await pumpHinggaTenang(tester);
+
+    expect(
+      tester.getTopLeft(find.text('Agenda Baru')).dy,
+      lessThan(tester.getTopLeft(find.text('Agenda Lama')).dy),
+    );
+
+    await tester.tap(find.text('Terlama'));
+    await tester.pump();
+
+    expect(
+      tester.getTopLeft(find.text('Agenda Lama')).dy,
+      lessThan(tester.getTopLeft(find.text('Agenda Baru')).dy),
+    );
+  });
+
   testWidgets('edit Route Plan wajib memberi alasan', (
     WidgetTester tester,
   ) async {

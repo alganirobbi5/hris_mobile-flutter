@@ -44,6 +44,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
   bool _isLoading = true;
   String? _error;
   String _query = '';
+  bool _terbaruDulu = true;
 
 
   @override
@@ -90,8 +91,9 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
           item.createdBy.toLowerCase().contains(q);
     }).toList();
     hasil.sort((PlanRuteItem a, PlanRuteItem b) {
-      return (b.tanggalDate ?? DateTime(1970))
-          .compareTo(a.tanggalDate ?? DateTime(1970));
+      final int banding = (a.tanggalDate ?? DateTime(1970))
+          .compareTo(b.tanggalDate ?? DateTime(1970));
+      return _terbaruDulu ? -banding : banding;
     });
     return hasil;
   }
@@ -448,20 +450,87 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
   }
 
   Widget _filterBar() {
-    return TextField(
-      onChanged: (String value) => setState(() => _query = value),
-      decoration: InputDecoration(
-        hintText: _isHr
-            ? 'Cari nama, judul, atau alamat...'
-            : 'Cari judul atau alamat...',
-        prefixIcon: const Icon(Icons.search_rounded),
-        suffixIcon: _query.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Bersihkan pencarian',
-                onPressed: () => setState(() => _query = ''),
-                icon: const Icon(Icons.close_rounded),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        TextField(
+          onChanged: (String value) => setState(() => _query = value),
+          decoration: InputDecoration(
+            hintText: _isHr
+                ? 'Cari nama, judul, atau alamat...'
+                : 'Cari judul atau alamat...',
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: _query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Bersihkan pencarian',
+                    onPressed: () => setState(() => _query = ''),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: <Widget>[
+            const Icon(
+              Icons.sort_rounded,
+              size: 16,
+              color: AppColors.textSecondary,
+            ),
+            const SizedBox(width: 6),
+            const Text(
+              'Urutkan',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
               ),
+            ),
+            const Spacer(),
+            _sortChip('Terbaru', Icons.south_rounded, true),
+            const SizedBox(width: 6),
+            _sortChip('Terlama', Icons.north_rounded, false),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _sortChip(String label, IconData icon, bool terbaru) {
+    final bool selected = _terbaruDulu == terbaru;
+    return GestureDetector(
+      onTap: () => setState(() => _terbaruDulu = terbaru),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : AppColors.surface,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected
+                ? AppColors.primary
+                : AppColors.primary.withValues(alpha: 0.25),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              icon,
+              size: 12,
+              color: selected ? Colors.white : AppColors.primary,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: selected ? Colors.white : AppColors.primary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
