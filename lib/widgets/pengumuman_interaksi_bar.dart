@@ -118,16 +118,24 @@ class _PengumumanInteraksiBarState extends State<PengumumanInteraksiBar>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => FractionallySizedBox(
-        heightFactor: 0.5,
-        child: KomentarPengumumanSheet(
-          noticeId: id,
-          httpClient: widget.httpClient,
-          onCountChanged: (int jumlah) {
-            if (mounted) setState(() => _comments = jumlah);
-          },
-        ),
-      ),
+      builder: (BuildContext sheetContext) {
+        final MediaQueryData media = MediaQuery.of(sheetContext);
+        final double inset = media.viewInsets.bottom;
+        final double tersedia = media.size.height - inset;
+        return Padding(
+          padding: EdgeInsets.only(bottom: inset),
+          child: SizedBox(
+            height: (tersedia * 0.5).clamp(200.0, tersedia - 40),
+            child: KomentarPengumumanSheet(
+              noticeId: id,
+              httpClient: widget.httpClient,
+              onCountChanged: (int jumlah) {
+                if (mounted) setState(() => _comments = jumlah);
+              },
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -370,11 +378,15 @@ class _KomentarPengumumanSheetState extends State<KomentarPengumumanSheet> {
   }
 
   String _waktu(String value) {
-    final DateTime? tanggal = DateTime.tryParse(value.trim());
-    if (tanggal == null) return value;
+    final DateTime? parsed = DateTime.tryParse(value.trim());
+    if (parsed == null) return value;
+    // Selalu tampilkan dalam WIB (UTC+7), apa pun zona waktu perangkat/server.
+    final DateTime tanggal =
+        parsed.toUtc().add(const Duration(hours: 7));
     final String jam = '${tanggal.hour.toString().padLeft(2, '0')}:'
         '${tanggal.minute.toString().padLeft(2, '0')}';
-    return '${tanggal.day} ${_bulan[tanggal.month - 1]} ${tanggal.year} • $jam';
+    return '${tanggal.day} ${_bulan[tanggal.month - 1]} ${tanggal.year} • '
+        '$jam WIB';
   }
 
   @override
