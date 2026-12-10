@@ -126,7 +126,7 @@ void main() {
     await tester.tap(find.text('Kunjungan Bandung'));
     await pumpHinggaTenang(tester);
 
-    expect(find.text('DETAIL PLAN'), findsOneWidget);
+    expect(find.text('DETAIL ROUTE PLAN'), findsOneWidget);
     expect(find.text('ALAMAT'), findsOneWidget);
     expect(find.text('DIBUAT OLEH'), findsOneWidget);
     expect(find.text('Andi HR'), findsWidgets);
@@ -173,7 +173,7 @@ void main() {
     expect(find.text('Agenda Desember'), findsNothing);
   });
 
-  testWidgets('form Plan Rute menyimpan data HR beserta pembuat otomatis', (
+  testWidgets('form Route Plan menyimpan data HR beserta pembuat otomatis', (
     WidgetTester tester,
   ) async {
     AppSession.role = 'hr';

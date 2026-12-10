@@ -83,7 +83,7 @@ class PlanRuteService {
           response.statusCode >= 300 ||
           body['success'] == false) {
         throw PlanRuteException(
-          _pesan(body, 'Gagal memuat Plan Rute (HTTP ${response.statusCode}).'),
+          _pesan(body, 'Gagal memuat Route Plan (HTTP ${response.statusCode}).'),
         );
       }
       final dynamic raw = body['data'];
@@ -142,7 +142,7 @@ class PlanRuteService {
           response.statusCode >= 300 ||
           decoded['success'] == false) {
         throw PlanRuteException(
-          _pesan(decoded, 'Gagal menyimpan Plan Rute.'),
+          _pesan(decoded, 'Gagal menyimpan Route Plan.'),
         );
       }
     } finally {

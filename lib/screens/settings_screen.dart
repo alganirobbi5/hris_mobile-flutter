@@ -251,7 +251,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return <_MenuEntry>[
       _MenuEntry(
         icon: Icons.route_outlined,
-        label: 'Plan Rute',
+        label: 'Route Plan',
         subtitle: 'Agenda perjalanan seluruh karyawan',
         onTap: () => _push(const PlanRuteScreen()),
       ),

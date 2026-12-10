@@ -70,7 +70,7 @@ class MenuLainnyaScreen extends StatelessWidget {
             _buildMenuCard(
               context: context,
               icon: Icons.route_outlined,
-              label: 'Plan Rute',
+              label: 'Route Plan',
               subtitle: 'Agenda catatan perjalanan Anda',
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(

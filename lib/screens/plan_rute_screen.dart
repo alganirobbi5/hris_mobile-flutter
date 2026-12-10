@@ -90,7 +90,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
       setState(() {
         _error = e is PlanRuteException
             ? e.message
-            : 'Gagal memuat Plan Rute. Periksa koneksi lalu coba lagi.';
+            : 'Gagal memuat Route Plan. Periksa koneksi lalu coba lagi.';
         _isLoading = false;
       });
     }
@@ -209,7 +209,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
     );
     if (tersimpan == true && mounted) {
       AppToast.success(
-        item == null ? 'Plan Rute berhasil dibuat.' : 'Plan Rute diperbarui.',
+        item == null ? 'Route Plan berhasil dibuat.' : 'Route Plan diperbarui.',
       );
       await _muat();
     }
@@ -236,7 +236,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Hapus Plan Rute?'),
+        title: const Text('Hapus Route Plan?'),
         content: Text('"${item.judul}" akan dihapus permanen.'),
         actions: <Widget>[
           TextButton(
@@ -258,12 +258,12 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
         await PlanRuteService.hapus(item.id, client: widget.httpClient);
       }
       if (!mounted) return;
-      AppToast.success('Plan Rute dihapus.');
+      AppToast.success('Route Plan dihapus.');
       await _muat();
     } catch (e) {
       if (!mounted) return;
       final String pesan = e.toString().replaceFirst('Exception: ', '').trim();
-      AppToast.error(pesan.isEmpty ? 'Gagal menghapus Plan Rute.' : pesan);
+      AppToast.error(pesan.isEmpty ? 'Gagal menghapus Route Plan.' : pesan);
     }
   }
 
@@ -291,7 +291,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
   Widget build(BuildContext context) {
     final List<PlanRuteItem> tampil = _terfilter;
     return Scaffold(
-      appBar: const GlassAppBar(title: Text('Plan Rute')),
+      appBar: const GlassAppBar(title: Text('Route Plan')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _bukaForm(),
         backgroundColor: AppColors.primary,
@@ -424,7 +424,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         const Text(
-                          'Plan Rute',
+                          'Route Plan',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w900,
@@ -912,7 +912,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
           ),
           const SizedBox(height: 14),
           Text(
-            _query.isEmpty ? 'Belum ada Plan Rute' : 'Tidak ditemukan',
+            _query.isEmpty ? 'Belum ada Route Plan' : 'Tidak ditemukan',
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
@@ -953,7 +953,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            _error ?? 'Gagal memuat Plan Rute.',
+            _error ?? 'Gagal memuat Route Plan.',
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 12,
@@ -1042,7 +1042,7 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
       if (!mounted) return;
       setState(() => _isSaving = false);
       final String pesan = e.toString().replaceFirst('Exception: ', '').trim();
-      AppToast.error(pesan.isEmpty ? 'Gagal menyimpan Plan Rute.' : pesan);
+      AppToast.error(pesan.isEmpty ? 'Gagal menyimpan Route Plan.' : pesan);
     }
   }
 
@@ -1372,7 +1372,7 @@ class _PlanDetailSheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     const Text(
-                      'DETAIL PLAN',
+                      'DETAIL ROUTE PLAN',
                       style: TextStyle(
                         fontSize: 9.5,
                         fontWeight: FontWeight.w800,
