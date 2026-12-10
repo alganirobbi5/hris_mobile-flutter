@@ -48,8 +48,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
   bool _isLoading = true;
   String? _error;
   String _query = '';
-  String? _filterBulan;
-  bool _terbaruDulu = true;
+
 
   @override
   void initState() {
@@ -74,14 +73,6 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
         _items = hasil.items;
         _isHr = hasil.isHr || AppSession.isHr;
         _isLoading = false;
-        if (_filterBulan != null &&
-            !hasil.items.any((PlanRuteItem item) {
-              final DateTime? tanggal = item.tanggalDate;
-              return tanggal != null &&
-                  '${tanggal.year}-${tanggal.month}' == _filterBulan;
-            })) {
-          _filterBulan = null;
-        }
       });
     } catch (e) {
       if (!mounted) return;
@@ -97,42 +88,16 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
   List<PlanRuteItem> get _terfilter {
     final String q = _query.trim().toLowerCase();
     final List<PlanRuteItem> hasil = _items.where((PlanRuteItem item) {
-      if (q.isNotEmpty) {
-        final bool cocok = item.judul.toLowerCase().contains(q) ||
-            item.alamat.toLowerCase().contains(q) ||
-            item.createdBy.toLowerCase().contains(q);
-        if (!cocok) return false;
-      }
-      if (_filterBulan != null) {
-        final DateTime? tanggal = item.tanggalDate;
-        final String key =
-            tanggal == null ? '' : '${tanggal.year}-${tanggal.month}';
-        if (key != _filterBulan) return false;
-      }
-      return true;
+      if (q.isEmpty) return true;
+      return item.judul.toLowerCase().contains(q) ||
+          item.alamat.toLowerCase().contains(q) ||
+          item.createdBy.toLowerCase().contains(q);
     }).toList();
     hasil.sort((PlanRuteItem a, PlanRuteItem b) {
-      final int banding = (a.tanggalDate ?? DateTime(1970))
-          .compareTo(b.tanggalDate ?? DateTime(1970));
-      return _terbaruDulu ? -banding : banding;
+      return (b.tanggalDate ?? DateTime(1970))
+          .compareTo(a.tanggalDate ?? DateTime(1970));
     });
     return hasil;
-  }
-
-  List<MapEntry<String, String>> get _bulanTersedia {
-    final Map<String, String> map = <String, String>{};
-    for (final PlanRuteItem item in _items) {
-      final DateTime? tanggal = item.tanggalDate;
-      if (tanggal == null) continue;
-      map['${tanggal.year}-${tanggal.month}'] =
-          '${_bulan[tanggal.month - 1]} ${tanggal.year}';
-    }
-    final List<MapEntry<String, String>> entries = map.entries.toList()
-      ..sort(
-        (MapEntry<String, String> a, MapEntry<String, String> b) =>
-            b.key.compareTo(a.key),
-      );
-    return entries;
   }
 
   int get _jumlahBulanIni {
@@ -303,9 +268,9 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 120),
             children: <Widget>[
               _header(),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               _filterBar(),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
               Row(
                 children: <Widget>[
                   Text(
@@ -358,9 +323,6 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
       ),
       child: Stack(
         children: <Widget>[
-          const Positioned.fill(
-            child: CustomPaint(painter: _RouteBannerPainter()),
-          ),
           Padding(
             padding: const EdgeInsets.all(18),
             child: Column(
@@ -415,7 +377,6 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
                         ],
                       ),
                     ),
-                    _aksesBadge(),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -476,119 +437,24 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
     );
   }
 
-  Widget _aksesBadge() {
-    final Color warna = _isHr ? AppColors.warning : AppColors.success;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: warna.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        _isHr ? 'Lihat saja' : 'Pribadi',
-        style: TextStyle(
-          fontSize: 9.5,
-          fontWeight: FontWeight.w800,
-          color: warna,
-        ),
-      ),
-    );
-  }
   Widget _filterBar() {
-    final List<MapEntry<String, String>> bulan = _bulanTersedia;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        TextField(
-          onChanged: (String value) => setState(() => _query = value),
-          decoration: InputDecoration(
-            hintText: _isHr
-                ? 'Cari nama, judul, atau alamat...'
-                : 'Cari judul atau alamat...',
-            prefixIcon: const Icon(Icons.search_rounded),
-            suffixIcon: _query.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Bersihkan pencarian',
-                    onPressed: () => setState(() => _query = ''),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-          ),
-        ),
-        if (bulan.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: <Widget>[
-                _filterChip(
-                  label: 'Semua',
-                  selected: _filterBulan == null,
-                  onTap: () => setState(() => _filterBulan = null),
-                ),
-                for (final MapEntry<String, String> entry in bulan) ...<Widget>[
-                  const SizedBox(width: 6),
-                  _filterChip(
-                    label: entry.value,
-                    selected: _filterBulan == entry.key,
-                    onTap: () => setState(
-                      () => _filterBulan =
-                          _filterBulan == entry.key ? null : entry.key,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-        const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerRight,
-          child: IconButton.filledTonal(
-            tooltip: _terbaruDulu ? 'Urutkan terlama' : 'Urutkan terbaru',
-            onPressed: () => setState(() => _terbaruDulu = !_terbaruDulu),
-            icon: Icon(
-              _terbaruDulu
-                  ? Icons.arrow_downward_rounded
-                  : Icons.arrow_upward_rounded,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _filterChip({
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.primary : AppColors.surface,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: selected
-                ? AppColors.primary
-                : AppColors.primary.withValues(alpha: 0.25),
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: selected ? Colors.white : AppColors.primary,
-          ),
-        ),
+    return TextField(
+      onChanged: (String value) => setState(() => _query = value),
+      decoration: InputDecoration(
+        hintText: _isHr
+            ? 'Cari nama, judul, atau alamat...'
+            : 'Cari judul atau alamat...',
+        prefixIcon: const Icon(Icons.search_rounded),
+        suffixIcon: _query.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Bersihkan pencarian',
+                onPressed: () => setState(() => _query = ''),
+                icon: const Icon(Icons.close_rounded),
+              ),
       ),
     );
   }
-
   Widget _timelineItem(PlanRuteItem item, int index, int total) {
     final bool last = index == total - 1;
     return IntrinsicHeight(
@@ -614,7 +480,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(bottom: last ? 0 : 14),
+              padding: EdgeInsets.only(bottom: last ? 0 : 6),
               child: _card(item, index: index),
             ),
           ),
@@ -671,7 +537,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
       const Color(0xFFFFFBF3),
     ][index % 4];
     return Padding(
-      padding: const EdgeInsets.only(top: 9),
+      padding: const EdgeInsets.only(top: 4),
       child: Transform.rotate(
         angle: (index.isEven ? -1 : 1) * 0.006,
         child: Stack(
@@ -1676,73 +1542,4 @@ class _PaperLinesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PaperLinesPainter oldDelegate) => false;
-}
-
-/// Garis rute putus-putus dengan titik awal dan tujuan pada banner Route Plan.
-class _RouteBannerPainter extends CustomPainter {
-  const _RouteBannerPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final Paint garis = Paint()
-      ..color = AppColors.primary.withValues(alpha: 0.16)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round;
-    final Path rute = Path()
-      ..moveTo(size.width * 0.10, size.height * 0.88)
-      ..cubicTo(
-        size.width * 0.32,
-        size.height * 0.55,
-        size.width * 0.52,
-        size.height * 1.08,
-        size.width * 0.74,
-        size.height * 0.50,
-      )
-      ..cubicTo(
-        size.width * 0.83,
-        size.height * 0.28,
-        size.width * 0.88,
-        size.height * 0.30,
-        size.width * 0.93,
-        size.height * 0.20,
-      );
-    for (final metric in rute.computeMetrics()) {
-      double jarak = 0;
-      while (jarak < metric.length) {
-        final double akhir = (jarak + 6).clamp(0, metric.length);
-        canvas.drawPath(metric.extractPath(jarak, akhir), garis);
-        jarak += 13;
-      }
-    }
-
-    final Offset awal = Offset(size.width * 0.10, size.height * 0.88);
-    final Offset tujuan = Offset(size.width * 0.93, size.height * 0.20);
-    canvas.drawCircle(
-      awal,
-      4,
-      Paint()..color = AppColors.surface,
-    );
-    canvas.drawCircle(
-      awal,
-      4,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..color = AppColors.primary.withValues(alpha: 0.45),
-    );
-    canvas.drawCircle(
-      tujuan,
-      5.4,
-      Paint()..color = AppColors.blue.withValues(alpha: 0.25),
-    );
-    canvas.drawCircle(
-      tujuan,
-      2.4,
-      Paint()..color = AppColors.blue,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _RouteBannerPainter oldDelegate) => false;
 }

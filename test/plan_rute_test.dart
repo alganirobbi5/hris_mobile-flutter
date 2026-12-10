@@ -171,44 +171,6 @@ void main() {
     expect(find.text('Hapus'), findsNothing);
   });
 
-  testWidgets('filter bulan menyaring daftar agenda', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: PlanRuteScreen(
-          loader: () async => const PlanRuteResult(
-            isHr: false,
-            items: <PlanRuteItem>[
-              PlanRuteItem(
-                id: 1,
-                judul: 'Agenda Desember',
-                tanggal: '2026-12-09',
-                alamat: 'Jakarta',
-              ),
-              PlanRuteItem(
-                id: 2,
-                judul: 'Agenda Januari',
-                tanggal: '2027-01-05',
-                alamat: 'Bandung',
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    await pumpHinggaTenang(tester);
-
-    expect(find.text('Agenda Desember'), findsOneWidget);
-    expect(find.text('Agenda Januari'), findsOneWidget);
-
-    await tester.tap(find.text('Jan 2027'));
-    await tester.pump();
-
-    expect(find.text('Agenda Januari'), findsOneWidget);
-    expect(find.text('Agenda Desember'), findsNothing);
-  });
-
   testWidgets('form Route Plan karyawan menyimpan data', (
     WidgetTester tester,
   ) async {
