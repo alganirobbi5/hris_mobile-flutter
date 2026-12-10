@@ -35,12 +35,6 @@ class _SplashAfterLoginScreenState extends State<SplashAfterLoginScreen>
     return name.isEmpty ? 'HRIS Dignity' : name;
   }
 
-  String get _initial {
-    final String name = _companyName.trim();
-    if (name.isEmpty) return 'H';
-    return String.fromCharCode(name.runes.first).toUpperCase();
-  }
-
   String _logo = '';
 
   void _muatLogoDariPenyimpanan() {
@@ -87,14 +81,11 @@ class _SplashAfterLoginScreenState extends State<SplashAfterLoginScreen>
   }
 
   Widget _logoFallback() {
-    return Center(
-      child: Text(
-        _initial,
-        style: const TextStyle(
-          fontSize: 46,
-          fontWeight: FontWeight.w900,
-          color: AppColors.primary,
-        ),
+    return const Center(
+      child: Icon(
+        Icons.business_rounded,
+        size: 46,
+        color: AppColors.primary,
       ),
     );
   }
@@ -140,9 +131,6 @@ class _SplashAfterLoginScreenState extends State<SplashAfterLoginScreen>
 
   @override
   Widget build(BuildContext context) {
-    final double ghostSize =
-        (MediaQuery.sizeOf(context).shortestSide * 0.9).clamp(220.0, 380.0);
-
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FC),
       body: AnimatedBuilder(
@@ -158,21 +146,6 @@ class _SplashAfterLoginScreenState extends State<SplashAfterLoginScreen>
             children: <Widget>[
               Positioned.fill(
                 child: CustomPaint(painter: _AuroraPainter(_loop)),
-              ),
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: Center(
-                    child: Text(
-                      _initial,
-                      style: TextStyle(
-                        fontSize: ghostSize,
-                        fontWeight: FontWeight.w900,
-                        height: 1,
-                        color: AppColors.textPrimary.withValues(alpha: 0.035),
-                      ),
-                    ),
-                  ),
-                ),
               ),
               SafeArea(
                 child: Padding(

@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
+import '../services/company_profile.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/app_toast.dart';
@@ -186,6 +187,12 @@ class _LoginScreenState extends State<LoginScreen> {
         }
 
         if (!mounted) return;
+
+        // Ambil profil perusahaan (termasuk logo) sebelum splash tampil agar
+        // layar loading tidak menampilkan placeholder.
+        try {
+          await CompanyProfile.fetch().timeout(const Duration(seconds: 4));
+        } catch (_) {}
 
         if (!mounted) return;
         AppToast.success('Login Berhasil');
