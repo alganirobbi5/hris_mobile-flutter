@@ -27,6 +27,9 @@ class PengumumanItem {
     this.targetDivisionId,
     this.targetDivisionName,
     this.targetEmployeeIds = const <int>[],
+    this.likesCount = 0,
+    this.commentsCount = 0,
+    this.likedByMe = false,
   });
 
   final int? id;
@@ -45,6 +48,9 @@ class PengumumanItem {
   final int? targetDivisionId;
   final String? targetDivisionName;
   final List<int> targetEmployeeIds;
+  final int likesCount;
+  final int commentsCount;
+  final bool likedByMe;
 
   String get targetLabel {
     final String type = (targetType ?? targetPenerima ?? 'all').toLowerCase();
@@ -198,7 +204,31 @@ class PengumumanItem {
               '',
             ),
       targetEmployeeIds: _idListDari(json['target_employee_ids'] ?? json['recipient_employee_ids']),
+      likesCount: _angkaDari(
+        json['likes_count'] ?? json['jumlah_like'] ?? json['like_count'],
+      ),
+      commentsCount: _angkaDari(
+        json['comments_count'] ??
+            json['jumlah_komentar'] ??
+            json['comment_count'],
+      ),
+      likedByMe: _boolDari(
+        json['liked_by_me'] ?? json['is_liked'] ?? json['liked'],
+      ),
     );
+  }
+
+  static int _angkaDari(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString().trim() ?? '') ?? 0;
+  }
+
+  static bool _boolDari(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) return value == 1;
+    final String text = value?.toString().trim().toLowerCase() ?? '';
+    return text == 'true' || text == '1' || text == 'ya';
   }
 
   static List<int> _idListDari(dynamic value) {
@@ -281,6 +311,42 @@ class PengumumanItem {
   static int _epochKeMilidetik(int value) {
     final bool inSeconds = value.abs() < 100000000000;
     return inSeconds ? value * 1000 : value;
+  }
+}
+
+class PengumumanLikeResult {
+  const PengumumanLikeResult({required this.liked, required this.likesCount});
+
+  final bool liked;
+  final int likesCount;
+}
+
+class PengumumanComment {
+  const PengumumanComment({
+    required this.id,
+    required this.nama,
+    required this.comment,
+    required this.createdAt,
+  });
+
+  final int id;
+  final String nama;
+  final String comment;
+  final String createdAt;
+
+  factory PengumumanComment.fromJson(Map<String, dynamic> json) {
+    return PengumumanComment(
+      id: PengumumanItem._angkaDari(json['id']),
+      nama: PengumumanItem._textOf(
+        json['nama'] ?? json['name'] ?? json['username'],
+        'Karyawan',
+      ),
+      comment: PengumumanItem._textOf(json['comment'] ?? json['komentar'], ''),
+      createdAt: PengumumanItem._textOf(
+        json['created_at'] ?? json['tanggal'],
+        '',
+      ),
+    );
   }
 }
 
@@ -375,5 +441,135 @@ class PengumumanService {
         'Gagal terhubung ke server. Periksa koneksi lalu coba lagi.',
       );
     }
+  }
+
+  static Future<PengumumanLikeResult> toggleLike(
+    int noticeId, {
+    http.Client? client,
+  }) async {
+    final Map<String, dynamic> body = await _post(
+      <String, dynamic>{'action': 'toggle_like', 'id': noticeId},
+      client,
+    );
+    final dynamic liked = body['liked'];
+    return PengumumanLikeResult(
+      liked: liked == true || liked == 1 || liked?.toString() == 'true',
+      likesCount: _intDari(body['likes_count']),
+    );
+  }
+
+  static Future<List<PengumumanComment>> comments(
+    int noticeId, {
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final String? token = await AppSession.resolveToken();
+      final http.Response response = await httpClient
+          .get(
+            ApiConfig.uri('pengumuman.php').replace(
+              queryParameters: <String, String>{
+                'action': 'comments',
+                'id': '$noticeId',
+              },
+            ),
+            headers: ApiConfig.authHeaders(token),
+          )
+          .timeout(timeout);
+      final Map<String, dynamic> body = _decodeMap(response.body);
+      if (response.statusCode != 200 || body['success'] == false) {
+        throw PengumumanServiceException(
+          _pesanServer(body, 'Gagal memuat komentar.'),
+        );
+      }
+      final dynamic raw = body['data'];
+      return raw is List
+          ? raw
+              .whereType<Map<String, dynamic>>()
+              .map(PengumumanComment.fromJson)
+              .toList()
+          : const <PengumumanComment>[];
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static Future<PengumumanComment> addComment(
+    int noticeId,
+    String comment, {
+    http.Client? client,
+  }) async {
+    final Map<String, dynamic> body = await _post(
+      <String, dynamic>{
+        'action': 'comment',
+        'id': noticeId,
+        'comment': comment.trim(),
+      },
+      client,
+    );
+    final dynamic raw = body['data'];
+    if (raw is Map<String, dynamic>) {
+      return PengumumanComment.fromJson(raw);
+    }
+    return PengumumanComment(
+      id: 0,
+      nama: '',
+      comment: comment.trim(),
+      createdAt: '',
+    );
+  }
+
+  static Future<Map<String, dynamic>> _post(
+    Map<String, dynamic> body,
+    http.Client? client,
+  ) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final String? token = await AppSession.resolveToken();
+      final http.Response response = await httpClient
+          .post(
+            ApiConfig.uri('pengumuman.php'),
+            headers: ApiConfig.authHeaders(token),
+            body: jsonEncode(body),
+          )
+          .timeout(timeout);
+      final Map<String, dynamic> decoded = _decodeMap(response.body);
+      if (response.statusCode < 200 ||
+          response.statusCode >= 300 ||
+          decoded['success'] == false) {
+        throw PengumumanServiceException(
+          _pesanServer(
+            decoded,
+            'Gagal memproses pengumuman (HTTP ${response.statusCode}).',
+          ),
+        );
+      }
+      return decoded;
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
+  static Map<String, dynamic> _decodeMap(String body) {
+    try {
+      final dynamic decoded = jsonDecode(body);
+      return decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+    } on FormatException {
+      return <String, dynamic>{};
+    }
+  }
+
+  static String _pesanServer(Map<String, dynamic> body, String fallback) {
+    final String message =
+        (body['message'] ?? body['error'] ?? '').toString().trim();
+    return message.isEmpty ? fallback : message;
+  }
+
+  static int _intDari(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString().trim() ?? '') ?? 0;
   }
 }

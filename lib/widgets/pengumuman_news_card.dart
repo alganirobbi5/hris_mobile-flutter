@@ -4,6 +4,7 @@ import '../models/lampiran_pengumuman.dart';
 import '../services/pengumuman_service.dart';
 import '../theme/app_theme.dart';
 import 'lampiran_preview.dart';
+import 'pengumuman_interaksi_bar.dart';
 
 class PengumumanNewsCard extends StatelessWidget {
   const PengumumanNewsCard({
@@ -225,6 +226,10 @@ class PengumumanNewsCard extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 10),
+        const Divider(height: 1, color: AppColors.border),
+        const SizedBox(height: 2),
+        PengumumanInteraksiBar(item: item),
       ],
     );
 

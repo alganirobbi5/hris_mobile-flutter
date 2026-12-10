@@ -2,9 +2,11 @@
 import 'package:intl/intl.dart';
 
 import '../models/lampiran_pengumuman.dart';
+import '../services/pengumuman_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/lampiran_preview.dart';
+import '../widgets/pengumuman_interaksi_bar.dart';
 
 class DetailPengumumanScreen extends StatelessWidget {
   const DetailPengumumanScreen({
@@ -17,6 +19,7 @@ class DetailPengumumanScreen extends StatelessWidget {
     this.lampiran,
     this.namaLampiran,
     this.targetPenerima,
+    this.item,
   });
 
   final String judul;
@@ -27,6 +30,7 @@ class DetailPengumumanScreen extends StatelessWidget {
   final String? lampiran;
   final String? namaLampiran;
   final String? targetPenerima;
+  final PengumumanItem? item;
 
   @override
   Widget build(BuildContext context) {
@@ -213,6 +217,12 @@ class DetailPengumumanScreen extends StatelessWidget {
                     shareText: judul,
                   ),
                 ],
+              ],
+              if (item != null) ...<Widget>[
+                const SizedBox(height: 24),
+                const Divider(height: 1, color: AppColors.border),
+                const SizedBox(height: 2),
+                PengumumanInteraksiBar(item: item!),
               ],
             ],
           ),
