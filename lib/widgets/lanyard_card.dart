@@ -143,8 +143,12 @@ class _LanyardCardState extends State<LanyardCard>
   }
 
   Widget _buildStrap() {
+    final double lebar = min(
+      210.0,
+      MediaQuery.sizeOf(context).width * 0.65,
+    );
     return SizedBox(
-      width: 210,
+      width: lebar,
       height: 58,
       child: CustomPaint(painter: const _StrapPainter()),
     );
@@ -210,6 +214,7 @@ class _LanyardCardState extends State<LanyardCard>
 
   Widget _buildFrontCard() {
     final bool punyaNoHp = widget.mobileNo.trim().isNotEmpty;
+    final bool sempit = MediaQuery.sizeOf(context).width < 360;
     return Container(
       width: double.infinity,
       decoration: _cardDecoration(),
@@ -242,7 +247,12 @@ class _LanyardCardState extends State<LanyardCard>
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+              padding: EdgeInsets.fromLTRB(
+                sempit ? 14 : 18,
+                16,
+                sempit ? 14 : 18,
+                18,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
@@ -293,8 +303,8 @@ class _LanyardCardState extends State<LanyardCard>
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
                       Container(
-                        width: 78,
-                        height: 92,
+                        width: sempit ? 66 : 78,
+                        height: sempit ? 80 : 92,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
@@ -334,24 +344,29 @@ class _LanyardCardState extends State<LanyardCard>
                             const SizedBox(height: 6),
                             Row(
                               children: <Widget>[
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 9,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    widget.role.trim().isEmpty
-                                        ? 'Employee'
-                                        : widget.role.trim(),
-                                    style: const TextStyle(
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.7,
-                                      color: Colors.white,
+                                Flexible(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.2),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      widget.role.trim().isEmpty
+                                          ? 'Employee'
+                                          : widget.role.trim(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.7,
+                                        color: Colors.white,
+                                      ),
                                     ),
                                   ),
                                 ),

@@ -37,6 +37,7 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
   String _companyName = CompanyConfig.namaPerusahaan;
   String _companyCode = CompanyConfig.namaPerusahaan;
   bool _isLoading = true;
+  String? _error;
   List<KaryawanItem> _karyawan = const <KaryawanItem>[];
 
   @override
@@ -64,7 +65,10 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
 
   Future<void> _fetchKaryawan() async {
     if (!mounted) return;
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     try {
       final List<KaryawanItem> hasil =
           await KaryawanService.fetchAll(client: _httpClient);
@@ -78,6 +82,7 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
       setState(() {
         _karyawan = const <KaryawanItem>[];
         _isLoading = false;
+        _error = 'Gagal memuat daftar karyawan.';
       });
     }
   }
@@ -173,7 +178,7 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
           const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
-            child: OutlinedButton.icon(
+            child: FilledButton.icon(
               onPressed: punyaNoHp
                   ? () => WhatsAppHelper.openChat(
                         context,
@@ -183,9 +188,8 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
                   : null,
               icon: const Icon(Icons.chat_bubble_outline, size: 17),
               label: const Text('Chat WhatsApp'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                minimumSize: const Size.fromHeight(44),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(46),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -197,96 +201,201 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
     );
   }
   @override
+  @override
   Widget build(BuildContext context) {
     final List<KaryawanItem> tampil = _filtered;
+    final bool sempit = MediaQuery.sizeOf(context).width < 420;
     return Scaffold(
       appBar: const GlassAppBar(title: Text('Hubungi Karyawan')),
       body: SafeArea(
         top: false,
         child: AppRefreshIndicator(
           onRefresh: _fetchKaryawan,
-          child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              _header(),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _searchController,
-                onChanged: (String value) => setState(() => _query = value),
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Cari nama, username, atau No. HP karyawan...',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: _query.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'Bersihkan pencarian',
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _query = '');
-                          },
-                          icon: const Icon(Icons.close_rounded),
-                        ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  sempit ? 14 : 20,
+                  12,
+                  sempit ? 14 : 20,
+                  0,
                 ),
-              ),
-              const SizedBox(height: 12),
-              if (_isLoading)
-                const Expanded(
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (tampil.isEmpty)
-                Expanded(
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    _header(),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _searchController,
+                      onChanged: (String value) =>
+                          setState(() => _query = value),
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: 'Cari nama, username, atau No. HP karyawan...',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        suffixIcon: _query.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Bersihkan pencarian',
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _query = '');
+                                },
+                                icon: const Icon(Icons.close_rounded),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
                       children: <Widget>[
-                        Container(
-                          width: 54,
-                          height: 54,
-                          decoration: BoxDecoration(
-                            color: AppColors.field,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: const Icon(
-                            Icons.people_outline_rounded,
-                            color: AppColors.textSecondary,
+                        const Expanded(
+                          child: Text(
+                            'Daftar Karyawan',
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        Text(
-                          _karyawan.isEmpty
-                              ? 'Belum ada karyawan untuk dihubungi.'
-                              : 'Tidak ada karyawan yang cocok.',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '${tampil.length}',
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                )
-              else
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    itemCount: tampil.length,
-                    itemBuilder: (BuildContext context, int index) =>
-                        _buildKartu(tampil[index]),
-                  ),
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: _isLoading
+                          ? _skeleton()
+                          : _error != null
+                              ? _errorState()
+                              : tampil.isEmpty
+                                  ? _emptyState()
+                                  : ListView.builder(
+                                      padding: const EdgeInsets.only(bottom: 24),
+                                      itemCount: tampil.length,
+                                      itemBuilder:
+                                          (BuildContext context, int index) =>
+                                              _buildKartu(tampil[index]),
+                                    ),
+                    ),
+                  ],
                 ),
-            ],
+              ),
+            ),
           ),
-        ),
         ),
       ),
     );
   }
 
+  Widget _skeleton() {
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      children: <Widget>[
+        for (int i = 0; i < 2; i++)
+          Container(
+            height: 360,
+            margin: const EdgeInsets.only(bottom: 16),
+            decoration: BoxDecoration(
+              color: AppColors.field,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.border),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _errorState() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              color: AppColors.danger.withValues(alpha: 0.08),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: AppColors.danger.withValues(alpha: 0.25),
+              ),
+            ),
+            child: const Icon(
+              Icons.cloud_off_rounded,
+              color: AppColors.danger,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            _error ?? 'Gagal memuat daftar karyawan.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _fetchKaryawan,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Coba lagi'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyState() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              color: AppColors.field,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.border),
+            ),
+            child: const Icon(
+              Icons.people_outline_rounded,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            _karyawan.isEmpty
+                ? 'Belum ada karyawan untuk dihubungi.'
+                : 'Tidak ada karyawan yang cocok.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
   Widget _header() {
     return Container(
       padding: const EdgeInsets.all(16),
