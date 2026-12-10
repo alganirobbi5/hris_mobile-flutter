@@ -1,13 +1,12 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../config/api_config.dart';
 import '../services/app_session.dart';
 import '../services/company_profile.dart';
 import '../theme/app_theme.dart';
+import '../widgets/company_logo_view.dart';
 import 'main_screen.dart';
 
 class SplashAfterLoginScreen extends StatefulWidget {
@@ -28,66 +27,14 @@ class _SplashAfterLoginScreenState extends State<SplashAfterLoginScreen>
   late final AnimationController _entrance;
   late final AnimationController _loop;
   Timer? _navigateTimer;
+  Timer? _logoTimer;
+  bool _waktuCukup = false;
+  bool _logoSelesai = false;
 
   String get _companyName {
     final String name = AppSession.getCompanyName()?.trim() ??
         CompanyProfile.current.name.trim();
     return name.isEmpty ? 'HRIS Dignity' : name;
-  }
-
-  String _logo = '';
-
-  void _muatLogoDariPenyimpanan() {
-    CompanyProfile.load().then((CompanyProfileData data) {
-      if (!mounted) return;
-      setState(() => _logo = data.logo);
-    });
-  }
-
-  /// Logo perusahaan untuk layar loading; bukan logo aplikasi.
-  Widget _logoPerusahaan() {
-    final String logo = _logo.trim();
-    if (logo.startsWith('data:image/')) {
-      final int comma = logo.indexOf(',');
-      if (comma > 0) {
-        try {
-          return Padding(
-            padding: const EdgeInsets.all(8),
-            child: Image.memory(
-              base64Decode(logo.substring(comma + 1)),
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => _logoFallback(),
-            ),
-          );
-        } catch (_) {
-          // lanjut ke fallback
-        }
-      }
-    }
-    if (logo.isNotEmpty) {
-      final String url = ApiConfig.resolveFileUrl(logo);
-      if (url.isNotEmpty) {
-        return Padding(
-          padding: const EdgeInsets.all(8),
-          child: Image.network(
-            url,
-            fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => _logoFallback(),
-          ),
-        );
-      }
-    }
-    return _logoFallback();
-  }
-
-  Widget _logoFallback() {
-    return const Center(
-      child: Icon(
-        Icons.business_rounded,
-        size: 46,
-        color: AppColors.primary,
-      ),
-    );
   }
 
   @override
@@ -103,21 +50,39 @@ class _SplashAfterLoginScreenState extends State<SplashAfterLoginScreen>
     )..repeat();
 
     _navigateTimer = Timer(const Duration(milliseconds: 3000), () {
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const MainScreen()),
-      );
+      _waktuCukup = true;
+      _cobaNavigasi();
     });
+    _logoTimer = Timer(const Duration(milliseconds: 4500), () {
+      _logoSelesai = true;
+      _cobaNavigasi();
+    });
+    _siapkanLogo();
+  }
 
-    _muatLogoDariPenyimpanan();
-    CompanyProfile.revision.addListener(_muatLogoDariPenyimpanan);
-    unawaited(CompanyProfile.fetch().catchError((Object _) => null));
+  Future<void> _siapkanLogo() async {
+    try {
+      await CompanyProfile.fetch().timeout(const Duration(seconds: 2));
+    } catch (_) {
+      // Logo tersimpan tetap dipakai bila server lambat.
+    }
+    _logoSelesai = true;
+    _cobaNavigasi();
+  }
+
+  void _cobaNavigasi() {
+    if (!mounted || !_waktuCukup || !_logoSelesai) return;
+    _navigateTimer?.cancel();
+    _logoTimer?.cancel();
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => const MainScreen()),
+    );
   }
 
   @override
   void dispose() {
-    CompanyProfile.revision.removeListener(_muatLogoDariPenyimpanan);
     _navigateTimer?.cancel();
+    _logoTimer?.cancel();
     _entrance.dispose();
     _loop.dispose();
     super.dispose();
@@ -156,7 +121,9 @@ class _SplashAfterLoginScreenState extends State<SplashAfterLoginScreen>
                       _LogoMark(
                         progress: logoIn,
                         pulse: pulse,
-                        logo: _logoPerusahaan(),
+                        logo: const CompanyLogoView(
+                          padding: EdgeInsets.all(8),
+                        ),
                       ),
                       const SizedBox(height: 30),
                       Opacity(
