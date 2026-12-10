@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../services/app_session.dart';
 import '../services/plan_rute_service.dart';
@@ -42,6 +43,9 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
   bool _isLoading = true;
   String? _error;
   String _query = '';
+  String? _filterBulan;
+  String _filterPembuat = 'Semua Pembuat';
+  bool _terbaruDulu = true;
 
   @override
   void initState() {
@@ -66,6 +70,20 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
         _items = hasil.items;
         _isHr = hasil.isHr || AppSession.isHr;
         _isLoading = false;
+        if (_filterBulan != null &&
+            !hasil.items.any((PlanRuteItem item) {
+              final DateTime? tanggal = item.tanggalDate;
+              return tanggal != null &&
+                  '${tanggal.year}-${tanggal.month}' == _filterBulan;
+            })) {
+          _filterBulan = null;
+        }
+        if (_filterPembuat != 'Semua Pembuat' &&
+            !hasil.items.any(
+              (PlanRuteItem item) => item.createdBy == _filterPembuat,
+            )) {
+          _filterPembuat = 'Semua Pembuat';
+        }
       });
     } catch (e) {
       if (!mounted) return;
@@ -80,15 +98,57 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
 
   List<PlanRuteItem> get _terfilter {
     final String q = _query.trim().toLowerCase();
-    if (q.isEmpty) return _items;
-    return _items
-        .where(
-          (PlanRuteItem item) =>
-              item.judul.toLowerCase().contains(q) ||
-              item.alamat.toLowerCase().contains(q) ||
-              item.createdBy.toLowerCase().contains(q),
-        )
-        .toList();
+    final List<PlanRuteItem> hasil = _items.where((PlanRuteItem item) {
+      if (q.isNotEmpty) {
+        final bool cocok = item.judul.toLowerCase().contains(q) ||
+            item.alamat.toLowerCase().contains(q) ||
+            item.createdBy.toLowerCase().contains(q);
+        if (!cocok) return false;
+      }
+      if (_filterBulan != null) {
+        final DateTime? tanggal = item.tanggalDate;
+        final String key =
+            tanggal == null ? '' : '${tanggal.year}-${tanggal.month}';
+        if (key != _filterBulan) return false;
+      }
+      if (_isHr &&
+          _filterPembuat != 'Semua Pembuat' &&
+          item.createdBy != _filterPembuat) {
+        return false;
+      }
+      return true;
+    }).toList();
+    hasil.sort((PlanRuteItem a, PlanRuteItem b) {
+      final int banding = (a.tanggalDate ?? DateTime(1970))
+          .compareTo(b.tanggalDate ?? DateTime(1970));
+      return _terbaruDulu ? -banding : banding;
+    });
+    return hasil;
+  }
+
+  List<MapEntry<String, String>> get _bulanTersedia {
+    final Map<String, String> map = <String, String>{};
+    for (final PlanRuteItem item in _items) {
+      final DateTime? tanggal = item.tanggalDate;
+      if (tanggal == null) continue;
+      map['${tanggal.year}-${tanggal.month}'] =
+          '${_bulan[tanggal.month - 1]} ${tanggal.year}';
+    }
+    final List<MapEntry<String, String>> entries = map.entries.toList()
+      ..sort(
+        (MapEntry<String, String> a, MapEntry<String, String> b) =>
+            b.key.compareTo(a.key),
+      );
+    return entries;
+  }
+
+  List<String> get _pembuatTersedia {
+    final Set<String> set = <String>{};
+    for (final PlanRuteItem item in _items) {
+      if (item.createdBy.isNotEmpty) set.add(item.createdBy);
+    }
+    final List<String> hasil = set.toList()..sort();
+    return hasil;
   }
 
   int get _jumlahBulanIni {
@@ -152,6 +212,22 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
         item == null ? 'Plan Rute berhasil dibuat.' : 'Plan Rute diperbarui.',
       );
       await _muat();
+    }
+  }
+
+  Future<void> _bukaDetail(PlanRuteItem item) async {
+    final String? aksi = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _PlanDetailSheet(item: item, isHr: _isHr),
+    );
+    if (!mounted || aksi == null) return;
+    if (aksi == 'edit') {
+      await _bukaForm(item: item);
+    } else if (aksi == 'hapus') {
+      await _hapus(item);
     }
   }
 
@@ -235,23 +311,8 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 120),
             children: <Widget>[
               _header(),
-              if (_isHr) ...<Widget>[
-                const SizedBox(height: 14),
-                TextField(
-                  onChanged: (String value) => setState(() => _query = value),
-                  decoration: InputDecoration(
-                    hintText: 'Cari nama, judul, atau alamat...',
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: _query.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Bersihkan pencarian',
-                            onPressed: () => setState(() => _query = ''),
-                            icon: const Icon(Icons.close_rounded),
-                          ),
-                  ),
-                ),
-              ],
+              const SizedBox(height: 14),
+              _filterBar(),
               const SizedBox(height: 18),
               Row(
                 children: <Widget>[
@@ -442,6 +503,131 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
     );
   }
 
+  Widget _filterBar() {
+    final List<MapEntry<String, String>> bulan = _bulanTersedia;
+    final List<String> pembuat = _pembuatTersedia;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        TextField(
+          onChanged: (String value) => setState(() => _query = value),
+          decoration: InputDecoration(
+            hintText: _isHr
+                ? 'Cari nama, judul, atau alamat...'
+                : 'Cari judul atau alamat...',
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: _query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Bersihkan pencarian',
+                    onPressed: () => setState(() => _query = ''),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+          ),
+        ),
+        if (bulan.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: <Widget>[
+                _filterChip(
+                  label: 'Semua',
+                  selected: _filterBulan == null,
+                  onTap: () => setState(() => _filterBulan = null),
+                ),
+                for (final MapEntry<String, String> entry in bulan) ...<Widget>[
+                  const SizedBox(width: 6),
+                  _filterChip(
+                    label: entry.value,
+                    selected: _filterBulan == entry.key,
+                    onTap: () => setState(
+                      () => _filterBulan =
+                          _filterBulan == entry.key ? null : entry.key,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 10),
+        Row(
+          children: <Widget>[
+            if (_isHr)
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  initialValue: _filterPembuat,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Pembuat',
+                    prefixIcon: Icon(Icons.person_search_outlined),
+                    isDense: true,
+                  ),
+                  items: <String>['Semua Pembuat', ...pembuat]
+                      .map(
+                        (String value) => DropdownMenuItem<String>(
+                          value: value,
+                          child: Text(value, overflow: TextOverflow.ellipsis),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (String? value) {
+                    if (value != null) {
+                      setState(() => _filterPembuat = value);
+                    }
+                  },
+                ),
+              )
+            else
+              const Spacer(),
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
+              tooltip: _terbaruDulu ? 'Urutkan terlama' : 'Urutkan terbaru',
+              onPressed: () => setState(() => _terbaruDulu = !_terbaruDulu),
+              icon: Icon(
+                _terbaruDulu
+                    ? Icons.arrow_downward_rounded
+                    : Icons.arrow_upward_rounded,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _filterChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : AppColors.surface,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected
+                ? AppColors.primary
+                : AppColors.primary.withValues(alpha: 0.25),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: selected ? Colors.white : AppColors.primary,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _timelineItem(PlanRuteItem item, int index, int total) {
     final bool last = index == total - 1;
     return IntrinsicHeight(
@@ -468,7 +654,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
           Expanded(
             child: Padding(
               padding: EdgeInsets.only(bottom: last ? 0 : 14),
-              child: _card(item),
+              child: _card(item, index: index),
             ),
           ),
         ],
@@ -511,113 +697,148 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
     );
   }
 
-  Widget _card(PlanRuteItem item) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 6, 12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: AppColors.textPrimary.withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    item.judul,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                      height: 1.3,
-                    ),
+  Widget _card(PlanRuteItem item, {int index = 0}) {
+    final Color pinColor = <Color>[
+      AppColors.primary,
+      AppColors.blue,
+      AppColors.warning,
+    ][index % 3];
+    return Padding(
+      padding: const EdgeInsets.only(top: 9),
+      child: Transform.rotate(
+        angle: (index.isEven ? -1 : 1) * 0.006,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => _bukaDetail(item),
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(14, 17, 14, 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.border),
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(
+                        color: AppColors.textPrimary.withValues(alpha: 0.07),
+                        blurRadius: 14,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(
+                                item.judul,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                  height: 1.3,
+                                ),
+                              ),
+                            ),
+                          ),
+                          PopupMenuButton<String>(
+                            tooltip: 'Aksi plan',
+                            icon: const Icon(
+                              Icons.more_horiz_rounded,
+                              color: AppColors.textSecondary,
+                            ),
+                            onSelected: (String value) {
+                              if (value == 'edit') {
+                                _bukaForm(item: item);
+                              } else {
+                                _hapus(item);
+                              }
+                            },
+                            itemBuilder: (_) => const <PopupMenuEntry<String>>[
+                              PopupMenuItem<String>(
+                                value: 'edit',
+                                child: Row(
+                                  children: <Widget>[
+                                    Icon(Icons.edit_outlined, size: 18),
+                                    SizedBox(width: 8),
+                                    Text('Edit'),
+                                  ],
+                                ),
+                              ),
+                              PopupMenuItem<String>(
+                                value: 'hapus',
+                                child: Row(
+                                  children: <Widget>[
+                                    Icon(Icons.delete_outline_rounded, size: 18),
+                                    SizedBox(width: 8),
+                                    Text('Hapus'),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          const Icon(
+                            Icons.place_outlined,
+                            size: 14,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              item.alamat,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                height: 1.4,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 9),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: <Widget>[
+                          _chip(
+                            Icons.event_outlined,
+                            _formatTanggal(item.tanggalDate),
+                          ),
+                          if (_isHr && item.createdBy.isNotEmpty)
+                            _chip(
+                              Icons.person_outline_rounded,
+                              item.createdBy,
+                            ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ),
-              PopupMenuButton<String>(
-                tooltip: 'Aksi plan',
-                icon: const Icon(
-                  Icons.more_horiz_rounded,
-                  color: AppColors.textSecondary,
-                ),
-                onSelected: (String value) {
-                  if (value == 'edit') {
-                    _bukaForm(item: item);
-                  } else {
-                    _hapus(item);
-                  }
-                },
-                itemBuilder: (_) => const <PopupMenuEntry<String>>[
-                  PopupMenuItem<String>(
-                    value: 'edit',
-                    child: Row(
-                      children: <Widget>[
-                        Icon(Icons.edit_outlined, size: 18),
-                        SizedBox(width: 8),
-                        Text('Edit'),
-                      ],
-                    ),
-                  ),
-                  PopupMenuItem<String>(
-                    value: 'hapus',
-                    child: Row(
-                      children: <Widget>[
-                        Icon(Icons.delete_outline_rounded, size: 18),
-                        SizedBox(width: 8),
-                        Text('Hapus'),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              const Icon(
-                Icons.place_outlined,
-                size: 14,
-                color: AppColors.primary,
-              ),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  item.alamat,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    height: 1.4,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 9),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: <Widget>[
-              _chip(Icons.event_outlined, _formatTanggal(item.tanggalDate)),
-              if (_isHr && item.createdBy.isNotEmpty)
-                _chip(Icons.person_outline_rounded, item.createdBy),
-            ],
-          ),
-        ],
+            ),
+            Positioned(
+              top: -7,
+              left: 0,
+              right: 0,
+              child: Center(child: _Pin(color: pinColor)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1041,4 +1262,269 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
       ),
     );
   }
+}
+
+class _PlanDetailSheet extends StatelessWidget {
+  const _PlanDetailSheet({required this.item, required this.isHr});
+
+  final PlanRuteItem item;
+  final bool isHr;
+
+  String get _tanggalTeks {
+    final DateTime? tanggal = item.tanggalDate;
+    if (tanggal == null) return item.tanggal;
+    return '${tanggal.day} '
+        '${_PlanRuteScreenState._bulan[tanggal.month - 1]} ${tanggal.year}';
+  }
+
+  Future<void> _bukaMaps(BuildContext context) async {
+    final Uri uri = Uri.parse(
+      'https://www.google.com/maps/search/?api=1&query='
+      '${Uri.encodeComponent(item.alamat)}',
+    );
+    try {
+      final bool berhasil = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!berhasil && context.mounted) {
+        AppToast.warning('Tidak dapat membuka peta.');
+      }
+    } catch (_) {
+      if (context.mounted) AppToast.warning('Tidak dapat membuka peta.');
+    }
+  }
+
+  Widget _detailRow(IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(icon, size: 15, color: AppColors.primary),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  label.toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.4,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          Container(
+            margin: const EdgeInsets.only(top: 14),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.border),
+              boxShadow: <BoxShadow>[
+                BoxShadow(
+                  color: AppColors.textPrimary.withValues(alpha: 0.12),
+                  blurRadius: 26,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: CustomPaint(
+              painter: const _PaperLinesPainter(),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(22, 28, 22, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    const Text(
+                      'DETAIL PLAN',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 2,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      item.judul,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        height: 1.25,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _detailRow(Icons.event_outlined, 'Tanggal', _tanggalTeks),
+                    _detailRow(Icons.place_outlined, 'Alamat', item.alamat),
+                    if (isHr && item.createdBy.isNotEmpty)
+                      _detailRow(
+                        Icons.person_outline_rounded,
+                        'Dibuat oleh',
+                        item.createdBy,
+                      ),
+                    if (item.createdAt.isNotEmpty)
+                      _detailRow(
+                        Icons.schedule_rounded,
+                        'Dibuat pada',
+                        item.createdAt,
+                      ),
+                    const SizedBox(height: 2),
+                    OutlinedButton.icon(
+                      onPressed: () => _bukaMaps(context),
+                      icon: const Icon(Icons.map_outlined, size: 18),
+                      label: const Text('Buka di Maps'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(46),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () =>
+                                Navigator.of(context).pop('hapus'),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                            ),
+                            label: const Text('Hapus'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.danger,
+                              side: BorderSide(
+                                color: AppColors.danger.withValues(alpha: 0.4),
+                              ),
+                              minimumSize: const Size.fromHeight(48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () => Navigator.of(context).pop('edit'),
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            label: const Text('Edit'),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Tutup'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: Center(child: _Pin(color: AppColors.primary, size: 18)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Pin extends StatelessWidget {
+  const _Pin({required this.color, this.size = 16});
+
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          center: const Alignment(-0.35, -0.4),
+          radius: 0.95,
+          colors: <Color>[Colors.white, color],
+        ),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.75),
+          width: 1,
+        ),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.22),
+            blurRadius: 5,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PaperLinesPainter extends CustomPainter {
+  const _PaperLinesPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint paint = Paint()
+      ..color = AppColors.primary.withValues(alpha: 0.05)
+      ..strokeWidth = 1;
+    for (double y = 70; y < size.height - 12; y += 28) {
+      canvas.drawLine(Offset(18, y), Offset(size.width - 18, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PaperLinesPainter oldDelegate) => false;
 }

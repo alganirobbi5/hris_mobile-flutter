@@ -99,6 +99,80 @@ void main() {
     expect(find.text('Survey lokasi'), findsNothing);
   });
 
+  testWidgets('mengetuk agenda membuka detail plan', (
+    WidgetTester tester,
+  ) async {
+    AppSession.role = 'hr';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlanRuteScreen(
+          loader: () async => const PlanRuteResult(
+            isHr: true,
+            items: <PlanRuteItem>[
+              PlanRuteItem(
+                id: 1,
+                judul: 'Kunjungan Bandung',
+                tanggal: '2026-12-09',
+                alamat: 'Jl. Asia Afrika 1',
+                createdBy: 'Andi HR',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await pumpHinggaTenang(tester);
+
+    await tester.tap(find.text('Kunjungan Bandung'));
+    await pumpHinggaTenang(tester);
+
+    expect(find.text('DETAIL PLAN'), findsOneWidget);
+    expect(find.text('ALAMAT'), findsOneWidget);
+    expect(find.text('DIBUAT OLEH'), findsOneWidget);
+    expect(find.text('Andi HR'), findsWidgets);
+    expect(find.text('Buka di Maps'), findsOneWidget);
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Hapus'), findsOneWidget);
+  });
+
+  testWidgets('filter bulan menyaring daftar agenda', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlanRuteScreen(
+          loader: () async => const PlanRuteResult(
+            isHr: false,
+            items: <PlanRuteItem>[
+              PlanRuteItem(
+                id: 1,
+                judul: 'Agenda Desember',
+                tanggal: '2026-12-09',
+                alamat: 'Jakarta',
+              ),
+              PlanRuteItem(
+                id: 2,
+                judul: 'Agenda Januari',
+                tanggal: '2027-01-05',
+                alamat: 'Bandung',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await pumpHinggaTenang(tester);
+
+    expect(find.text('Agenda Desember'), findsOneWidget);
+    expect(find.text('Agenda Januari'), findsOneWidget);
+
+    await tester.tap(find.text('Jan 2027'));
+    await tester.pump();
+
+    expect(find.text('Agenda Januari'), findsOneWidget);
+    expect(find.text('Agenda Desember'), findsNothing);
+  });
+
   testWidgets('form Plan Rute menyimpan data HR beserta pembuat otomatis', (
     WidgetTester tester,
   ) async {
