@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/company_option_service.dart';
 import '../services/pengajuan_kategori_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_refresh_indicator.dart';
@@ -130,9 +131,11 @@ class _KelolaKategoriScreenState extends State<KelolaKategoriScreen> {
       if (!mounted) return;
       _focus.requestFocus();
       AppToast.success('Kategori ditambahkan.');
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      AppToast.error('Gagal menambah kategori.');
+      AppToast.error(
+        e is CompanyOptionException ? e.message : 'Gagal menambah kategori.',
+      );
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -180,9 +183,11 @@ class _KelolaKategoriScreenState extends State<KelolaKategoriScreen> {
       await _muat();
       if (!mounted) return;
       AppToast.success('Kategori dihapus.');
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      AppToast.error('Gagal menghapus kategori.');
+      AppToast.error(
+        e is CompanyOptionException ? e.message : 'Gagal menghapus kategori.',
+      );
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }

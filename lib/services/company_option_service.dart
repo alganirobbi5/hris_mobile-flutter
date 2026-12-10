@@ -155,10 +155,12 @@ class CompanyOptionService {
       final Map<String, dynamic> body = <String, dynamic>{
         'action': action,
         'group': group,
+        'option_group': group,
         'key': group,
         'type': group,
         'value': value,
         'name': value,
+        'label': value,
         'option': group,
         'option_name': group,
         'item': value,
