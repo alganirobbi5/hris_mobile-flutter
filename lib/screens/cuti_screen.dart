@@ -70,6 +70,7 @@ class _CutiScreenState extends State<CutiScreen>
   TimeOfDay? _jamMulai;
   TimeOfDay? _jamSelesai;
   int? _replacementId;
+  String? _penggantiError;
   List<_EmployeeOption> _employees = const [];
   List<LeaveLeader> _leaders = const <LeaveLeader>[];
   int? _selectedLeaderId;
@@ -339,11 +340,13 @@ class _CutiScreenState extends State<CutiScreen>
     }
     final DateTime? start = _startDate;
     final DateTime? end = _endDate;
-    if (start == null || end == null) return;
-    final int days = _calculateWorkingDays(start, end);
-    if (days > 0) {
-      _daysController.text = days.toString();
+    if (start == null || end == null) {
+      _daysController.text = '';
+      return;
     }
+    final int days = _calculateWorkingDays(start, end);
+    // Dihitung otomatis: hanya hari kerja Senin-Jumat.
+    _daysController.text = days > 0 ? days.toString() : '';
   }
 
   void _onKategoriChanged(String? value) {
@@ -474,6 +477,12 @@ class _CutiScreenState extends State<CutiScreen>
       return;
     }
 
+    if (_replacementId == null) {
+      setState(() => _penggantiError = 'Pilih karyawan pengganti');
+      _showMessage('Pilih karyawan pengganti terlebih dahulu');
+      return;
+    }
+
     if (!_formKey.currentState!.validate()) return;
 
     final int? employeeId = await AppSession.currentEmployeeId();
@@ -599,8 +608,39 @@ class _CutiScreenState extends State<CutiScreen>
       _jamMulai = null;
       _jamSelesai = null;
       _replacementId = null;
+      _penggantiError = null;
       _selectedLeaderId = null;
       _formResetToken++;
+    });
+  }
+
+  String? get _namaPengganti {
+    final int? id = _replacementId;
+    if (id == null) return null;
+    for (final _EmployeeOption employee in _employees) {
+      if (employee.id == id) return employee.name;
+    }
+    return null;
+  }
+
+  Future<void> _pilihPengganti() async {
+    final int? hasil = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _PilihPenggantiSheet(
+        employees: _employees,
+        selectedId: _replacementId,
+      ),
+    );
+    if (hasil == null || !mounted) return;
+    setState(() {
+      _replacementId = hasil;
+      _penggantiError = null;
     });
   }
 
@@ -1542,7 +1582,7 @@ class _CutiScreenState extends State<CutiScreen>
                         label: 'Jumlah Hari Kerja',
                         hint: 'Terisi otomatis',
                         controller: _daysController,
-                        keyboardType: TextInputType.number,
+                        readOnly: true,
                         suffixIcon: const Padding(
                           padding: EdgeInsets.only(right: 16),
                           child: Center(
@@ -1584,52 +1624,37 @@ class _CutiScreenState extends State<CutiScreen>
                         ),
                       ),
                       const SizedBox(height: 8),
-                      DropdownButtonFormField<int>(
+                      InkWell(
                         key: ValueKey<String>('pengganti_$_formResetToken'),
-                        initialValue: _replacementId,
-                        isExpanded: true,
-                        hint: Text(
-                          _isLoadingEmployees
-                              ? 'Memuat karyawan...'
-                              : (_employees.isEmpty
-                                  ? 'Belum ada karyawan tersedia'
-                                  : 'Pilih pengganti'),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: AppColors.textSecondary,
+                        onTap: _isLoadingEmployees || _employees.isEmpty
+                            ? null
+                            : _pilihPengganti,
+                        borderRadius: BorderRadius.circular(14),
+                        child: InputDecorator(
+                          decoration: InputDecoration(
+                            labelText: 'Karyawan Pengganti',
+                            prefixIcon: const Icon(Icons.swap_horiz_rounded),
+                            suffixIcon: const Icon(Icons.search_rounded),
+                            errorText: _penggantiError,
+                          ),
+                          child: Text(
+                            _namaPengganti ??
+                                (_isLoadingEmployees
+                                    ? 'Memuat karyawan...'
+                                    : (_employees.isEmpty
+                                        ? 'Belum ada karyawan tersedia'
+                                        : 'Cari dan pilih pengganti')),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: _namaPengganti == null
+                                  ? AppColors.textSecondary
+                                  : AppColors.textPrimary,
+                            ),
                           ),
                         ),
-                        icon: const Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          color: AppColors.textSecondary,
-                        ),
-                        items: _employees
-                            .map(
-                              (_EmployeeOption employee) =>
-                                  DropdownMenuItem<int>(
-                                value: employee.id,
-                                child: Text(
-                                  employee.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w500,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (int? value) {
-                          setState(() => _replacementId = value);
-                        },
-                        validator: (value) {
-                          if (value == null || value <= 0) {
-                            return 'Pilih karyawan pengganti';
-                          }
-                          return null;
-                        },
                       ),
                       if (!_isLoadingEmployees && _employees.isEmpty) ...[
                         const SizedBox(height: 8),
@@ -1971,4 +1996,159 @@ class _EmployeeOption {
 
   final int id;
   final String name;
+}
+
+class _PilihPenggantiSheet extends StatefulWidget {
+  const _PilihPenggantiSheet({required this.employees, this.selectedId});
+
+  final List<_EmployeeOption> employees;
+  final int? selectedId;
+
+  @override
+  State<_PilihPenggantiSheet> createState() => _PilihPenggantiSheetState();
+}
+
+class _PilihPenggantiSheetState extends State<_PilihPenggantiSheet> {
+  final TextEditingController _cari = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _cari.dispose();
+    super.dispose();
+  }
+
+  List<_EmployeeOption> get _filtered {
+    final String q = _query.trim().toLowerCase();
+    if (q.isEmpty) return widget.employees;
+    return widget.employees
+        .where((_EmployeeOption e) => e.name.toLowerCase().contains(q))
+        .toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double inset = MediaQuery.of(context).viewInsets.bottom;
+    final List<_EmployeeOption> tampil = _filtered;
+    return Padding(
+      padding: EdgeInsets.only(bottom: inset),
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.65,
+        child: Column(
+          children: <Widget>[
+            Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(top: 10),
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
+              child: Row(
+                children: <Widget>[
+                  const Expanded(
+                    child: Text(
+                      'Pilih Karyawan Pengganti',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Tutup',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: TextField(
+                controller: _cari,
+                autofocus: true,
+                onChanged: (String value) => setState(() => _query = value),
+                decoration: InputDecoration(
+                  hintText: 'Cari nama karyawan...',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Bersihkan',
+                          onPressed: () {
+                            _cari.clear();
+                            setState(() => _query = '');
+                          },
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                ),
+              ),
+            ),
+            const Divider(height: 1, color: AppColors.border),
+            Expanded(
+              child: tampil.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'Karyawan tidak ditemukan.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      itemCount: tampil.length,
+                      itemBuilder: (BuildContext context, int index) {
+                        final _EmployeeOption employee = tampil[index];
+                        final bool selected = employee.id == widget.selectedId;
+                        return ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor:
+                                AppColors.primary.withValues(alpha: 0.10),
+                            child: Text(
+                              employee.name.trim().isEmpty
+                                  ? 'K'
+                                  : employee.name
+                                      .trim()
+                                      .substring(0, 1)
+                                      .toUpperCase(),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                          title: Text(
+                            employee.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight:
+                                  selected ? FontWeight.w800 : FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          trailing: selected
+                              ? const Icon(
+                                  Icons.check_circle_rounded,
+                                  color: AppColors.primary,
+                                  size: 20,
+                                )
+                              : null,
+                          onTap: () => Navigator.of(context).pop(employee.id),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
