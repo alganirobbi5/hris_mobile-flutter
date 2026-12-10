@@ -91,7 +91,15 @@ class _RiwayatCutiIzinSemuaScreenState
       final List<_SemuaItem> merged = <_SemuaItem>[
         ...(results[0] as List<RiwayatCutiItem>).map(_dariCuti),
         ...(results[1] as List<IzinKeluarItem>).map(_dariIzin),
-      ]..sort((_SemuaItem a, _SemuaItem b) => b.urutan.compareTo(a.urutan));
+      ]..sort((_SemuaItem a, _SemuaItem b) {
+          // Pengajuan yang masih menunggu selalu di paling atas.
+          final bool aMenunggu =
+              a.status.toLowerCase().contains('menunggu');
+          final bool bMenunggu =
+              b.status.toLowerCase().contains('menunggu');
+          if (aMenunggu != bMenunggu) return aMenunggu ? -1 : 1;
+          return b.urutan.compareTo(a.urutan);
+        });
       if (!mounted) return;
       setState(() {
         _items = merged;

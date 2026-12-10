@@ -18,11 +18,11 @@ import '../services/leave_leader_service.dart';
 import '../services/karyawan_service.dart';
 import '../services/karyawan_option_service.dart';
 import '../theme/app_theme.dart';
-import '../utils/whatsapp_helper.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/section_card.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/app_refresh_indicator.dart';
+import 'riwayat_detail_screen.dart';
 
 class ApprovalCutiScreen extends StatefulWidget {
   const ApprovalCutiScreen({super.key, this.httpClient});
@@ -537,60 +537,91 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
 
   Future<void> _tampilkanDetailIzin(IzinKeluarItem item) async {
     final String namaLeader = _namaLeaderIzin(item);
-    await showDialog<void>(
-      context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: Text(
-          item.kategori.isEmpty ? 'Detail Pengajuan Izin Keluar' : item.kategori,
+    final bool isPending = _statusCode(item.status) == 1;
+    final bool bisaApprove = CutiApprovalAccess.canApprove(
+      isHr: _isHr,
+      isLeaveLeader: _isLeaveLeader,
+      isPending: isPending,
+      leaderUserId: item.leaderUserId,
+      currentUserId: AppSession.getUserId(),
+    );
+    final List<RiwayatDetailItem> detailItems = <RiwayatDetailItem>[
+      RiwayatDetailItem(label: 'Nama Karyawan', value: item.namaKaryawan),
+      RiwayatDetailItem(label: 'Status', value: _statusLabel(item.status)),
+      RiwayatDetailItem(label: 'Kategori', value: item.kategori),
+      RiwayatDetailItem(label: 'Alasan', value: item.alasan),
+      RiwayatDetailItem(label: 'Tanggal', value: _formatDate(item.tanggal)),
+      RiwayatDetailItem(label: 'Jam Keluar', value: item.jamKeluarPendek),
+      RiwayatDetailItem(label: 'Jam Kembali', value: item.jamKembaliPendek),
+      if (namaLeader.isNotEmpty)
+        RiwayatDetailItem(label: 'Ditujukan ke', value: namaLeader),
+      if (item.approvedByName.isNotEmpty)
+        RiwayatDetailItem(label: 'Diproses oleh', value: item.approvedByName),
+      if (item.catatanHr.isNotEmpty)
+        RiwayatDetailItem(label: 'Catatan', value: item.catatanHr),
+    ];
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext detailContext) => RiwayatDetailScreen(
+          title: item.kategori.isEmpty
+              ? 'Detail Pengajuan Izin Keluar'
+              : item.kategori,
+          category: 'Izin Keluar',
+          dateLabel: _formatDate(item.tanggal),
+          items: detailItems,
+          author: item.namaKaryawan,
+          authorIcon: Icons.person_outline_rounded,
+          statusLabel: _statusLabel(item.status),
+          statusColor: _statusColor(item.status),
+          showStatusBadge: false,
+          processStatus: _statusLabel(item.status),
+          processReason: item.catatanHr,
+          processApproverName: item.approvedByName,
+          processLeaderName: namaLeader,
+          processSubmissionTime: _formatDate(item.tanggal),
+          pipelineStyle: true,
+          processStep1Title: 'Diajukan',
+          processStep2Title: 'Menunggu',
+          processPendingSubtitle: 'Menunggu persetujuan',
+          processReplyTitle: 'CATATAN HR',
+          processReplyActor: 'HR',
+          actions: bisaApprove
+              ? <Widget>[
+                  FilledButton.icon(
+                    onPressed: () async {
+                      Navigator.of(detailContext).pop();
+                      await Future<void>.delayed(
+                        const Duration(milliseconds: 250),
+                      );
+                      if (!mounted) return;
+                      await _decideIzin(item, 'approved');
+                    },
+                    icon: const Icon(Icons.check_circle_outline, size: 18),
+                    label: const Text('Setujui'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.success,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      Navigator.of(detailContext).pop();
+                      await Future<void>.delayed(
+                        const Duration(milliseconds: 250),
+                      );
+                      if (!mounted) return;
+                      await _decideIzin(item, 'rejected');
+                    },
+                    icon: const Icon(Icons.cancel_outlined, size: 18),
+                    label: const Text('Tolak'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.danger,
+                      side: const BorderSide(color: AppColors.danger),
+                    ),
+                  ),
+                ]
+              : const <Widget>[],
         ),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _detailRow('Nama Karyawan', item.namaKaryawan),
-              if (item.employeeId > 0)
-                _detailRow('ID Karyawan', '${item.employeeId}'),
-              _detailRow('Status', _statusLabel(item.status)),
-              const Divider(color: AppColors.border),
-              _detailRow('Kategori', item.kategori),
-              _detailRow('Alasan', item.alasan),
-              _detailRow('Tanggal', _formatDate(item.tanggal)),
-              _detailRow('Jam Keluar', item.jamKeluarPendek),
-              _detailRow('Jam Kembali', item.jamKembaliPendek),
-              if (namaLeader.isNotEmpty) _detailRow('Ditujukan ke', namaLeader),
-              if (item.approvedByName.isNotEmpty)
-                _detailRow('Diproses oleh', item.approvedByName),
-              if (item.catatanHr.isNotEmpty)
-                _detailRow('Catatan', item.catatanHr),
-              const SizedBox(height: 4),
-              Text(
-                'ID Pengajuan: ${item.id}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          if (_isHr && item.phone.isNotEmpty)
-            TextButton.icon(
-              onPressed: () => WhatsAppHelper.openChat(
-                context,
-                phone: item.phone,
-                message: 'Halo ${item.namaKaryawan}, terkait pengajuan izin '
-                    'keluar Anda.',
-              ),
-              icon: const Icon(Icons.chat_bubble_outline, size: 18),
-              label: const Text('Chat WhatsApp'),
-            ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Tutup'),
-          ),
-        ],
       ),
     );
   }
@@ -1758,70 +1789,109 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
     final String judul = item.title.isNotEmpty
         ? item.title
         : (item.reason == '-' ? 'Detail Pengajuan Cuti' : item.reason);
-
-    await showDialog<void>(
-      context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: Text(judul),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _detailRow('Nama Karyawan', item.employeeName),
-              if (item.nik.isNotEmpty) _detailRow('NIK', item.nik),
-              if (item.employeeId > 0)
-                _detailRow('ID Karyawan', '${item.employeeId}'),
-              if (item.department.isNotEmpty)
-                _detailRow('Departemen', item.department),
-              if (item.position.isNotEmpty) _detailRow('Jabatan', item.position),
-              _detailRow('Status', _statusLabel(item.status)),
-              const Divider(color: AppColors.border),
-              if (item.title.isNotEmpty) _detailRow('Judul Cuti', item.title),
-              _detailRow('Alasan', _detailKeterangan(item)),
-              _detailRow(
-                'Tanggal Mulai',
-                _formatDate(item.leaveFrom),
-              ),
-              _detailRow(
-                'Tanggal Selesai',
-                _formatDate(item.leaveTo),
-              ),
-              if (item.days > 0) _detailRow('Jumlah Hari', '${item.days} hari'),
-              if (item.replacementName.isNotEmpty)
-                _detailRow('Pengganti', item.replacementName),
-              if (item.createdAt.isNotEmpty)
-                _detailRow('Diajukan', _formatDate(item.createdAt)),
-              if (item.comment.isNotEmpty)
-                _detailRow('Komentar HR', item.comment),
-              const SizedBox(height: 4),
-              Text(
-                'ID Pengajuan: ${item.id}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
+    final bool isPending = _statusCode(item.status) == 1;
+    final bool bisaApprove = CutiApprovalAccess.canApprove(
+      isHr: _isHr,
+      isLeaveLeader: _isLeaveLeader,
+      isPending: isPending,
+      leaderUserId: item.leaderUserId,
+      currentUserId: AppSession.getUserId(),
+    );
+    final List<RiwayatDetailItem> detailItems = <RiwayatDetailItem>[
+      RiwayatDetailItem(label: 'Nama Karyawan', value: item.employeeName),
+      if (item.department.isNotEmpty)
+        RiwayatDetailItem(label: 'Departemen', value: item.department),
+      if (item.position.isNotEmpty)
+        RiwayatDetailItem(label: 'Jabatan', value: item.position),
+      RiwayatDetailItem(label: 'Status', value: _statusLabel(item.status)),
+      if (item.title.isNotEmpty)
+        RiwayatDetailItem(label: 'Judul Cuti', value: item.title),
+      RiwayatDetailItem(label: 'Alasan', value: _detailKeterangan(item)),
+      RiwayatDetailItem(
+        label: 'Tanggal Mulai',
+        value: _formatDate(item.leaveFrom),
+      ),
+      RiwayatDetailItem(
+        label: 'Tanggal Selesai',
+        value: _formatDate(item.leaveTo),
+      ),
+      if (item.days > 0)
+        RiwayatDetailItem(label: 'Jumlah Hari', value: '${item.days} hari'),
+      if (item.replacementName.isNotEmpty)
+        RiwayatDetailItem(label: 'Pengganti', value: item.replacementName),
+      if (item.targetLeaderName.isNotEmpty)
+        RiwayatDetailItem(label: 'Ditujukan ke', value: item.targetLeaderName),
+      if (item.createdAt.isNotEmpty)
+        RiwayatDetailItem(label: 'Diajukan', value: _formatDate(item.createdAt)),
+      if (item.comment.isNotEmpty)
+        RiwayatDetailItem(label: 'Komentar HR', value: item.comment),
+    ];
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext detailContext) => RiwayatDetailScreen(
+          title: judul,
+          category: 'Pengajuan Cuti',
+          dateLabel: item.createdAt.isNotEmpty
+              ? _formatDate(item.createdAt)
+              : _formatDate(item.leaveFrom),
+          items: detailItems,
+          author: item.employeeName,
+          authorIcon: Icons.person_outline_rounded,
+          statusLabel: _statusLabel(item.status),
+          statusColor: _statusColor(item.status),
+          showStatusBadge: false,
+          processStatus: _statusLabel(item.status),
+          processReason: item.comment.isNotEmpty
+              ? item.comment
+              : item.catatanLeader,
+          processApproverName: item.approvedByName,
+          processLeaderName: item.targetLeaderName,
+          processSubmissionTime: item.createdAt.isNotEmpty
+              ? _formatDate(item.createdAt)
+              : _formatDate(item.leaveFrom),
+          pipelineStyle: true,
+          processStep1Title: 'Diajukan',
+          processStep2Title: 'Menunggu',
+          processPendingSubtitle: 'Menunggu persetujuan',
+          processReplyTitle: 'CATATAN HR',
+          processReplyActor: 'HR',
+          actions: bisaApprove
+              ? <Widget>[
+                  FilledButton.icon(
+                    onPressed: () async {
+                      Navigator.of(detailContext).pop();
+                      await Future<void>.delayed(
+                        const Duration(milliseconds: 250),
+                      );
+                      if (!mounted) return;
+                      await _konfirmasiStatus(item, 2);
+                    },
+                    icon: const Icon(Icons.check_circle_outline, size: 18),
+                    label: const Text('Setujui'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.success,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      Navigator.of(detailContext).pop();
+                      await Future<void>.delayed(
+                        const Duration(milliseconds: 250),
+                      );
+                      if (!mounted) return;
+                      await _konfirmasiStatus(item, 3);
+                    },
+                    icon: const Icon(Icons.cancel_outlined, size: 18),
+                    label: const Text('Tolak'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.danger,
+                      side: const BorderSide(color: AppColors.danger),
+                    ),
+                  ),
+                ]
+              : const <Widget>[],
         ),
-        actions: [
-          if (_isHr && item.phone.isNotEmpty)
-            TextButton.icon(
-              onPressed: () => WhatsAppHelper.openChat(
-                context,
-                phone: item.phone,
-                message: 'Halo ${item.employeeName}, terkait pengajuan cuti '
-                    'Anda.',
-              ),
-              icon: const Icon(Icons.chat_bubble_outline, size: 18),
-              label: const Text('Chat WhatsApp'),
-            ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Tutup'),
-          ),
-        ],
       ),
     );
   }
@@ -1837,33 +1907,6 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
       if (sisa.isNotEmpty) return sisa;
     }
     return item.reason;
-  }
-
-  Widget _detailRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value.isEmpty ? '-' : value,
-            style: const TextStyle(
-              fontSize: 13.5,
-              color: AppColors.textPrimary,
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _buildItem(_PengajuanCuti item) {
