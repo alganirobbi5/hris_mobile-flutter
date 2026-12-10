@@ -32,6 +32,8 @@ class KaryawanItem {
     this.posisi = '',
     this.nik = '',
     this.birthDate = '',
+    this.jenisKelamin = '',
+    this.tanggalBergabung = '',
     this.emergencyContactName = '',
     this.emergencyContactPhone = '',
   });
@@ -52,6 +54,8 @@ class KaryawanItem {
   final String posisi;
   final String nik;
   final String birthDate;
+  final String jenisKelamin;
+  final String tanggalBergabung;
   final String emergencyContactName;
   final String emergencyContactPhone;
 
@@ -73,6 +77,8 @@ class KaryawanItem {
       posisi: posisi,
       nik: nik,
       birthDate: birthDate,
+      jenisKelamin: jenisKelamin,
+      tanggalBergabung: tanggalBergabung,
       emergencyContactName: emergencyContactName,
       emergencyContactPhone: emergencyContactPhone,
     );
@@ -152,6 +158,10 @@ class KaryawanItem {
       posisi: _text(json['posisi'] ?? json['position'] ?? json['nama_posisi']),
       nik: _text(json['nik'] ?? json['NIK']),
       birthDate: _text(json['birth_date'] ?? json['tanggal_lahir']),
+      jenisKelamin: _text(json['jenis_kelamin'] ?? json['gender']),
+      tanggalBergabung: _text(
+        json['tanggal_bergabung'] ?? json['join_date'] ?? json['joined_at'],
+      ),
       emergencyContactName: _text(
         json['emergency_contact_name'] ?? json['kontak_darurat_nama'],
       ),
@@ -247,7 +257,9 @@ class KaryawanService {
   }) async {
     final http.Client httpClient = client ?? http.Client();
     final Map<String, dynamic> body = <String, dynamic>{
+      'action': 'update',
       'employee_id': employeeId,
+      'id': employeeId,
       'nama_lengkap': namaLengkap.trim(),
       'username': username.trim(),
       'user_name': username.trim(),
@@ -257,22 +269,13 @@ class KaryawanService {
     };
     try {
       final String? token = await AppSession.resolveToken();
-      http.Response response = await httpClient
+      final http.Response response = await httpClient
           .post(
-            ApiConfig.uri('update_karyawan.php'),
+            ApiConfig.uri('employees.php'),
             headers: ApiConfig.authHeaders(token),
             body: jsonEncode(body),
           )
           .timeout(const Duration(seconds: 20));
-      if (response.statusCode == 404 || response.statusCode == 405) {
-        response = await httpClient
-            .post(
-              ApiConfig.uri('edit_karyawan.php'),
-              headers: ApiConfig.authHeaders(token),
-              body: jsonEncode(body),
-            )
-            .timeout(const Duration(seconds: 20));
-      }
 
       dynamic decoded;
       try {

@@ -10,7 +10,9 @@ import '../services/company_profile.dart';
 import '../services/karyawan_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/whatsapp_helper.dart';
+import '../widgets/app_refresh_indicator.dart';
 import '../widgets/glass_app_bar.dart';
+import '../widgets/lanyard_card.dart';
 
 class KontakKaryawanScreen extends StatefulWidget {
   const KontakKaryawanScreen({super.key, this.httpClient});
@@ -143,437 +145,73 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
     );
   }
 
-  Widget _buildAvatar(KaryawanItem item) {
-    final Widget fallback = Image.asset(
-      _avatarCatalog(item).assetPath,
-      fit: BoxFit.cover,
-      gaplessPlayback: true,
-      errorBuilder: (_, _, _) => Center(
-        child: Text(
-          _initials(item.namaLengkap),
-          style: const TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w800,
-            color: Colors.white,
-          ),
-        ),
-      ),
-    );
-    final ImageProvider? provider = _avatarProvider(item);
-    if (provider == null) return fallback;
-    return Image(
-      image: provider,
-      fit: BoxFit.cover,
-      gaplessPlayback: true,
-      errorBuilder: (_, _, _) => fallback,
-    );
-  }
-
-  Widget _buildClip() {
-    return Center(
-      child: Container(
-        width: 26,
-        height: 18,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: <Color>[Color(0xFFE6E8F0), Colors.white, Color(0xFFC7CBD9)],
-          ),
-          borderRadius: BorderRadius.circular(5),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Center(
-          child: Container(
-            width: 10,
-            height: 6,
-            decoration: BoxDecoration(
-              color: const Color(0xFF4436D6),
-              borderRadius: BorderRadius.circular(3),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _infoRow(IconData icon, String label, String value) {
+  Widget _buildKartu(KaryawanItem item) {
+    final bool punyaNoHp = item.mobileNo.isNotEmpty;
+    final ProfileAvatarEntry katalog = _avatarCatalog(item);
+    final ImageProvider avatar =
+        _avatarProvider(item) ?? AssetImage(katalog.assetPath);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: <Widget>[
-          Icon(icon, size: 15, color: Colors.white.withValues(alpha: 0.85)),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 64,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 10.5,
-                color: Colors.white.withValues(alpha: 0.72),
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value.isEmpty ? '-' : value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _statusBadge(bool aktif) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: aktif ? const Color(0xFF7BE0AD) : const Color(0xFFFF9B9B),
-            ),
+          LanyardCard(
+            nama: item.namaLengkap.isEmpty ? 'Tanpa Nama' : item.namaLengkap,
+            role: item.displayJabatan,
+            companyName: _companyName,
+            companyCode: _companyCode,
+            email: item.email,
+            username: item.username,
+            divisi: item.divisi,
+            departemen: item.departemen,
+            idKaryawan: item.id > 0 ? '#${item.id}' : '',
+            mobileNo: item.mobileNo,
+            statusAktif: item.statusAktif,
+            initials: _initials(item.namaLengkap),
+            avatarProvider: avatar,
           ),
-          const SizedBox(width: 5),
-          Text(
-            aktif ? 'Aktif' : 'Nonaktif',
-            style: const TextStyle(
-              fontSize: 9.5,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: punyaNoHp
+                  ? () => WhatsAppHelper.openChat(
+                        context,
+                        phone: item.mobileNo,
+                        message: 'Halo ${item.namaLengkap}, ',
+                      )
+                  : null,
+              icon: const Icon(Icons.chat_bubble_outline, size: 17),
+              label: const Text('Chat WhatsApp'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                minimumSize: const Size.fromHeight(44),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
             ),
           ),
         ],
       ),
     );
   }
-
-  Widget _buildIdCard(KaryawanItem item) {
-    final bool punyaNoHp = item.mobileNo.isNotEmpty;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        _buildClip(),
-        Transform.translate(
-          offset: const Offset(0, -6),
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(26),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: <Color>[
-                  Color(0xFF7B5CFF),
-                  Color(0xFF5B4CFF),
-                  Color(0xFF3B5BDB),
-                ],
-              ),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.35),
-                width: 1.4,
-              ),
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.42),
-                  blurRadius: 34,
-                  offset: const Offset(0, 20),
-                ),
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.12),
-                  blurRadius: 12,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(26),
-              child: Stack(
-                children: <Widget>[
-                  Positioned(
-                    right: -50,
-                    top: -40,
-                    child: Container(
-                      width: 170,
-                      height: 170,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.08),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: -40,
-                    bottom: 30,
-                    child: Container(
-                      width: 130,
-                      height: 130,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.05),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Row(
-                          children: <Widget>[
-                            Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(9),
-                              ),
-                              child: const Icon(
-                                Icons.verified_rounded,
-                                color: Colors.white,
-                                size: 18,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            const Expanded(
-                              child: Text(
-                                'ID CARD',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 2.2,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                            Flexible(
-                              child: Text(
-                                _companyCode,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.end,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white.withValues(alpha: 0.75),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: <Widget>[
-                            Container(
-                              width: 78,
-                              height: 92,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.8),
-                                  width: 2,
-                                ),
-                                boxShadow: <BoxShadow>[
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.18),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 5),
-                                  ),
-                                ],
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              alignment: Alignment.center,
-                              child: _buildAvatar(item),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  Text(
-                                    item.namaLengkap.isEmpty
-                                        ? 'Tanpa Nama'
-                                        : item.namaLengkap,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: -0.3,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Row(
-                                    children: <Widget>[
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 9,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white.withValues(
-                                            alpha: 0.2,
-                                          ),
-                                          borderRadius: BorderRadius.circular(999),
-                                        ),
-                                        child: Text(
-                                          item.displayJabatan,
-                                          style: const TextStyle(
-                                            fontSize: 9.5,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: 0.7,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Flexible(
-                                        child: _statusBadge(item.statusAktif),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    _companyName,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: Colors.white.withValues(alpha: 0.82),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.13),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.2),
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: <Widget>[
-                              _infoRow(
-                                Icons.mail_outline_rounded,
-                                'Email',
-                                item.email,
-                              ),
-                              const SizedBox(height: 10),
-                              _infoRow(
-                                Icons.person_outline_rounded,
-                                'Username',
-                                item.username.isEmpty
-                                    ? '-'
-                                    : '@${item.username}',
-                              ),
-                              const SizedBox(height: 10),
-                              _infoRow(
-                                Icons.work_outline_rounded,
-                                'Jabatan',
-                                item.jabatanTampil,
-                              ),
-                              const SizedBox(height: 10),
-                              _infoRow(
-                                Icons.apartment_rounded,
-                                'Divisi',
-                                item.divisi.isEmpty ? '-' : item.divisi,
-                              ),
-                              const SizedBox(height: 10),
-                              _infoRow(
-                                Icons.business_outlined,
-                                'Departemen',
-                                item.departemen.isEmpty ? '-' : item.departemen,
-                              ),
-                              const SizedBox(height: 10),
-                              _infoRow(
-                                Icons.badge_outlined,
-                                'ID Karyawan',
-                                item.id > 0 ? '#${item.id}' : '',
-                              ),
-                              const SizedBox(height: 10),
-                              _infoRow(
-                                Icons.phone_outlined,
-                                'No. HP',
-                                punyaNoHp ? item.mobileNo : 'No. HP belum diisi',
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            onPressed: punyaNoHp
-                                ? () => WhatsAppHelper.openChat(
-                                    context,
-                                    phone: item.mobileNo,
-                                    message: 'Halo ${item.namaLengkap}, ',
-                                  )
-                                : null,
-                            icon: const Icon(Icons.chat_bubble_outline, size: 17),
-                            label: const Text('Chat WhatsApp'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.white,
-                              disabledForegroundColor: Colors.white54,
-                              side: BorderSide(
-                                color: Colors.white.withValues(alpha: 0.7),
-                              ),
-                              minimumSize: const Size(0, 42),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final List<KaryawanItem> tampil = _filtered;
     return Scaffold(
       appBar: const GlassAppBar(title: Text('Hubungi Karyawan')),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        top: false,
+        child: AppRefreshIndicator(
+          onRefresh: _fetchKaryawan,
+          child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
+              _header(),
+              const SizedBox(height: 12),
               TextField(
                 controller: _searchController,
                 onChanged: (String value) => setState(() => _query = value),
@@ -601,29 +239,114 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
               else if (tampil.isEmpty)
                 Expanded(
                   child: Center(
-                    child: Text(
-                      _karyawan.isEmpty
-                          ? 'Belum ada karyawan untuk dihubungi.'
-                          : 'Tidak ada karyawan yang cocok.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textSecondary,
-                      ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Container(
+                          width: 54,
+                          height: 54,
+                          decoration: BoxDecoration(
+                            color: AppColors.field,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: const Icon(
+                            Icons.people_outline_rounded,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          _karyawan.isEmpty
+                              ? 'Belum ada karyawan untuk dihubungi.'
+                              : 'Tidak ada karyawan yang cocok.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 )
               else
                 Expanded(
                   child: ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 24),
                     itemCount: tampil.length,
                     itemBuilder: (BuildContext context, int index) =>
-                        _buildIdCard(tampil[index]),
+                        _buildKartu(tampil[index]),
                   ),
                 ),
             ],
           ),
         ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: AppColors.primaryGradient,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.22),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.25),
+              ),
+            ),
+            child: const Icon(
+              Icons.people_alt_rounded,
+              color: Colors.white,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text(
+                  'Direktori Karyawan',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${_karyawan.length} karyawan • $_companyName',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
