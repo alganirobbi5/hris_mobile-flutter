@@ -171,6 +171,54 @@ void main() {
     expect(find.text('Hapus'), findsNothing);
   });
 
+  testWidgets('edit Route Plan wajib memberi alasan', (
+    WidgetTester tester,
+  ) async {
+    AppSession.role = 'employee';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlanRuteScreen(
+          loader: () async => const PlanRuteResult(
+            isHr: false,
+            items: <PlanRuteItem>[
+              PlanRuteItem(
+                id: 1,
+                judul: 'Agenda A',
+                tanggal: '2026-12-09',
+                alamat: 'Jakarta',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await pumpHinggaTenang(tester);
+
+    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+    await pumpHinggaTenang(tester);
+    await tester.tap(find.text('Edit'));
+    await pumpHinggaTenang(tester);
+
+    expect(find.text('Alasan Perubahan'), findsOneWidget);
+    await tester.tap(find.text('Lanjutkan'));
+    await tester.pump();
+
+    expect(find.text('Alasan wajib diisi.'), findsOneWidget);
+    expect(find.text('Edit Plan'), findsNothing);
+
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'Alamat diperbarui',
+    );
+    await tester.tap(find.text('Lanjutkan'));
+    await pumpHinggaTenang(tester);
+
+    expect(find.text('Edit Plan'), findsOneWidget);
+  });
+
   testWidgets('form Route Plan karyawan menyimpan data', (
     WidgetTester tester,
   ) async {
@@ -192,6 +240,7 @@ void main() {
             required String tanggal,
             required String alamat,
             required String deskripsi,
+            String? editReason,
           }) async {
             savedId = id;
             savedJudul = judul;

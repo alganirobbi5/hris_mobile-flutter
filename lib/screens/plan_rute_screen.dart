@@ -16,6 +16,7 @@ typedef PlanRuteSaver = Future<void> Function({
   required String tanggal,
   required String alamat,
   required String deskripsi,
+  String? editReason,
 });
 typedef PlanRuteDeleter = Future<void> Function(int id);
 
@@ -112,7 +113,20 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
     return username.isEmpty ? 'HR' : username;
   }
 
-  Future<void> _bukaForm({PlanRuteItem? item}) async {
+  Future<void> _editPlan(PlanRuteItem item) async {
+    final String? alasan = await _mintaAlasanEdit();
+    if (alasan == null || !mounted) return;
+    await _bukaForm(item: item, editReason: alasan);
+  }
+
+  Future<String?> _mintaAlasanEdit() {
+    return showDialog<String>(
+      context: context,
+      builder: (BuildContext ctx) => const _AlasanEditDialog(),
+    );
+  }
+
+  Future<void> _bukaForm({PlanRuteItem? item, String? editReason}) async {
     final bool? tersimpan = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -123,6 +137,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
       ),
       builder: (_) => _PlanFormSheet(
         item: item,
+        editReason: editReason,
         isHr: _isHr,
         createdBy: item != null && item.createdBy.isNotEmpty
             ? item.createdBy
@@ -133,6 +148,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
           required String tanggal,
           required String alamat,
           required String deskripsi,
+          String? editReason,
         }) {
           if (widget.saver != null) {
             return widget.saver!(
@@ -141,6 +157,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
               tanggal: tanggal,
               alamat: alamat,
               deskripsi: deskripsi,
+              editReason: editReason,
             );
           }
           return PlanRuteService.simpan(
@@ -149,6 +166,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
             tanggal: tanggal,
             alamat: alamat,
             deskripsi: deskripsi,
+            editReason: editReason,
             client: widget.httpClient,
           );
         },
@@ -172,7 +190,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
     );
     if (!mounted || aksi == null) return;
     if (aksi == 'edit') {
-      await _bukaForm(item: item);
+      await _editPlan(item);
     } else if (aksi == 'hapus') {
       await _hapus(item);
     }
@@ -583,7 +601,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
                             ),
                             onSelected: (String value) {
                               if (value == 'edit') {
-                                _bukaForm(item: item);
+                                _editPlan(item);
                               } else {
                                 _hapus(item);
                               }
@@ -817,9 +835,11 @@ class _PlanFormSheet extends StatefulWidget {
     required this.createdBy,
     required this.onSave,
     this.item,
+    this.editReason,
   });
 
   final PlanRuteItem? item;
+  final String? editReason;
   final bool isHr;
   final String createdBy;
   final PlanRuteSaver onSave;
@@ -869,6 +889,7 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
         tanggal: _tanggalString,
         alamat: _alamat.text,
         deskripsi: _deskripsi.text,
+        editReason: widget.editReason,
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -1389,4 +1410,69 @@ class _PaperLinesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PaperLinesPainter oldDelegate) => false;
+}
+class _AlasanEditDialog extends StatefulWidget {
+  const _AlasanEditDialog();
+
+  @override
+  State<_AlasanEditDialog> createState() => _AlasanEditDialogState();
+}
+
+class _AlasanEditDialogState extends State<_AlasanEditDialog> {
+  final TextEditingController _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _lanjut() {
+    final String teks = _controller.text.trim();
+    if (teks.isEmpty) {
+      setState(() => _error = 'Alasan wajib diisi.');
+      return;
+    }
+    Navigator.of(context).pop(teks);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: const Text('Alasan Perubahan'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            'Alasan wajib diisi sebelum mengubah plan.',
+            style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            maxLines: 3,
+            decoration: InputDecoration(
+              labelText: 'Alasan',
+              hintText: 'Contoh: alamat diperbarui',
+              errorText: _error,
+            ),
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: _lanjut,
+          child: const Text('Lanjutkan'),
+        ),
+      ],
+    );
+  }
 }

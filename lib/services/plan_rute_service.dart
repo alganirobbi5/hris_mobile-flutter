@@ -119,6 +119,7 @@ class PlanRuteService {
     required String tanggal,
     required String alamat,
     String deskripsi = '',
+    String? editReason,
     http.Client? client,
   }) {
     return _post(<String, dynamic>{
@@ -128,6 +129,7 @@ class PlanRuteService {
       'tanggal': tanggal,
       'alamat': alamat.trim(),
       'deskripsi': deskripsi.trim(),
+      'edit_reason': ?editReason,
     }, client);
   }
 
