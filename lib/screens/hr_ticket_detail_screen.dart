@@ -1,31 +1,23 @@
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../models/lampiran_pengumuman.dart';
 import '../widgets/lampiran_preview.dart';
 
-import '../services/app_session.dart';
 import '../services/hr_ticket_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/section_card.dart';
-import '../widgets/ticket_attachment_preview.dart';
 
 typedef HrTicketDetailLoader = Future<HrTicketDetail> Function(int ticketId);
-typedef HrTicketMessageSender = Future<HrTicketMessage> Function(
-  int id,
-  String message,
-);
 typedef HrTicketDecisionUpdater = Future<void> Function(
   int id,
   String status,
   String note,
 );
-typedef HrTicketCloser = Future<void> Function(int id);
 
 class HrTicketDetailScreen extends StatefulWidget {
   const HrTicketDetailScreen({
@@ -34,9 +26,7 @@ class HrTicketDetailScreen extends StatefulWidget {
     this.isHr = false,
     this.httpClient,
     this.detailLoader,
-    this.messageSender,
     this.decisionUpdater,
-    this.closer,
     this.pollInterval = const Duration(seconds: 6),
   });
 
@@ -44,9 +34,7 @@ class HrTicketDetailScreen extends StatefulWidget {
   final bool isHr;
   final http.Client? httpClient;
   final HrTicketDetailLoader? detailLoader;
-  final HrTicketMessageSender? messageSender;
   final HrTicketDecisionUpdater? decisionUpdater;
-  final HrTicketCloser? closer;
   final Duration? pollInterval;
 
   @override
@@ -54,13 +42,8 @@ class HrTicketDetailScreen extends StatefulWidget {
 }
 
 class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
-  final TextEditingController _chatController = TextEditingController();
   late HrTicket _ticket;
-  List<HrTicketMessage> _messages = const <HrTicketMessage>[];
   List<HrTicketAttachment> _attachments = const <HrTicketAttachment>[];
-  List<PlatformFile> _chatAttachments = const <PlatformFile>[];
-  bool _isLoading = true;
-  bool _isSending = false;
   Timer? _pollingTimer;
 
   @override
@@ -81,13 +64,11 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
   @override
   void dispose() {
     _pollingTimer?.cancel();
-    _chatController.dispose();
     super.dispose();
   }
 
   Future<void> _load({bool silent = false}) async {
     if (!mounted) return;
-    if (!silent) setState(() => _isLoading = true);
     try {
       final HrTicketDetail detail = widget.detailLoader != null
           ? await widget.detailLoader!(widget.ticket.id)
@@ -98,17 +79,14 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
       if (!mounted) return;
       setState(() {
         _ticket = detail.ticket;
-        _messages = detail.messages;
         if (detail.attachments.isNotEmpty) {
           _attachments = detail.attachments;
         } else if (_attachments.isEmpty) {
           _attachments = widget.ticket.attachments;
         }
-        _isLoading = false;
       });
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
+      // Data lama tetap ditampilkan bila sinkronisasi gagal.
     }
   }
 
@@ -139,8 +117,11 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
         );
       }
       if (!mounted) return;
+      // Langsung perbarui tampilan dari hasil aksi HR, lalu sinkronkan ulang
+      // dengan server di belakang layar.
+      setState(() => _ticket = _ticket.copyWith(status: status));
       AppToast.success(approve ? 'Pengajuan berhasil disetujui.' : 'Pengajuan berhasil ditolak.');
-      await _load();
+      await _load(silent: true);
     } catch (e) {
       if (!mounted) return;
       AppToast.error(
@@ -151,134 +132,6 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
       );
     }
   }
-
-  Future<void> _closeTicket() async {
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('Tutup Tiket'),
-        content: const Text(
-          'Chat tiket akan ditutup dan tidak dapat digunakan kembali. Lanjutkan?',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Tutup Tiket'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    final HrTicket previous = _ticket;
-    setState(() => _ticket = previous.copyWith(status: 'locked', isChatLocked: true));
-    try {
-      if (widget.closer != null) {
-        await widget.closer!(widget.ticket.id);
-      } else {
-        await HrTicketService.closeTicket(
-          widget.ticket.id,
-          client: widget.httpClient,
-        );
-      }
-      if (!mounted) return;
-      AppToast.success('Tiket berhasil ditutup.');
-      await _load();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _ticket = previous);
-      AppToast.error(
-        HrTicketService.pesanAman(
-          e.toString().replaceFirst('Exception: ', ''),
-          fallback: 'Gagal menutup tiket.',
-        ),
-      );
-    }
-  }
-
-  Future<void> _pickChatAttachments() async {
-    final List<PlatformFile> rejected = <PlatformFile>[];
-    final List<PlatformFile> picked = await pickTicketPhotos(rejected: rejected);
-    if (!mounted || picked.isEmpty) {
-      if (mounted && rejected.isNotEmpty) {
-        AppToast.warning('Hanya foto JPG, PNG, atau WEBP yang diperbolehkan.');
-      }
-      return;
-    }
-    setState(() {
-      _chatAttachments = <PlatformFile>[..._chatAttachments, ...picked];
-    });
-  }
-
-  Future<void> _sendMessage() async {
-    final String text = _chatController.text.trim();
-    final bool adaLampiran = _chatAttachments.isNotEmpty;
-    if ((text.isEmpty && !adaLampiran) || _isSending) return;
-    setState(() => _isSending = true);
-    try {
-      late HrTicketMessage message;
-      if (!adaLampiran && widget.messageSender != null) {
-        message = await widget.messageSender!(widget.ticket.id, text);
-      } else if (adaLampiran) {
-        final List<HrTicketUpload> uploads = <HrTicketUpload>[];
-        for (final PlatformFile file in _chatAttachments) {
-          uploads.add(await toTicketPhotoUpload(file));
-        }
-        message = await HrTicketService.sendMessageWithAttachments(
-          ticketId: widget.ticket.id,
-          message: text,
-          attachments: uploads,
-          client: widget.httpClient,
-        );
-        if (message.attachment == null && uploads.isNotEmpty) {
-          message = HrTicketMessage(
-            id: message.id,
-            message: message.message,
-            senderName: message.senderName.isEmpty
-                ? AppSession.username ?? ''
-                : message.senderName,
-            senderRole: message.senderRole,
-            createdAt: message.createdAt,
-            attachment: HrTicketAttachment(
-              id: 0,
-              fileName: uploads.first.name,
-              url: '',
-              mime: uploads.first.mime,
-              uploadedByName: AppSession.username ?? '',
-            ),
-          );
-        }
-      } else {
-        message = await HrTicketService.sendMessage(
-          widget.ticket.id,
-          text,
-          client: widget.httpClient,
-        );
-      }
-      if (!mounted) return;
-      setState(() {
-        _messages = <HrTicketMessage>[..._messages, message];
-        _chatController.clear();
-        _chatAttachments = const <PlatformFile>[];
-        _isSending = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isSending = false);
-      AppToast.error(
-        HrTicketService.pesanAman(
-          e.toString().replaceFirst('Exception: ', ''),
-          fallback: 'Gagal mengirim pesan.',
-        ),
-      );
-    }
-  }
-
-
 
   @override
   Widget build(BuildContext context) {
@@ -327,108 +180,6 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
               const SizedBox(height: 12),
               _buildRequestDetailCard(),
               const SizedBox(height: 16),
-              if (_ticket.bisaChat) ...<Widget>[
-                const Text(
-                  'Chat Tiket',
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                if (_isLoading)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (_messages.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      'Belum ada pesan. Mulai diskusi dengan HR.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  )
-                else
-                  for (final HrTicketMessage message in _messages)
-                    _buildChatBubble(message),
-                const SizedBox(height: 12),
-                if (_chatAttachments.isNotEmpty) ...<Widget>[
-                  for (int i = 0; i < _chatAttachments.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: TicketAttachmentPreview(
-                        file: _chatAttachments[i],
-                        onRemove: () => setState(
-                          () => _chatAttachments = _chatAttachments
-                              .asMap()
-                              .entries
-                              .where((MapEntry<int, PlatformFile> e) => e.key != i)
-                              .map((MapEntry<int, PlatformFile> e) => e.value)
-                              .toList(),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 8),
-                ],
-                Row(
-                  children: <Widget>[
-                    IconButton(
-                      tooltip: 'Lampirkan Foto',
-                      onPressed: _pickChatAttachments,
-                      icon: const Icon(Icons.attach_file),
-                      color: AppColors.primary,
-                    ),
-                    Expanded(
-                      child: TextField(
-                        controller: _chatController,
-                        minLines: 1,
-                        maxLines: 4,
-                        decoration: const InputDecoration(
-                          hintText: 'Tulis pesan...',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton.filled(
-                      tooltip: 'Kirim pesan',
-                      onPressed: _isSending ? null : _sendMessage,
-                      icon: const Icon(Icons.send_rounded),
-                    ),
-                  ],
-                ),
-              ] else if (_ticket.isChatLocked ||
-                  hrTicketStatusGroup(_ticket.status) == 'rejected')
-                SectionCard(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    children: <Widget>[
-                      Icon(
-                        _ticket.isChatLocked
-                            ? Icons.lock_rounded
-                            : Icons.chat_bubble_outline_rounded,
-                        size: 18,
-                        color: AppColors.textSecondary,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          _ticket.isChatLocked
-                              ? 'Chat telah ditutup oleh HR dan tidak dapat digunakan lagi.'
-                              : 'Chat tidak tersedia karena pengajuan ditolak HR.',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
             ],
           ),
         ),
@@ -590,18 +341,6 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
               ],
             ),
           ],
-          if (_ticket.bisaChat) ...<Widget>[
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: _closeTicket,
-              icon: const Icon(Icons.lock_outline, size: 18),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.danger,
-                side: const BorderSide(color: AppColors.danger),
-              ),
-              label: const Text('Close Tiket'),
-            ),
-          ],
         ],
       ),
     );
@@ -650,71 +389,6 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
               ),
             ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildChatBubble(HrTicketMessage message) {
-    final String role = message.senderRole.trim().toLowerCase();
-    final bool mine = widget.isHr
-        ? role == 'hr'
-        : role != 'hr' || message.senderName == (AppSession.username ?? '');
-    final Alignment alignment =
-        mine ? Alignment.centerRight : Alignment.centerLeft;
-    final Color background = mine ? AppColors.primary : AppColors.field;
-    final Color foreground = mine ? Colors.white : AppColors.textPrimary;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Align(
-        alignment: alignment,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 300),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            decoration: BoxDecoration(
-              color: background,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              crossAxisAlignment: mine
-                  ? CrossAxisAlignment.end
-                  : CrossAxisAlignment.start,
-              children: <Widget>[
-                if (!mine)
-                  Text(
-                    message.senderName.isEmpty ? 'HR' : message.senderName,
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                if (!mine && role.isNotEmpty)
-                  Text(
-                    role,
-                    style: const TextStyle(
-                      fontSize: 9.5,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                if (message.message.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 4),
-                  Text(
-                    message.message,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: foreground,
-                    ),
-                  ),
-                ],
-                if (message.attachment != null) ...<Widget>[
-                  const SizedBox(height: 8),
-                  _buildAttachmentCard(message.attachment!),
-                ],
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
