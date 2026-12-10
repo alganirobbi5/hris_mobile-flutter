@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:latlong2/latlong.dart' hide Path;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/app_session.dart';
@@ -8,7 +9,9 @@ import '../theme/app_theme.dart';
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
+import '../widgets/osm_map_preview.dart';
 import '../widgets/primary_button.dart';
+import 'route_plan_peta_screen.dart';
 
 typedef PlanRuteLoader = Future<PlanRuteResult> Function();
 typedef PlanRuteSaver = Future<void> Function({
@@ -16,6 +19,8 @@ typedef PlanRuteSaver = Future<void> Function({
   required String judul,
   required String tanggal,
   required String alamat,
+  double? latitude,
+  double? longitude,
 });
 typedef PlanRuteDeleter = Future<void> Function(int id);
 
@@ -188,6 +193,8 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
           required String judul,
           required String tanggal,
           required String alamat,
+          double? latitude,
+          double? longitude,
         }) {
           if (widget.saver != null) {
             return widget.saver!(
@@ -195,6 +202,8 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
               judul: judul,
               tanggal: tanggal,
               alamat: alamat,
+              latitude: latitude,
+              longitude: longitude,
             );
           }
           return PlanRuteService.simpan(
@@ -202,6 +211,8 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
             judul: judul,
             tanggal: tanggal,
             alamat: alamat,
+            latitude: latitude,
+            longitude: longitude,
             client: widget.httpClient,
           );
         },
@@ -292,16 +303,18 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
     final List<PlanRuteItem> tampil = _terfilter;
     return Scaffold(
       appBar: const GlassAppBar(title: Text('Route Plan')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _bukaForm(),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_road_rounded),
-        label: const Text(
-          'Buat Plan',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-      ),
+      floatingActionButton: _isHr
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _bukaForm(),
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add_road_rounded),
+              label: const Text(
+                'Buat Plan',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
       body: SafeArea(
         top: false,
         child: AppRefreshIndicator(
@@ -322,25 +335,6 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
                       fontSize: 14.5,
                       fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '${tampil.length} agenda',
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
-                      ),
                     ),
                   ),
                 ],
@@ -370,132 +364,132 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
 
   Widget _header() {
     return Container(
-      padding: const EdgeInsets.all(18),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: <Color>[Color(0xFF6C4DFF), Color(0xFF3B82F6)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: const Color(0xFFF8FAFF),
         borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.16)),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.25),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
+            color: AppColors.primary.withValues(alpha: 0.08),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
       child: Stack(
         children: <Widget>[
-          Positioned(
-            right: -16,
-            top: -20,
-            child: Icon(
-              Icons.route_rounded,
-              size: 120,
-              color: Colors.white.withValues(alpha: 0.12),
-            ),
+          const Positioned.fill(
+            child: CustomPaint(painter: _RouteBannerPainter()),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(13),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.25),
+          Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        gradient: AppColors.primaryGradient,
+                        borderRadius: BorderRadius.circular(13),
+                        boxShadow: <BoxShadow>[
+                          BoxShadow(
+                            color: AppColors.primary.withValues(alpha: 0.28),
+                            blurRadius: 12,
+                            offset: const Offset(0, 5),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.route_rounded,
+                        color: Colors.white,
+                        size: 22,
                       ),
                     ),
-                    child: const Icon(
-                      Icons.map_outlined,
-                      color: Colors.white,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        const Text(
-                          'Route Plan',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                            letterSpacing: -0.3,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          const Text(
+                            'Route Plan',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.textPrimary,
+                              letterSpacing: -0.3,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _isHr
-                              ? 'Agenda perjalanan seluruh karyawan'
-                              : 'Agenda catatan perjalanan Anda',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: Colors.white.withValues(alpha: 0.84),
+                          const SizedBox(height: 2),
+                          Text(
+                            _isHr
+                                ? 'Agenda perjalanan seluruh karyawan'
+                                : 'Agenda catatan perjalanan Anda',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: <Widget>[
-                  _headerStat('${_items.length}', 'Total agenda'),
-                  Container(
-                    width: 1,
-                    height: 28,
-                    margin: const EdgeInsets.symmetric(horizontal: 16),
-                    color: Colors.white.withValues(alpha: 0.25),
-                  ),
-                  _headerStat('$_jumlahBulanIni', 'Bulan ini'),
-                  Container(
-                    width: 1,
-                    height: 28,
-                    margin: const EdgeInsets.symmetric(horizontal: 16),
-                    color: Colors.white.withValues(alpha: 0.25),
-                  ),
-                  _headerStat(_isHr ? 'HR' : 'Pribadi', 'Akses'),
-                ],
-              ),
-            ],
+                    _aksesBadge(),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: <Widget>[
+                    _statPill(
+                      Icons.event_note_rounded,
+                      '${_items.length}',
+                      'Agenda',
+                    ),
+                    const SizedBox(width: 8),
+                    _statPill(
+                      Icons.calendar_month_rounded,
+                      '$_jumlahBulanIni',
+                      'Bulan ini',
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _headerStat(String value, String label) {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _statPill(IconData icon, String value, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
+          Icon(icon, size: 15, color: AppColors.primary),
+          const SizedBox(width: 7),
           Text(
             value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 19,
+              fontSize: 13.5,
               fontWeight: FontWeight.w900,
-              color: Colors.white,
-              height: 1,
+              color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 3),
+          const SizedBox(width: 4),
           Text(
             label,
-            style: TextStyle(
-              fontSize: 10,
-              color: Colors.white.withValues(alpha: 0.78),
+            style: const TextStyle(
+              fontSize: 10.5,
+              color: AppColors.textSecondary,
             ),
           ),
         ],
@@ -503,6 +497,24 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
     );
   }
 
+  Widget _aksesBadge() {
+    final Color warna = _isHr ? AppColors.warning : AppColors.success;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: warna.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        _isHr ? 'Lihat saja' : 'Pribadi',
+        style: TextStyle(
+          fontSize: 9.5,
+          fontWeight: FontWeight.w800,
+          color: warna,
+        ),
+      ),
+    );
+  }
   Widget _filterBar() {
     final List<MapEntry<String, String>> bulan = _bulanTersedia;
     final List<String> pembuat = _pembuatTersedia;
@@ -703,6 +715,12 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
       AppColors.blue,
       AppColors.warning,
     ][index % 3];
+    final Color warnaKertas = <Color>[
+      AppColors.surface,
+      const Color(0xFFF8F7FF),
+      const Color(0xFFF5FAFF),
+      const Color(0xFFFFFBF3),
+    ][index % 4];
     return Padding(
       padding: const EdgeInsets.only(top: 9),
       child: Transform.rotate(
@@ -718,7 +736,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(14, 17, 14, 12),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: warnaKertas,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AppColors.border),
                     boxShadow: <BoxShadow>[
@@ -749,7 +767,8 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
                               ),
                             ),
                           ),
-                          PopupMenuButton<String>(
+                          if (!_isHr)
+                            PopupMenuButton<String>(
                             tooltip: 'Aksi plan',
                             icon: const Icon(
                               Icons.more_horiz_rounded,
@@ -994,6 +1013,7 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
   late final TextEditingController _judul;
   late final TextEditingController _alamat;
   late DateTime _tanggal;
+  LatLng? _titik;
   bool _isSaving = false;
 
   @override
@@ -1002,6 +1022,45 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
     _judul = TextEditingController(text: widget.item?.judul ?? '');
     _alamat = TextEditingController(text: widget.item?.alamat ?? '');
     _tanggal = widget.item?.tanggalDate ?? DateTime.now();
+    final PlanRuteItem? item = widget.item;
+    if (item != null && item.punyaKoordinat) {
+      _titik = LatLng(item.latitude!, item.longitude!);
+    }
+  }
+
+  Future<void> _pilihLokasi() async {
+    final LatLng? hasil = await Navigator.of(context).push<LatLng>(
+      MaterialPageRoute<LatLng>(
+        builder: (_) => RoutePlanPetaScreen(awal: _titik),
+      ),
+    );
+    if (hasil == null || !mounted) return;
+    setState(() => _titik = hasil);
+  }
+
+  Future<void> _bukaMaps() async {
+    final LatLng? titik = _titik;
+    final String alamat = _alamat.text.trim();
+    final Uri uri = titik != null
+        ? Uri.parse(
+            'https://www.google.com/maps/search/?api=1&query='
+            '${titik.latitude},${titik.longitude}',
+          )
+        : Uri.parse(
+            'https://www.google.com/maps/search/?api=1&query='
+            '${Uri.encodeComponent(alamat.isEmpty ? 'Indonesia' : alamat)}',
+          );
+    try {
+      final bool berhasil = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!berhasil && mounted) {
+        AppToast.warning('Tidak dapat membuka Google Maps.');
+      }
+    } catch (_) {
+      if (mounted) AppToast.warning('Tidak dapat membuka Google Maps.');
+    }
   }
 
   @override
@@ -1035,6 +1094,8 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
         judul: _judul.text,
         tanggal: _tanggalString,
         alamat: _alamat.text,
+        latitude: _titik?.latitude,
+        longitude: _titik?.longitude,
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -1160,6 +1221,58 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
                     ? 'Alamat wajib diisi'
                     : null,
               ),
+              const SizedBox(height: 10),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _pilihLokasi,
+                      icon: const Icon(Icons.map_outlined, size: 18),
+                      label: const Text('Tandai di Peta'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _bukaMaps,
+                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                      label: const Text('Google Maps'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (_titik != null) ...<Widget>[
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: OsmMapPreview(
+                    latitude: _titik!.latitude,
+                    longitude: _titik!.longitude,
+                    height: 130,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Lokasi: ${_titik!.latitude.toStringAsFixed(6)}, '
+                  '${_titik!.longitude.toStringAsFixed(6)}',
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
               if (widget.isHr) ...<Widget>[
                 const SizedBox(height: 12),
                 Container(
@@ -1278,10 +1391,15 @@ class _PlanDetailSheet extends StatelessWidget {
   }
 
   Future<void> _bukaMaps(BuildContext context) async {
-    final Uri uri = Uri.parse(
-      'https://www.google.com/maps/search/?api=1&query='
-      '${Uri.encodeComponent(item.alamat)}',
-    );
+    final Uri uri = item.punyaKoordinat
+        ? Uri.parse(
+            'https://www.google.com/maps/search/?api=1&query='
+            '${item.latitude},${item.longitude}',
+          )
+        : Uri.parse(
+            'https://www.google.com/maps/search/?api=1&query='
+            '${Uri.encodeComponent(item.alamat)}',
+          );
     try {
       final bool berhasil = await launchUrl(
         uri,
@@ -1393,6 +1511,26 @@ class _PlanDetailSheet extends StatelessWidget {
                     const SizedBox(height: 16),
                     _detailRow(Icons.event_outlined, 'Tanggal', _tanggalTeks),
                     _detailRow(Icons.place_outlined, 'Alamat', item.alamat),
+                    if (item.punyaKoordinat) ...<Widget>[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: OsmMapPreview(
+                          latitude: item.latitude!,
+                          longitude: item.longitude!,
+                          height: 140,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${item.latitude!.toStringAsFixed(6)}, '
+                        '${item.longitude!.toStringAsFixed(6)}',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                     if (isHr && item.createdBy.isNotEmpty)
                       _detailRow(
                         Icons.person_outline_rounded,
@@ -1417,6 +1555,7 @@ class _PlanDetailSheet extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (!isHr) ...<Widget>[
                     const SizedBox(height: 10),
                     Row(
                       children: <Widget>[
@@ -1457,6 +1596,7 @@ class _PlanDetailSheet extends StatelessWidget {
                         ),
                       ],
                     ),
+                    ],
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
                       child: const Text('Tutup'),
@@ -1479,37 +1619,97 @@ class _PlanDetailSheet extends StatelessWidget {
 }
 
 class _Pin extends StatelessWidget {
-  const _Pin({required this.color, this.size = 16});
+  const _Pin({required this.color, this.size = 18});
 
   final Color color;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          center: const Alignment(-0.35, -0.4),
-          radius: 0.95,
-          colors: <Color>[Colors.white, color],
-        ),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.75),
-          width: 1,
-        ),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.22),
-            blurRadius: 5,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      height: size * 1.5,
+      child: CustomPaint(painter: _PinPainter(color)),
     );
   }
+}
+
+class _PinPainter extends CustomPainter {
+  const _PinPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double cx = size.width / 2;
+    final double kepala = size.width * 0.66;
+    final double pusatKepala = kepala / 2 + 1;
+    final double ujung = size.height - 1;
+
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(cx + 1, ujung - 1),
+        width: kepala * 0.9,
+        height: 3.2,
+      ),
+      Paint()..color = Colors.black.withValues(alpha: 0.18),
+    );
+
+    final Path jarum = Path()
+      ..moveTo(cx - 0.9, pusatKepala)
+      ..lineTo(cx + 0.9, pusatKepala)
+      ..lineTo(cx + 0.2, ujung)
+      ..lineTo(cx - 0.2, ujung)
+      ..close();
+    canvas.drawPath(
+      jarum,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[Color(0xFF9AA3B2), Color(0xFF5B6472)],
+        ).createShader(
+          Rect.fromLTRB(cx - 1, pusatKepala, cx + 1, ujung),
+        ),
+    );
+
+    final Rect rectKepala = Rect.fromCircle(
+      center: Offset(cx, pusatKepala),
+      radius: kepala / 2,
+    );
+    canvas.drawCircle(
+      Offset(cx, pusatKepala),
+      kepala / 2,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.4, -0.45),
+          radius: 0.95,
+          colors: <Color>[
+            Colors.white,
+            color.withValues(alpha: 0.9),
+            color,
+          ],
+          stops: const <double>[0, 0.55, 1],
+        ).createShader(rectKepala),
+    );
+    canvas.drawCircle(
+      Offset(cx, pusatKepala),
+      kepala / 2,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8
+        ..color = Colors.black.withValues(alpha: 0.12),
+    );
+    canvas.drawCircle(
+      Offset(cx - kepala * 0.17, pusatKepala - kepala * 0.18),
+      kepala * 0.12,
+      Paint()..color = Colors.white.withValues(alpha: 0.85),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _PinPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _PaperLinesPainter extends CustomPainter {
@@ -1527,4 +1727,73 @@ class _PaperLinesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PaperLinesPainter oldDelegate) => false;
+}
+
+/// Garis rute putus-putus dengan titik awal dan tujuan pada banner Route Plan.
+class _RouteBannerPainter extends CustomPainter {
+  const _RouteBannerPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint garis = Paint()
+      ..color = AppColors.primary.withValues(alpha: 0.16)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    final Path rute = Path()
+      ..moveTo(size.width * 0.10, size.height * 0.88)
+      ..cubicTo(
+        size.width * 0.32,
+        size.height * 0.55,
+        size.width * 0.52,
+        size.height * 1.08,
+        size.width * 0.74,
+        size.height * 0.50,
+      )
+      ..cubicTo(
+        size.width * 0.83,
+        size.height * 0.28,
+        size.width * 0.88,
+        size.height * 0.30,
+        size.width * 0.93,
+        size.height * 0.20,
+      );
+    for (final metric in rute.computeMetrics()) {
+      double jarak = 0;
+      while (jarak < metric.length) {
+        final double akhir = (jarak + 6).clamp(0, metric.length);
+        canvas.drawPath(metric.extractPath(jarak, akhir), garis);
+        jarak += 13;
+      }
+    }
+
+    final Offset awal = Offset(size.width * 0.10, size.height * 0.88);
+    final Offset tujuan = Offset(size.width * 0.93, size.height * 0.20);
+    canvas.drawCircle(
+      awal,
+      4,
+      Paint()..color = AppColors.surface,
+    );
+    canvas.drawCircle(
+      awal,
+      4,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..color = AppColors.primary.withValues(alpha: 0.45),
+    );
+    canvas.drawCircle(
+      tujuan,
+      5.4,
+      Paint()..color = AppColors.blue.withValues(alpha: 0.25),
+    );
+    canvas.drawCircle(
+      tujuan,
+      2.4,
+      Paint()..color = AppColors.blue,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _RouteBannerPainter oldDelegate) => false;
 }

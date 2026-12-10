@@ -15,6 +15,8 @@ class PlanRuteItem {
     this.userId = 0,
     this.employeeId,
     this.createdAt = '',
+    this.latitude,
+    this.longitude,
   });
 
   final int id;
@@ -25,8 +27,12 @@ class PlanRuteItem {
   final int userId;
   final int? employeeId;
   final String createdAt;
+  final double? latitude;
+  final double? longitude;
 
   DateTime? get tanggalDate => DateTime.tryParse(tanggal);
+
+  bool get punyaKoordinat => latitude != null && longitude != null;
 
   factory PlanRuteItem.fromJson(Map<String, dynamic> json) {
     return PlanRuteItem(
@@ -42,6 +48,8 @@ class PlanRuteItem {
           ? null
           : _int(json['employee_id']),
       createdAt: _text(json['created_at']),
+      latitude: _double(json['latitude'] ?? json['lat']),
+      longitude: _double(json['longitude'] ?? json['lng']),
     );
   }
 }
@@ -107,6 +115,8 @@ class PlanRuteService {
     required String judul,
     required String tanggal,
     required String alamat,
+    double? latitude,
+    double? longitude,
     http.Client? client,
   }) {
     return _post(<String, dynamic>{
@@ -115,6 +125,8 @@ class PlanRuteService {
       'judul': judul.trim(),
       'tanggal': tanggal,
       'alamat': alamat.trim(),
+      'latitude': ?latitude,
+      'longitude': ?longitude,
     }, client);
   }
 
@@ -185,4 +197,10 @@ String _text(dynamic value) {
   if (value == null) return '';
   final String text = value.toString().trim();
   return text.toLowerCase() == 'null' ? '' : text;
+}
+
+double? _double(dynamic value) {
+  if (value == null) return null;
+  if (value is num) return value.toDouble();
+  return double.tryParse(value.toString().trim());
 }

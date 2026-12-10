@@ -131,8 +131,44 @@ void main() {
     expect(find.text('DIBUAT OLEH'), findsOneWidget);
     expect(find.text('Andi HR'), findsWidgets);
     expect(find.text('Buka di Maps'), findsOneWidget);
-    expect(find.text('Edit'), findsOneWidget);
-    expect(find.text('Hapus'), findsOneWidget);
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Hapus'), findsNothing);
+  });
+
+  testWidgets('HR hanya dapat membaca Route Plan', (
+    WidgetTester tester,
+  ) async {
+    AppSession.role = 'hr';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlanRuteScreen(
+          loader: () async => const PlanRuteResult(
+            isHr: true,
+            items: <PlanRuteItem>[
+              PlanRuteItem(
+                id: 1,
+                judul: 'Agenda Andi',
+                tanggal: '2026-12-09',
+                alamat: 'Jakarta',
+                createdBy: 'Andi HR',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await pumpHinggaTenang(tester);
+
+    expect(find.text('Buat Plan'), findsNothing);
+    expect(find.byIcon(Icons.more_horiz_rounded), findsNothing);
+
+    await tester.tap(find.text('Agenda Andi'));
+    await pumpHinggaTenang(tester);
+
+    expect(find.text('DETAIL ROUTE PLAN'), findsOneWidget);
+    expect(find.text('Buka di Maps'), findsOneWidget);
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Hapus'), findsNothing);
   });
 
   testWidgets('filter bulan menyaring daftar agenda', (
@@ -173,30 +209,36 @@ void main() {
     expect(find.text('Agenda Desember'), findsNothing);
   });
 
-  testWidgets('form Route Plan menyimpan data HR beserta pembuat otomatis', (
+  testWidgets('form Route Plan karyawan menyimpan data', (
     WidgetTester tester,
   ) async {
-    AppSession.role = 'hr';
+    AppSession.role = 'employee';
     int? savedId;
     String? savedJudul;
     String? savedTanggal;
     String? savedAlamat;
+    double? savedLatitude;
+    double? savedLongitude;
 
     await tester.pumpWidget(
       MaterialApp(
         home: PlanRuteScreen(
           loader: () async =>
-              const PlanRuteResult(isHr: true, items: <PlanRuteItem>[]),
+              const PlanRuteResult(isHr: false, items: <PlanRuteItem>[]),
           saver: ({
             int? id,
             required String judul,
             required String tanggal,
             required String alamat,
+            double? latitude,
+            double? longitude,
           }) async {
             savedId = id;
             savedJudul = judul;
             savedTanggal = tanggal;
             savedAlamat = alamat;
+            savedLatitude = latitude;
+            savedLongitude = longitude;
           },
         ),
       ),
@@ -207,8 +249,8 @@ void main() {
     await pumpHinggaTenang(tester);
 
     expect(find.text('Plan Baru'), findsOneWidget);
-    expect(find.text('Dibuat oleh'), findsOneWidget);
-    expect(find.text('Otomatis'), findsOneWidget);
+    expect(find.text('Dibuat oleh'), findsNothing);
+    expect(find.text('Tandai di Peta'), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField).at(0), 'Kunjungan klien');
     await tester.enterText(find.byType(TextFormField).at(1), 'Jl. Merdeka 10');
@@ -219,6 +261,8 @@ void main() {
     expect(savedJudul, 'Kunjungan klien');
     expect(savedAlamat, 'Jl. Merdeka 10');
     expect(savedTanggal, isNotEmpty);
+    expect(savedLatitude, isNull);
+    expect(savedLongitude, isNull);
     expect(find.text('Plan Baru'), findsNothing);
   });
 }
