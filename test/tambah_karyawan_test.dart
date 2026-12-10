@@ -50,9 +50,6 @@ void main() {
       'JABATAN',
       'NIK',
       'TANGGAL LAHIR',
-      'TANGGAL BERGABUNG',
-      'NAMA KONTAK DARURAT',
-      'NO. HP KONTAK DARURAT',
       'USERNAME (UNTUK LOGIN)',
       'PASSWORD',
     ]) {
@@ -70,6 +67,9 @@ void main() {
       'BPJS KETENAGAKERJAAN',
       'NAMA BANK',
       'NO. REKENING',
+      'TANGGAL BERGABUNG',
+      'NAMA KONTAK DARURAT',
+      'NO. HP KONTAK DARURAT',
     ]) {
       expect(find.text(label), findsNothing, reason: label);
     }

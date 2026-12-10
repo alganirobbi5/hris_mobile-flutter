@@ -41,9 +41,6 @@ class _TambahKaryawanScreenState extends State<TambahKaryawanScreen> {
   final _passwordController = TextEditingController();
   final _nikController = TextEditingController();
   final _tanggalLahirController = TextEditingController();
-  final _tanggalBergabungController = TextEditingController();
-  final _kontakDaruratNamaController = TextEditingController();
-  final _kontakDaruratHpController = TextEditingController();
 
   String? _divisi;
   String? _departemen;
@@ -80,9 +77,6 @@ class _TambahKaryawanScreenState extends State<TambahKaryawanScreen> {
     _passwordController.dispose();
     _nikController.dispose();
     _tanggalLahirController.dispose();
-    _tanggalBergabungController.dispose();
-    _kontakDaruratNamaController.dispose();
-    _kontakDaruratHpController.dispose();
     super.dispose();
   }
 
@@ -215,9 +209,6 @@ class _TambahKaryawanScreenState extends State<TambahKaryawanScreen> {
       final int? departemenId = _idUntukNama(_departemenOptions, _departemen);
       final String nik = _nikController.text.trim();
       final String tanggalLahir = _tanggalLahirController.text.trim();
-      final String tanggalBergabung = _tanggalBergabungController.text.trim();
-      final String kontakNama = _kontakDaruratNamaController.text.trim();
-      final String kontakHp = _kontakDaruratHpController.text.trim();
 
       final http.Response response = await _httpClient
           .post(
@@ -242,9 +233,6 @@ class _TambahKaryawanScreenState extends State<TambahKaryawanScreen> {
               'position_name': ?_jabatan,
               if (nik.isNotEmpty) 'nik': nik,
               if (tanggalLahir.isNotEmpty) 'birth_date': tanggalLahir,
-              if (tanggalBergabung.isNotEmpty) 'join_date': tanggalBergabung,
-              if (kontakNama.isNotEmpty) 'emergency_contact_name': kontakNama,
-              if (kontakHp.isNotEmpty) 'emergency_contact_phone': kontakHp,
             }),
           )
           .timeout(ApiConfig.requestTimeout);
@@ -474,26 +462,6 @@ class _TambahKaryawanScreenState extends State<TambahKaryawanScreen> {
                     label: 'Tanggal Lahir',
                     controller: _tanggalLahirController,
                     icon: Icons.cake_outlined,
-                  ),
-                  const SizedBox(height: 14),
-                  _buildDateField(
-                    label: 'Tanggal Bergabung',
-                    controller: _tanggalBergabungController,
-                    icon: Icons.event_available_outlined,
-                  ),
-                  const SizedBox(height: 14),
-                  AppTextField(
-                    label: 'Nama Kontak Darurat',
-                    hint: 'Masukkan nama kontak darurat',
-                    controller: _kontakDaruratNamaController,
-                    prefixIcon: Icons.contact_emergency_outlined,
-                  ),
-                  const SizedBox(height: 14),
-                  AppTextField(
-                    label: 'No. HP Kontak Darurat',
-                    hint: 'Masukkan no. HP kontak darurat',
-                    controller: _kontakDaruratHpController,
-                    prefixIcon: Icons.phone_in_talk_outlined,
                   ),
                 ],
               ),

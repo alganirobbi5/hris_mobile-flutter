@@ -42,8 +42,6 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
   final _passwordController = TextEditingController();
   final _nikController = TextEditingController();
   final _tanggalLahirController = TextEditingController();
-  final _kontakDaruratNamaController = TextEditingController();
-  final _kontakDaruratHpController = TextEditingController();
 
   String? _divisi;
   String? _departemen;
@@ -83,8 +81,6 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
     _passwordController.dispose();
     _nikController.dispose();
     _tanggalLahirController.dispose();
-    _kontakDaruratNamaController.dispose();
-    _kontakDaruratHpController.dispose();
     super.dispose();
   }
 
@@ -226,8 +222,6 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
       _jabatan = jabatanVal.isNotEmpty ? jabatanVal : 'Employee';
       _nikController.text = hasil.nik;
       _tanggalLahirController.text = hasil.birthDate;
-      _kontakDaruratNamaController.text = hasil.emergencyContactName;
-      _kontakDaruratHpController.text = hasil.emergencyContactPhone;
       _divisiOtomatis = false;
     });
   }
@@ -278,8 +272,6 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
         departemen: _departemen ?? '',
         nik: _nikController.text.trim(),
         tanggalLahir: _tanggalLahirController.text.trim(),
-        kontakDaruratNama: _kontakDaruratNamaController.text.trim(),
-        kontakDaruratHp: _kontakDaruratHpController.text.trim(),
         client: _httpClient,
       );
       if (!mounted) return;
@@ -525,20 +517,6 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
                       prefixIcon: Icons.cake_outlined,
                       readOnly: true,
                       onTap: _pickTanggalLahir,
-                    ),
-                    const SizedBox(height: 14),
-                    AppTextField(
-                      label: 'Nama Kontak Darurat',
-                      hint: 'Masukkan nama kontak darurat',
-                      controller: _kontakDaruratNamaController,
-                      prefixIcon: Icons.contact_emergency_outlined,
-                    ),
-                    const SizedBox(height: 14),
-                    AppTextField(
-                      label: 'No. HP Kontak Darurat',
-                      hint: 'Masukkan no. HP kontak darurat',
-                      controller: _kontakDaruratHpController,
-                      prefixIcon: Icons.phone_in_talk_outlined,
                     ),
                   ],
                 ),
