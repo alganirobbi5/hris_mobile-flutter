@@ -138,10 +138,7 @@ void main() {
     await tungguUI(tester);
 
     expect(find.text('Chat Tiket'), findsNothing);
-    expect(
-      find.text('Chat tersedia setelah pengajuan disetujui HR.'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Chat tersedia'), findsNothing);
     expect(find.byTooltip('Kirim pesan'), findsNothing);
   });
 
@@ -484,7 +481,6 @@ void main() {
     await tungguUI(tester);
 
     expect(find.text('Diajukan'), findsOneWidget);
-    expect(find.text('6 Desember 2026'), findsOneWidget);
     expect(find.text('Diproses HR'), findsOneWidget);
     expect(find.text('Menunggu keputusan HR'), findsOneWidget);
     expect(find.text('Disetujui'), findsWidgets);

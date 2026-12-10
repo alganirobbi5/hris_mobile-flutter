@@ -307,8 +307,6 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
             children: <Widget>[
-              _buildHeaderCard(),
-              const SizedBox(height: 14),
               const Text(
                 'Pipeline Proses',
                 style: TextStyle(
@@ -403,7 +401,8 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
                     ),
                   ],
                 ),
-              ] else
+              ] else if (_ticket.isChatLocked ||
+                  hrTicketStatusGroup(_ticket.status) == 'rejected')
                 SectionCard(
                   padding: const EdgeInsets.all(14),
                   child: Row(
@@ -418,7 +417,9 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          _chatStatusMessage(),
+                          _ticket.isChatLocked
+                              ? 'Chat telah ditutup oleh HR dan tidak dapat digunakan lagi.'
+                              : 'Chat tidak tersedia karena pengajuan ditolak HR.',
                           style: const TextStyle(
                             fontSize: 12,
                             color: AppColors.textSecondary,
@@ -434,198 +435,22 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
       ),
     );
   }
-
-  Widget _buildHeaderCard() {
-    const Color color = AppColors.primary;
-    final Color border = color.withValues(alpha: 0.22);
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: border),
-        boxShadow: const <BoxShadow>[
-          BoxShadow(
-            color: Color(0x0C0F172A),
-            blurRadius: 14,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: <Widget>[
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: <Color>[
-                  color.withValues(alpha: 0.10),
-                  AppColors.surface,
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            child: Row(
-              children: <Widget>[
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.confirmation_number_outlined,
-                    size: 18,
-                    color: color,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        _ticket.number.toUpperCase(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.8,
-                          color: color,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _ticket.type,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Row(
-              children: <Widget>[
-                _DetailNotch(color: border),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (
-                      BuildContext context,
-                      BoxConstraints constraints,
-                    ) {
-                      final int count = (constraints.maxWidth / 10).floor();
-                      return Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: List<Widget>.generate(
-                          count > 0 ? count : 8,
-                          (_) => Container(
-                            width: 4,
-                            height: 1.2,
-                            color: color.withValues(alpha: 0.28),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                _DetailNotch(color: border, right: true),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                if (_ticket.employeeName.isNotEmpty)
-                  Row(
-                    children: <Widget>[
-                      const Icon(
-                        Icons.person_outline_rounded,
-                        size: 13,
-                        color: AppColors.textSecondary,
-                      ),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text(
-                          _ticket.employeeName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                if (_ticket.title.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 8),
-                  Text(
-                    _ticket.title,
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      height: 1.25,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ],
-                if (_ticket.reason.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 4),
-                  Text(
-                    _ticket.reason,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      height: 1.35,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 10),
-                Row(
-                  children: <Widget>[
-                    Icon(
-                      Icons.calendar_today_outlined,
-                      size: 12,
-                      color: color.withValues(alpha: 0.85),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      _formatTanggal(_ticket.createdAt),
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+  Color get _statusColor {
+    switch (hrTicketStatusGroup(_ticket.status)) {
+      case 'approved':
+        return AppColors.success;
+      case 'rejected':
+        return AppColors.danger;
+      case 'locked':
+        return AppColors.textSecondary;
+      default:
+        return AppColors.pending;
+    }
   }
 
   Widget _buildPipeline() {
     final int current = _ticket.stageIndex.clamp(0, 2);
+    final Color warna = _statusColor;
     final String grup = hrTicketStatusGroup(_ticket.status);
     final String keputusan = grup == 'rejected'
         ? 'Ditolak'
@@ -651,7 +476,7 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
               child: Container(
                 margin: const EdgeInsets.only(top: 13),
                 height: 2,
-                color: i <= current ? AppColors.primary : AppColors.border,
+                color: i <= current ? warna : AppColors.border,
               ),
             ),
           _PipelineStep(
@@ -659,6 +484,7 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
             subtitle: subtitles[i],
             done: i <= current,
             active: i == current,
+            color: warna,
             icon: i == 2
                 ? (grup == 'approved'
                     ? Icons.check_circle_outline_rounded
@@ -718,42 +544,6 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
         ],
       ),
     );
-  }
-
-  String _chatStatusMessage() {
-    if (_ticket.isChatLocked) {
-      return 'Chat telah ditutup oleh HR dan tidak dapat digunakan lagi.';
-    }
-    if (hrTicketStatusGroup(_ticket.status) == 'rejected') {
-      return 'Chat tidak tersedia karena pengajuan ditolak HR.';
-    }
-    return 'Chat tersedia setelah pengajuan disetujui HR.';
-  }
-
-  String _formatTanggal(String value) {
-    final String raw = value.trim();
-    final RegExpMatch? match =
-        RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(raw);
-    if (match == null) return raw.isEmpty ? '-' : raw;
-    final int tahun = int.tryParse(match.group(1) ?? '') ?? 0;
-    final int bulan = int.tryParse(match.group(2) ?? '') ?? 0;
-    final int hari = int.tryParse(match.group(3) ?? '') ?? 0;
-    const List<String> namaBulan = <String>[
-      'Januari',
-      'Februari',
-      'Maret',
-      'April',
-      'Mei',
-      'Juni',
-      'Juli',
-      'Agustus',
-      'September',
-      'Oktober',
-      'November',
-      'Desember',
-    ];
-    if (bulan < 1 || bulan > 12 || hari < 1 || hari > 31) return raw;
-    return '$hari ${namaBulan[bulan - 1]} $tahun';
   }
 
   Widget _buildHrControls() {
@@ -936,6 +726,7 @@ class _PipelineStep extends StatelessWidget {
     required this.label,
     required this.done,
     required this.active,
+    required this.color,
     this.subtitle = '',
     this.icon,
   });
@@ -943,6 +734,7 @@ class _PipelineStep extends StatelessWidget {
   final String label;
   final bool done;
   final bool active;
+  final Color color;
   final String subtitle;
   final IconData? icon;
 
@@ -957,9 +749,9 @@ class _PipelineStep extends StatelessWidget {
             height: 26,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: done ? AppColors.primary : AppColors.field,
+              color: done ? color : AppColors.field,
               border: Border.all(
-                color: done ? AppColors.primary : AppColors.border,
+                color: done ? color : AppColors.border,
                 width: 1.5,
               ),
             ),
@@ -977,7 +769,7 @@ class _PipelineStep extends StatelessWidget {
             style: TextStyle(
               fontSize: 9.5,
               fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-              color: done ? AppColors.primary : AppColors.textSecondary,
+              color: done ? color : AppColors.textSecondary,
             ),
           ),
           if (subtitle.isNotEmpty) ...<Widget>[
@@ -1154,29 +946,6 @@ class _KeputusanSheetState extends State<_KeputusanSheet> {
               ],
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DetailNotch extends StatelessWidget {
-  const _DetailNotch({required this.color, this.right = false});
-
-  final Color color;
-  final bool right;
-
-  @override
-  Widget build(BuildContext context) {
-    return Transform.translate(
-      offset: Offset(right ? 10 : -10, 0),
-      child: Container(
-        width: 16,
-        height: 16,
-        decoration: BoxDecoration(
-          color: AppColors.background,
-          shape: BoxShape.circle,
-          border: Border.all(color: color),
         ),
       ),
     );
