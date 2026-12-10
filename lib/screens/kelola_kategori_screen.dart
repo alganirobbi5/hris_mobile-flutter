@@ -31,7 +31,7 @@ class _KategoriTab {
 class _KelolaKategoriScreenState extends State<KelolaKategoriScreen> {
   static const List<_KategoriTab> _tabs = <_KategoriTab>[
     _KategoriTab(
-      label: 'Tipe Request',
+      label: 'Tiket HR',
       deskripsi: 'Dipakai pada form Tiket HR',
       icon: Icons.confirmation_number_outlined,
       warna: AppColors.primary,
