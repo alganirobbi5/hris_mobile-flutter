@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/company_regulation.dart';
 import '../models/lampiran_pengumuman.dart';
 import '../theme/app_theme.dart';
+import '../widgets/glass_app_bar.dart';
 import '../widgets/lampiran_preview.dart';
 
 class DetailCompanyRegulationScreen extends StatelessWidget {
@@ -18,15 +19,7 @@ class DetailCompanyRegulationScreen extends StatelessWidget {
     final double hPad = compact ? 14 : 24;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F3EF),
-      appBar: AppBar(
-        title: const Text('Detail Regulasi'),
-        backgroundColor: const Color(0xFFF4F3EF),
-        foregroundColor: AppColors.textPrimary,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-      ),
+      appBar: const GlassAppBar(title: Text('Detail Regulasi')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 40),
@@ -35,14 +28,15 @@ class DetailCompanyRegulationScreen extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 860),
               child: Container(
                 width: double.infinity,
-                padding: EdgeInsets.all(compact ? 18 : 30),
+                padding: EdgeInsets.all(compact ? 18 : 26),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: AppColors.border),
                   boxShadow: <BoxShadow>[
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 16,
+                      color: AppColors.textPrimary.withValues(alpha: 0.05),
+                      blurRadius: 18,
                       offset: const Offset(0, 8),
                     ),
                   ],
@@ -70,9 +64,16 @@ class DetailCompanyRegulationScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    const Divider(height: 1, color: AppColors.textPrimary),
-                    const SizedBox(height: 2),
-                    const Divider(height: 1, color: AppColors.textPrimary),
+                    Container(
+                      width: 46,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Divider(height: 1, color: AppColors.border),
                     const SizedBox(height: 22),
                     Text(
                       data.nomor.toUpperCase(),
@@ -153,6 +154,8 @@ class DetailCompanyRegulationScreen extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
+                            color: AppColors.field,
+                            borderRadius: BorderRadius.circular(14),
                             border: Border.all(color: AppColors.border),
                           ),
                           child: LampiranPreview(

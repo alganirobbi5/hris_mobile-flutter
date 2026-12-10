@@ -14,6 +14,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/company_regulation_card.dart';
+import '../widgets/glass_app_bar.dart';
 import '../widgets/lampiran_preview.dart';
 import 'detail_company_regulation_screen.dart';
 
@@ -207,20 +208,21 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
       labelText: label,
       hintText: hint,
       prefixIcon: prefixIcon,
-      filled: false,
+      filled: true,
+      fillColor: AppColors.field,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(3),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(3),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Colors.transparent),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(3),
-        borderSide: const BorderSide(color: AppColors.textPrimary, width: 1.4),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.4),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       isDense: true,
     );
   }
@@ -344,7 +346,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     const SizedBox(height: 10),
-                    Container(width: 42, height: 4, decoration: BoxDecoration(color: const Color(0xFFD7DBE5), borderRadius: BorderRadius.circular(99))),
+                    Container(width: 42, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(99))),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 16, 12, 0),
                       child: Row(
@@ -352,8 +354,8 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                           Container(
                             width: 42,
                             height: 42,
-                            decoration: BoxDecoration(color: const Color(0xFFF3F5F9), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
-                            child: const Icon(Icons.description_outlined, color: AppColors.textPrimary),
+                            decoration: BoxDecoration(color: AppColors.field, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
+                            child: const Icon(Icons.description_outlined, color: AppColors.primary),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -460,7 +462,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                               width: double.infinity,
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF8FAFC),
+                                color: AppColors.field,
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(color: AppColors.border),
                               ),
@@ -612,14 +614,14 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
       builder: (BuildContext context) => Container(
         margin: const EdgeInsets.all(16),
         padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
+        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(24)),
         child: SafeArea(
           top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Container(width: 42, height: 4, margin: const EdgeInsets.only(bottom: 16), decoration: BoxDecoration(color: const Color(0xFFD7DBE5), borderRadius: BorderRadius.circular(99))),
+              Container(width: 42, height: 4, margin: const EdgeInsets.only(bottom: 16), decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(99))),
               const Text('Hapus Dokumen Regulasi?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
               const SizedBox(height: 8),
               const Text('Dokumen yang dihapus tidak dapat dikembalikan. Pastikan dokumen ini memang sudah tidak diperlukan.', style: TextStyle(fontSize: 13, height: 1.5, color: AppColors.textSecondary)),
@@ -686,24 +688,16 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
     final bool adaFilterAktif = _divisiFilter != 'Semua Divisi' || _kategoriFilter != 'Semua' || _search.trim().isNotEmpty;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F3EF),
-      appBar: AppBar(
-        title: const Text('Regulasi Perusahaan'),
-        backgroundColor: const Color(0xFFF4F3EF),
-        foregroundColor: AppColors.textPrimary,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-      ),
+      appBar: const GlassAppBar(title: Text('Regulasi Perusahaan')),
       floatingActionButton: _isHr
-          ? Padding(
-              padding: const EdgeInsets.only(bottom: 84),
-              child: FloatingActionButton.extended(
-                onPressed: _tambah,
-                backgroundColor: AppColors.textPrimary,
-                foregroundColor: Colors.white,
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Tambah Regulasi', style: TextStyle(fontWeight: FontWeight.w700)),
+          ? FloatingActionButton.extended(
+              onPressed: _tambah,
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text(
+                'Tambah Regulasi',
+                style: TextStyle(fontWeight: FontWeight.w700),
               ),
             )
           : null,
@@ -731,20 +725,36 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                           children: <Widget>[
                             const Expanded(
                               child: Text(
-                                'ARSIP DOKUMEN',
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.8, color: AppColors.textPrimary),
+                                'Arsip Dokumen',
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                ),
                               ),
                             ),
                             if (!_isLoading && _error == null)
-                              Text(
-                                '${docs.length} dokumen',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary.withValues(alpha: 0.10),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  '${docs.length} dokumen',
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
                               ),
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        const Divider(height: 1, color: AppColors.border),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 10),
                         _buildList(docs),
                       ],
                     ),
@@ -761,55 +771,136 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
   Widget _buildHero({required bool adaFilterAktif, required int jumlah}) {
     final bool compact = MediaQuery.sizeOf(context).width < 420;
     final String diperbarui =
-        DateFormat('d MMMM yyyy', 'id_ID').format(DateTime.now());
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        const Text(
-          'ARSIP RESMI PERUSAHAAN',
-          style: TextStyle(
-            fontSize: 9.5,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 2.4,
-            color: AppColors.textSecondary,
-          ),
+        DateFormat('d MMM yyyy', 'id_ID').format(DateTime.now());
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(compact ? 16 : 20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: <Color>[Color(0xFF6C4DFF), Color(0xFF3B82F6)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
-        const SizedBox(height: 9),
-        Text(
-          'Regulasi Perusahaan',
-          style: TextStyle(
-            fontSize: compact ? 27 : 33,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -1.1,
-            height: 1.08,
-            color: AppColors.textPrimary,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.25),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
           ),
-        ),
-        const SizedBox(height: 12),
-        Container(width: 46, height: 3, color: AppColors.textPrimary),
-        const SizedBox(height: 14),
-        Text(
-          'Akses resmi dokumen kebijakan, SOP, dan regulasi perusahaan dalam satu arsip yang tertata dan mudah ditelusuri.',
-          style: TextStyle(
-            fontSize: compact ? 12.5 : 13,
-            height: 1.7,
-            color: AppColors.textSecondary,
+        ],
+      ),
+      child: Stack(
+        children: <Widget>[
+          Positioned(
+            right: -16,
+            top: -20,
+            child: Icon(
+              Icons.gavel_rounded,
+              size: 112,
+              color: Colors.white.withValues(alpha: 0.12),
+            ),
           ),
-        ),
-        const SizedBox(height: 14),
-        Text(
-          '$jumlah dokumen${adaFilterAktif ? ' • filter aktif' : ''} • Diperbarui $diperbarui',
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.menu_book_rounded,
+                      color: Colors.white,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          'Regulasi Perusahaan',
+                          style: TextStyle(
+                            fontSize: compact ? 17 : 19,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Arsip resmi SOP, kebijakan, dan memo internal.',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: Colors.white.withValues(alpha: 0.84),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: <Widget>[
+                  _heroStat('$jumlah', 'Dokumen'),
+                  _heroDivider(),
+                  _heroStat(adaFilterAktif ? 'Aktif' : 'Semua', 'Filter'),
+                  _heroDivider(),
+                  _heroStat(diperbarui, 'Diperbarui'),
+                ],
+              ),
+            ],
           ),
-        ),
-        const SizedBox(height: 14),
-        const Divider(height: 1, color: AppColors.border),
-        const SizedBox(height: 2),
-        const Divider(height: 1, color: AppColors.border),
-      ],
+        ],
+      ),
+    );
+  }
+
+  Widget _heroStat(String value, String label) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w900,
+              color: Colors.white,
+              height: 1,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              color: Colors.white.withValues(alpha: 0.78),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _heroDivider() {
+    return Container(
+      width: 1,
+      height: 28,
+      margin: const EdgeInsets.symmetric(horizontal: 12),
+      color: Colors.white.withValues(alpha: 0.25),
     );
   }
 
@@ -818,22 +909,39 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
     final bool compact = MediaQuery.sizeOf(context).width < 420;
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.symmetric(vertical: compact ? 12 : 14),
-      decoration: const BoxDecoration(
-        border: Border(
-          top: BorderSide(color: AppColors.border),
-          bottom: BorderSide(color: AppColors.border),
-        ),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: const Icon(
+                  Icons.tune_rounded,
+                  size: 16,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: 8),
               const Expanded(
                 child: Text(
-                  'PENCARIAN & FILTER',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.8, color: AppColors.textSecondary),
+                  'Pencarian & Filter',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
               if (adaFilter)
@@ -849,7 +957,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
                   },
                   icon: const Icon(Icons.restart_alt_rounded, size: 16),
                   label: Text(compact ? 'Reset' : 'Reset Filter'),
-                  style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary, visualDensity: VisualDensity.compact),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.primary, visualDensity: VisualDensity.compact),
                 ),
             ],
           ),
@@ -916,7 +1024,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
             Container(
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.border)),
+              decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
@@ -938,7 +1046,7 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.border)),
+        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
         child: Column(
           children: <Widget>[
             const Icon(Icons.cloud_off_rounded, size: 34, color: AppColors.textSecondary),
@@ -956,13 +1064,13 @@ class _CompanyRegulationScreenState extends State<CompanyRegulationScreen> {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 20),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.border)),
+        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
         child: Column(
           children: <Widget>[
             Container(
               width: 54,
               height: 54,
-              decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
+              decoration: BoxDecoration(color: AppColors.field, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
               child: const Icon(Icons.folder_open_outlined, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 14),
