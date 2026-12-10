@@ -49,7 +49,6 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
   String? _error;
   String _query = '';
   String? _filterBulan;
-  String _filterPembuat = 'Semua Pembuat';
   bool _terbaruDulu = true;
 
   @override
@@ -83,12 +82,6 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
             })) {
           _filterBulan = null;
         }
-        if (_filterPembuat != 'Semua Pembuat' &&
-            !hasil.items.any(
-              (PlanRuteItem item) => item.createdBy == _filterPembuat,
-            )) {
-          _filterPembuat = 'Semua Pembuat';
-        }
       });
     } catch (e) {
       if (!mounted) return;
@@ -116,11 +109,6 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
             tanggal == null ? '' : '${tanggal.year}-${tanggal.month}';
         if (key != _filterBulan) return false;
       }
-      if (_isHr &&
-          _filterPembuat != 'Semua Pembuat' &&
-          item.createdBy != _filterPembuat) {
-        return false;
-      }
       return true;
     }).toList();
     hasil.sort((PlanRuteItem a, PlanRuteItem b) {
@@ -145,15 +133,6 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
             b.key.compareTo(a.key),
       );
     return entries;
-  }
-
-  List<String> get _pembuatTersedia {
-    final Set<String> set = <String>{};
-    for (final PlanRuteItem item in _items) {
-      if (item.createdBy.isNotEmpty) set.add(item.createdBy);
-    }
-    final List<String> hasil = set.toList()..sort();
-    return hasil;
   }
 
   int get _jumlahBulanIni {
@@ -517,7 +496,6 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
   }
   Widget _filterBar() {
     final List<MapEntry<String, String>> bulan = _bulanTersedia;
-    final List<String> pembuat = _pembuatTersedia;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -564,46 +542,17 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
           ),
         ],
         const SizedBox(height: 10),
-        Row(
-          children: <Widget>[
-            if (_isHr)
-              Expanded(
-                child: DropdownButtonFormField<String>(
-                  initialValue: _filterPembuat,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Pembuat',
-                    prefixIcon: Icon(Icons.person_search_outlined),
-                    isDense: true,
-                  ),
-                  items: <String>['Semua Pembuat', ...pembuat]
-                      .map(
-                        (String value) => DropdownMenuItem<String>(
-                          value: value,
-                          child: Text(value, overflow: TextOverflow.ellipsis),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (String? value) {
-                    if (value != null) {
-                      setState(() => _filterPembuat = value);
-                    }
-                  },
-                ),
-              )
-            else
-              const Spacer(),
-            const SizedBox(width: 8),
-            IconButton.filledTonal(
-              tooltip: _terbaruDulu ? 'Urutkan terlama' : 'Urutkan terbaru',
-              onPressed: () => setState(() => _terbaruDulu = !_terbaruDulu),
-              icon: Icon(
-                _terbaruDulu
-                    ? Icons.arrow_downward_rounded
-                    : Icons.arrow_upward_rounded,
-              ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: IconButton.filledTonal(
+            tooltip: _terbaruDulu ? 'Urutkan terlama' : 'Urutkan terbaru',
+            onPressed: () => setState(() => _terbaruDulu = !_terbaruDulu),
+            icon: Icon(
+              _terbaruDulu
+                  ? Icons.arrow_downward_rounded
+                  : Icons.arrow_upward_rounded,
             ),
-          ],
+          ),
         ),
       ],
     );
