@@ -130,7 +130,7 @@ void main() {
     expect(find.text('Ditolak oleh Admin HR'), findsOneWidget);
   });
 
-  testWidgets('riwayat tidak menampilkan pengajuan yang masih menunggu', (
+  testWidgets('riwayat menampilkan pengajuan yang masih menunggu', (
     WidgetTester tester,
   ) async {
     _besarLayar(tester);
@@ -168,11 +168,11 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
-    expect(find.text('Cuti Menunggu'), findsNothing);
-    expect(find.text('Izin Menunggu'), findsNothing);
+    expect(find.text('Cuti Menunggu'), findsWidgets);
+    expect(find.text('Izin Menunggu'), findsWidgets);
     expect(
       find.text('Belum ada riwayat cuti & izin keluar'),
-      findsOneWidget,
+      findsNothing,
     );
   });
 

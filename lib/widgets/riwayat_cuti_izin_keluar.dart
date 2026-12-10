@@ -125,11 +125,8 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
       ]..sort((_RiwayatItem a, _RiwayatItem b) => b.urutan.compareTo(a.urutan));
       if (!mounted) return;
       setState(() {
-        // Riwayat hanya memuat pengajuan yang sudah diproses; yang masih
-        // menunggu ditampilkan pada alur persetujuan.
-        _items = merged
-            .where((_RiwayatItem item) => item.status != 'Menunggu')
-            .toList();
+        // Semua pengajuan pribadi ditampilkan, termasuk yang masih menunggu.
+        _items = merged;
         _isLoading = false;
       });
     } catch (_) {
@@ -155,6 +152,9 @@ class _RiwayatCutiIzinKeluarState extends State<RiwayatCutiIzinKeluar> {
     final bool punyaIdentitas = _ownUserId != null ||
         (_ownEmployeeId != null && _ownEmployeeId! > 0);
     if (!punyaIdentitas) return true;
+    // Data personal sudah dibatasi server; item tanpa id pemilik jangan
+    // ikut dibuang karena tidak bisa dibuktikan milik orang lain.
+    if (employeeId == null && userId == null) return true;
     final bool matchUser =
         _ownUserId != null && userId != null && userId == _ownUserId;
     final bool matchEmployee =
