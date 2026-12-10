@@ -222,13 +222,9 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
               try {
                 final FilePickerResult? result = await FilePicker.platform
                     .pickFiles(
+                      // FileType.image tidak mendukung allowedExtensions;
+                      // penyaringan format dilakukan setelah file dipilih.
                       type: FileType.image,
-                      allowedExtensions: const <String>[
-                        'jpg',
-                        'jpeg',
-                        'png',
-                        'webp',
-                      ],
                       allowMultiple: true,
                       withData: true,
                     );
