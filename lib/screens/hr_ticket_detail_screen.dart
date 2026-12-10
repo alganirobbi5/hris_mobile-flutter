@@ -13,7 +13,6 @@ import '../widgets/app_refresh_indicator.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/section_card.dart';
-import '../widgets/status_badge.dart';
 import '../widgets/ticket_attachment_preview.dart';
 
 typedef HrTicketDetailLoader = Future<HrTicketDetail> Function(int ticketId);
@@ -115,77 +114,17 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
 
   Future<void> _replyDecision(String status) async {
     final bool approve = status == 'approved';
-    final TextEditingController noteController = TextEditingController();
-    final String? note = await showDialog<String>(
+    final String? note = await showModalBottomSheet<String>(
       context: context,
-      builder: (BuildContext ctx) {
-        return AlertDialog(
-          title: Text(approve ? 'Setujui Pengajuan' : 'Tolak Pengajuan'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                approve
-                    ? 'Pengajuan akan disetujui. Anda dapat menambahkan penjelasan untuk karyawan.'
-                    : 'Pengajuan akan ditolak. Anda dapat menambahkan penjelasan untuk karyawan.',
-                style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: noteController,
-                maxLines: 4,
-                decoration: InputDecoration(
-                  labelText: 'Penjelasan',
-                  alignLabelWithHint: true,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-            ],
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, noteController.text.trim()),
-              style: FilledButton.styleFrom(
-                backgroundColor: approve ? AppColors.success : AppColors.danger,
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Lanjutkan'),
-            ),
-          ],
-        );
-      },
-    );
-    noteController.dispose();
-    if (note == null || !mounted) return;
-
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('Konfirmasi Keputusan'),
-        content: Text(
-          approve
-              ? 'Simpan keputusan Setujui untuk pengajuan ini?'
-              : 'Simpan keputusan Tolak untuk pengajuan ini?',
-        ),
-        actions: <Widget>[
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: approve ? AppColors.success : AppColors.danger,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Simpan'),
-          ),
-        ],
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
+      builder: (_) => _KeputusanSheet(approve: approve),
     );
-    if (confirmed != true || !mounted) return;
+    if (note == null || !mounted) return;
 
     try {
       if (widget.decisionUpdater != null) {
@@ -368,52 +307,7 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
             children: <Widget>[
-              SectionCard(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Text(
-                            _ticket.type,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        StatusBadge(
-                          label: _ticket.statusLabel,
-                          color: AppColors.primary,
-                        ),
-                      ],
-                    ),
-                    if (_ticket.employeeName.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 5),
-                      Text(
-                        _ticket.employeeName,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                    if (_ticket.reason.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 10),
-                      Text(
-                        _ticket.reason,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+              _buildHeaderCard(),
               const SizedBox(height: 14),
               const Text(
                 'Pipeline Proses',
@@ -541,27 +435,212 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
     );
   }
 
+  Widget _buildHeaderCard() {
+    const Color color = AppColors.primary;
+    final Color border = color.withValues(alpha: 0.22);
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: border),
+        boxShadow: const <BoxShadow>[
+          BoxShadow(
+            color: Color(0x0C0F172A),
+            blurRadius: 14,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: <Widget>[
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: <Color>[
+                  color.withValues(alpha: 0.10),
+                  AppColors.surface,
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.confirmation_number_outlined,
+                    size: 18,
+                    color: color,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        _ticket.number.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                          color: color,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _ticket.type,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              children: <Widget>[
+                _DetailNotch(color: border),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (
+                      BuildContext context,
+                      BoxConstraints constraints,
+                    ) {
+                      final int count = (constraints.maxWidth / 10).floor();
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: List<Widget>.generate(
+                          count > 0 ? count : 8,
+                          (_) => Container(
+                            width: 4,
+                            height: 1.2,
+                            color: color.withValues(alpha: 0.28),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                _DetailNotch(color: border, right: true),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                if (_ticket.employeeName.isNotEmpty)
+                  Row(
+                    children: <Widget>[
+                      const Icon(
+                        Icons.person_outline_rounded,
+                        size: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          _ticket.employeeName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                if (_ticket.title.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Text(
+                    _ticket.title,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      height: 1.25,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+                if (_ticket.reason.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(
+                    _ticket.reason,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      height: 1.35,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Row(
+                  children: <Widget>[
+                    Icon(
+                      Icons.calendar_today_outlined,
+                      size: 12,
+                      color: color.withValues(alpha: 0.85),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      _formatTanggal(_ticket.createdAt),
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPipeline() {
-    final int current = _ticket.stageIndex;
-    final bool locked = _ticket.isChatLocked ||
-        const <String>{'locked', 'closed'}
-            .contains(_ticket.status.trim().toLowerCase());
-    final String keputusan = hrTicketStatusGroup(_ticket.status) == 'rejected'
-        ? 'Ditolak HR'
-        : hrTicketStatusGroup(_ticket.status) == 'approved'
-            ? 'Disetujui HR'
-            : 'Ditolak/Disetujui HR';
+    final int current = _ticket.stageIndex.clamp(0, 2);
+    final String grup = hrTicketStatusGroup(_ticket.status);
+    final String keputusan = grup == 'rejected'
+        ? 'Ditolak'
+        : grup == 'approved'
+            ? 'Disetujui'
+            : 'Ditolak/Disetujui';
     final List<String> labels = <String>[
       'Diajukan',
       'Diproses HR',
       keputusan,
-      'Terkunci',
     ];
     final List<String> subtitles = <String>[
-      _formatTanggal(_ticket.createdAt),
-      'Menunggu HR',
       '',
-      locked ? 'Locked' : 'Unlock',
+      'Menunggu keputusan HR',
+      '',
     ];
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -580,8 +659,12 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
             subtitle: subtitles[i],
             done: i <= current,
             active: i == current,
-            icon: i == 3
-                ? (locked ? Icons.lock_rounded : Icons.lock_open_rounded)
+            icon: i == 2
+                ? (grup == 'approved'
+                    ? Icons.check_circle_outline_rounded
+                    : grup == 'rejected'
+                        ? Icons.cancel_outlined
+                        : null)
                 : null,
           ),
         ],
@@ -910,6 +993,191 @@ class _PipelineStep extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _KeputusanSheet extends StatefulWidget {
+  const _KeputusanSheet({required this.approve});
+
+  final bool approve;
+
+  @override
+  State<_KeputusanSheet> createState() => _KeputusanSheetState();
+}
+
+class _KeputusanSheetState extends State<_KeputusanSheet> {
+  final TextEditingController _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _kirim() {
+    final String note = _controller.text.trim();
+    if (note.isEmpty) {
+      setState(() => _error = 'Alasan wajib diisi.');
+      return;
+    }
+    Navigator.of(context).pop(note);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Color warna = widget.approve ? AppColors.success : AppColors.danger;
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            Row(
+              children: <Widget>[
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: warna.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    widget.approve
+                        ? Icons.check_circle_outline_rounded
+                        : Icons.cancel_outlined,
+                    color: warna,
+                    size: 21,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        widget.approve ? 'Setujui Pengajuan' : 'Tolak Pengajuan',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        widget.approve
+                            ? 'Tuliskan alasan persetujuan untuk karyawan.'
+                            : 'Tuliskan alasan penolakan untuk karyawan.',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              minLines: 3,
+              maxLines: 6,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
+              decoration: InputDecoration(
+                labelText: 'Alasan',
+                hintText: widget.approve
+                    ? 'Contoh: Dokumen lengkap dan sesuai ketentuan.'
+                    : 'Contoh: Lampiran belum lengkap.',
+                alignLabelWithHint: true,
+                errorText: _error,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(50),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text('Batal'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: FilledButton.icon(
+                    onPressed: _kirim,
+                    icon: Icon(
+                      widget.approve
+                          ? Icons.check_rounded
+                          : Icons.close_rounded,
+                      size: 18,
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: warna,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size.fromHeight(50),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    label: Text(widget.approve ? 'Setujui' : 'Tolak'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailNotch extends StatelessWidget {
+  const _DetailNotch({required this.color, this.right = false});
+
+  final Color color;
+  final bool right;
+
+  @override
+  Widget build(BuildContext context) {
+    return Transform.translate(
+      offset: Offset(right ? 10 : -10, 0),
+      child: Container(
+        width: 16,
+        height: 16,
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          shape: BoxShape.circle,
+          border: Border.all(color: color),
+        ),
       ),
     );
   }

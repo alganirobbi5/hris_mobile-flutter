@@ -41,38 +41,33 @@ const List<String> hrTicketPipeline = <String>[
 
 const Map<String, String> hrTicketPipelineLabels = <String, String>{
   'submitted': 'Diajukan',
+  'pending': 'Diproses HR',
   'in_progress': 'Diproses HR',
-  'decision': 'Ditolak/Disetujui HR',
-  'approved': 'Disetujui HR',
-  'rejected': 'Ditolak HR',
-  'locked': 'Terkunci',
-  'closed': 'Terkunci',
-  'completed': 'Disetujui HR',
-  'pending': 'Menunggu HR',
   'attached': 'Diproses HR',
   'read': 'Diproses HR',
   'seen': 'Diproses HR',
   'opened': 'Diproses HR',
+  'decision': 'Ditolak/Disetujui',
+  'approved': 'Disetujui',
+  'rejected': 'Ditolak',
+  'completed': 'Disetujui',
+  'locked': 'Ditolak/Disetujui',
+  'closed': 'Ditolak/Disetujui',
 };
 
+/// Pipeline tiket HR: 0 Diajukan, 1 Diproses HR, 2 Ditolak/Disetujui.
 int hrTicketStageIndex(String status) {
   switch (status.trim().toLowerCase()) {
-    case 'locked':
-    case 'closed':
-      return 3;
     case 'approved':
     case 'rejected':
     case 'completed':
     case 'decision':
+    case 'locked':
+    case 'closed':
       return 2;
-    case 'in_progress':
-    case 'attached':
-    case 'read':
-    case 'seen':
-    case 'opened':
-      return 1;
     default:
-      return 0;
+      // Tiket yang baru diajukan langsung masuk proses HR.
+      return 1;
   }
 }
 

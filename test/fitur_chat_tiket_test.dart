@@ -396,7 +396,7 @@ void main() {
     expect(capturedAllScope, isTrue);
     expect(find.text('Tiket HR'), findsOneWidget);
     expect(find.text('+ Buat Tiket Baru'), findsNothing);
-    expect(find.text('Semua Karyawan'), findsOneWidget);
+    expect(find.text('Semua Karyawan'), findsNothing);
   });
 
   testWidgets('SLT hanya memuat tiket HR milik sendiri', (
@@ -486,10 +486,10 @@ void main() {
     expect(find.text('Diajukan'), findsOneWidget);
     expect(find.text('6 Desember 2026'), findsOneWidget);
     expect(find.text('Diproses HR'), findsOneWidget);
-    expect(find.text('Menunggu HR'), findsOneWidget);
-    expect(find.text('Disetujui HR'), findsWidgets);
-    expect(find.text('Terkunci'), findsOneWidget);
-    expect(find.text('Unlock'), findsOneWidget);
+    expect(find.text('Menunggu keputusan HR'), findsOneWidget);
+    expect(find.text('Disetujui'), findsWidgets);
+    expect(find.text('Terkunci'), findsNothing);
+    expect(find.text('Unlock'), findsNothing);
     expect(find.text('File Dilampirkan'), findsNothing);
     expect(find.text('Selesai'), findsNothing);
     expect(find.text('Ubah Pipeline Proses'), findsNothing);
@@ -525,7 +525,7 @@ void main() {
     expect(closedId, '9');
     await tester.drag(find.byType(ListView), const Offset(0, 900));
     await tungguUI(tester);
-    expect(find.text('Locked'), findsOneWidget);
+    expect(find.text('Ditolak/Disetujui'), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, -700));
     await tungguUI(tester);
     expect(find.text('Chat Tiket'), findsNothing);
