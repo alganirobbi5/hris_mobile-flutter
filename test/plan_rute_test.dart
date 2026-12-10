@@ -126,7 +126,7 @@ void main() {
     await tester.tap(find.text('Kunjungan Bandung'));
     await pumpHinggaTenang(tester);
 
-    expect(find.text('DETAIL ROUTE PLAN'), findsOneWidget);
+    expect(find.text('ROUTE PLAN'), findsOneWidget);
     expect(find.text('ALAMAT'), findsOneWidget);
     expect(find.text('DIBUAT OLEH'), findsOneWidget);
     expect(find.text('Andi HR'), findsWidgets);
@@ -165,7 +165,7 @@ void main() {
     await tester.tap(find.text('Agenda Andi'));
     await pumpHinggaTenang(tester);
 
-    expect(find.text('DETAIL ROUTE PLAN'), findsOneWidget);
+    expect(find.text('ROUTE PLAN'), findsOneWidget);
     expect(find.text('Buka di Maps'), findsNothing);
     expect(find.text('Edit'), findsNothing);
     expect(find.text('Hapus'), findsNothing);

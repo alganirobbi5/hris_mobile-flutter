@@ -1194,9 +1194,15 @@ class _PlanDetailSheet extends StatelessWidget {
         '${_PlanRuteScreenState._bulan[tanggal.month - 1]} ${tanggal.year}';
   }
 
-  Widget _detailRow(IconData icon, String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+  Widget _infoTile(IconData icon, String label, String value) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.field,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -1204,7 +1210,7 @@ class _PlanDetailSheet extends StatelessWidget {
             width: 30,
             height: 30,
             decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.08),
+              color: AppColors.primary.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(9),
             ),
             child: Icon(icon, size: 15, color: AppColors.primary),
@@ -1227,7 +1233,7 @@ class _PlanDetailSheet extends StatelessWidget {
                 Text(
                   value,
                   style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: 12.5,
                     height: 1.4,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,
@@ -1252,7 +1258,7 @@ class _PlanDetailSheet extends StatelessWidget {
             margin: const EdgeInsets.only(top: 14),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(22),
               border: Border.all(color: AppColors.border),
               boxShadow: <BoxShadow>[
                 BoxShadow(
@@ -1262,107 +1268,167 @@ class _PlanDetailSheet extends StatelessWidget {
                 ),
               ],
             ),
-            child: CustomPaint(
-              painter: const _PaperLinesPainter(),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(22, 28, 22, 16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    const Text(
-                      'DETAIL ROUTE PLAN',
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 2,
-                        color: AppColors.textSecondary,
-                      ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 10, 14),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: <Color>[
+                        AppColors.primary.withValues(alpha: 0.10),
+                        AppColors.surface,
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                     ),
-                    const SizedBox(height: 5),
-                    Text(
-                      item.judul,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                        height: 1.25,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    _detailRow(Icons.event_outlined, 'Tanggal', _tanggalTeks),
-                    _detailRow(Icons.place_outlined, 'Alamat', item.alamat),
-                    if (item.deskripsi.trim().isNotEmpty)
-                      _detailRow(
-                        Icons.notes_rounded,
-                        'Deskripsi',
-                        item.deskripsi,
-                      ),
-                    if (isHr && item.createdBy.isNotEmpty)
-                      _detailRow(
-                        Icons.person_outline_rounded,
-                        'Dibuat oleh',
-                        item.createdBy,
-                      ),
-                    if (item.createdAt.isNotEmpty)
-                      _detailRow(
-                        Icons.schedule_rounded,
-                        'Dibuat pada',
-                        item.createdAt,
-                      ),
-                    if (!isHr) ...<Widget>[
-                    const SizedBox(height: 10),
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () =>
-                                Navigator.of(context).pop('hapus'),
-                            icon: const Icon(
-                              Icons.delete_outline_rounded,
-                              size: 18,
-                            ),
-                            label: const Text('Hapus'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.danger,
-                              side: BorderSide(
-                                color: AppColors.danger.withValues(alpha: 0.4),
-                              ),
-                              minimumSize: const Size.fromHeight(48),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          const Expanded(
+                            child: Text(
+                              'ROUTE PLAN',
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 2,
+                                color: AppColors.textSecondary,
                               ),
                             ),
+                          ),
+                          IconButton(
+                            tooltip: 'Tutup',
+                            onPressed: () => Navigator.of(context).pop(),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 10),
+                        child: Text(
+                          item.judul,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            height: 1.25,
+                            color: AppColors.textPrimary,
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: () => Navigator.of(context).pop('edit'),
-                            icon: const Icon(Icons.edit_outlined, size: 18),
-                            label: const Text('Edit'),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(48),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: AppColors.border),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Expanded(
+                            child: _infoTile(
+                              Icons.event_outlined,
+                              'Tanggal',
+                              _tanggalTeks,
                             ),
                           ),
+                          if (isHr && item.createdBy.isNotEmpty) ...<Widget>[
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _infoTile(
+                                Icons.person_outline_rounded,
+                                'Dibuat oleh',
+                                item.createdBy,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      _infoTile(Icons.place_outlined, 'Alamat', item.alamat),
+                      if (item.deskripsi.trim().isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 10),
+                        _infoTile(
+                          Icons.notes_rounded,
+                          'Deskripsi',
+                          item.deskripsi,
                         ),
                       ],
-                    ),
+                      if (item.createdAt.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 10),
+                        _infoTile(
+                          Icons.schedule_rounded,
+                          'Dibuat pada',
+                          item.createdAt,
+                        ),
+                      ],
+                      if (!isHr) ...<Widget>[
+                        const SizedBox(height: 16),
+                        Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () =>
+                                    Navigator.of(context).pop('hapus'),
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text('Hapus'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.danger,
+                                  side: BorderSide(
+                                    color: AppColors.danger
+                                        .withValues(alpha: 0.4),
+                                  ),
+                                  minimumSize: const Size.fromHeight(48),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: FilledButton.icon(
+                                onPressed: () =>
+                                    Navigator.of(context).pop('edit'),
+                                icon: const Icon(
+                                  Icons.edit_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('Edit'),
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(48),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
-
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
           Positioned(
             top: 0,
             left: 0,
             right: 0,
-            child: Center(child: _Pin(color: AppColors.primary, size: 18)),
+            child: Center(
+              child: _Pin(color: AppColors.primary, size: 18),
+            ),
           ),
         ],
       ),
@@ -1464,22 +1530,6 @@ class _PinPainter extends CustomPainter {
       oldDelegate.color != color;
 }
 
-class _PaperLinesPainter extends CustomPainter {
-  const _PaperLinesPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final Paint paint = Paint()
-      ..color = AppColors.primary.withValues(alpha: 0.05)
-      ..strokeWidth = 1;
-    for (double y = 70; y < size.height - 12; y += 28) {
-      canvas.drawLine(Offset(18, y), Offset(size.width - 18, y), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _PaperLinesPainter oldDelegate) => false;
-}
 class _AlasanEditDialog extends StatefulWidget {
   const _AlasanEditDialog();
 
