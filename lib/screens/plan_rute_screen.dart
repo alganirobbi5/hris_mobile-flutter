@@ -15,6 +15,7 @@ typedef PlanRuteSaver = Future<void> Function({
   required String judul,
   required String tanggal,
   required String alamat,
+  required String deskripsi,
 });
 typedef PlanRuteDeleter = Future<void> Function(int id);
 
@@ -131,6 +132,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
           required String judul,
           required String tanggal,
           required String alamat,
+          required String deskripsi,
         }) {
           if (widget.saver != null) {
             return widget.saver!(
@@ -138,6 +140,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
               judul: judul,
               tanggal: tanggal,
               alamat: alamat,
+              deskripsi: deskripsi,
             );
           }
           return PlanRuteService.simpan(
@@ -145,6 +148,7 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
             judul: judul,
             tanggal: tanggal,
             alamat: alamat,
+            deskripsi: deskripsi,
             client: widget.httpClient,
           );
         },
@@ -632,6 +636,19 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
                           ),
                         ],
                       ),
+                      if (item.deskripsi.trim().isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 5),
+                        Text(
+                          item.deskripsi,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            height: 1.4,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 9),
                       Wrap(
                         spacing: 6,
@@ -814,6 +831,7 @@ class _PlanFormSheet extends StatefulWidget {
 class _PlanFormSheetState extends State<_PlanFormSheet> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _judul;
+  late final TextEditingController _deskripsi;
   late final TextEditingController _alamat;
   late DateTime _tanggal;
   bool _isSaving = false;
@@ -822,6 +840,8 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
   void initState() {
     super.initState();
     _judul = TextEditingController(text: widget.item?.judul ?? '');
+    _deskripsi =
+        TextEditingController(text: widget.item?.deskripsi ?? '');
     _alamat = TextEditingController(text: widget.item?.alamat ?? '');
     _tanggal = widget.item?.tanggalDate ?? DateTime.now();
   }
@@ -829,6 +849,7 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
   @override
   void dispose() {
     _judul.dispose();
+    _deskripsi.dispose();
     _alamat.dispose();
     super.dispose();
   }
@@ -857,6 +878,7 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
         judul: _judul.text,
         tanggal: _tanggalString,
         alamat: _alamat.text,
+        deskripsi: _deskripsi.text,
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -947,6 +969,19 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
                 validator: (String? value) => (value ?? '').trim().isEmpty
                     ? 'Nama / judul plan wajib diisi'
                     : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _deskripsi,
+                minLines: 2,
+                maxLines: 5,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Deskripsi Plan',
+                  hintText: 'Jelaskan maksud atau detail perjalanan',
+                  prefixIcon: Icon(Icons.notes_rounded),
+                  alignLabelWithHint: true,
+                ),
               ),
               const SizedBox(height: 12),
               InkWell(
@@ -1197,6 +1232,12 @@ class _PlanDetailSheet extends StatelessWidget {
                     const SizedBox(height: 16),
                     _detailRow(Icons.event_outlined, 'Tanggal', _tanggalTeks),
                     _detailRow(Icons.place_outlined, 'Alamat', item.alamat),
+                    if (item.deskripsi.trim().isNotEmpty)
+                      _detailRow(
+                        Icons.notes_rounded,
+                        'Deskripsi',
+                        item.deskripsi,
+                      ),
                     if (isHr && item.createdBy.isNotEmpty)
                       _detailRow(
                         Icons.person_outline_rounded,

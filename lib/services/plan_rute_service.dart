@@ -17,6 +17,7 @@ class PlanRuteItem {
     this.createdAt = '',
     this.latitude,
     this.longitude,
+    this.deskripsi = '',
   });
 
   final int id;
@@ -29,6 +30,7 @@ class PlanRuteItem {
   final String createdAt;
   final double? latitude;
   final double? longitude;
+  final String deskripsi;
 
   DateTime? get tanggalDate => DateTime.tryParse(tanggal);
 
@@ -50,6 +52,7 @@ class PlanRuteItem {
       createdAt: _text(json['created_at']),
       latitude: _double(json['latitude'] ?? json['lat']),
       longitude: _double(json['longitude'] ?? json['lng']),
+      deskripsi: _text(json['deskripsi'] ?? json['description']),
     );
   }
 }
@@ -115,6 +118,7 @@ class PlanRuteService {
     required String judul,
     required String tanggal,
     required String alamat,
+    String deskripsi = '',
     http.Client? client,
   }) {
     return _post(<String, dynamic>{
@@ -123,6 +127,7 @@ class PlanRuteService {
       'judul': judul.trim(),
       'tanggal': tanggal,
       'alamat': alamat.trim(),
+      'deskripsi': deskripsi.trim(),
     }, client);
   }
 

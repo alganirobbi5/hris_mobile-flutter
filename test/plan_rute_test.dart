@@ -179,6 +179,7 @@ void main() {
     String? savedJudul;
     String? savedTanggal;
     String? savedAlamat;
+    String? savedDeskripsi;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -190,11 +191,13 @@ void main() {
             required String judul,
             required String tanggal,
             required String alamat,
+            required String deskripsi,
           }) async {
             savedId = id;
             savedJudul = judul;
             savedTanggal = tanggal;
             savedAlamat = alamat;
+            savedDeskripsi = deskripsi;
           },
         ),
       ),
@@ -208,13 +211,15 @@ void main() {
     expect(find.text('Dibuat oleh'), findsNothing);
 
     await tester.enterText(find.byType(TextFormField).at(0), 'Kunjungan klien');
-    await tester.enterText(find.byType(TextFormField).at(1), 'Jl. Merdeka 10');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Bertemu klien baru');
+    await tester.enterText(find.byType(TextFormField).at(2), 'Jl. Merdeka 10');
     await tester.tap(find.text('Simpan Plan'));
     await pumpHinggaTenang(tester);
 
     expect(savedId, isNull);
     expect(savedJudul, 'Kunjungan klien');
     expect(savedAlamat, 'Jl. Merdeka 10');
+    expect(savedDeskripsi, 'Bertemu klien baru');
     expect(savedTanggal, isNotEmpty);
     expect(find.text('Plan Baru'), findsNothing);
   });
