@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:latlong2/latlong.dart' hide Path;
-import 'package:url_launcher/url_launcher.dart';
 
 import '../services/app_session.dart';
 import '../services/plan_rute_service.dart';
@@ -9,9 +7,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
-import '../widgets/osm_map_preview.dart';
 import '../widgets/primary_button.dart';
-import 'route_plan_peta_screen.dart';
 
 typedef PlanRuteLoader = Future<PlanRuteResult> Function();
 typedef PlanRuteSaver = Future<void> Function({
@@ -19,8 +15,6 @@ typedef PlanRuteSaver = Future<void> Function({
   required String judul,
   required String tanggal,
   required String alamat,
-  double? latitude,
-  double? longitude,
 });
 typedef PlanRuteDeleter = Future<void> Function(int id);
 
@@ -137,8 +131,6 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
           required String judul,
           required String tanggal,
           required String alamat,
-          double? latitude,
-          double? longitude,
         }) {
           if (widget.saver != null) {
             return widget.saver!(
@@ -146,8 +138,6 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
               judul: judul,
               tanggal: tanggal,
               alamat: alamat,
-              latitude: latitude,
-              longitude: longitude,
             );
           }
           return PlanRuteService.simpan(
@@ -155,8 +145,6 @@ class _PlanRuteScreenState extends State<PlanRuteScreen> {
             judul: judul,
             tanggal: tanggal,
             alamat: alamat,
-            latitude: latitude,
-            longitude: longitude,
             client: widget.httpClient,
           );
         },
@@ -828,7 +816,6 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
   late final TextEditingController _judul;
   late final TextEditingController _alamat;
   late DateTime _tanggal;
-  LatLng? _titik;
   bool _isSaving = false;
 
   @override
@@ -837,45 +824,6 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
     _judul = TextEditingController(text: widget.item?.judul ?? '');
     _alamat = TextEditingController(text: widget.item?.alamat ?? '');
     _tanggal = widget.item?.tanggalDate ?? DateTime.now();
-    final PlanRuteItem? item = widget.item;
-    if (item != null && item.punyaKoordinat) {
-      _titik = LatLng(item.latitude!, item.longitude!);
-    }
-  }
-
-  Future<void> _pilihLokasi() async {
-    final LatLng? hasil = await Navigator.of(context).push<LatLng>(
-      MaterialPageRoute<LatLng>(
-        builder: (_) => RoutePlanPetaScreen(awal: _titik),
-      ),
-    );
-    if (hasil == null || !mounted) return;
-    setState(() => _titik = hasil);
-  }
-
-  Future<void> _bukaMaps() async {
-    final LatLng? titik = _titik;
-    final String alamat = _alamat.text.trim();
-    final Uri uri = titik != null
-        ? Uri.parse(
-            'https://www.google.com/maps/search/?api=1&query='
-            '${titik.latitude},${titik.longitude}',
-          )
-        : Uri.parse(
-            'https://www.google.com/maps/search/?api=1&query='
-            '${Uri.encodeComponent(alamat.isEmpty ? 'Indonesia' : alamat)}',
-          );
-    try {
-      final bool berhasil = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
-      if (!berhasil && mounted) {
-        AppToast.warning('Tidak dapat membuka Google Maps.');
-      }
-    } catch (_) {
-      if (mounted) AppToast.warning('Tidak dapat membuka Google Maps.');
-    }
   }
 
   @override
@@ -909,8 +857,6 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
         judul: _judul.text,
         tanggal: _tanggalString,
         alamat: _alamat.text,
-        latitude: _titik?.latitude,
-        longitude: _titik?.longitude,
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -1036,58 +982,6 @@ class _PlanFormSheetState extends State<_PlanFormSheet> {
                     ? 'Alamat wajib diisi'
                     : null,
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _pilihLokasi,
-                      icon: const Icon(Icons.map_outlined, size: 18),
-                      label: const Text('Tandai di Peta'),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(44),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _bukaMaps,
-                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                      label: const Text('Google Maps'),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(44),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (_titik != null) ...<Widget>[
-                const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: OsmMapPreview(
-                    latitude: _titik!.latitude,
-                    longitude: _titik!.longitude,
-                    height: 130,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Lokasi: ${_titik!.latitude.toStringAsFixed(6)}, '
-                  '${_titik!.longitude.toStringAsFixed(6)}',
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
               if (widget.isHr) ...<Widget>[
                 const SizedBox(height: 12),
                 Container(
@@ -1205,29 +1099,6 @@ class _PlanDetailSheet extends StatelessWidget {
         '${_PlanRuteScreenState._bulan[tanggal.month - 1]} ${tanggal.year}';
   }
 
-  Future<void> _bukaMaps(BuildContext context) async {
-    final Uri uri = item.punyaKoordinat
-        ? Uri.parse(
-            'https://www.google.com/maps/search/?api=1&query='
-            '${item.latitude},${item.longitude}',
-          )
-        : Uri.parse(
-            'https://www.google.com/maps/search/?api=1&query='
-            '${Uri.encodeComponent(item.alamat)}',
-          );
-    try {
-      final bool berhasil = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
-      if (!berhasil && context.mounted) {
-        AppToast.warning('Tidak dapat membuka peta.');
-      }
-    } catch (_) {
-      if (context.mounted) AppToast.warning('Tidak dapat membuka peta.');
-    }
-  }
-
   Widget _detailRow(IconData icon, String label, String value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -1326,26 +1197,6 @@ class _PlanDetailSheet extends StatelessWidget {
                     const SizedBox(height: 16),
                     _detailRow(Icons.event_outlined, 'Tanggal', _tanggalTeks),
                     _detailRow(Icons.place_outlined, 'Alamat', item.alamat),
-                    if (item.punyaKoordinat) ...<Widget>[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: OsmMapPreview(
-                          latitude: item.latitude!,
-                          longitude: item.longitude!,
-                          height: 140,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '${item.latitude!.toStringAsFixed(6)}, '
-                        '${item.longitude!.toStringAsFixed(6)}',
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
                     if (isHr && item.createdBy.isNotEmpty)
                       _detailRow(
                         Icons.person_outline_rounded,
@@ -1358,18 +1209,6 @@ class _PlanDetailSheet extends StatelessWidget {
                         'Dibuat pada',
                         item.createdAt,
                       ),
-                    const SizedBox(height: 2),
-                    OutlinedButton.icon(
-                      onPressed: () => _bukaMaps(context),
-                      icon: const Icon(Icons.map_outlined, size: 18),
-                      label: const Text('Buka di Maps'),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(46),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    ),
                     if (!isHr) ...<Widget>[
                     const SizedBox(height: 10),
                     Row(

@@ -130,7 +130,7 @@ void main() {
     expect(find.text('ALAMAT'), findsOneWidget);
     expect(find.text('DIBUAT OLEH'), findsOneWidget);
     expect(find.text('Andi HR'), findsWidgets);
-    expect(find.text('Buka di Maps'), findsOneWidget);
+    expect(find.text('Buka di Maps'), findsNothing);
     expect(find.text('Edit'), findsNothing);
     expect(find.text('Hapus'), findsNothing);
   });
@@ -166,7 +166,7 @@ void main() {
     await pumpHinggaTenang(tester);
 
     expect(find.text('DETAIL ROUTE PLAN'), findsOneWidget);
-    expect(find.text('Buka di Maps'), findsOneWidget);
+    expect(find.text('Buka di Maps'), findsNothing);
     expect(find.text('Edit'), findsNothing);
     expect(find.text('Hapus'), findsNothing);
   });
@@ -179,8 +179,6 @@ void main() {
     String? savedJudul;
     String? savedTanggal;
     String? savedAlamat;
-    double? savedLatitude;
-    double? savedLongitude;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -192,15 +190,11 @@ void main() {
             required String judul,
             required String tanggal,
             required String alamat,
-            double? latitude,
-            double? longitude,
           }) async {
             savedId = id;
             savedJudul = judul;
             savedTanggal = tanggal;
             savedAlamat = alamat;
-            savedLatitude = latitude;
-            savedLongitude = longitude;
           },
         ),
       ),
@@ -212,7 +206,6 @@ void main() {
 
     expect(find.text('Plan Baru'), findsOneWidget);
     expect(find.text('Dibuat oleh'), findsNothing);
-    expect(find.text('Tandai di Peta'), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField).at(0), 'Kunjungan klien');
     await tester.enterText(find.byType(TextFormField).at(1), 'Jl. Merdeka 10');
@@ -223,8 +216,6 @@ void main() {
     expect(savedJudul, 'Kunjungan klien');
     expect(savedAlamat, 'Jl. Merdeka 10');
     expect(savedTanggal, isNotEmpty);
-    expect(savedLatitude, isNull);
-    expect(savedLongitude, isNull);
     expect(find.text('Plan Baru'), findsNothing);
   });
 }
