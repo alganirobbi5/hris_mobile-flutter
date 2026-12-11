@@ -105,12 +105,14 @@ class EligibleLeaveUser {
     required this.username,
     required this.namaLengkap,
     required this.employeeId,
+    this.jabatan = '',
   });
 
   final int userId;
   final String username;
   final String namaLengkap;
   final int? employeeId;
+  final String jabatan;
 
   String get displayName => namaLengkap.isNotEmpty ? namaLengkap : username;
 
@@ -121,6 +123,9 @@ class EligibleLeaveUser {
       username: LeaveLeader._text(json['username']),
       namaLengkap: LeaveLeader._text(json['nama_lengkap']),
       employeeId: LeaveLeader._int(json['employee_id']),
+      jabatan: LeaveLeader._text(
+        json['jabatan'] ?? json['designation_title'] ?? json['position'],
+      ),
     );
   }
 }

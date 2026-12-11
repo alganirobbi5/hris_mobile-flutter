@@ -182,7 +182,9 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
     return id > 0 && _downloadedIds.contains(id);
   }
 
-  bool _canSubmitPerformance() => _isLeader && !_isHr;
+  // Semua karyawan non-HR boleh mengajukan performance, termasuk SLT yang
+  // mungkin belum terdaftar sebagai leave leader.
+  bool _canSubmitPerformance() => !_isHr;
 
   Future<void> _loadData() async {
     if (!mounted) return;
@@ -309,7 +311,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
 
   Future<void> _openAjukan() async {
     if (!_canSubmitPerformance()) {
-      AppToast.warning('Hanya SLT/Leader yang dapat mengajukan performance');
+      AppToast.warning('HR tidak dapat mengajukan performance.');
       return;
     }
     if (_employeeId == null || _employeeId! <= 0) {
@@ -319,14 +321,40 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
       AppToast.warning('Identitas karyawan tidak ditemukan. Pastikan akun terhubung ke data karyawan.');
       return;
     }
-    List<LeaveLeader> leaders = <LeaveLeader>[];
+    // Tujuan boleh semua user aktif, bukan hanya SLT.
+    List<_TargetOption> targets = <_TargetOption>[];
     try {
       final LeaveLeadersResult result = await LeaveLeaderService.fetch();
-      leaders = result.leaders;
+      final int? saya = await AppSession.resolveUserId();
+      final Map<int, _TargetOption> unik = <int, _TargetOption>{};
+      for (final LeaveLeader leader in result.leaders) {
+        if (leader.userId > 0) {
+          unik[leader.userId] = _TargetOption(
+            id: leader.userId,
+            name: leader.nama,
+            jabatan: leader.jabatan,
+          );
+        }
+      }
+      for (final EligibleLeaveUser user in result.eligibleUsers) {
+        if (user.userId > 0) {
+          unik[user.userId] = _TargetOption(
+            id: user.userId,
+            name: user.displayName,
+            jabatan: user.jabatan,
+          );
+        }
+      }
+      unik.remove(saya);
+      targets = unik.values.toList()
+        ..sort(
+          (_TargetOption a, _TargetOption b) =>
+              a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
     } catch (_) {}
     if (!mounted) return;
-    if (leaders.isEmpty) {
-      AppToast.warning('Belum ada atasan (SLT) tersedia');
+    if (targets.isEmpty) {
+      AppToast.warning('Belum ada karyawan yang dapat dijadikan tujuan');
       return;
     }
     final bool? saved = await showModalBottomSheet<bool>(
@@ -339,7 +367,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
       ),
       builder: (BuildContext ctx) => _PerformanceFormSheet(
         employeeId: _employeeId!,
-        leaders: leaders,
+        targets: targets,
       ),
     );
     if (saved == true) {
@@ -1125,10 +1153,10 @@ class _ReviewDialogState extends State<_ReviewDialog> {
 }
 
 class _PerformanceFormSheet extends StatefulWidget {
-  const _PerformanceFormSheet({required this.employeeId, required this.leaders});
+  const _PerformanceFormSheet({required this.employeeId, required this.targets});
 
   final int employeeId;
-  final List<LeaveLeader> leaders;
+  final List<_TargetOption> targets;
 
   @override
   State<_PerformanceFormSheet> createState() => _PerformanceFormSheetState();
@@ -1145,7 +1173,32 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
   @override
   void initState() {
     super.initState();
-    _atasanId = widget.leaders.first.userId;
+    _atasanId = widget.targets.isEmpty ? 0 : widget.targets.first.id;
+  }
+
+  _TargetOption? get _targetTerpilih {
+    for (final _TargetOption target in widget.targets) {
+      if (target.id == _atasanId) return target;
+    }
+    return null;
+  }
+
+  Future<void> _pilihAtasan() async {
+    final _TargetOption? hasil = await showModalBottomSheet<_TargetOption>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _PilihAtasanSheet(
+        targets: widget.targets,
+        selectedId: _atasanId,
+      ),
+    );
+    if (hasil == null || !mounted) return;
+    setState(() => _atasanId = hasil.id);
   }
 
   @override
@@ -1158,6 +1211,10 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
 
   Future<void> _submit() async {
     final String periode = _periode.text.trim();
+    if (_atasanId <= 0) {
+      AppToast.warning('Pilih pemberi tujuan terlebih dahulu');
+      return;
+    }
     if (_judul.text.trim().isEmpty) {
       AppToast.warning('Judul laporan wajib diisi');
       return;
@@ -1276,17 +1333,27 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
   }
 
   Widget _buildAtasanField() {
-    return DropdownButtonFormField<int>(
-      initialValue: _atasanId,
-      isExpanded: true,
-      decoration: _dec('SLT Pemberi Persetujuan'),
-      items: widget.leaders
-          .map((LeaveLeader l) => DropdownMenuItem<int>(
-                value: l.userId,
-                child: Text(l.nama, overflow: TextOverflow.ellipsis),
-              ))
-          .toList(),
-      onChanged: (int? v) => setState(() => _atasanId = v ?? _atasanId),
+    final _TargetOption? terpilih = _targetTerpilih;
+    return InkWell(
+      onTap: _pilihAtasan,
+      borderRadius: BorderRadius.circular(12),
+      child: InputDecorator(
+        decoration: _dec('Pemberi Tujuan').copyWith(
+          prefixIcon: const Icon(Icons.person_search_outlined),
+          suffixIcon: const Icon(Icons.search_rounded),
+        ),
+        child: Text(
+          terpilih == null ? 'Cari karyawan...' : terpilih.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 14,
+            color: terpilih == null
+                ? AppColors.textSecondary
+                : AppColors.textPrimary,
+          ),
+        ),
+      ),
     );
   }
 
@@ -1321,6 +1388,188 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _TargetOption {
+  const _TargetOption({
+    required this.id,
+    required this.name,
+    this.jabatan = '',
+  });
+
+  final int id;
+  final String name;
+  final String jabatan;
+}
+
+class _PilihAtasanSheet extends StatefulWidget {
+  const _PilihAtasanSheet({required this.targets, this.selectedId});
+
+  final List<_TargetOption> targets;
+  final int? selectedId;
+
+  @override
+  State<_PilihAtasanSheet> createState() => _PilihAtasanSheetState();
+}
+
+class _PilihAtasanSheetState extends State<_PilihAtasanSheet> {
+  final TextEditingController _cari = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _cari.dispose();
+    super.dispose();
+  }
+
+  List<_TargetOption> get _filtered {
+    final String q = _query.trim().toLowerCase();
+    if (q.isEmpty) return widget.targets;
+    return widget.targets
+        .where(
+          (_TargetOption t) =>
+              t.name.toLowerCase().contains(q) ||
+              t.jabatan.toLowerCase().contains(q),
+        )
+        .toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double inset = MediaQuery.of(context).viewInsets.bottom;
+    final List<_TargetOption> tampil = _filtered;
+    return Padding(
+      padding: EdgeInsets.only(bottom: inset),
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.65,
+        child: Column(
+          children: <Widget>[
+            Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(top: 10),
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
+              child: Row(
+                children: <Widget>[
+                  const Expanded(
+                    child: Text(
+                      'Pilih Pemberi Tujuan',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Tutup',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: TextField(
+                controller: _cari,
+                autofocus: true,
+                onChanged: (String value) => setState(() => _query = value),
+                decoration: InputDecoration(
+                  hintText: 'Cari nama atau jabatan...',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Bersihkan',
+                          onPressed: () {
+                            _cari.clear();
+                            setState(() => _query = '');
+                          },
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                ),
+              ),
+            ),
+            const Divider(height: 1, color: AppColors.border),
+            Expanded(
+              child: tampil.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'Karyawan tidak ditemukan.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      itemCount: tampil.length,
+                      itemBuilder: (BuildContext context, int index) {
+                        final _TargetOption target = tampil[index];
+                        final bool selected = target.id == widget.selectedId;
+                        return ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor:
+                                AppColors.primary.withValues(alpha: 0.10),
+                            child: Text(
+                              target.name.trim().isEmpty
+                                  ? 'K'
+                                  : target.name
+                                      .trim()
+                                      .substring(0, 1)
+                                      .toUpperCase(),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                          title: Text(
+                            target.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight:
+                                  selected ? FontWeight.w800 : FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          subtitle: target.jabatan.trim().isEmpty
+                              ? null
+                              : Text(
+                                  target.jabatan,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                          trailing: selected
+                              ? const Icon(
+                                  Icons.check_circle_rounded,
+                                  color: AppColors.primary,
+                                  size: 20,
+                                )
+                              : null,
+                          onTap: () => Navigator.of(context).pop(target),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
