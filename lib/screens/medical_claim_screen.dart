@@ -635,125 +635,171 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (BuildContext ctx) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            16,
-            20,
-            20 + MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.border,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Proses Klaim Medical',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  (claim['patient_name'] ?? claim['nama_pasien'] ?? '-')
-                      .toString(),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                TextField(
-                  controller: nominalDisetujui,
-                  decoration: InputDecoration(
-                    labelText: 'Nominal Disetujui',
-                    prefixText: 'Rp ',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 14,
-                    ),
-                  ),
-                  keyboardType: TextInputType.number,
-                  inputFormatters: <TextInputFormatter>[
-                    FilteringTextInputFormatter.digitsOnly,
-                    _RupiahInputFormatter(),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: catatan,
-                  maxLines: 3,
-                  decoration: InputDecoration(
-                    labelText: 'Catatan HR',
-                    alignLabelWithHint: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 14,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
+        String? errorNominal;
+        String? errorCatatan;
+        return StatefulBuilder(
+          builder: (BuildContext ctx, StateSetter setSheetState) {
+            void pilih(String aksi) {
+              final bool nominalValid = nominalDisetujui.text
+                  .replaceAll(RegExp(r'[^0-9]'), '')
+                  .isNotEmpty;
+              final bool catatanValid = catatan.text.trim().isNotEmpty;
+              if (aksi != 'hold' && (!nominalValid || !catatanValid)) {
+                setSheetState(() {
+                  errorNominal = nominalValid ? null : 'Nominal wajib diisi';
+                  errorCatatan = catatanValid ? null : 'Alasan wajib diisi';
+                });
+                return;
+              }
+              Navigator.pop(ctx, aksi);
+            }
+
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                20 + MediaQuery.of(ctx).viewInsets.bottom,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(ctx, 'reject'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.danger,
-                          side: const BorderSide(color: AppColors.danger),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: AppColors.border,
+                          borderRadius: BorderRadius.circular(2),
                         ),
-                        child: const Text('Tolak'),
                       ),
                     ),
-                    if (bisaJeda) ...<Widget>[
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => Navigator.pop(ctx, 'hold'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.pending,
-                            side: const BorderSide(color: AppColors.pending),
-                            padding: const EdgeInsets.symmetric(vertical: 14),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Proses Klaim Medical',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      (claim['patient_name'] ?? claim['nama_pasien'] ?? '-')
+                          .toString(),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Nominal dan alasan wajib diisi untuk Setujui atau Tolak. '
+                      'Jeda boleh dikosongkan.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.45,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: nominalDisetujui,
+                      onChanged: (_) {
+                        if (errorNominal != null) {
+                          setSheetState(() => errorNominal = null);
+                        }
+                      },
+                      decoration: InputDecoration(
+                        labelText: 'Nominal',
+                        prefixText: 'Rp ',
+                        errorText: errorNominal,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 14,
+                        ),
+                      ),
+                      keyboardType: TextInputType.number,
+                      inputFormatters: <TextInputFormatter>[
+                        FilteringTextInputFormatter.digitsOnly,
+                        _RupiahInputFormatter(),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: catatan,
+                      maxLines: 3,
+                      onChanged: (_) {
+                        if (errorCatatan != null) {
+                          setSheetState(() => errorCatatan = null);
+                        }
+                      },
+                      decoration: InputDecoration(
+                        labelText: 'Alasan / Catatan HR',
+                        alignLabelWithHint: true,
+                        errorText: errorCatatan,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 14,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => pilih('reject'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.danger,
+                              side: const BorderSide(color: AppColors.danger),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
+                            child: const Text('Tolak'),
                           ),
-                          child: const Text('Jeda'),
                         ),
-                      ),
-                    ],
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () => Navigator.pop(ctx, 'approve'),
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        if (bisaJeda) ...<Widget>[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => pilih('hold'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.pending,
+                                side: const BorderSide(
+                                  color: AppColors.pending,
+                                ),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 14),
+                              ),
+                              child: const Text('Jeda'),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: () => pilih('approve'),
+                            style: FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
+                            child: const Text('Setujui'),
+                          ),
                         ),
-                        child: const Text('Setujui'),
-                      ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );
