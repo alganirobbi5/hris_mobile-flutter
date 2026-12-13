@@ -241,6 +241,11 @@ class _KartuKaryawanIdState extends State<KartuKaryawanId>
                                 Icons.business_outlined,
                                 _item.departemen,
                               ),
+                            if (_item.nik.trim().isNotEmpty)
+                              _barisInfo(
+                                Icons.assignment_ind_outlined,
+                                'NIK ${_item.nik}',
+                              ),
                             if (_item.mobileNo.trim().isNotEmpty)
                               _barisInfo(Icons.phone_outlined, _item.mobileNo),
                           ],

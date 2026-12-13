@@ -156,7 +156,13 @@ class KaryawanItem {
       divisi: _text(json['divisi'] ?? json['division']),
       departemen: _text(json['departemen'] ?? json['department'] ?? json['dept']),
       posisi: _text(json['posisi'] ?? json['position'] ?? json['nama_posisi']),
-      nik: _text(json['nik'] ?? json['NIK']),
+      nik: _text(
+        json['nik'] ??
+            json['NIK'] ??
+            json['nik_number'] ??
+            json['ktp_number'] ??
+            json['no_ktp'],
+      ),
       birthDate: _text(json['birth_date'] ?? json['tanggal_lahir']),
       jenisKelamin: _text(json['jenis_kelamin'] ?? json['gender']),
       tanggalBergabung: _text(
