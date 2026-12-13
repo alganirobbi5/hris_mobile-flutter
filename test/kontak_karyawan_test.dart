@@ -147,7 +147,7 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
-    expect(find.text('PT Contoh'), findsNWidgets(4));
+    expect(find.text('PT Contoh'), findsNothing);
     // Tombol WhatsApp baru muncul setelah kartu dibalik.
     expect(find.text('Chat WhatsApp'), findsNothing);
 

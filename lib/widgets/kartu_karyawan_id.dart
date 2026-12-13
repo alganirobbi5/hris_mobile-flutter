@@ -13,15 +13,11 @@ class KartuKaryawanId extends StatefulWidget {
   const KartuKaryawanId({
     super.key,
     required this.item,
-    required this.companyName,
-    required this.companyCode,
     this.avatarProvider,
     this.onChat,
   });
 
   final KaryawanItem item;
-  final String companyName;
-  final String companyCode;
   final ImageProvider? avatarProvider;
   final VoidCallback? onChat;
 
@@ -58,9 +54,6 @@ class _KartuKaryawanIdState extends State<KartuKaryawanId>
   String get _nama =>
       _item.namaLengkap.trim().isEmpty ? 'Tanpa Nama' : _item.namaLengkap.trim();
 
-  String get _idKartu =>
-      _item.id > 0 ? _item.id.toString().padLeft(4, '0') : '0000';
-
   List<MapEntry<String, String>> get _rincian => <MapEntry<String, String>>[
         MapEntry<String, String>('Nama', _nama),
         MapEntry<String, String>(
@@ -79,10 +72,6 @@ class _KartuKaryawanIdState extends State<KartuKaryawanId>
         MapEntry<String, String>('Tgl Bergabung', _item.tanggalBergabung),
         MapEntry<String, String>('Kontak Darurat', _item.emergencyContactName),
         MapEntry<String, String>('HP Darurat', _item.emergencyContactPhone),
-        MapEntry<String, String>(
-          'Status',
-          _item.statusAktif ? 'Aktif' : 'Nonaktif',
-        ),
       ].where((MapEntry<String, String> e) => e.value.trim().isNotEmpty).toList();
 
   @override
@@ -139,53 +128,6 @@ class _KartuKaryawanIdState extends State<KartuKaryawanId>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.07),
-              border: Border(
-                bottom: BorderSide(color: AppColors.border),
-              ),
-            ),
-            child: Row(
-              children: <Widget>[
-                Container(
-                  width: 26,
-                  height: 26,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                  child: const Icon(
-                    Icons.badge_outlined,
-                    size: 15,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    widget.companyName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-                Text(
-                  widget.companyCode,
-                  style: const TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
@@ -261,40 +203,21 @@ class _KartuKaryawanIdState extends State<KartuKaryawanId>
               border: Border(top: BorderSide(color: AppColors.border)),
             ),
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
               children: <Widget>[
-                Flexible(
-                  child: Text(
-                    'ID #$_idKartu',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.8,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _statusPill(),
-                const SizedBox(width: 8),
                 Icon(
                   Icons.flip_rounded,
                   size: 13,
                   color: AppColors.textSecondary.withValues(alpha: 0.8),
                 ),
                 const SizedBox(width: 4),
-                const Flexible(
-                  child: Text(
-                    'KETUK UNTUK DETAIL',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 7.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.6,
-                      color: AppColors.textSecondary,
-                    ),
+                const Text(
+                  'KETUK UNTUK DETAIL',
+                  style: TextStyle(
+                    fontSize: 7.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ],
@@ -327,27 +250,14 @@ class _KartuKaryawanIdState extends State<KartuKaryawanId>
             padding: const EdgeInsets.symmetric(horizontal: 12),
             color: AppColors.primary,
             alignment: Alignment.centerLeft,
-            child: Row(
-              children: <Widget>[
-                const Text(
-                  'DATA KARYAWAN',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
-                    color: Colors.white,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  widget.companyCode,
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white.withValues(alpha: 0.8),
-                  ),
-                ),
-              ],
+            child: const Text(
+              'DATA KARYAWAN',
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.2,
+                color: Colors.white,
+              ),
             ),
           ),
           Expanded(
@@ -497,36 +407,4 @@ class _KartuKaryawanIdState extends State<KartuKaryawanId>
         .toUpperCase();
   }
 
-  Widget _statusPill() {
-    final bool aktif = _item.statusAktif;
-    final Color warna = aktif ? AppColors.success : AppColors.danger;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: warna.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: warna.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Container(
-            width: 5,
-            height: 5,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: warna),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            aktif ? 'AKTIF' : 'NONAKTIF',
-            style: TextStyle(
-              fontSize: 8,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.4,
-              color: warna,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

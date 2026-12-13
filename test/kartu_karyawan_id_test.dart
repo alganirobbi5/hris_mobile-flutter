@@ -32,11 +32,7 @@ void main() {
       const MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-            child: KartuKaryawanId(
-              item: item,
-              companyName: 'PT Contoh',
-              companyCode: 'CMJ-2026',
-            ),
+            child: KartuKaryawanId(item: item),
           ),
         ),
       ),

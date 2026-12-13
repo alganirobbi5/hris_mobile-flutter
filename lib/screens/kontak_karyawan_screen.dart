@@ -38,7 +38,6 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
 
   String _query = '';
   String _companyName = CompanyConfig.namaPerusahaan;
-  String _companyCode = CompanyConfig.namaPerusahaan;
   bool _isLoading = true;
   String? _error;
   List<KaryawanItem> _karyawan = const <KaryawanItem>[];
@@ -72,7 +71,6 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
     if (!mounted) return;
     setState(() {
       _companyName = profil.name;
-      _companyCode = profil.code.trim().isEmpty ? profil.name : profil.code;
     });
   }
 
@@ -159,8 +157,6 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
       padding: const EdgeInsets.only(bottom: 16),
       child: KartuKaryawanId(
         item: item,
-        companyName: _companyName,
-        companyCode: _companyCode,
         avatarProvider: avatar,
         onChat: item.mobileNo.isEmpty
             ? null
