@@ -343,15 +343,6 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
                           ),
                         ),
                       ),
-                    if (!_isLoading && _error == null)
-                      Text(
-                        '${_daftarPengumuman.length} data',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
                   ],
                 ),
                 const SizedBox(height: 10),
