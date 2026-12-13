@@ -2,7 +2,10 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
+const Color _kKrem = Color(0xFFF6F2E9);
+const Color _kHijau = Color(0xFFA8CE38);
+const Color _kArang = Color(0xFF2E2E2E);
+const Color _kAbu = Color(0xFFE9E6DF);
 
 class LanyardCard extends StatefulWidget {
   const LanyardCard({
@@ -186,280 +189,230 @@ class _LanyardCardState extends State<LanyardCard>
 
   BoxDecoration _cardDecoration() {
     return BoxDecoration(
+      color: _kKrem,
+      borderRadius: BorderRadius.circular(26),
+      boxShadow: <BoxShadow>[
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.22),
+          blurRadius: 30,
+          offset: const Offset(0, 18),
+        ),
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.10),
+          blurRadius: 8,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    );
+  }
+
+  BoxDecoration _backCardDecoration() {
+    return BoxDecoration(
       borderRadius: BorderRadius.circular(26),
       gradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: <Color>[
-          Color(0xFF7B5CFF),
-          Color(0xFF5B4CFF),
-          Color(0xFF3B5BDB),
-        ],
+        colors: <Color>[Color(0xFF353535), Color(0xFF232323)],
       ),
-      border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.4),
       boxShadow: <BoxShadow>[
         BoxShadow(
-          color: AppColors.primary.withValues(alpha: 0.42),
-          blurRadius: 34,
-          offset: const Offset(0, 20),
-        ),
-        BoxShadow(
-          color: Colors.black.withValues(alpha: 0.12),
-          blurRadius: 12,
-          offset: const Offset(0, 6),
+          color: Colors.black.withValues(alpha: 0.22),
+          blurRadius: 30,
+          offset: const Offset(0, 18),
         ),
       ],
     );
   }
 
   Widget _buildFrontCard() {
-    final bool punyaNoHp = widget.mobileNo.trim().isNotEmpty;
-    final bool sempit = MediaQuery.sizeOf(context).width < 360;
-    return Container(
-      width: double.infinity,
-      decoration: _cardDecoration(),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(26),
-        child: Stack(
-          children: <Widget>[
-            Positioned(
-              right: -50,
-              top: -40,
-              child: Container(
-                width: 170,
-                height: 170,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.08),
-                ),
-              ),
-            ),
-            Positioned(
-              left: -40,
-              bottom: 30,
-              child: Container(
-                width: 130,
-                height: 130,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.05),
-                ),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                sempit ? 14 : 18,
-                16,
-                sempit ? 14 : 18,
-                18,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+    return _bingkaiKartu(AspectRatio(
+      aspectRatio: 0.72,
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double w = constraints.maxWidth;
+          final double h = constraints.maxHeight;
+          final String nama =
+              widget.nama.trim().isEmpty ? 'Tanpa Nama' : widget.nama.trim();
+          final String jabatan = widget.role.trim().isEmpty
+              ? 'Employee'
+              : widget.role.trim();
+          return Container(
+            decoration: _cardDecoration(),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(26),
+              child: Stack(
                 children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                        child: const Icon(
-                          Icons.verified_rounded,
-                          color: Colors.white,
-                          size: 18,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      const Expanded(
-                        child: Text(
-                          'ID CARD',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 2.2,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                      Flexible(
-                        child: Text(
-                          widget.companyCode,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white.withValues(alpha: 0.75),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      Container(
-                        width: sempit ? 66 : 78,
-                        height: sempit ? 80 : 92,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.8),
-                            width: 2,
-                          ),
-                          boxShadow: <BoxShadow>[
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.18),
-                              blurRadius: 10,
-                              offset: const Offset(0, 5),
-                            ),
-                          ],
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        alignment: Alignment.center,
-                        child: _avatarContent(),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              widget.nama.trim().isEmpty
-                                  ? 'Tanpa Nama'
-                                  : widget.nama,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.3,
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Row(
-                              children: <Widget>[
-                                Flexible(
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 9,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.2),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      widget.role.trim().isEmpty
-                                          ? 'Employee'
-                                          : widget.role.trim(),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.7,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Flexible(child: _statusBadge()),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              widget.companyName,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: Colors.white.withValues(alpha: 0.82),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.13),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.2),
+                  const Positioned.fill(child: ColoredBox(color: _kKrem)),
+                  Positioned(
+                    top: -w * 0.22,
+                    right: -w * 0.22,
+                    child: Container(
+                      width: w * 0.55,
+                      height: w * 0.55,
+                      decoration: const BoxDecoration(
+                        color: _kHijau,
+                        shape: BoxShape.circle,
                       ),
                     ),
+                  ),
+                  Positioned(
+                    left: w * 0.13,
+                    right: w * 0.13,
+                    top: h * 0.17,
+                    height: h * 0.48,
+                    child: _fotoKartu(),
+                  ),
+                  const Positioned.fill(
+                    child: CustomPaint(painter: _IdCardPainter()),
+                  ),
+                  Positioned(
+                    left: w * 0.07,
+                    right: w * 0.07,
+                    top: h * 0.045,
+                    child: _brandRow(),
+                  ),
+                  Positioned(
+                    left: w * 0.08,
+                    right: w * 0.34,
+                    bottom: h * 0.14,
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        _infoRow(
-                          Icons.mail_outline_rounded,
-                          'Email',
-                          widget.email,
+                        Text(
+                          nama,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: w * 0.082,
+                            fontWeight: FontWeight.w800,
+                            height: 1.05,
+                            letterSpacing: -0.6,
+                            color: _kArang,
+                          ),
                         ),
-                        const SizedBox(height: 10),
-                        _infoRow(
-                          Icons.person_outline_rounded,
-                          'Username',
-                          widget.username.trim().isEmpty
-                              ? '-'
-                              : '@${widget.username}',
-                        ),
-                        const SizedBox(height: 10),
-                        _infoRow(
-                          Icons.work_outline_rounded,
-                          'Jabatan',
-                          widget.role,
-                        ),
-                        const SizedBox(height: 10),
-                        _infoRow(
-                          Icons.apartment_rounded,
-                          'Divisi',
-                          widget.divisi.trim().isEmpty ? '-' : widget.divisi,
-                        ),
-                        const SizedBox(height: 10),
-                        _infoRow(
-                          Icons.business_outlined,
-                          'Departemen',
-                          widget.departemen.trim().isEmpty
-                              ? '-'
-                              : widget.departemen,
-                        ),
-                        const SizedBox(height: 10),
-                        _infoRow(
-                          Icons.badge_outlined,
-                          'ID Karyawan',
-                          widget.idKaryawan,
-                        ),
-                        const SizedBox(height: 10),
-                        _infoRow(
-                          Icons.phone_outlined,
-                          'No. HP',
-                          punyaNoHp ? widget.mobileNo : 'No. HP belum diisi',
+                        SizedBox(height: h * 0.012),
+                        Container(width: w * 0.16, height: 3, color: _kHijau),
+                        SizedBox(height: h * 0.010),
+                        Text(
+                          jabatan,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: w * 0.032,
+                            fontWeight: FontWeight.w600,
+                            color: _kArang.withValues(alpha: 0.75),
+                          ),
                         ),
                       ],
+                    ),
+                  ),
+                  Positioned(
+                    right: w * 0.07,
+                    bottom: h * 0.045,
+                    child: Text(
+                      widget.idKaryawan.trim().isEmpty
+                          ? 'ID -'
+                          : widget.idKaryawan.trim(),
+                      style: TextStyle(
+                        fontSize: w * 0.030,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
+          );
+        },
+      ),
+    ));
+  }
+
+  Widget _bingkaiKartu(Widget child) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380),
+        child: child,
       ),
     );
   }
 
+  Widget _brandRow() {
+    final String nama = widget.companyName.trim().isEmpty
+        ? 'HRIS Dignity'
+        : widget.companyName.trim();
+    return Row(
+      children: <Widget>[
+        Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            color: _kHijau,
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: const Icon(
+            Icons.business_rounded,
+            size: 14,
+            color: Colors.white,
+          ),
+        ),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text(
+            nama,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.2,
+              color: _kArang,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _fotoKartu() {
+    return Stack(
+      alignment: Alignment.bottomCenter,
+      children: <Widget>[
+        Positioned.fill(
+          child: Container(
+            decoration: BoxDecoration(
+              color: _kAbu,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(160),
+                topRight: Radius.circular(160),
+                bottomLeft: Radius.circular(18),
+                bottomRight: Radius.circular(18),
+              ),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.65),
+                width: 2,
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 10,
+          right: 10,
+          top: 22,
+          bottom: 0,
+          child: ClipRRect(
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(130),
+              topRight: Radius.circular(130),
+            ),
+            child: _avatarContent(),
+          ),
+        ),
+      ],
+    );
+  }
   Widget _avatarContent() {
     final Widget fallback = Center(
       child: Text(
@@ -467,7 +420,7 @@ class _LanyardCardState extends State<LanyardCard>
         style: const TextStyle(
           fontSize: 26,
           fontWeight: FontWeight.w800,
-          color: Colors.white,
+          color: _kArang,
         ),
       ),
     );
@@ -481,78 +434,12 @@ class _LanyardCardState extends State<LanyardCard>
     );
   }
 
-  Widget _statusBadge() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: widget.statusAktif
-                  ? const Color(0xFF7BE0AD)
-                  : const Color(0xFFFF9B9B),
-            ),
-          ),
-          const SizedBox(width: 5),
-          Text(
-            widget.statusAktif ? 'Aktif' : 'Nonaktif',
-            style: const TextStyle(
-              fontSize: 9.5,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _infoRow(IconData icon, String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: <Widget>[
-          Icon(icon, size: 15, color: Colors.white.withValues(alpha: 0.85)),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 64,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 10.5,
-                color: Colors.white.withValues(alpha: 0.72),
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value.isEmpty ? '-' : value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildBackCard() {
-    return Container(
+    return _bingkaiKartu(AspectRatio(
+      aspectRatio: 0.72,
+      child: Container(
       width: double.infinity,
-      decoration: _cardDecoration(),
+      decoration: _backCardDecoration(),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(26),
         child: Padding(
@@ -616,7 +503,36 @@ class _LanyardCardState extends State<LanyardCard>
                   color: Colors.white.withValues(alpha: 0.78),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 6,
+                runSpacing: 6,
+                children: <Widget>[
+                  _chipInfo(Icons.mail_outline_rounded, widget.email),
+                  _chipInfo(
+                    Icons.person_outline_rounded,
+                    widget.username.trim().isEmpty
+                        ? ''
+                        : '@${widget.username.trim()}',
+                  ),
+                  _chipInfo(Icons.work_outline_rounded, widget.role),
+                  _chipInfo(Icons.apartment_rounded, widget.divisi),
+                  _chipInfo(Icons.business_outlined, widget.departemen),
+                  _chipInfo(
+                    Icons.phone_outlined,
+                    widget.mobileNo.trim().isEmpty
+                        ? 'No. HP belum diisi'
+                        : widget.mobileNo,
+                  ),
+                  _chipInfo(Icons.badge_outlined, widget.idKaryawan),
+                  _chipInfo(
+                    Icons.verified_user_outlined,
+                    widget.statusAktif ? 'Aktif' : 'Nonaktif',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
               Text(
                 'TAP UNTUK KEMBALI',
                 style: TextStyle(
@@ -630,9 +546,70 @@ class _LanyardCardState extends State<LanyardCard>
           ),
         ),
       ),
-    );
+      ),
+    ));
   }
 
+  Widget _chipInfo(IconData icon, String value) {
+    final String text = value.trim();
+    if (text.isEmpty) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(icon, size: 11, color: Colors.white.withValues(alpha: 0.8)),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 9.5,
+                color: Colors.white.withValues(alpha: 0.9),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _IdCardPainter extends CustomPainter {
+  const _IdCardPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double w = size.width;
+    final double h = size.height;
+
+    final Path putih = Path()
+      ..moveTo(0, h * 0.60)
+      ..cubicTo(w * 0.22, h * 0.54, w * 0.42, h * 0.72, w * 0.66, h * 0.68)
+      ..cubicTo(w * 0.82, h * 0.655, w * 0.92, h * 0.63, w, h * 0.61)
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+    canvas.drawPath(putih, Paint()..color = Colors.white);
+
+    final Path gelap = Path()
+      ..moveTo(w * 0.56, h)
+      ..cubicTo(w * 0.64, h * 0.88, w * 0.78, h * 0.85, w * 0.90, h * 0.79)
+      ..cubicTo(w * 0.96, h * 0.76, w, h * 0.75, w, h * 0.75)
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(gelap, Paint()..color = _kArang);
+  }
+
+  @override
+  bool shouldRepaint(covariant _IdCardPainter oldDelegate) => false;
 }
 
 class _StrapPainter extends CustomPainter {
@@ -641,7 +618,7 @@ class _StrapPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final Paint paint = Paint()
-      ..color = const Color(0xFF3B2FA8)
+      ..color = const Color(0xFF2E2E2E)
       ..strokeWidth = 11
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;

@@ -82,7 +82,7 @@ void main() {
   testWidgets('ID Card karyawan menampilkan No. HP dan Chat WhatsApp', (
     WidgetTester tester,
   ) async {
-    tester.view.physicalSize = const Size(900, 2600);
+    tester.view.physicalSize = const Size(900, 3600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -147,19 +147,19 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
-    expect(find.text('ID CARD'), findsNWidgets(4));
-    expect(find.text('CMJ-2026'), findsNWidgets(4));
     expect(find.text('PT Contoh'), findsNWidgets(4));
-    expect(find.text('@andi.hr'), findsOneWidget);
-    expect(find.text('@budi.s'), findsOneWidget);
-    expect(find.text('08123456789'), findsWidgets);
-    expect(find.text('No. HP belum diisi'), findsWidgets);
     expect(find.text('Chat WhatsApp'), findsNWidgets(4));
 
-    expect(find.text('SLT'), findsNWidgets(4));
-    expect(find.text('HR'), findsNWidgets(2));
-    expect(find.text('EMPLOYEE'), findsNWidgets(2));
+    expect(find.text('SLT'), findsNWidgets(2));
+    expect(find.text('HR'), findsOneWidget);
+    expect(find.text('EMPLOYEE'), findsOneWidget);
     expect(find.text('TEACHER'), findsNothing);
+
+    // Detail kontak ada di sisi belakang kartu (ketuk untuk membalik).
+    await tester.tap(find.text('Andi Pratama').first);
+    await pumpHinggaTenang(tester);
+    expect(find.text('@andi.hr'), findsOneWidget);
+    expect(find.text('08123456789'), findsWidgets);
 
     final Finder kolomCari = find.byWidgetPredicate(
       (Widget widget) =>
@@ -171,14 +171,14 @@ void main() {
 
     await tester.enterText(kolomCari, '08123456789');
     await pumpHinggaTenang(tester);
-    expect(find.text('@andi.hr'), findsOneWidget);
-    expect(find.text('@budi.s'), findsNothing);
+    expect(find.text('Andi Pratama'), findsOneWidget);
+    expect(find.text('Budi Santoso'), findsNothing);
 
     await tester.tap(find.byTooltip('Bersihkan pencarian'));
     await pumpHinggaTenang(tester);
     await tester.enterText(kolomCari, 'budi');
     await pumpHinggaTenang(tester);
-    expect(find.text('@budi.s'), findsOneWidget);
-    expect(find.text('@andi.hr'), findsNothing);
+    expect(find.text('Budi Santoso'), findsOneWidget);
+    expect(find.text('Andi Pratama'), findsNothing);
   });
 }
