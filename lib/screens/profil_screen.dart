@@ -1529,50 +1529,109 @@ class _ProfilScreenState extends State<ProfilScreen> {
     return Scaffold(
       appBar: GlassAppBar(
         title: const Text('Profil'),
-        actions: <Widget>[
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Material(
-              color: AppColors.primary.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(999),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(999),
-                onTap: () {
-                  setState(() => _isLanyard = !_isLanyard);
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Icon(
-                        _isLanyard
-                            ? Icons.visibility_off_outlined
-                            : Icons.badge_outlined,
-                        size: 17,
-                        color: AppColors.primary,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        _isLanyard ? 'Hide' : 'Show',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
-                        ),
-                      ),
+        actions: <Widget>[_buildTampilanToggle()],
+      ),
+      body: SafeArea(
+        top: false,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (Widget child, Animation<double> animation) {
+            return FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.02),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
+              ),
+            );
+          },
+          child: KeyedSubtree(
+            key: ValueKey<bool>(_isLanyard),
+            child: _buildBody(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTampilanToggle() {
+    final bool kartu = _isLanyard;
+    return Padding(
+      padding: const EdgeInsets.only(right: 12),
+      child: GestureDetector(
+        onTap: () => setState(() => _isLanyard = !_isLanyard),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: kartu
+                  ? <Color>[AppColors.primary, AppColors.blue]
+                  : <Color>[
+                      Colors.white,
+                      const Color(0xFFE7EAF3),
+                      Colors.white,
                     ],
+            ),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.75)),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: AppColors.primary.withValues(alpha: kartu ? 0.32 : 0.12),
+                blurRadius: 14,
+                offset: const Offset(0, 5),
+              ),
+              BoxShadow(
+                color: Colors.white.withValues(alpha: 0.9),
+                blurRadius: 3,
+                offset: const Offset(0, -1),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 260),
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: kartu
+                      ? Colors.white.withValues(alpha: 0.24)
+                      : AppColors.primary.withValues(alpha: 0.10),
+                ),
+                child: Icon(
+                  kartu
+                      ? Icons.visibility_off_outlined
+                      : Icons.badge_outlined,
+                  size: 15,
+                  color: kartu ? Colors.white : AppColors.primary,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 7, right: 9),
+                child: Text(
+                  kartu ? 'Hide' : 'Show',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.2,
+                    color: kartu ? Colors.white : AppColors.primary,
                   ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
-      body: SafeArea(top: false, child: _buildBody()),
     );
   }
 
@@ -1881,26 +1940,114 @@ class _ProfilScreenState extends State<ProfilScreen> {
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
         child: Column(
           children: <Widget>[
-            LanyardCard(
-              nama: _name == 'Belum tersedia' ? 'Pengguna' : _name,
-              role: _displayJabatan,
-              companyName: _companyName,
-              companyCode: _companyCode,
-              email: bersih(_email),
-              username: bersih(_username),
-              divisi: bersih(_divisi),
-              departemen: bersih(_departemen),
-              idKaryawan: idKaryawan,
-              mobileNo: bersih(_phone),
-              statusAktif: statusAktif,
-              initials: _initials,
-              avatarProvider: avatarProvider,
+            Container(
+              clipBehavior: Clip.antiAlias,
+              padding: const EdgeInsets.fromLTRB(12, 18, 12, 20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: <Color>[
+                    Color(0xFFF8F9FD),
+                    Color(0xFFE8EBF4),
+                    Color(0xFFF7F5FF),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: Colors.white, width: 1.2),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.10),
+                    blurRadius: 26,
+                    offset: const Offset(0, 12),
+                  ),
+                  BoxShadow(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    blurRadius: 6,
+                    offset: const Offset(-2, -2),
+                  ),
+                ],
+              ),
+              child: Stack(
+                children: <Widget>[
+                  Positioned(
+                    top: -50,
+                    right: -70,
+                    child: IgnorePointer(
+                      child: Transform.rotate(
+                        angle: -0.35,
+                        child: Container(
+                          width: 150,
+                          height: 300,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: <Color>[
+                                Colors.white.withValues(alpha: 0),
+                                Colors.white.withValues(alpha: 0.55),
+                                Colors.white.withValues(alpha: 0),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  LanyardCard(
+                    nama: _name == 'Belum tersedia' ? 'Pengguna' : _name,
+                    role: _displayJabatan,
+                    companyName: _companyName,
+                    companyCode: _companyCode,
+                    email: bersih(_email),
+                    username: bersih(_username),
+                    divisi: bersih(_divisi),
+                    departemen: bersih(_departemen),
+                    idKaryawan: idKaryawan,
+                    mobileNo: bersih(_phone),
+                    statusAktif: statusAktif,
+                    initials: _initials,
+                    avatarProvider: avatarProvider,
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 20),
-            const Text(
-              'Mode tampilan — untuk mengubah data, tekan Hide.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 9,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.surface.withValues(alpha: 0.85),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: AppColors.border),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: AppColors.textPrimary.withValues(alpha: 0.04),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(
+                    Icons.touch_app_outlined,
+                    size: 14,
+                    color: AppColors.primary,
+                  ),
+                  SizedBox(width: 6),
+                  Text(
+                    'Mode Kartu • tekan Hide untuk mengubah data',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
