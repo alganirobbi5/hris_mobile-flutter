@@ -18,10 +18,16 @@ import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
 
 class _OrgOption {
-  const _OrgOption({required this.id, required this.name, this.divisionId});
+  const _OrgOption({
+    required this.id,
+    required this.name,
+    this.divisionId,
+    this.divisionIds = const <int>[],
+  });
   final int id;
   final String name;
   final int? divisionId;
+  final List<int> divisionIds;
 }
 
 class EditKaryawanScreen extends StatefulWidget {
@@ -125,8 +131,28 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
             m['division'] ??
             m['department']);
         final int? divId = _toInt(m['division_id'] ?? m['divisi_id']);
+        final List<int> divIds = <int>[];
+        final dynamic rawDivIds = m['division_ids'] ?? m['divisi_ids'];
+        if (rawDivIds is List) {
+          for (final dynamic value in rawDivIds) {
+            final int? parsed = _toInt(value);
+            if (parsed != null && parsed > 0 && !divIds.contains(parsed)) {
+              divIds.add(parsed);
+            }
+          }
+        }
+        if (divId != null && divId > 0 && !divIds.contains(divId)) {
+          divIds.add(divId);
+        }
         if (name.isNotEmpty) {
-          out.add(_OrgOption(id: id, name: name, divisionId: divId));
+          out.add(
+            _OrgOption(
+              id: id,
+              name: name,
+              divisionId: divId,
+              divisionIds: divIds,
+            ),
+          );
         }
       }
       return out;
@@ -151,26 +177,39 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
   void _onDepartemenChanged(String? value) {
     setState(() {
       _departemen = value;
+      _divisi = null;
       _divisiOtomatis = false;
       if (value == null) return;
-      _OrgOption? dep;
-      for (final _OrgOption d in _departemenOptions) {
-        if (d.name == value) {
-          dep = d;
-          break;
-        }
-      }
-      final int? divId = dep?.divisionId;
-      if (divId != null && divId > 0) {
-        for (final _OrgOption div in _divisiOptions) {
-          if (div.id == divId) {
-            _divisi = div.name;
-            _divisiOtomatis = true;
-            break;
-          }
-        }
+      final List<_OrgOption> tersedia = _divisiTersedia();
+      if (tersedia.length == 1) {
+        _divisi = tersedia.first.name;
+        _divisiOtomatis = true;
       }
     });
+  }
+
+  /// Divisi yang memang terhubung dengan departemen terpilih.
+  List<_OrgOption> _divisiTersedia() {
+    final String? departemen = _departemen;
+    if (departemen == null || departemen.trim().isEmpty) {
+      return const <_OrgOption>[];
+    }
+    _OrgOption? dipilih;
+    for (final _OrgOption d in _departemenOptions) {
+      if (d.name == departemen) {
+        dipilih = d;
+        break;
+      }
+    }
+    final Set<int> ids = <int>{};
+    if (dipilih != null) {
+      if (dipilih.divisionId != null && dipilih.divisionId! > 0) {
+        ids.add(dipilih.divisionId!);
+      }
+      ids.addAll(dipilih.divisionIds);
+    }
+    if (ids.isEmpty) return const <_OrgOption>[];
+    return _divisiOptions.where((_OrgOption d) => ids.contains(d.id)).toList();
   }
 
   Future<void> _fetchKaryawan() async {
@@ -287,18 +326,9 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
 
   List<DropdownMenuItem<String>> _divisiItems() {
     final Set<String> names = <String>{
-      ..._divisiOptions.map((_OrgOption e) => e.name),
+      ..._divisiTersedia().map((_OrgOption e) => e.name),
     };
     if (_divisi != null && _divisi!.isNotEmpty) names.add(_divisi!);
-    if (names.isEmpty) {
-      names.addAll(const <String>[
-        'Umum',
-        'HR',
-        'Finance',
-        'Operasional',
-        'IT',
-      ]);
-    }
     return names
         .map((String n) => DropdownMenuItem<String>(value: n, child: Text(n)))
         .toList();
@@ -463,15 +493,37 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
                   subtitle: 'Penempatan dan data pendukung',
                   children: <Widget>[
                     AppFormDropdown<String>(
+                      label: 'Departemen',
+                      value: _departemen,
+                      hint: 'Pilih departemen',
+                      prefixIcon: Icons.business_outlined,
+                      items: _departemenItems(),
+                      onChanged: _onDepartemenChanged,
+                      validator: (String? v) => _departemenOptions.isEmpty
+                          ? null
+                          : _wajib(v, 'Departemen'),
+                    ),
+                    const SizedBox(height: 14),
+                    AppFormDropdown<String>(
+                      key: ValueKey<String>('divisi_${_departemen ?? ''}'),
                       label: 'Divisi',
                       value: _divisi,
-                      hint: 'Pilih divisi',
+                      hint: _departemen == null
+                          ? 'Pilih departemen terlebih dahulu'
+                          : 'Pilih divisi',
                       prefixIcon: Icons.apartment_outlined,
+                      enabled: _departemen != null,
                       items: _divisiItems(),
                       onChanged: (String? v) => setState(() {
                         _divisi = v;
                         _divisiOtomatis = false;
                       }),
+                      validator: (String? v) {
+                        if (_departemen == null || _divisiTersedia().isEmpty) {
+                          return null;
+                        }
+                        return _wajib(v, 'Divisi');
+                      },
                     ),
                     if (_divisiOtomatis)
                       const Padding(
@@ -484,15 +536,6 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
                           ),
                         ),
                       ),
-                    const SizedBox(height: 14),
-                    AppFormDropdown<String>(
-                      label: 'Departemen',
-                      value: _departemen,
-                      hint: 'Pilih departemen',
-                      prefixIcon: Icons.business_outlined,
-                      items: _departemenItems(),
-                      onChanged: _onDepartemenChanged,
-                    ),
                     const SizedBox(height: 14),
                     AppFormDropdown<String>(
                       label: 'Jabatan',

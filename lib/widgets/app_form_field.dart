@@ -45,6 +45,7 @@ class AppFormDropdown<T> extends StatelessWidget {
     this.hint,
     this.validator,
     this.prefixIcon,
+    this.enabled = true,
   });
 
   final String label;
@@ -54,6 +55,7 @@ class AppFormDropdown<T> extends StatelessWidget {
   final String? hint;
   final String? Function(T?)? validator;
   final IconData? prefixIcon;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -81,7 +83,7 @@ class AppFormDropdown<T> extends StatelessWidget {
           ),
           items: items,
           validator: validator,
-          onChanged: onChanged,
+          onChanged: enabled ? onChanged : null,
         ),
       ],
     );

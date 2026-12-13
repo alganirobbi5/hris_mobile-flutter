@@ -121,6 +121,74 @@ void main() {
     expect(terkirim, isEmpty);
   });
 
+  testWidgets('divisi mengikuti departemen yang dipilih', (
+    WidgetTester tester,
+  ) async {
+    final http.Client client = MockClient((http.Request request) async {
+      final String path = request.url.path;
+      if (path.endsWith('/divisions.php')) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{'id': 1, 'name': 'Operasional'},
+              <String, dynamic>{'id': 2, 'name': 'Keuangan'},
+            ],
+          }),
+          200,
+        );
+      }
+      if (path.endsWith('/departments.php')) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 10,
+                'name': 'Produksi',
+                'division_ids': <int>[1],
+              },
+              <String, dynamic>{
+                'id': 11,
+                'name': 'Akuntansi',
+                'division_ids': <int>[2],
+              },
+            ],
+          }),
+          200,
+        );
+      }
+      return http.Response('', 404);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(home: TambahKaryawanScreen(httpClient: client)),
+    );
+    await _settle(tester);
+
+    // Dropdown: 0 jenis kelamin, 1 departemen, 2 divisi.
+    expect(
+      tester
+          .widget<DropdownButtonFormField<String>>(
+            find.byType(DropdownButtonFormField<String>).at(2),
+          )
+          .onChanged,
+      isNull,
+    );
+
+    await tester.ensureVisible(
+      find.byType(DropdownButtonFormField<String>).at(1),
+    );
+    await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
+    await _settle(tester);
+    await tester.tap(find.text('Produksi').last);
+    await _settle(tester);
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>).at(2));
+    await _settle(tester);
+
+    expect(find.text('Operasional'), findsWidgets);
+    expect(find.text('Keuangan'), findsNothing);
+  });
+
   testWidgets('Simpan Karyawan mengirim data yang dibutuhkan ke backend', (
     WidgetTester tester,
   ) async {
