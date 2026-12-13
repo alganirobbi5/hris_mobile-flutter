@@ -51,28 +51,29 @@ class _KartuKaryawanIdState extends State<KartuKaryawanId>
 
   KaryawanItem get _item => widget.item;
 
-  String get _nama =>
-      _item.namaLengkap.trim().isEmpty ? 'Tanpa Nama' : _item.namaLengkap.trim();
+  String get _nama => _item.namaLengkap.trim().isEmpty
+      ? 'Tanpa Nama'
+      : _item.namaLengkap.trim();
 
   List<MapEntry<String, String>> get _rincian => <MapEntry<String, String>>[
-        MapEntry<String, String>('Nama', _nama),
-        MapEntry<String, String>(
-          'Username',
-          _item.username.trim().isEmpty ? '' : '@${_item.username.trim()}',
-        ),
-        MapEntry<String, String>('Email', _item.email),
-        MapEntry<String, String>('No. HP', _item.mobileNo),
-        MapEntry<String, String>('Jabatan', _item.displayJabatan),
-        MapEntry<String, String>('Posisi', _item.posisi),
-        MapEntry<String, String>('Divisi', _item.divisi),
-        MapEntry<String, String>('Departemen', _item.departemen),
-        MapEntry<String, String>('NIK', _item.nik),
-        MapEntry<String, String>('Tgl Lahir', _item.birthDate),
-        MapEntry<String, String>('Jenis Kelamin', _item.jenisKelamin),
-        MapEntry<String, String>('Tgl Bergabung', _item.tanggalBergabung),
-        MapEntry<String, String>('Kontak Darurat', _item.emergencyContactName),
-        MapEntry<String, String>('HP Darurat', _item.emergencyContactPhone),
-      ].where((MapEntry<String, String> e) => e.value.trim().isNotEmpty).toList();
+    MapEntry<String, String>('Nama', _nama),
+    MapEntry<String, String>(
+      'Username',
+      _item.username.trim().isEmpty ? '' : '@${_item.username.trim()}',
+    ),
+    MapEntry<String, String>('Email', _item.email),
+    MapEntry<String, String>('No. HP', _item.mobileNo),
+    MapEntry<String, String>('Jabatan', _item.displayJabatan),
+    MapEntry<String, String>('Posisi', _item.posisi),
+    MapEntry<String, String>('Divisi', _item.divisi),
+    MapEntry<String, String>('Departemen', _item.departemen),
+    MapEntry<String, String>('NIK', _item.nik),
+    MapEntry<String, String>('Tgl Lahir', _item.birthDate),
+    MapEntry<String, String>('Jenis Kelamin', _item.jenisKelamin),
+    MapEntry<String, String>('Tgl Bergabung', _item.tanggalBergabung),
+    MapEntry<String, String>('Kontak Darurat', _item.emergencyContactName),
+    MapEntry<String, String>('HP Darurat', _item.emergencyContactPhone),
+  ].where((MapEntry<String, String> e) => e.value.trim().isNotEmpty).toList();
 
   @override
   Widget build(BuildContext context) {
@@ -125,103 +126,157 @@ class _KartuKaryawanIdState extends State<KartuKaryawanId>
         ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
         children: <Widget>[
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Container(
-                    width: 66,
-                    height: 82,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.border, width: 1.4),
-                      color: AppColors.field,
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    alignment: Alignment.center,
-                    child: _avatar(),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          _nama,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w900,
-                            height: 1.15,
-                            letterSpacing: -0.2,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _item.displayJabatan,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        if (_item.divisi.trim().isNotEmpty)
-                          _barisInfo(
-                            Icons.apartment_rounded,
-                            _item.divisi,
-                          ),
-                        if (_item.departemen.trim().isNotEmpty)
-                          _barisInfo(
-                            Icons.business_outlined,
-                            _item.departemen,
-                          ),
-                        if (_item.mobileNo.trim().isNotEmpty)
-                          _barisInfo(
-                            Icons.phone_outlined,
-                            _item.mobileNo,
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            child: Container(
+              width: 5,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: <Color>[AppColors.primary, AppColors.blue],
+                ),
               ),
             ),
           ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: AppColors.border)),
+          Positioned(
+            top: -46,
+            right: -38,
+            child: Container(
+              width: 140,
+              height: 140,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.primary.withValues(alpha: 0.06),
+              ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: <Widget>[
-                Icon(
-                  Icons.flip_rounded,
-                  size: 13,
-                  color: AppColors.textSecondary.withValues(alpha: 0.8),
-                ),
-                const SizedBox(width: 4),
-                const Text(
-                  'KETUK UNTUK DETAIL',
-                  style: TextStyle(
-                    fontSize: 7.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.6,
-                    color: AppColors.textSecondary,
+          ),
+          Positioned(
+            bottom: -56,
+            right: 40,
+            child: Container(
+              width: 120,
+              height: 120,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.blue.withValues(alpha: 0.05),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 26,
+            right: 10,
+            child: Icon(
+              Icons.badge_outlined,
+              size: 62,
+              color: AppColors.primary.withValues(alpha: 0.05),
+            ),
+          ),
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(painter: _PolaTitikPainter()),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Container(
+                        width: 66,
+                        height: 82,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: AppColors.border,
+                            width: 1.4,
+                          ),
+                          color: AppColors.field,
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        alignment: Alignment.center,
+                        child: _avatar(),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              _nama,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w900,
+                                height: 1.15,
+                                letterSpacing: -0.2,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _item.displayJabatan,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            if (_item.divisi.trim().isNotEmpty)
+                              _barisInfo(Icons.apartment_rounded, _item.divisi),
+                            if (_item.departemen.trim().isNotEmpty)
+                              _barisInfo(
+                                Icons.business_outlined,
+                                _item.departemen,
+                              ),
+                            if (_item.mobileNo.trim().isNotEmpty)
+                              _barisInfo(Icons.phone_outlined, _item.mobileNo),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+              Container(
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: AppColors.border)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: <Widget>[
+                    Icon(
+                      Icons.flip_rounded,
+                      size: 13,
+                      color: AppColors.textSecondary.withValues(alpha: 0.8),
+                    ),
+                    const SizedBox(width: 4),
+                    const Text(
+                      'KETUK UNTUK DETAIL',
+                      style: TextStyle(
+                        fontSize: 7.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -270,28 +325,26 @@ class _KartuKaryawanIdState extends State<KartuKaryawanId>
                     child: SingleChildScrollView(
                       physics: const BouncingScrollPhysics(),
                       child: LayoutBuilder(
-                        builder: (
-                          BuildContext context,
-                          BoxConstraints constraints,
-                        ) {
-                          final double lebar =
-                              (constraints.maxWidth - 10) / 2;
-                          return Wrap(
-                            spacing: 10,
-                            runSpacing: 6,
-                            children: <Widget>[
-                              for (final MapEntry<String, String> entry
-                                  in _rincian)
-                                SizedBox(
-                                  width: lebar,
-                                  child: _rincianItem(
-                                    entry.key,
-                                    entry.value,
-                                  ),
-                                ),
-                            ],
-                          );
-                        },
+                        builder:
+                            (BuildContext context, BoxConstraints constraints) {
+                              final double lebar =
+                                  (constraints.maxWidth - 10) / 2;
+                              return Wrap(
+                                spacing: 10,
+                                runSpacing: 6,
+                                children: <Widget>[
+                                  for (final MapEntry<String, String> entry
+                                      in _rincian)
+                                    SizedBox(
+                                      width: lebar,
+                                      child: _rincianItem(
+                                        entry.key,
+                                        entry.value,
+                                      ),
+                                    ),
+                                ],
+                              );
+                            },
                       ),
                     ),
                   ),
@@ -299,8 +352,9 @@ class _KartuKaryawanIdState extends State<KartuKaryawanId>
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
-                      onPressed:
-                          _item.mobileNo.trim().isEmpty ? null : widget.onChat,
+                      onPressed: _item.mobileNo.trim().isEmpty
+                          ? null
+                          : widget.onChat,
                       icon: const Icon(
                         Icons.chat_bubble_outline_rounded,
                         size: 16,
@@ -406,5 +460,28 @@ class _KartuKaryawanIdState extends State<KartuKaryawanId>
     return '${bagian.first.substring(0, 1)}${bagian.last.substring(0, 1)}'
         .toUpperCase();
   }
+}
 
+class _PolaTitikPainter extends CustomPainter {
+  const _PolaTitikPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint paint = Paint()
+      ..color = AppColors.primary.withValues(alpha: 0.07);
+    const double jarak = 14;
+    for (double x = size.width - 96; x < size.width; x += jarak) {
+      for (double y = 12; y < 96; y += jarak) {
+        canvas.drawCircle(Offset(x, y), 1.25, paint);
+      }
+    }
+    for (double x = 14; x < 74; x += jarak) {
+      for (double y = size.height - 64; y < size.height - 6; y += jarak) {
+        canvas.drawCircle(Offset(x, y), 1.25, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PolaTitikPainter oldDelegate) => false;
 }
