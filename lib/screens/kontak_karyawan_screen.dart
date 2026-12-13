@@ -12,7 +12,7 @@ import '../theme/app_theme.dart';
 import '../utils/whatsapp_helper.dart';
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/glass_app_bar.dart';
-import '../widgets/kartu_karyawan_debit.dart';
+import '../widgets/kartu_karyawan_id.dart';
 
 class KontakKaryawanScreen extends StatefulWidget {
   const KontakKaryawanScreen({super.key, this.httpClient});
@@ -144,7 +144,7 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
         _avatarProvider(item) ?? AssetImage(katalog.assetPath);
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: KartuKaryawanDebit(
+      child: KartuKaryawanId(
         item: item,
         companyName: _companyName,
         companyCode: _companyCode,
