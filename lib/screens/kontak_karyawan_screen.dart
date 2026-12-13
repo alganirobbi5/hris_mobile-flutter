@@ -25,6 +25,9 @@ class KontakKaryawanScreen extends StatefulWidget {
 
 class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
+  final ScrollController _scrollController = ScrollController();
+  bool _tampilKeAtas = false;
 
   http.Client? _ownedClient;
 
@@ -43,6 +46,14 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
   @override
   void initState() {
     super.initState();
+    _searchFocus.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _scrollController.addListener(() {
+      final bool tampil =
+          _scrollController.hasClients && _scrollController.offset > 240;
+      if (tampil != _tampilKeAtas) setState(() => _tampilKeAtas = tampil);
+    });
     _loadCompany();
     _fetchKaryawan();
   }
@@ -51,6 +62,8 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
   void dispose() {
     _ownedClient?.close();
     _searchController.dispose();
+    _searchFocus.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -166,6 +179,19 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
     final bool sempit = MediaQuery.sizeOf(context).width < 420;
     return Scaffold(
       appBar: const GlassAppBar(title: Text('Hubungi Karyawan')),
+      floatingActionButton: _tampilKeAtas
+          ? FloatingActionButton.small(
+              tooltip: 'Kembali ke atas',
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              onPressed: () => _scrollController.animateTo(
+                0,
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeOutCubic,
+              ),
+              child: const Icon(Icons.arrow_upward_rounded),
+            )
+          : null,
       body: SafeArea(
         top: false,
         child: AppRefreshIndicator(
@@ -185,26 +211,7 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
                   children: <Widget>[
                     _header(),
                     const SizedBox(height: 12),
-                    TextField(
-                      controller: _searchController,
-                      onChanged: (String value) =>
-                          setState(() => _query = value),
-                      textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(
-                        hintText: 'Cari nama, username, atau No. HP karyawan...',
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        suffixIcon: _query.isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: 'Bersihkan pencarian',
-                                onPressed: () {
-                                  _searchController.clear();
-                                  setState(() => _query = '');
-                                },
-                                icon: const Icon(Icons.close_rounded),
-                              ),
-                      ),
-                    ),
+                    _searchField(),
                     const SizedBox(height: 14),
                     Row(
                       children: <Widget>[
@@ -246,13 +253,7 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
                               ? _errorState()
                               : tampil.isEmpty
                                   ? _emptyState()
-                                  : ListView.builder(
-                                      padding: const EdgeInsets.only(bottom: 24),
-                                      itemCount: tampil.length,
-                                      itemBuilder:
-                                          (BuildContext context, int index) =>
-                                              _buildKartu(tampil[index]),
-                                    ),
+                                  : _daftarKaryawan(tampil),
                     ),
                   ],
                 ),
@@ -264,18 +265,72 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
     );
   }
 
+  BoxDecoration _skeletonBar() {
+    return BoxDecoration(
+      color: AppColors.border.withValues(alpha: 0.55),
+      borderRadius: BorderRadius.circular(6),
+    );
+  }
+
   Widget _skeleton() {
+    final double lebar = MediaQuery.sizeOf(context).width.clamp(280.0, 520.0);
+    final double tinggi = lebar / 1.58;
     return ListView(
       physics: const NeverScrollableScrollPhysics(),
       children: <Widget>[
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < 3; i++)
           Container(
-            height: 360,
-            margin: const EdgeInsets.only(bottom: 16),
+            height: tinggi,
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: AppColors.field,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Container(
+                  width: 66,
+                  height: 82,
+                  decoration: BoxDecoration(
+                    color: AppColors.border.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Container(
+                        width: 140,
+                        height: 12,
+                        decoration: _skeletonBar(),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        width: 90,
+                        height: 9,
+                        decoration: _skeletonBar(),
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        height: 8,
+                        decoration: _skeletonBar(),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        width: 160,
+                        height: 8,
+                        decoration: _skeletonBar(),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
       ],
@@ -355,6 +410,105 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
       ),
     );
   }
+  Widget _searchField() {
+    final bool fokus = _searchFocus.hasFocus;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: fokus ? AppColors.primary : AppColors.border,
+          width: fokus ? 1.4 : 1,
+        ),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: (fokus ? AppColors.primary : AppColors.textPrimary)
+                .withValues(alpha: fokus ? 0.14 : 0.04),
+            blurRadius: fokus ? 18 : 10,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Row(
+        children: <Widget>[
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            width: 34,
+            height: 34,
+            margin: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: fokus ? 0.16 : 0.10),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: const Icon(
+              Icons.search_rounded,
+              size: 19,
+              color: AppColors.primary,
+            ),
+          ),
+          Expanded(
+            child: TextField(
+              controller: _searchController,
+              focusNode: _searchFocus,
+              onChanged: (String value) => setState(() => _query = value),
+              textInputAction: TextInputAction.search,
+              decoration: const InputDecoration(
+                hintText: 'Cari nama, username, atau No. HP karyawan...',
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(vertical: 14),
+              ),
+            ),
+          ),
+          if (_query.isNotEmpty)
+            IconButton(
+              tooltip: 'Bersihkan pencarian',
+              onPressed: () {
+                _searchController.clear();
+                setState(() => _query = '');
+              },
+              icon: const Icon(Icons.close_rounded, size: 18),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _daftarKaryawan(List<KaryawanItem> tampil) {
+    return ListView.separated(
+      controller: _scrollController,
+      padding: const EdgeInsets.only(bottom: 90),
+      itemCount: tampil.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 14),
+      itemBuilder: (BuildContext context, int index) {
+        final KaryawanItem item = tampil[index];
+        final int delay = (index > 6 ? 6 : index) * 40;
+        return TweenAnimationBuilder<double>(
+          key: ValueKey<int>(item.id),
+          tween: Tween<double>(begin: 0, end: 1),
+          duration: Duration(milliseconds: 220 + delay),
+          curve: Curves.easeOutCubic,
+          builder: (BuildContext context, double value, Widget? child) {
+            return Opacity(
+              opacity: value,
+              child: Transform.translate(
+                offset: Offset(0, (1 - value) * 12),
+                child: child,
+              ),
+            );
+          },
+          child: _buildKartu(item),
+        );
+      },
+    );
+  }
+
   Widget _header() {
     return Container(
       padding: const EdgeInsets.all(16),
