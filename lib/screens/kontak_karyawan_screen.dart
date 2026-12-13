@@ -12,7 +12,7 @@ import '../theme/app_theme.dart';
 import '../utils/whatsapp_helper.dart';
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/glass_app_bar.dart';
-import '../widgets/lanyard_card.dart';
+import '../widgets/kartu_karyawan_debit.dart';
 
 class KontakKaryawanScreen extends StatefulWidget {
   const KontakKaryawanScreen({super.key, this.httpClient});
@@ -100,18 +100,6 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
         .toList();
   }
 
-  String _initials(String nama) {
-    final List<String> bagian = nama
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((String value) => value.isNotEmpty)
-        .toList();
-    if (bagian.isEmpty) return 'K';
-    if (bagian.length == 1) return bagian.first.substring(0, 1).toUpperCase();
-    return '${bagian.first.substring(0, 1)}${bagian.last.substring(0, 1)}'
-        .toUpperCase();
-  }
-
   ProfileAvatarEntry _avatarCatalog(KaryawanItem item) {
     final String nama = item.namaLengkap.trim().toLowerCase();
     for (final ProfileAvatarEntry entry in ProfileAvatarCatalog.all) {
@@ -151,52 +139,23 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
   }
 
   Widget _buildKartu(KaryawanItem item) {
-    final bool punyaNoHp = item.mobileNo.isNotEmpty;
     final ProfileAvatarEntry katalog = _avatarCatalog(item);
     final ImageProvider avatar =
         _avatarProvider(item) ?? AssetImage(katalog.assetPath);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          LanyardCard(
-            nama: item.namaLengkap.isEmpty ? 'Tanpa Nama' : item.namaLengkap,
-            role: item.displayJabatan,
-            companyName: _companyName,
-            companyCode: _companyCode,
-            email: item.email,
-            username: item.username,
-            divisi: item.divisi,
-            departemen: item.departemen,
-            idKaryawan: item.id > 0 ? '#${item.id}' : '',
-            mobileNo: item.mobileNo,
-            statusAktif: item.statusAktif,
-            initials: _initials(item.namaLengkap),
-            avatarProvider: avatar,
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: punyaNoHp
-                  ? () => WhatsAppHelper.openChat(
-                        context,
-                        phone: item.mobileNo,
-                        message: 'Halo ${item.namaLengkap}, ',
-                      )
-                  : null,
-              icon: const Icon(Icons.chat_bubble_outline, size: 17),
-              label: const Text('Chat WhatsApp'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(46),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: KartuKaryawanDebit(
+        item: item,
+        companyName: _companyName,
+        companyCode: _companyCode,
+        avatarProvider: avatar,
+        onChat: item.mobileNo.isEmpty
+            ? null
+            : () => WhatsAppHelper.openChat(
+                  context,
+                  phone: item.mobileNo,
+                  message: 'Halo ${item.namaLengkap}, ',
                 ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

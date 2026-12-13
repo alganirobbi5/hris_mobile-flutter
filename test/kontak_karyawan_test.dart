@@ -148,7 +148,8 @@ void main() {
     await pumpHinggaTenang(tester);
 
     expect(find.text('PT Contoh'), findsNWidgets(4));
-    expect(find.text('Chat WhatsApp'), findsNWidgets(4));
+    // Tombol WhatsApp baru muncul setelah kartu dibalik.
+    expect(find.text('Chat WhatsApp'), findsNothing);
 
     expect(find.text('SLT'), findsNWidgets(2));
     expect(find.text('HR'), findsOneWidget);
@@ -160,6 +161,7 @@ void main() {
     await pumpHinggaTenang(tester);
     expect(find.text('@andi.hr'), findsOneWidget);
     expect(find.text('08123456789'), findsWidgets);
+    expect(find.text('Chat WhatsApp'), findsOneWidget);
 
     final Finder kolomCari = find.byWidgetPredicate(
       (Widget widget) =>
