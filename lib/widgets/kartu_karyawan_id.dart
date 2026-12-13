@@ -234,20 +234,26 @@ class _KartuKaryawanIdState extends State<KartuKaryawanId>
                               ),
                             ),
                             const SizedBox(height: 6),
-                            if (_item.divisi.trim().isNotEmpty)
-                              _barisInfo(Icons.apartment_rounded, _item.divisi),
-                            if (_item.departemen.trim().isNotEmpty)
+                            if (_item.username.trim().isNotEmpty)
                               _barisInfo(
-                                Icons.business_outlined,
-                                _item.departemen,
+                                Icons.alternate_email_rounded,
+                                '@${_item.username.trim()}',
+                              ),
+                            if (_item.email.trim().isNotEmpty)
+                              _barisInfo(
+                                Icons.mail_outline_rounded,
+                                _item.email.trim(),
                               ),
                             if (_item.nik.trim().isNotEmpty)
                               _barisInfo(
                                 Icons.assignment_ind_outlined,
-                                'NIK ${_item.nik}',
+                                'NIK ${_item.nik.trim()}',
                               ),
                             if (_item.mobileNo.trim().isNotEmpty)
-                              _barisInfo(Icons.phone_outlined, _item.mobileNo),
+                              _barisInfo(
+                                Icons.phone_outlined,
+                                _item.mobileNo.trim(),
+                              ),
                           ],
                         ),
                       ),
