@@ -44,8 +44,7 @@ class LanyardCard extends StatefulWidget {
 }
 
 class _LanyardCardState extends State<LanyardCard>
-    with TickerProviderStateMixin {
-  late final AnimationController _idle;
+    with SingleTickerProviderStateMixin {
   late final AnimationController _flip;
 
   bool _isFlipped = false;
@@ -53,10 +52,6 @@ class _LanyardCardState extends State<LanyardCard>
   @override
   void initState() {
     super.initState();
-    _idle = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 5200),
-    )..repeat(reverse: true);
     _flip = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 780),
@@ -65,7 +60,6 @@ class _LanyardCardState extends State<LanyardCard>
 
   @override
   void dispose() {
-    _idle.dispose();
     _flip.dispose();
     super.dispose();
   }
@@ -87,37 +81,23 @@ class _LanyardCardState extends State<LanyardCard>
       behavior: HitTestBehavior.opaque,
       onTap: _toggleFlip,
       child: AnimatedBuilder(
-        animation: Listenable.merge(<Listenable>[_idle, _flip]),
+        animation: _flip,
         builder: (BuildContext context, Widget? child) {
-          final double t = _idle.value;
-          final double sway =
-              sin(t * 2 * pi) * 0.030 + sin(t * 2 * pi * 0.43 + 1.1) * 0.016;
-          final double bob =
-              sin(t * 2 * pi * 0.61 + 0.3) * 3.0 +
-              sin(t * 2 * pi * 0.29) * 1.8;
-
           final double flipValue = _flip.value;
-          final double flipLift = sin(flipValue * pi) * 10;
+          final double flipLift = sin(flipValue * pi) * 6;
 
           return Transform.translate(
-            offset: Offset(0, bob - flipLift),
-            child: Transform(
-              alignment: Alignment.topCenter,
-              transform: Matrix4.identity()
-                ..setEntry(3, 2, 0.0016)
-                ..rotateZ(sway * 0.5)
-                ..rotateX(sway * 0.25),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  _buildStrap(),
-                  Transform.translate(
-                    offset: const Offset(0, -6),
-                    child: _buildClip(),
-                  ),
-                  _buildFlippingCard(flipValue),
-                ],
-              ),
+            offset: Offset(0, -flipLift),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                _buildStrap(),
+                Transform.translate(
+                  offset: const Offset(0, -6),
+                  child: _buildClip(),
+                ),
+                _buildFlippingCard(flipValue),
+              ],
             ),
           );
         },
@@ -191,18 +171,6 @@ class _LanyardCardState extends State<LanyardCard>
     return BoxDecoration(
       color: _kKrem,
       borderRadius: BorderRadius.circular(26),
-      boxShadow: <BoxShadow>[
-        BoxShadow(
-          color: Colors.black.withValues(alpha: 0.22),
-          blurRadius: 30,
-          offset: const Offset(0, 18),
-        ),
-        BoxShadow(
-          color: Colors.black.withValues(alpha: 0.10),
-          blurRadius: 8,
-          offset: const Offset(0, 4),
-        ),
-      ],
     );
   }
 
@@ -214,13 +182,6 @@ class _LanyardCardState extends State<LanyardCard>
         end: Alignment.bottomRight,
         colors: <Color>[Color(0xFF353535), Color(0xFF232323)],
       ),
-      boxShadow: <BoxShadow>[
-        BoxShadow(
-          color: Colors.black.withValues(alpha: 0.22),
-          blurRadius: 30,
-          offset: const Offset(0, 18),
-        ),
-      ],
     );
   }
 
@@ -468,69 +429,27 @@ class _LanyardCardState extends State<LanyardCard>
               ),
               const SizedBox(height: 18),
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(20),
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.16),
-                      blurRadius: 16,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
                 ),
                 child: SizedBox(
-                  width: 168,
-                  height: 168,
+                  width: _qrSize,
+                  height: _qrSize,
                   child: CustomPaint(painter: const _QrPainter()),
                 ),
               ),
               const SizedBox(height: 16),
               Text(
                 widget.nama,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
                   color: Colors.white,
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${widget.companyCode} • ${widget.username}',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: Colors.white.withValues(alpha: 0.78),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 6,
-                runSpacing: 6,
-                children: <Widget>[
-                  _chipInfo(Icons.mail_outline_rounded, widget.email),
-                  _chipInfo(
-                    Icons.person_outline_rounded,
-                    widget.username.trim().isEmpty
-                        ? ''
-                        : '@${widget.username.trim()}',
-                  ),
-                  _chipInfo(Icons.work_outline_rounded, widget.role),
-                  _chipInfo(Icons.apartment_rounded, widget.divisi),
-                  _chipInfo(Icons.business_outlined, widget.departemen),
-                  _chipInfo(
-                    Icons.phone_outlined,
-                    widget.mobileNo.trim().isEmpty
-                        ? 'No. HP belum diisi'
-                        : widget.mobileNo,
-                  ),
-                  _chipInfo(Icons.badge_outlined, widget.idKaryawan),
-                  _chipInfo(
-                    Icons.verified_user_outlined,
-                    widget.statusAktif ? 'Aktif' : 'Nonaktif',
-                  ),
-                ],
               ),
               const SizedBox(height: 12),
               Text(
@@ -550,36 +469,8 @@ class _LanyardCardState extends State<LanyardCard>
     ));
   }
 
-  Widget _chipInfo(IconData icon, String value) {
-    final String text = value.trim();
-    if (text.isEmpty) return const SizedBox.shrink();
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(icon, size: 11, color: Colors.white.withValues(alpha: 0.8)),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 9.5,
-                color: Colors.white.withValues(alpha: 0.9),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  double get _qrSize =>
+      (MediaQuery.sizeOf(context).width * 0.34).clamp(110.0, 150.0);
 }
 
 class _IdCardPainter extends CustomPainter {
@@ -617,24 +508,52 @@ class _StrapPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final Paint paint = Paint()
-      ..color = const Color(0xFF2E2E2E)
-      ..strokeWidth = 11
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    final Path path = Path()
-      ..moveTo(size.width * 0.12, 0)
-      ..lineTo(size.width * 0.38, size.height * 0.9)
-      ..lineTo(size.width * 0.5, size.height)
-      ..lineTo(size.width * 0.62, size.height * 0.9)
-      ..lineTo(size.width * 0.88, 0);
-    canvas.drawPath(path, paint);
+    final double cx = size.width / 2;
+    const double lebar = 28;
+    final Rect band = Rect.fromLTRB(
+      cx - lebar / 2,
+      0,
+      cx + lebar / 2,
+      size.height,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(band, const Radius.circular(7)),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: <Color>[
+            Color(0xFF191919),
+            Color(0xFF3A3A3A),
+            Color(0xFF161616),
+          ],
+        ).createShader(band),
+    );
 
-    final Paint highlight = Paint()
-      ..color = Colors.white.withValues(alpha: 0.18)
-      ..strokeWidth = 3
-      ..style = PaintingStyle.stroke;
-    canvas.drawPath(path, highlight);
+    final Paint jahit = Paint()
+      ..color = Colors.white.withValues(alpha: 0.12)
+      ..strokeWidth = 1;
+    canvas.drawLine(
+      Offset(cx - lebar / 2 + 5, 8),
+      Offset(cx - lebar / 2 + 5, size.height - 4),
+      jahit,
+    );
+    canvas.drawLine(
+      Offset(cx + lebar / 2 - 5, 8),
+      Offset(cx + lebar / 2 - 5, size.height - 4),
+      jahit,
+    );
+
+    canvas.drawCircle(
+      Offset(cx, 13),
+      4.2,
+      Paint()..color = const Color(0xFF9AA3B2),
+    );
+    canvas.drawCircle(
+      Offset(cx, 13),
+      2.1,
+      Paint()..color = const Color(0xFFE2E7EF),
+    );
   }
 
   @override
