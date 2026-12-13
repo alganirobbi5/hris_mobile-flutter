@@ -63,6 +63,7 @@ class _CutiScreenState extends State<CutiScreen>
   final TextEditingController _daysController = TextEditingController();
   final TextEditingController _jamMulaiController = TextEditingController();
   final TextEditingController _jamSelesaiController = TextEditingController();
+  final TextEditingController _penggantiController = TextEditingController();
 
   DateTime? _startDate;
   DateTime? _endDate;
@@ -255,6 +256,7 @@ class _CutiScreenState extends State<CutiScreen>
     _daysController.dispose();
     _jamMulaiController.dispose();
     _jamSelesaiController.dispose();
+    _penggantiController.dispose();
     super.dispose();
   }
 
@@ -600,6 +602,7 @@ class _CutiScreenState extends State<CutiScreen>
     _daysController.clear();
     _jamMulaiController.clear();
     _jamSelesaiController.clear();
+    _penggantiController.clear();
 
     setState(() {
       _startDate = null;
@@ -612,15 +615,6 @@ class _CutiScreenState extends State<CutiScreen>
       _selectedLeaderId = null;
       _formResetToken++;
     });
-  }
-
-  String? get _namaPengganti {
-    final int? id = _replacementId;
-    if (id == null) return null;
-    for (final _EmployeeOption employee in _employees) {
-      if (employee.id == id) return employee.name;
-    }
-    return null;
   }
 
   Future<void> _pilihPengganti() async {
@@ -638,8 +632,16 @@ class _CutiScreenState extends State<CutiScreen>
       ),
     );
     if (hasil == null || !mounted) return;
+    String nama = '';
+    for (final _EmployeeOption employee in _employees) {
+      if (employee.id == hasil) {
+        nama = employee.name;
+        break;
+      }
+    }
     setState(() {
       _replacementId = hasil;
+      _penggantiController.text = nama;
       _penggantiError = null;
     });
   }
@@ -1624,37 +1626,28 @@ class _CutiScreenState extends State<CutiScreen>
                         ),
                       ),
                       const SizedBox(height: 8),
-                      InkWell(
+                      TextFormField(
                         key: ValueKey<String>('pengganti_$_formResetToken'),
+                        controller: _penggantiController,
+                        readOnly: true,
                         onTap: _isLoadingEmployees || _employees.isEmpty
                             ? null
                             : _pilihPengganti,
-                        borderRadius: BorderRadius.circular(14),
-                        child: InputDecorator(
-                          decoration: InputDecoration(
-                            labelText: 'Karyawan Pengganti',
-                            prefixIcon: const Icon(Icons.swap_horiz_rounded),
-                            suffixIcon: const Icon(Icons.search_rounded),
-                            errorText: _penggantiError,
-                          ),
-                          child: Text(
-                            _namaPengganti ??
-                                (_isLoadingEmployees
-                                    ? 'Memuat karyawan...'
-                                    : (_employees.isEmpty
-                                        ? 'Belum ada karyawan tersedia'
-                                        : 'Cari dan pilih pengganti')),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              color: _namaPengganti == null
-                                  ? AppColors.textSecondary
-                                  : AppColors.textPrimary,
-                            ),
-                          ),
+                        decoration: InputDecoration(
+                          labelText: 'Karyawan Pengganti',
+                          hintText: _isLoadingEmployees
+                              ? 'Memuat karyawan...'
+                              : (_employees.isEmpty
+                                  ? 'Belum ada karyawan tersedia'
+                                  : 'Cari dan pilih pengganti'),
+                          prefixIcon: const Icon(Icons.swap_horiz_rounded),
+                          suffixIcon: const Icon(Icons.search_rounded),
+                          errorText: _penggantiError,
                         ),
+                        validator: (String? value) =>
+                            (value ?? '').trim().isEmpty
+                                ? 'Pilih karyawan pengganti'
+                                : null,
                       ),
                       if (!_isLoadingEmployees && _employees.isEmpty) ...[
                         const SizedBox(height: 8),
@@ -2029,11 +2022,12 @@ class _PilihPenggantiSheetState extends State<_PilihPenggantiSheet> {
   @override
   Widget build(BuildContext context) {
     final double inset = MediaQuery.of(context).viewInsets.bottom;
+    final double tersedia = MediaQuery.sizeOf(context).height - inset;
     final List<_EmployeeOption> tampil = _filtered;
     return Padding(
       padding: EdgeInsets.only(bottom: inset),
       child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.65,
+        height: tersedia * 0.65,
         child: Column(
           children: <Widget>[
             Container(
