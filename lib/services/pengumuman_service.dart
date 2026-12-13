@@ -327,12 +327,14 @@ class PengumumanComment {
     required this.nama,
     required this.comment,
     required this.createdAt,
+    this.userId = 0,
   });
 
   final int id;
   final String nama;
   final String comment;
   final String createdAt;
+  final int userId;
 
   factory PengumumanComment.fromJson(Map<String, dynamic> json) {
     return PengumumanComment(
@@ -346,6 +348,7 @@ class PengumumanComment {
         json['created_at'] ?? json['tanggal'],
         '',
       ),
+      userId: PengumumanItem._angkaDari(json['user_id'] ?? json['id_user']),
     );
   }
 }
@@ -518,6 +521,33 @@ class PengumumanService {
       comment: comment.trim(),
       createdAt: '',
     );
+  }
+
+  static Future<void> editComment(
+    int commentId,
+    String comment, {
+    http.Client? client,
+  }) async {
+    await _post(<String, dynamic>{
+      'action': 'edit_comment',
+      'comment_id': commentId,
+      'comment': comment.trim(),
+    }, client);
+  }
+
+  static Future<int?> deleteComment(
+    int commentId, {
+    http.Client? client,
+  }) async {
+    final Map<String, dynamic> body = await _post(
+      <String, dynamic>{
+        'action': 'delete_comment',
+        'comment_id': commentId,
+      },
+      client,
+    );
+    final dynamic count = body['comments_count'];
+    return count == null ? null : _intDari(count);
   }
 
   static Future<Map<String, dynamic>> _post(

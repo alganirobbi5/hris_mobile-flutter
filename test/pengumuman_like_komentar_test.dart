@@ -30,6 +30,7 @@ void main() {
     });
     AppSession.token = 'token-test';
     AppSession.role = 'employee';
+    AppSession.userId = null;
   });
 
   test('item pengumuman membaca hitungan like dan komentar', () {
@@ -151,5 +152,56 @@ void main() {
     expect(dikirim.single['action'], 'comment');
     expect(dikirim.single['comment'], 'Komentar kedua');
     expect(find.text('Komentar kedua'), findsOneWidget);
+  });
+
+  testWidgets('komentar sendiri bisa dihapus lewat menu', (
+    WidgetTester tester,
+  ) async {
+    AppSession.userId = 7;
+    final List<Map<String, dynamic>> dikirim = <Map<String, dynamic>>[];
+    final http.Client client = MockClient((http.Request request) async {
+      if (request.method == 'GET') {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 1,
+                'user_id': 7,
+                'nama': 'Saya',
+                'comment': 'Komentar saya',
+                'created_at': '2026-12-10 08:30:00',
+              },
+            ],
+          }),
+          200,
+        );
+      }
+      dikirim.add(jsonDecode(request.body) as Map<String, dynamic>);
+      return http.Response(
+        jsonEncode(<String, dynamic>{'success': true, 'comments_count': 0}),
+        200,
+      );
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: KomentarPengumumanSheet(noticeId: 5, httpClient: client),
+        ),
+      ),
+    );
+    await pumpHinggaTenang(tester);
+
+    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+    await pumpHinggaTenang(tester);
+    await tester.tap(find.text('Hapus'));
+    await pumpHinggaTenang(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
+    await pumpHinggaTenang(tester);
+
+    expect(dikirim.single['action'], 'delete_comment');
+    expect(dikirim.single['comment_id'], 1);
+    expect(find.text('Komentar saya'), findsNothing);
   });
 }

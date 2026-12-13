@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import '../services/app_session.dart';
 import '../services/pengumuman_service.dart';
 import '../theme/app_theme.dart';
 import 'app_toast.dart';
@@ -353,6 +354,77 @@ class _KomentarPengumumanSheetState extends State<KomentarPengumumanSheet> {
     }
   }
 
+  Future<void> _editKomentar(PengumumanComment komentar) async {
+    final String? teks = await showDialog<String>(
+      context: context,
+      builder: (_) => _EditKomentarDialog(awal: komentar.comment),
+    );
+    if (teks == null || !mounted) return;
+    try {
+      await PengumumanService.editComment(
+        komentar.id,
+        teks,
+        client: widget.httpClient,
+      );
+      if (!mounted) return;
+      setState(() {
+        _comments = _comments
+            .map(
+              (PengumumanComment c) => c.id == komentar.id
+                  ? PengumumanComment(
+                      id: c.id,
+                      nama: c.nama,
+                      comment: teks,
+                      createdAt: c.createdAt,
+                      userId: c.userId,
+                    )
+                  : c,
+            )
+            .toList();
+      });
+      AppToast.success('Komentar diperbarui.');
+    } catch (_) {
+      if (mounted) AppToast.error('Gagal memperbarui komentar.');
+    }
+  }
+
+  Future<void> _hapusKomentar(PengumumanComment komentar) async {
+    final bool? yakin = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Hapus komentar?'),
+        content: const Text('Komentar yang dihapus tidak dapat dikembalikan.'),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true || !mounted) return;
+    try {
+      final int? jumlah = await PengumumanService.deleteComment(
+        komentar.id,
+        client: widget.httpClient,
+      );
+      if (!mounted) return;
+      setState(() {
+        _comments =
+            _comments.where((PengumumanComment c) => c.id != komentar.id).toList();
+      });
+      widget.onCountChanged?.call(jumlah ?? _comments.length);
+      AppToast.success('Komentar dihapus.');
+    } catch (_) {
+      if (mounted) AppToast.error('Gagal menghapus komentar.');
+    }
+  }
+
   Future<void> _kirim() async {
     final String teks = _controller.text.trim();
     if (teks.isEmpty || _isSending) return;
@@ -601,6 +673,51 @@ class _KomentarPengumumanSheetState extends State<KomentarPengumumanSheet> {
                           color: AppColors.textSecondary,
                         ),
                       ),
+                      if (komentar.userId > 0 &&
+                          komentar.userId == AppSession.userId)
+                        SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: PopupMenuButton<String>(
+                            padding: EdgeInsets.zero,
+                            tooltip: 'Aksi komentar',
+                            icon: const Icon(
+                              Icons.more_horiz_rounded,
+                              size: 17,
+                              color: AppColors.textSecondary,
+                            ),
+                            onSelected: (String value) {
+                              if (value == 'edit') {
+                                _editKomentar(komentar);
+                              } else {
+                                _hapusKomentar(komentar);
+                              }
+                            },
+                            itemBuilder: (_) =>
+                                const <PopupMenuEntry<String>>[
+                              PopupMenuItem<String>(
+                                value: 'edit',
+                                child: Row(
+                                  children: <Widget>[
+                                    Icon(Icons.edit_outlined, size: 18),
+                                    SizedBox(width: 8),
+                                    Text('Edit'),
+                                  ],
+                                ),
+                              ),
+                              PopupMenuItem<String>(
+                                value: 'hapus',
+                                child: Row(
+                                  children: <Widget>[
+                                    Icon(Icons.delete_outline_rounded, size: 18),
+                                    SizedBox(width: 8),
+                                    Text('Hapus'),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 3),
@@ -618,6 +735,69 @@ class _KomentarPengumumanSheetState extends State<KomentarPengumumanSheet> {
           ],
         );
       },
+    );
+  }
+}
+
+class _EditKomentarDialog extends StatefulWidget {
+  const _EditKomentarDialog({required this.awal});
+
+  final String awal;
+
+  @override
+  State<_EditKomentarDialog> createState() => _EditKomentarDialogState();
+}
+
+class _EditKomentarDialogState extends State<_EditKomentarDialog> {
+  late final TextEditingController _controller;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.awal);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _simpan() {
+    final String teks = _controller.text.trim();
+    if (teks.isEmpty) {
+      setState(() => _error = 'Komentar wajib diisi.');
+      return;
+    }
+    Navigator.of(context).pop(teks);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: const Text('Edit Komentar'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        minLines: 2,
+        maxLines: 5,
+        decoration: InputDecoration(
+          labelText: 'Komentar',
+          errorText: _error,
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: _simpan,
+          child: const Text('Simpan'),
+        ),
+      ],
     );
   }
 }
