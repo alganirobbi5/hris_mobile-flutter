@@ -125,7 +125,7 @@ class _PengumumanInteraksiBarState extends State<PengumumanInteraksiBar>
         return Padding(
           padding: EdgeInsets.only(bottom: inset),
           child: SizedBox(
-            height: (tersedia * 0.5).clamp(200.0, tersedia - 40),
+            height: tersedia < 320 ? tersedia : tersedia * 0.75,
             child: KomentarPengumumanSheet(
               noticeId: id,
               httpClient: widget.httpClient,
@@ -380,13 +380,13 @@ class _KomentarPengumumanSheetState extends State<KomentarPengumumanSheet> {
   String _waktu(String value) {
     final DateTime? parsed = DateTime.tryParse(value.trim());
     if (parsed == null) return value;
-    // Selalu tampilkan dalam WIB (UTC+7), apa pun zona waktu perangkat/server.
-    final DateTime tanggal =
-        parsed.toUtc().add(const Duration(hours: 7));
+    // Ikuti jam perangkat (di Indonesia = WIB/WITA/WIT).
+    final DateTime tanggal = parsed.toLocal();
     final String jam = '${tanggal.hour.toString().padLeft(2, '0')}:'
         '${tanggal.minute.toString().padLeft(2, '0')}';
+    final bool wib = tanggal.timeZoneOffset == const Duration(hours: 7);
     return '${tanggal.day} ${_bulan[tanggal.month - 1]} ${tanggal.year} • '
-        '$jam WIB';
+        '$jam${wib ? ' WIB' : ''}';
   }
 
   @override
@@ -416,22 +416,6 @@ class _KomentarPengumumanSheetState extends State<KomentarPengumumanSheet> {
                   ),
                 ),
               ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  '${_comments.length}',
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
               IconButton(
                 tooltip: 'Tutup',
                 onPressed: () => Navigator.of(context).pop(),
@@ -455,8 +439,9 @@ class _KomentarPengumumanSheetState extends State<KomentarPengumumanSheet> {
                     controller: _controller,
                     minLines: 1,
                     maxLines: 4,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => _kirim(),
+                    keyboardType: TextInputType.multiline,
+                    // Enter membuat baris baru; kirim hanya lewat tombol.
+                    textInputAction: TextInputAction.newline,
                     decoration: const InputDecoration(
                       hintText: 'Tulis komentar (teks saja)...',
                     ),
