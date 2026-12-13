@@ -2,10 +2,12 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-const Color _kKrem = Color(0xFFF6F2E9);
-const Color _kHijau = Color(0xFFA8CE38);
-const Color _kArang = Color(0xFF2E2E2E);
-const Color _kAbu = Color(0xFFE9E6DF);
+import '../theme/app_theme.dart';
+
+const Color _kKrem = Color(0xFFFBFAFF);
+const Color _kHijau = AppColors.primary;
+const Color _kArang = Color(0xFF2B2350);
+const Color _kAbu = AppColors.field;
 
 class LanyardCard extends StatefulWidget {
   const LanyardCard({
@@ -180,7 +182,7 @@ class _LanyardCardState extends State<LanyardCard>
       gradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: <Color>[Color(0xFF353535), Color(0xFF232323)],
+        colors: <Color>[AppColors.primaryDark, Color(0xFF241D4D)],
       ),
     );
   }
@@ -523,9 +525,9 @@ class _StrapPainter extends CustomPainter {
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
           colors: <Color>[
-            Color(0xFF191919),
-            Color(0xFF3A3A3A),
-            Color(0xFF161616),
+            Color(0xFF241D4D),
+            Color(0xFF4A3B9E),
+            Color(0xFF1B1638),
           ],
         ).createShader(band),
     );
