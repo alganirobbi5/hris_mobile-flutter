@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/birthday_service.dart';
 import '../services/holidays_service.dart';
 import '../theme/app_theme.dart';
 
@@ -12,6 +13,7 @@ class KalenderLibur extends StatefulWidget {
     super.key,
     required this.holidays,
     required this.isHr,
+    this.birthdays = const <BirthdayPerson>[],
     this.isLoading = false,
     this.onAdd,
     this.onDelete,
@@ -19,6 +21,7 @@ class KalenderLibur extends StatefulWidget {
   });
 
   final List<HolidayItem> holidays;
+  final List<BirthdayPerson> birthdays;
   final bool isHr;
   final bool isLoading;
   final Future<void> Function(DateTime date, String keterangan)? onAdd;
@@ -73,6 +76,13 @@ class _KalenderLiburState extends State<KalenderLibur> {
     }).toList();
   }
 
+  List<BirthdayPerson> _ultahPada(DateTime tanggal) {
+    return widget.birthdays.where((BirthdayPerson p) {
+      final DateTime d = p.tanggalLahir;
+      return d.month == tanggal.month && d.day == tanggal.day;
+    }).toList();
+  }
+
   bool _hariIni(DateTime tanggal) {
     final DateTime now = DateTime.now();
     return tanggal.year == now.year &&
@@ -97,6 +107,7 @@ class _KalenderLiburState extends State<KalenderLibur> {
       builder: (_) => _DetailHariSheet(
         tanggal: tanggal,
         acara: acara,
+        birthdays: _ultahPada(tanggal),
         isHr: widget.isHr,
         onAdd: widget.onAdd,
         onDelete: widget.onDelete,
@@ -274,12 +285,13 @@ class _KalenderLiburState extends State<KalenderLibur> {
     final DateTime tanggal = DateTime(_bulan.year, _bulan.month, hari);
     final List<HolidayItem> acara = _acaraPada(tanggal);
     final bool adaAcara = acara.isNotEmpty;
+    final bool adaUltah = _ultahPada(tanggal).isNotEmpty;
     final bool hariIni = _hariIni(tanggal);
     final bool akhirPekan = tanggal.weekday >= 6;
 
     final Color latar = hariIni
         ? AppColors.primary.withValues(alpha: 0.14)
-        : adaAcara
+        : (adaAcara || adaUltah)
             ? AppColors.primary.withValues(alpha: 0.07)
             : akhirPekan
                 ? AppColors.field
@@ -335,6 +347,12 @@ class _KalenderLiburState extends State<KalenderLibur> {
                   ),
                 ),
               ),
+            if (adaUltah)
+              const Positioned(
+                top: 1,
+                right: 3,
+                child: Text('🥳', style: TextStyle(fontSize: 9)),
+              ),
           ],
         ),
       ),
@@ -347,12 +365,14 @@ class _DetailHariSheet extends StatefulWidget {
     required this.tanggal,
     required this.acara,
     required this.isHr,
+    this.birthdays = const <BirthdayPerson>[],
     this.onAdd,
     this.onDelete,
   });
 
   final DateTime tanggal;
   final List<HolidayItem> acara;
+  final List<BirthdayPerson> birthdays;
   final bool isHr;
   final Future<void> Function(DateTime date, String keterangan)? onAdd;
   final Future<void> Function(int id)? onDelete;
@@ -556,6 +576,34 @@ class _DetailHariSheetState extends State<_DetailHariSheet> {
                           color: AppColors.danger,
                         ),
                       ),
+                  ],
+                ),
+              ),
+            for (final BirthdayPerson p in widget.birthdays)
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.warning.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.warning.withValues(alpha: 0.30),
+                  ),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    const Text('🥳', style: TextStyle(fontSize: 20)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '${p.nama} berulang tahun hari ini',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),

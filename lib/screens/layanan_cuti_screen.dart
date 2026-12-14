@@ -5,6 +5,7 @@ import '../widgets/glass_app_bar.dart';
 import '../widgets/kalender_libur.dart';
 
 import '../services/app_session.dart';
+import '../services/birthday_service.dart';
 import '../services/cuti_refresh.dart';
 import '../services/holidays_service.dart';
 import '../services/izin_keluar_service.dart';
@@ -48,6 +49,7 @@ class LayananCutiScreen extends StatefulWidget {
 class _LayananCutiScreenState extends State<LayananCutiScreen> {
   List<LeaveLeader> _leaders = const <LeaveLeader>[];
   List<HolidayItem> _holidays = const <HolidayItem>[];
+  List<BirthdayPerson> _birthdays = const <BirthdayPerson>[];
   bool _isLoading = true;
   bool _isHolidayLoading = true;
   String? _error;
@@ -193,9 +195,14 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
       final List<HolidayItem> items = widget.holidayLoader != null
           ? await widget.holidayLoader!()
           : await HolidayService.fetch(client: widget.httpClient);
+      List<BirthdayPerson> ultah = const <BirthdayPerson>[];
+      try {
+        ultah = await BirthdayService.fetchKaryawan(client: widget.httpClient);
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _holidays = items;
+        _birthdays = ultah;
         _isHolidayLoading = false;
       });
     } catch (_) {
@@ -357,6 +364,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   Widget _buildHolidayCard() {
     return KalenderLibur(
       holidays: _holidays,
+      birthdays: _birthdays,
       isHr: AppSession.isHr,
       isLoading: _isHolidayLoading,
       onChanged: _fetchHolidays,
