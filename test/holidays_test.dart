@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'helpers/pump.dart';
 import 'package:hris_mobile/screens/kelola_hari_libur_screen.dart';
 import 'package:hris_mobile/screens/layanan_cuti_screen.dart';
+import 'package:hris_mobile/widgets/kalender_libur.dart';
 import 'package:hris_mobile/screens/settings_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
 import 'package:hris_mobile/services/holidays_service.dart';
@@ -232,7 +233,7 @@ void main() {
         matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
   });
 
-  testWidgets('Kartu Hari Libur Terdekat menampilkan empat tanggal merah', (
+  testWidgets('Kalender hari libur menampilkan badge dan detail saat diketuk', (
     WidgetTester tester,
   ) async {
     _gunakanLayarTinggi(tester);
@@ -259,13 +260,6 @@ void main() {
         title: 'Libur Besok',
         isNational: true,
       ),
-      for (int i = 1; i <= 4; i++)
-        HolidayItem(
-          id: i + 10,
-          holidayDate: tanggal(i * 7),
-          title: 'Libur $i',
-          isNational: true,
-        ),
     ];
     final http.Client client = MockClient((http.Request request) async {
       if (request.url.path.endsWith('/leave_leaders.php')) {
@@ -294,23 +288,22 @@ void main() {
     await pumpHinggaTenang(tester);
 
     expect(find.text('Hari Libur Terdekat'), findsOneWidget);
-    expect(find.text('Libur Lalu'), findsNothing);
-    expect(find.text('Libur Hari Ini'), findsOneWidget);
-    expect(find.text('Libur Besok'), findsOneWidget);
-    expect(find.text('Libur 2'), findsOneWidget);
-    expect(find.text('Libur 3'), findsNothing);
-    expect(find.text('Libur 4'), findsNothing);
     expect(
-      find.textContaining(
-        RegExp(r'^(Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu), '
-            r'\d{1,2} [A-Za-z]+ \d{4}$'),
-      ),
-      findsWidgets,
+      find.byKey(ValueKey<String>('badge-acara-${today.day}')),
+      findsOneWidget,
     );
-    expect(_y(tester, 'Libur Hari Ini'), lessThan(_y(tester, 'Libur Besok')));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(KalenderLibur),
+        matching: find.text('${today.day}').first,
+      ),
+    );
+    await pumpHinggaTenang(tester);
+    expect(find.text('Libur Hari Ini'), findsOneWidget);
   });
 
-  testWidgets('Kartu libur offline menampilkan pesan kosong yang halus', (
+  testWidgets('Kalender libur offline menampilkan pesan kosong yang halus', (
     WidgetTester tester,
   ) async {
     _gunakanLayarTinggi(tester);
@@ -340,10 +333,7 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
-    expect(
-      find.text('Belum ada hari libur nasional terdekat.'),
-      findsOneWidget,
-    );
+    expect(find.text('Belum ada hari libur terdekat.'), findsOneWidget);
     expect(find.text('Coba lagi'), findsNothing);
     expect(find.text('Gagal memuat hari libur'), findsNothing);
   });

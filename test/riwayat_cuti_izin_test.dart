@@ -341,6 +341,10 @@ void main() {
   testWidgets('kartu username dan sisa kuota tampil di atas tombol aksi', (
     WidgetTester tester,
   ) async {
+    tester.view.physicalSize = const Size(900, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     AppSession.username = 'andi';
     await tester.pumpWidget(
       MaterialApp(
@@ -383,6 +387,10 @@ void main() {
   testWidgets('kuota dimuat ulang saat notifikasi refresh diterima', (
     WidgetTester tester,
   ) async {
+    tester.view.physicalSize = const Size(900, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     int pemanggilan = 0;
     await tester.pumpWidget(
       MaterialApp(
