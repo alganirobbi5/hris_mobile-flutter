@@ -17,6 +17,7 @@ import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/lampiran_preview.dart';
 import 'riwayat_detail_screen.dart';
+import '../services/notif_badge_service.dart';
 
 const List<String> _bulanNama = <String>[
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -79,6 +80,7 @@ class _PaySlipScreenState extends State<PaySlipScreen> {
   @override
   void initState() {
     super.initState();
+    NotifBadgeService.tandaiDibaca('pay_slip');
     _init();
   }
 

@@ -20,6 +20,7 @@ import '../widgets/glass_app_bar.dart';
 import '../widgets/section_card.dart';
 import '../widgets/riwayat_news_card.dart';
 import '../screens/riwayat_detail_screen.dart';
+import '../services/notif_badge_service.dart';
 
 const List<String> _perfStatusApis = <String>[
   'submitted',
@@ -135,6 +136,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
   @override
   void initState() {
     super.initState();
+    NotifBadgeService.tandaiDibaca('performance');
     _init();
   }
 

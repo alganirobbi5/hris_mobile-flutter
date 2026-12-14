@@ -18,6 +18,7 @@ import '../widgets/section_card.dart';
 import '../widgets/ticket_attachment_preview.dart';
 import 'hr_ticket_detail_screen.dart';
 import 'riwayat_detail_screen.dart';
+import '../services/notif_badge_service.dart';
 
 typedef HrTicketLoader = Future<List<HrTicket>> Function({
   required bool allScope,
@@ -59,6 +60,7 @@ class _HrTicketScreenState extends State<HrTicketScreen> {
   @override
   void initState() {
     super.initState();
+    NotifBadgeService.tandaiDibaca('tiket_hr');
     if (widget.isHrMode != null) {
       _isHr = widget.isHrMode!;
     }

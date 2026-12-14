@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
+import '../services/notif_badge_service.dart';
 import '../services/notification_service.dart';
 import '../services/pengumuman_service.dart';
 
@@ -134,6 +135,7 @@ class AbsenPollingService {
 
     for (final _NotifRow row in baru) {
       _seenNotif.add(row.id);
+      await NotifBadgeService.tandaiTipe(row.type);
       // Simpan segera agar tidak tampil ulang bila aplikasi berhenti mendadak.
       await _simpanSeen(prefs);
       await _tampilkanNotifikasi(row);

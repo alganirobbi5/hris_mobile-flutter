@@ -18,6 +18,7 @@ import '../widgets/glass_app_bar.dart';
 import '../widgets/section_card.dart';
 import '../widgets/app_toast.dart';
 import 'riwayat_detail_screen.dart';
+import '../services/notif_badge_service.dart';
 
 class MedicalClaimScreen extends StatefulWidget {
   const MedicalClaimScreen({super.key});
@@ -84,6 +85,7 @@ class _MedicalClaimScreenState extends State<MedicalClaimScreen> {
   @override
   void initState() {
     super.initState();
+    NotifBadgeService.tandaiDibaca('medical');
     _init();
   }
 

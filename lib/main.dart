@@ -10,6 +10,7 @@ import 'screens/login_screen.dart';
 import 'screens/main_screen.dart';
 import 'services/app_session.dart';
 import 'services/birthday_service.dart';
+import 'services/notif_badge_service.dart';
 import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_toast.dart';
@@ -50,6 +51,12 @@ void main() async {
     } catch (e, s) {
       debugPrint('Gagal memuat SharedPreferences: $e');
       debugPrintStack(stackTrace: s);
+    }
+
+    try {
+      await NotifBadgeService.load();
+    } catch (e) {
+      debugPrint('Gagal memuat badge notifikasi: $e');
     }
 
     bool isLoggedIn = false;
