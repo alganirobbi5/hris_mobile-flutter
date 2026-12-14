@@ -4,17 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
+import 'badge_dot.dart';
 
 class AppNavItem {
   const AppNavItem({
     required this.icon,
     required this.activeIcon,
     required this.label,
+    this.fitur = '',
   });
 
   final IconData icon;
   final IconData activeIcon;
   final String label;
+
+  /// Kunci fitur untuk pin merah (lihat NotifBadgeService).
+  final String fitur;
 }
 
 class GlassBottomNav extends StatelessWidget {
@@ -190,11 +195,15 @@ class _TombolAbsenTengah extends StatelessWidget {
               ),
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 260),
-                child: Icon(
-                  selected ? item.activeIcon : item.icon,
+                child: BadgeDot(
                   key: ValueKey<bool>(selected),
-                  size: 27,
-                  color: selected ? Colors.white : AppColors.primary,
+                  fitur: item.fitur,
+                  size: 11,
+                  child: Icon(
+                    selected ? item.activeIcon : item.icon,
+                    size: 27,
+                    color: selected ? Colors.white : AppColors.primary,
+                  ),
                 ),
               ),
             ),
@@ -261,10 +270,13 @@ class _NavButton extends StatelessWidget {
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(
-                  selected ? item.activeIcon : item.icon,
-                  size: selected ? (ringkas ? 20 : 22) : (ringkas ? 18 : 20),
-                  color: iconColor,
+                child: BadgeDot(
+                  fitur: item.fitur,
+                  child: Icon(
+                    selected ? item.activeIcon : item.icon,
+                    size: selected ? (ringkas ? 20 : 22) : (ringkas ? 18 : 20),
+                    color: iconColor,
+                  ),
                 ),
               ),
             ),

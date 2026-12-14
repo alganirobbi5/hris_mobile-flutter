@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/app_session.dart';
 import '../theme/app_theme.dart';
+import '../widgets/badge_dot.dart';
 import '../widgets/glass_app_bar.dart';
 import 'approval_cuti_screen.dart';
 import 'hr_ticket_screen.dart';
@@ -49,6 +50,7 @@ class MenuLainnyaScreen extends StatelessWidget {
               icon: Icons.support_agent_outlined,
               label: 'Ticket HR',
               subtitle: 'Ajukan request dan pantau prosesnya',
+              fitur: 'tiket_hr',
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
                   builder: (_) => const HrTicketScreen(isHrMode: false),
@@ -94,6 +96,7 @@ class MenuLainnyaScreen extends StatelessWidget {
               icon: Icons.medical_services_outlined,
               label: 'Medical Claim',
               subtitle: 'Ajukan dan pantau klaim medis',
+              fitur: 'medical',
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
                   builder: (_) => const MedicalClaimScreen(),
@@ -105,6 +108,7 @@ class MenuLainnyaScreen extends StatelessWidget {
               icon: Icons.receipt_outlined,
               label: 'Pay Slip',
               subtitle: 'Lihat dan unduh slip gaji',
+              fitur: 'pay_slip',
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
                   builder: (_) => const PaySlipScreen(),
@@ -116,6 +120,7 @@ class MenuLainnyaScreen extends StatelessWidget {
               icon: Icons.bar_chart,
               label: 'Performance Management',
               subtitle: 'Kelola penilaan kinerja dan komentar SLT',
+              fitur: 'performance',
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
                   builder: (_) => const PerformanceManagementScreen(),
@@ -146,6 +151,7 @@ class MenuLainnyaScreen extends StatelessWidget {
     required String label,
     required String subtitle,
     required VoidCallback onTap,
+    String fitur = '',
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -167,7 +173,10 @@ class MenuLainnyaScreen extends StatelessWidget {
                     color: AppColors.primary.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(13),
                   ),
-                  child: Icon(icon, size: 21, color: AppColors.primary),
+                  child: BadgeDot(
+                    fitur: fitur,
+                    child: Icon(icon, size: 21, color: AppColors.primary),
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(

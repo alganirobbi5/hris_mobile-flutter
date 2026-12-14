@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/badge_dot.dart';
 import '../widgets/glass_app_bar.dart';
 import 'approval_cuti_screen.dart';
 import 'atur_jam_screen.dart';
@@ -229,18 +230,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
         icon: Icons.receipt_outlined,
         label: 'Pay Slip',
         subtitle: 'Lihat dan unduh slip gaji',
+        fitur: 'pay_slip',
         onTap: () => _push(const PaySlipScreen()),
       ),
       _MenuEntry(
         icon: Icons.medical_services_outlined,
         label: 'Medical Claim',
         subtitle: 'Kelola klaim medis karyawan',
+        fitur: 'medical',
         onTap: () => _push(const MedicalClaimScreen()),
       ),
       _MenuEntry(
         icon: Icons.bar_chart,
         label: 'Performance Management',
         subtitle: 'Kelola penilaian kinerja dan komentar SLT',
+        fitur: 'performance',
         onTap: () => _push(const PerformanceManagementScreen()),
       ),
     ];
@@ -259,12 +263,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         icon: Icons.support_agent_outlined,
         label: 'Open Tiket HR',
         subtitle: 'Pantau tiket masuk dan lampirkan file balasan',
+        fitur: 'tiket_hr',
         onTap: () => _push(const HrTicketScreen(isHrMode: true)),
       ),
       _MenuEntry(
         icon: Icons.gavel_rounded,
         label: 'Company Regulation',
         subtitle: 'Dokumen regulasi perusahaan',
+        fitur: 'pengumuman',
         onTap: () => _push(const CompanyRegulationScreen()),
       ),
       _MenuEntry(
@@ -348,12 +354,14 @@ class _MenuEntry {
     required this.label,
     required this.subtitle,
     required this.onTap,
+    this.fitur = '',
   });
 
   final IconData icon;
   final String label;
   final String subtitle;
   final VoidCallback onTap;
+  final String fitur;
 }
 
 class _MenuCategory {
@@ -534,7 +542,10 @@ class _SubMenuItem extends StatelessWidget {
                     color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: Icon(entry.icon, size: 19, color: AppColors.primary),
+                  child: BadgeDot(
+                    fitur: entry.fitur,
+                    child: Icon(entry.icon, size: 19, color: AppColors.primary),
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

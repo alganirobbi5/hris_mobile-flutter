@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../services/absen_polling_service.dart';
 import '../services/app_session.dart';
 import '../services/birthday_service.dart';
+import '../services/notif_badge_service.dart';
 import '../services/company_profile.dart';
 import '../services/leave_balance.dart';
 import '../services/notification_service.dart';
@@ -124,7 +125,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _goToPage(0);
   }
 
+  static const Map<int, String> _fiturPerTab = <int, String>{
+    0: 'pengumuman',
+    1: 'cuti',
+    3: 'chat',
+  };
+
   void _goToPage(int index) {
+    final String? fitur = _fiturPerTab[index];
+    if (fitur != null) NotifBadgeService.tandaiDibaca(fitur);
     if (!AppSession.isSuperAdmin && index == 1) {
       LeaveBalanceService.refresh();
     }
@@ -190,11 +199,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         icon: Icons.campaign_outlined,
         activeIcon: Icons.campaign_rounded,
         label: 'Pengumuman',
+        fitur: 'pengumuman',
       ),
       const AppNavItem(
         icon: Icons.event_available_outlined,
         activeIcon: Icons.event_available_rounded,
         label: 'Cuti & Izin',
+        fitur: 'cuti',
       ),
       const AppNavItem(
         icon: Icons.photo_camera_outlined,
@@ -205,6 +216,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         icon: Icons.forum_outlined,
         activeIcon: Icons.forum_rounded,
         label: 'Room Chat',
+        fitur: 'chat',
       ),
       if (akses.isHr)
         const AppNavItem(
