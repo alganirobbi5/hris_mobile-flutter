@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../widgets/glass_app_bar.dart';
+import '../widgets/kalender_libur.dart';
 
 import '../services/app_session.dart';
 import '../services/cuti_refresh.dart';
@@ -191,7 +192,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
     try {
       final List<HolidayItem> items = widget.holidayLoader != null
           ? await widget.holidayLoader!()
-          : await HolidayService.fetchUpcoming(client: widget.httpClient);
+          : await HolidayService.fetch(client: widget.httpClient);
       if (!mounted) return;
       setState(() {
         _holidays = items;
@@ -204,16 +205,6 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
         _isHolidayLoading = false;
       });
     }
-  }
-
-  List<HolidayItem> get _upcomingHolidays {
-    final DateTime now = DateTime.now();
-    final DateTime today = DateTime(now.year, now.month, now.day);
-    final List<HolidayItem> upcoming = _holidays.where((HolidayItem item) {
-      final DateTime? date = item.dateTime;
-      return date != null && !date.isBefore(today);
-    }).toList()..sort(HolidayItem.compareByDate);
-    return upcoming.take(4).toList();
   }
 
   Future<void> _onRefresh() async {
@@ -364,72 +355,22 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
   }
 
   Widget _buildHolidayCard() {
-    final List<HolidayItem> upcoming = _upcomingHolidays;
-    return SectionCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const Text(
-            'Hari Libur Terdekat',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 10),
-          if (_isHolidayLoading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 18),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (upcoming.isEmpty)
-            const Text(
-              'Belum ada hari libur nasional terdekat.',
-              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
-            )
-          else
-            ...upcoming.map(
-              (HolidayItem item) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  children: <Widget>[
-                    Icon(
-                      Icons.event_available_outlined,
-                      size: 18,
-                      color: AppColors.primary,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            item.title,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            item.tanggalIndonesia,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
+    return KalenderLibur(
+      holidays: _holidays,
+      isHr: AppSession.isHr,
+      isLoading: _isHolidayLoading,
+      onChanged: _fetchHolidays,
+      onAdd: AppSession.isHr
+          ? (DateTime date, String keterangan) => HolidayService.add(
+                date: date,
+                title: keterangan,
+                description: keterangan,
+                client: widget.httpClient,
+              )
+          : null,
+      onDelete: AppSession.isHr
+          ? (int id) => HolidayService.remove(id, client: widget.httpClient)
+          : null,
     );
   }
 

@@ -150,11 +150,19 @@ class HolidayService {
     if (decoded is Map<String, dynamic> && decoded['success'] == false) {
       throw HolidayException(_message(decoded, 'Gagal memuat daftar hari libur.'));
     }
-    return _decodeList(decoded)
+    final List<dynamic> mentah = <dynamic>[..._decodeList(decoded)];
+    // HR juga menerima hari libur perusahaan pada respons.
+    if (decoded is Map<String, dynamic>) {
+      final dynamic perusahaan = decoded['company_holidays'];
+      if (perusahaan is List) mentah.addAll(perusahaan);
+    }
+    final List<HolidayItem> items = mentah
         .whereType<Map<String, dynamic>>()
         .map(HolidayItem.fromJson)
+        .where((HolidayItem item) => item.title.trim().isNotEmpty || item.holidayDate.isNotEmpty)
         .toList()
       ..sort(HolidayItem.compareByDate);
+    return items;
   }
 
   static Future<void> add({
