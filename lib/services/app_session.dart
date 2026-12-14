@@ -276,7 +276,10 @@ class AppSession {
                   pesan.contains('token tidak valid') ||
                   pesan.contains('unauthorized')));
       if (tokenDitolak) {
-        await handleSessionExpired(message: decoded['message']?.toString());
+        await handleSessionExpired(
+          message: decoded['message']?.toString(),
+          perangkatLain: decoded['code']?.toString() == 'SESSION_REPLACED',
+        );
         return false;
       }
       return true;
@@ -412,7 +415,10 @@ class AppSession {
         pesan.contains('silakan login');
   }
 
-  static Future<bool> handleSessionExpired({String? message}) async {
+  static Future<bool> handleSessionExpired({
+    String? message,
+    bool perangkatLain = false,
+  }) async {
     final bool hadSession = token != null && token!.trim().isNotEmpty;
     if (_sedangRedirectLogin) return true;
     final GlobalKey<NavigatorState>? navKey = navigatorKey;
@@ -427,6 +433,38 @@ class AppSession {
         Navigator.of(navContext, rootNavigator: true);
     _sedangRedirectLogin = true;
     try {
+      if (perangkatLain) {
+        await showDialog<void>(
+          context: navContext,
+          barrierDismissible: false,
+          builder: (BuildContext ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: const Text('Sesi Berakhir', textAlign: TextAlign.center),
+            content: const Text(
+              'Akun anda telah di loginkan di perangkat lain',
+              textAlign: TextAlign.center,
+            ),
+            actions: <Widget>[
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('OK'),
+                ),
+              ),
+            ],
+          ),
+        );
+        if (navContext.mounted) {
+          navigator.pushNamedAndRemoveUntil(
+            '/login',
+            (Route<dynamic> _) => false,
+          );
+        }
+        return true;
+      }
       final String msg =
           (message ?? 'Sesi login berakhir, silakan login kembali.').trim();
       messenger?.clearSnackBars();

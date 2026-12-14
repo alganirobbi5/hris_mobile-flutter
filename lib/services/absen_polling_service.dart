@@ -92,6 +92,18 @@ class AbsenPollingService {
           headers: headers,
         )
         .timeout(const Duration(seconds: 10));
+    if (response.statusCode == 401) {
+      Map<String, dynamic> isi = <String, dynamic>{};
+      try {
+        final dynamic d = jsonDecode(response.body);
+        if (d is Map<String, dynamic>) isi = d;
+      } catch (_) {}
+      await AppSession.handleSessionExpired(
+        message: isi['message']?.toString(),
+        perangkatLain: isi['code']?.toString() == 'SESSION_REPLACED',
+      );
+      return;
+    }
     if (response.statusCode != 200) return;
 
     final dynamic decoded = jsonDecode(response.body);
