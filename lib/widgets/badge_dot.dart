@@ -25,6 +25,7 @@ class BadgeDot extends StatelessWidget {
         final bool ada = unread.contains(fitur);
         return Stack(
           clipBehavior: Clip.none,
+          alignment: Alignment.center,
           children: <Widget>[
             child,
             if (ada)
