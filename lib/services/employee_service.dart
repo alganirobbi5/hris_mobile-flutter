@@ -31,6 +31,10 @@ class EmployeeService {
     String? posisi,
     String? divisi,
     String? departemen,
+    int? divisionId,
+    int? departmentId,
+    int? designationId,
+    String? positionName,
     String? nik,
     String? tanggalLahir,
     String? kontakDaruratNama,
@@ -54,6 +58,12 @@ class EmployeeService {
       if (posisi != null) 'posisi': posisi.trim(),
       if (divisi != null) 'divisi': divisi.trim(),
       if (departemen != null) 'departemen': departemen.trim(),
+      if (divisionId != null && divisionId > 0) 'division_id': divisionId,
+      if (departmentId != null && departmentId > 0) 'department_id': departmentId,
+      if (designationId != null && designationId > 0)
+        'designation_id': designationId,
+      if (positionName != null && positionName.trim().isNotEmpty)
+        'position_name': positionName.trim(),
       if (nik != null) 'nik': nik.trim(),
       if (tanggalLahir != null) 'birth_date': tanggalLahir.trim(),
       if (kontakDaruratNama != null)

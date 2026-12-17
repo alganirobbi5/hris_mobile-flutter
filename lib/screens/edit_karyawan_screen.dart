@@ -56,6 +56,7 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
 
   List<_OrgOption> _divisiOptions = const <_OrgOption>[];
   List<_OrgOption> _departemenOptions = const <_OrgOption>[];
+  List<_OrgOption> _jabatanOptions = const <_OrgOption>[];
 
   http.Client? _ownedClient;
 
@@ -166,11 +167,13 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
         await Future.wait(<Future<List<_OrgOption>>>[
       _fetchOptions('divisions.php'),
       _fetchOptions('departments.php'),
+      _fetchOptions('designations.php'),
     ]);
     if (!mounted) return;
     setState(() {
       _divisiOptions = res[0];
       _departemenOptions = res[1];
+      _jabatanOptions = res[2];
     });
   }
 
@@ -286,6 +289,19 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
     return null;
   }
 
+  /// ID master data dari nama yang dipilih di dropdown. Null bila tidak ada
+  /// pasangan yang cocok, supaya field lama di server tidak ikut terhapus.
+  int? _idDariNama(List<_OrgOption> options, String? name) {
+    final String target = (name ?? '').trim().toLowerCase();
+    if (target.isEmpty) return null;
+    for (final _OrgOption option in options) {
+      if (option.name.trim().toLowerCase() == target && option.id > 0) {
+        return option.id;
+      }
+    }
+    return null;
+  }
+
   Future<void> _simpan() async {
     final KaryawanItem? karyawan = _selected;
     if (karyawan == null) {
@@ -309,12 +325,17 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
         jabatan: _jabatan,
         divisi: _divisi ?? '',
         departemen: _departemen ?? '',
+        divisionId: _idDariNama(_divisiOptions, _divisi),
+        departmentId: _idDariNama(_departemenOptions, _departemen),
+        designationId: _idDariNama(_jabatanOptions, _jabatan),
+        positionName: _jabatan,
         nik: _nikController.text.trim(),
         tanggalLahir: _tanggalLahirController.text.trim(),
         client: _httpClient,
       );
       if (!mounted) return;
       AppToast.success(pesan);
+      await _fetchKaryawan();
     } on EmployeeServiceException catch (e) {
       if (mounted) AppToast.error(e.message);
     } catch (_) {
@@ -357,6 +378,7 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
 
   List<DropdownMenuItem<String>> _jabatanItems() {
     final Set<String> values = <String>{
+      ..._jabatanOptions.map((_OrgOption e) => e.name),
       'Employee',
       'Staff',
       'Supervisor',

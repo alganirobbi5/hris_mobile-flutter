@@ -58,6 +58,10 @@ void main() {
       email: 'andi@example.com',
       mobileNo: '08123456789',
       statusAktif: true,
+      divisionId: 3,
+      departmentId: 4,
+      designationId: 5,
+      positionName: 'Staff',
       client: client,
     );
 
@@ -68,6 +72,10 @@ void main() {
     expect(body!['id'], 7);
     expect(body!['employee_id'], 7);
     expect(body!['user_id'], 17);
+    expect(body!['division_id'], 3);
+    expect(body!['department_id'], 4);
+    expect(body!['designation_id'], 5);
+    expect(body!['position_name'], 'Staff');
   });
 
   test('EmployeeService.update mengirim password baru saat diisi', () async {
