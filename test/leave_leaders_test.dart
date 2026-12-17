@@ -171,4 +171,41 @@ void main() {
       reason: 'yang sudah diproses tidak bisa diulang',
     );
   });
+
+  test('eligible users dibaca dari dalam envelope data', () async {
+    AppSession.token = 'test-token';
+    final http.Client client = MockClient((http.Request request) async {
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'success': true,
+          'message': 'OK',
+          'data': <String, dynamic>{
+            'leaders': <Map<String, dynamic>>[
+              <String, dynamic>{'id': 1, 'user_id': 9, 'nama_lengkap': 'Andi'},
+            ],
+            'eligible_users': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'user_id': 11,
+                'username': 'rina',
+                'nama_lengkap': 'Rina Wati',
+                'employee_id': 20,
+              },
+            ],
+          },
+        }),
+        200,
+      );
+    });
+
+    final LeaveLeadersResult result = await LeaveLeaderService.fetch(
+      includeEligible: true,
+      client: client,
+    );
+
+    expect(result.leaders, hasLength(1));
+    expect(result.leaders.single.userId, 9);
+    expect(result.eligibleUsers, hasLength(1));
+    expect(result.eligibleUsers.single.userId, 11);
+    expect(result.eligibleUsers.single.displayName, 'Rina Wati');
+  });
 }

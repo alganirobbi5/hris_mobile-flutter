@@ -322,18 +322,24 @@ class LeaveLeaderService {
     Map<String, dynamic> envelope,
     List<String> keys,
   ) {
-    for (final String key in keys) {
-      final dynamic value = envelope[key];
-      if (value is List) return value;
-      if (value is Map<String, dynamic>) {
-        for (final String nested in keys) {
-          final dynamic nestedValue = value[nested];
-          if (nestedValue is List) return nestedValue;
+    // leave_leaders.php membungkus hasil di `data`, jadi cari di level atas
+    // maupun di dalam objek `data` (mis. data.leaders, data.eligible_users).
+    final List<Map<String, dynamic>> sources = <Map<String, dynamic>>[envelope];
+    final dynamic decoded = envelope['data'];
+    if (decoded is Map<String, dynamic>) sources.add(decoded);
+    for (final Map<String, dynamic> source in sources) {
+      for (final String key in keys) {
+        final dynamic value = source[key];
+        if (value is List) return value;
+        if (value is Map<String, dynamic>) {
+          for (final String nested in keys) {
+            final dynamic nestedValue = value[nested];
+            if (nestedValue is List) return nestedValue;
+          }
+          if (value['rows'] is List) return value['rows'] as List<dynamic>;
         }
-        if (value['rows'] is List) return value['rows'] as List<dynamic>;
       }
     }
-    final dynamic decoded = envelope['data'];
     if (decoded is List) return decoded;
     return const <dynamic>[];
   }
