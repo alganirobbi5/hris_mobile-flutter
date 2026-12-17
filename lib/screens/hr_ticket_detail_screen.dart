@@ -45,6 +45,7 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
   late HrTicket _ticket;
   List<HrTicketAttachment> _attachments = const <HrTicketAttachment>[];
   Timer? _pollingTimer;
+  bool _isClosing = false;
 
   @override
   void initState() {
@@ -130,6 +131,54 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
           fallback: 'Gagal menyimpan keputusan.',
         ),
       );
+    }
+  }
+
+  Future<void> _tutupTiket() async {
+    final bool? yakin = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Tutup Tiket?'),
+        content: const Text(
+          'Tiket yang sudah ditutup tidak bisa dibuka kembali dan chat akan terkunci.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true || !mounted) return;
+
+    setState(() => _isClosing = true);
+    try {
+      await HrTicketService.closeTicket(_ticket.id, client: widget.httpClient);
+      if (!mounted) return;
+      setState(() {
+        _ticket = _ticket.copyWith(
+          status: 'locked',
+          closedAt: DateTime.now().toIso8601String(),
+        );
+      });
+      AppToast.success('Tiket berhasil ditutup.');
+      await _load(silent: true);
+    } catch (e) {
+      if (!mounted) return;
+      AppToast.error(
+        HrTicketService.pesanAman(
+          e.toString().replaceFirst('Exception: ', ''),
+          fallback: 'Gagal menutup tiket.',
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isClosing = false);
     }
   }
 
@@ -341,6 +390,24 @@ class _HrTicketDetailScreenState extends State<HrTicketDetailScreen> {
               ],
             ),
           ],
+          if (!_isClosing &&
+              hrTicketStatusGroup(_ticket.status) == 'approved') ...<Widget>[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _tutupTiket,
+              icon: const Icon(Icons.lock_outline_rounded, size: 18),
+              label: const Text('Tutup Tiket'),
+            ),
+          ],
+          if (_isClosing) const SizedBox(height: 10),
+          if (_isClosing)
+            const Center(
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
         ],
       ),
     );
