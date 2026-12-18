@@ -1005,16 +1005,6 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                             children: <Widget>[
                               IconButton(
                                 visualDensity: VisualDensity.compact,
-                                tooltip: 'Edit SLT',
-                                icon: const Icon(
-                                  Icons.edit_outlined,
-                                  size: 18,
-                                  color: AppColors.primary,
-                                ),
-                                onPressed: () => _editLeaderDialog(leader),
-                              ),
-                              IconButton(
-                                visualDensity: VisualDensity.compact,
                                 tooltip: 'Hapus SLT',
                                 icon: const Icon(
                                   Icons.delete_outline_rounded,
@@ -1054,30 +1044,6 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
       await _fetchLeaders();
     } on LeaveLeaderException catch (e) {
       if (mounted) _showMessage(e.message);
-    }
-  }
-
-  Future<void> _editLeaderDialog(LeaveLeader leader) async {
-    final String? jabatan = await showDialog<String>(
-      context: context,
-      builder: (BuildContext dialogContext) =>
-          _EditLeaderDialog(leader: leader, client: _client),
-    );
-    if (jabatan == null || !mounted) return;
-    try {
-      await EmployeeRequest.updateSltApprover(
-        id: leader.id,
-        userId: leader.userId,
-        employeeId: leader.employeeId,
-        jabatan: jabatan,
-        client: _client,
-      );
-      LeaveLeaderService.notifyChanged();
-      if (!mounted) return;
-      _showMessage('Data SLT berhasil diperbarui');
-      await _fetchLeaders();
-    } catch (e) {
-      if (mounted) _showMessage(e.toString().replaceFirst('Exception: ', ''));
     }
   }
 
@@ -2551,118 +2517,3 @@ class _TambahLeaderDialogState extends State<_TambahLeaderDialog> {
   }
 }
 
-class _EditLeaderDialog extends StatefulWidget {
-  const _EditLeaderDialog({required this.leader, this.client});
-
-  final LeaveLeader leader;
-  final http.Client? client;
-
-  @override
-  State<_EditLeaderDialog> createState() => _EditLeaderDialogState();
-}
-
-class _EditLeaderDialogState extends State<_EditLeaderDialog> {
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  String? _selectedJabatan;
-  List<KaryawanOption> _jabatanOptions = const <KaryawanOption>[];
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedJabatan = widget.leader.jabatan.trim().isEmpty ? null : widget.leader.jabatan.trim();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    try {
-      final KaryawanOptionsResult master = await KaryawanOptionService.fetchAll(client: widget.client);
-      final List<KaryawanOption> jabatan = List<KaryawanOption>.from(master.designations)
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-      if (!mounted) return;
-      setState(() {
-        _jabatanOptions = jabatan;
-        _loading = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _jabatanOptions = const <KaryawanOption>[];
-        _loading = false;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final List<KaryawanOption> options = List<KaryawanOption>.from(_jabatanOptions);
-    final String? current = _selectedJabatan;
-    if (current != null && current.isNotEmpty && !options.any((o) => o.name == current)) {
-      options.insert(0, KaryawanOption(id: -1, name: current));
-    }
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: const Text('Edit SLT', style: TextStyle(fontWeight: FontWeight.w800)),
-      content: SizedBox(
-        width: 420,
-        child: _loading
-            ? const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: CircularProgressIndicator()))
-            : Form(
-                key: _formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    TextFormField(
-                      initialValue: widget.leader.nama,
-                      readOnly: true,
-                      decoration: InputDecoration(
-                        labelText: 'Nama SLT',
-                        prefixIcon: const Icon(Icons.person_outline_rounded),
-                        isDense: true,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      // ignore: deprecated_member_use
-                      value: options.any((o) => o.name == _selectedJabatan) ? _selectedJabatan : null,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: 'Jabatan',
-                        hintText: 'Pilih jabatan',
-                        prefixIcon: const Icon(Icons.badge_outlined),
-                        isDense: true,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      items: options
-                          .map((KaryawanOption o) => DropdownMenuItem<String>(value: o.name, child: Text(o.name, overflow: TextOverflow.ellipsis)))
-                          .toList(),
-                      onChanged: options.isEmpty ? null : (String? value) => setState(() => _selectedJabatan = value),
-                      validator: (String? value) => (value == null || value.trim().isEmpty) ? 'Jabatan wajib dipilih' : null,
-                    ),
-                    if (_jabatanOptions.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 8),
-                        child: Text('Belum ada data jabatan. Tambahkan di Kelola Divisi & Departemen.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                      ),
-                  ],
-                ),
-              ),
-      ),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-      actions: <Widget>[
-        OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Batal')),
-        FilledButton(
-          onPressed: _loading
-              ? null
-              : () {
-                  if (!_formKey.currentState!.validate()) return;
-                  Navigator.of(context).pop(_selectedJabatan!.trim());
-                },
-          child: const Text('Simpan'),
-        ),
-      ],
-    );
-  }
-}
