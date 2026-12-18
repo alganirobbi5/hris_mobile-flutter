@@ -30,6 +30,9 @@ class KaryawanItem {
     this.divisi = '',
     this.departemen = '',
     this.posisi = '',
+    this.departmentId = 0,
+    this.divisionId = 0,
+    this.designationId = 0,
     this.nik = '',
     this.birthDate = '',
     this.jenisKelamin = '',
@@ -52,6 +55,9 @@ class KaryawanItem {
   final String divisi;
   final String departemen;
   final String posisi;
+  final int departmentId;
+  final int divisionId;
+  final int designationId;
   final String nik;
   final String birthDate;
   final String jenisKelamin;
@@ -75,6 +81,9 @@ class KaryawanItem {
       divisi: divisi,
       departemen: departemen,
       posisi: posisi,
+      departmentId: departmentId,
+      divisionId: divisionId,
+      designationId: designationId,
       nik: nik,
       birthDate: birthDate,
       jenisKelamin: jenisKelamin,
@@ -166,6 +175,9 @@ class KaryawanItem {
       divisi: divisi == '-' ? '' : divisi,
       departemen: departemen == '-' ? '' : departemen,
       posisi: _text(json['posisi'] ?? json['position'] ?? json['nama_posisi']),
+      departmentId: _int(json['department_id'] ?? json['departemen_id']) ?? 0,
+      divisionId: _int(json['division_id'] ?? json['divisi_id']) ?? 0,
+      designationId: _int(json['designation_id'] ?? json['jabatan_id']) ?? 0,
       nik: _text(
         json['nik'] ??
             json['NIK'] ??
