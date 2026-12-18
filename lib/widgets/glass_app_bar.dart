@@ -1,9 +1,8 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import 'glass_back_button.dart';
+import 'glass_blur.dart';
 
 class GlassAppBar extends StatefulWidget implements PreferredSizeWidget {
   const GlassAppBar({
@@ -141,8 +140,8 @@ class _GlassAppBarState extends State<GlassAppBar>
               top: 0,
               left: 0,
               right: 0,
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+              child: GlassBlur(
+                sigma: 28,
                 child: Container(
                   height: GlassAppBar._height + top,
                   padding: EdgeInsets.only(top: top),

@@ -1,10 +1,9 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 import 'badge_dot.dart';
+import 'glass_blur.dart';
 
 class AppNavItem {
   const AppNavItem({
@@ -75,8 +74,8 @@ class GlassBottomNav extends StatelessWidget {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(32),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+              child: GlassBlur(
+                sigma: 28,
                 child: Container(
                   height: 68,
                   decoration: BoxDecoration(

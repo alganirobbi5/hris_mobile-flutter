@@ -1,8 +1,7 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'glass_blur.dart';
 
 class GlassBackButton extends StatefulWidget {
   const GlassBackButton({super.key});
@@ -44,8 +43,8 @@ class _GlassBackButtonState extends State<GlassBackButton>
             CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
           ),
           child: ClipOval(
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+            child: GlassBlur(
+              sigma: 10,
               child: Container(
                 width: 42,
                 height: 42,
