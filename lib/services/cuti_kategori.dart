@@ -24,6 +24,11 @@ class CutiKategori {
 
   static bool isSetengahHari(String? value) =>
       (value ?? '').trim() == cutiSetengahHari;
+
+  /// True untuk kategori cuti sakit (mis. "Cuti Sakit"). Nama kategori bisa
+  /// diubah HR, jadi pencocokan dilakukan tanpa peduli huruf besar/kecil.
+  static bool isSakit(String? value) =>
+      (value ?? '').trim().toLowerCase().contains('sakit');
 }
 
 class IzinKeluarKategori {

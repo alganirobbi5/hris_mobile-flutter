@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
 import '../widgets/glass_app_bar.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../config/api_config.dart';
@@ -68,6 +70,8 @@ class _CutiScreenState extends State<CutiScreen>
   DateTime? _startDate;
   DateTime? _endDate;
   String? _kategori;
+  Uint8List? _suratDokterBytes;
+  String? _suratDokterNama;
   TimeOfDay? _jamMulai;
   TimeOfDay? _jamSelesai;
   int? _replacementId;
@@ -281,6 +285,8 @@ class _CutiScreenState extends State<CutiScreen>
 
   bool get _isSetengahHari => CutiKategori.isSetengahHari(_kategori);
 
+  bool get _isCutiSakit => CutiKategori.isSakit(_kategori);
+
   static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
   static DateTime _nextWorkingDay(DateTime date) {
@@ -354,12 +360,68 @@ class _CutiScreenState extends State<CutiScreen>
   void _onKategoriChanged(String? value) {
     setState(() {
       _kategori = value;
+      if (!CutiKategori.isSakit(value)) {
+        _suratDokterBytes = null;
+        _suratDokterNama = null;
+      }
       if (_isSetengahHari && _startDate != null) {
         _endDate = _startDate;
         _endDateController.text = _formatDate(_startDate!);
       }
       _updateDuration();
     });
+  }
+
+  /// Surat dokter hanya berupa foto; PDF/dokumen lain tidak diterima.
+  Future<void> _pilihSuratDokter() async {
+    try {
+      final XFile? foto = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 70,
+        maxWidth: 1600,
+      );
+      if (foto == null) return;
+      final String nama = foto.name.toLowerCase();
+      final String mime = (foto.mimeType ?? '').toLowerCase();
+      final bool isFoto = mime.startsWith('image/') ||
+          RegExp(r'\.(jpe?g|png|webp|heic|heif|bmp|gif)$').hasMatch(nama);
+      if (!isFoto) {
+        _showMessage('Surat dokter harus berupa foto (JPG/PNG/WebP).');
+        return;
+      }
+      final Uint8List bytes = await foto.readAsBytes();
+      if (!mounted) return;
+      if (bytes.isEmpty) {
+        _showMessage('Foto surat dokter kosong, silakan pilih ulang.');
+        return;
+      }
+      setState(() {
+        _suratDokterBytes = bytes;
+        _suratDokterNama = foto.name;
+      });
+    } catch (e) {
+      if (mounted) _showMessage('Gagal mengambil foto surat dokter: $e');
+    }
+  }
+
+  void _hapusSuratDokter() {
+    setState(() {
+      _suratDokterBytes = null;
+      _suratDokterNama = null;
+    });
+  }
+
+  /// Data URL foto surat dokter untuk dikirim bersama pengajuan.
+  String? get _suratDokterDataUrl {
+    final Uint8List? bytes = _suratDokterBytes;
+    if (bytes == null || bytes.isEmpty) return null;
+    final String nama = (_suratDokterNama ?? '').toLowerCase();
+    final String mime = nama.endsWith('.png')
+        ? 'image/png'
+        : nama.endsWith('.webp')
+            ? 'image/webp'
+            : 'image/jpeg';
+    return 'data:$mime;base64,${base64Encode(bytes)}';
   }
 
   String _formatJam(TimeOfDay time) =>
@@ -428,6 +490,166 @@ class _CutiScreenState extends State<CutiScreen>
       }
       _updateDuration();
     });
+  }
+
+  Widget _buildSuratDokterField() {
+    final Uint8List? bytes = _suratDokterBytes;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            const Expanded(
+              child: Text(
+                'Lampirkan Surat Dokter',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            Text(
+              'Opsional',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary.withValues(alpha: 0.9),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (bytes == null)
+          InkWell(
+            onTap: _pilihSuratDokter,
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+              decoration: BoxDecoration(
+                color: AppColors.field,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: const Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.add_a_photo_outlined,
+                    size: 20,
+                    color: AppColors.primary,
+                  ),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          'Pilih foto surat dokter',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Hanya file foto, tidak wajib dilampirkan.',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppColors.field,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.memory(
+                    bytes,
+                    width: 76,
+                    height: 76,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        _suratDokterNama ?? 'Surat dokter',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${(bytes.length / 1024).toStringAsFixed(0)} KB',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      Wrap(
+                        spacing: 4,
+                        children: <Widget>[
+                          TextButton.icon(
+                            onPressed: _pilihSuratDokter,
+                            icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                            label: const Text('Ganti'),
+                            style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size(0, 30),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: _hapusSuratDokter,
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 16,
+                              color: AppColors.danger,
+                            ),
+                            label: const Text(
+                              'Hapus',
+                              style: TextStyle(color: AppColors.danger),
+                            ),
+                            style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size(0, 30),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 
   Future<void> _submit() async {
@@ -512,6 +734,8 @@ class _CutiScreenState extends State<CutiScreen>
     try {
       final String? token = await AppSession.resolveToken();
       final num? hari = num.tryParse(_daysController.text.trim());
+      final String? suratDokter =
+          _isCutiSakit ? _suratDokterDataUrl : null;
       final String body = jsonEncode(
         EmployeeRequest.leaveCreatePayload(
           employeeId: employeeId,
@@ -527,6 +751,7 @@ class _CutiScreenState extends State<CutiScreen>
           endTime: _jamSelesai != null ? _formatJam(_jamSelesai!) : null,
           employeeName: AppSession.name?.trim(),
           nik: AppSession.username?.trim(),
+          suratDokter: suratDokter,
           allowMissingEmployee: akunHr,
         ),
       );
@@ -563,6 +788,7 @@ class _CutiScreenState extends State<CutiScreen>
                       _jamMulai != null ? _formatJam(_jamMulai!) : null,
                   'end_time':
                       _jamSelesai != null ? _formatJam(_jamSelesai!) : null,
+                  'surat_dokter': ?suratDokter,
                 }),
               )
               .timeout(const Duration(seconds: 30));
@@ -608,6 +834,8 @@ class _CutiScreenState extends State<CutiScreen>
       _startDate = null;
       _endDate = null;
       _kategori = null;
+      _suratDokterBytes = null;
+      _suratDokterNama = null;
       _jamMulai = null;
       _jamSelesai = null;
       _replacementId = null;
@@ -1396,6 +1624,10 @@ class _CutiScreenState extends State<CutiScreen>
                           ),
                         ),
                       ),
+                      if (_isCutiSakit) ...[
+                        const SizedBox(height: 18),
+                        _buildSuratDokterField(),
+                      ],
                       const SizedBox(height: 12),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,

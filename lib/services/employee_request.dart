@@ -155,6 +155,7 @@ class EmployeeRequest {
     String? nik,
     String? department,
     String? position,
+    String? suratDokter,
     bool allowMissingEmployee = false,
   }) {
     if (!allowMissingEmployee) _require(employeeId);
@@ -176,6 +177,7 @@ class EmployeeRequest {
       'nik': ?nik,
       'department': ?department,
       'position': ?position,
+      'surat_dokter': ?suratDokter,
     };
   }
 
