@@ -76,6 +76,7 @@ class GlassBottomNav extends StatelessWidget {
               borderRadius: BorderRadius.circular(32),
               child: GlassBlur(
                 sigma: 28,
+                blurOnWeb: true,
                 child: Container(
                   height: 68,
                   decoration: BoxDecoration(
