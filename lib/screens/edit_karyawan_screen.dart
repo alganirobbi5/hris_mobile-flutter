@@ -306,7 +306,7 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
     return null;
   }
 
-  Future<void> _simpan({bool? statusOverride}) async {
+  Future<void> _simpan() async {
     final KaryawanItem? karyawan = _selected;
     if (karyawan == null) {
       AppToast.error('Pilih karyawan terlebih dahulu.');
@@ -324,7 +324,7 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
         username: _usernameController.text.trim(),
         email: _emailController.text.trim(),
         mobileNo: _mobileController.text.trim(),
-        statusAktif: statusOverride ?? karyawan.statusAktif,
+        statusAktif: karyawan.statusAktif,
         password: _passwordController.text,
         jabatan: _jabatan,
         divisi: _divisi ?? '',
@@ -338,24 +338,7 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
         client: _httpClient,
       );
       if (!mounted) return;
-      if (statusOverride == false) {
-        AppToast.success('Karyawan berhasil di-resign');
-        setState(() {
-          _selected = null;
-          _divisi = null;
-          _departemen = null;
-          _jabatan = null;
-          _namaController.clear();
-          _usernameController.clear();
-          _emailController.clear();
-          _mobileController.clear();
-          _passwordController.clear();
-          _nikController.clear();
-          _tanggalLahirController.clear();
-        });
-      } else {
-        AppToast.success(pesan);
-      }
+      AppToast.success(pesan);
       await _fetchKaryawan();
     } on EmployeeServiceException catch (e) {
       if (mounted) AppToast.error(e.message);
@@ -364,36 +347,6 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
-  }
-
-  Future<void> _resign() async {
-    final KaryawanItem? karyawan = _selected;
-    if (karyawan == null) return;
-    final bool? yakin = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Resignkan Karyawan?'),
-        content: Text(
-          '${karyawan.namaLengkap.isEmpty ? karyawan.username : karyawan.namaLengkap} '
-          'akan dinonaktifkan dan tidak bisa login lagi. Datanya tetap tersimpan '
-          'dan bisa dilihat di menu Karyawan Resign.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Resignkan'),
-          ),
-        ],
-      ),
-    );
-    if (yakin != true || !mounted) return;
-    await _simpan(statusOverride: false);
   }
 
   List<DropdownMenuItem<String>> _divisiItems() {
@@ -641,21 +594,7 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
                   label: 'Simpan Perubahan',
                   icon: Icons.save_rounded,
                   isLoading: _isSaving,
-                  onPressed: () => _simpan(),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: _isSaving ? null : _resign,
-                  icon: const Icon(Icons.person_off_outlined, size: 18),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.danger,
-                    side: const BorderSide(color: AppColors.danger),
-                    minimumSize: const Size.fromHeight(48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  label: const Text('Resignkan Karyawan'),
+                  onPressed: _simpan,
                 ),
               ],
             ],

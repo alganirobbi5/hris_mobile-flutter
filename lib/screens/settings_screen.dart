@@ -19,7 +19,6 @@ import 'kontak_karyawan_screen.dart';
 import 'kelola_perusahaan_screen.dart';
 import 'laporan_screen.dart';
 import 'plan_rute_screen.dart';
-import 'resigned_karyawan_screen.dart';
 import 'riwayat_cuti_izin_semua_screen.dart';
 import 'ubah_lokasi_screen.dart';
 import 'update_karyawan_screen.dart';
@@ -187,12 +186,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         label: 'Hubungi Karyawan',
         subtitle: 'ID Card dan chat WhatsApp karyawan',
         onTap: () => _push(const KontakKaryawanScreen()),
-      ),
-      _MenuEntry(
-        icon: Icons.person_off_outlined,
-        label: 'Karyawan Resign',
-        subtitle: 'Lihat dan aktifkan kembali karyawan yang resign',
-        onTap: () => _push(const ResignedKaryawanScreen()),
       ),
     ];
   }

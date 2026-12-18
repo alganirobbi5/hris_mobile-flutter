@@ -11,6 +11,7 @@ import 'medical_claim_screen.dart';
 import 'pay_slip_screen.dart';
 import 'performance_management_screen.dart';
 import 'plan_rute_screen.dart';
+import 'resign_request_screen.dart';
 import 'riwayat_cuti_izin_semua_screen.dart';
 
 class MenuLainnyaScreen extends StatelessWidget {
@@ -124,6 +125,17 @@ class MenuLainnyaScreen extends StatelessWidget {
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
                   builder: (_) => const PerformanceManagementScreen(),
+                ),
+              ),
+            ),
+            _buildMenuCard(
+              context: context,
+              icon: Icons.person_off_outlined,
+              label: 'Pengajuan Resign',
+              subtitle: 'Ajukan resign dan pantau statusnya',
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ResignRequestScreen(),
                 ),
               ),
             ),

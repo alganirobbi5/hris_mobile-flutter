@@ -4,6 +4,7 @@ import '../theme/app_theme.dart';
 import '../widgets/glass_app_bar.dart';
 import 'edit_karyawan_screen.dart';
 import 'hapus_karyawan_screen.dart';
+import 'resign_karyawan_screen.dart';
 import 'tambah_karyawan_screen.dart';
 
 class UpdateKaryawanScreen extends StatelessWidget {
@@ -113,6 +114,17 @@ class UpdateKaryawanScreen extends StatelessWidget {
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
                   builder: (_) => const HapusKaryawanScreen(),
+                ),
+              ),
+            ),
+            _card(
+              context,
+              icon: Icons.person_off_outlined,
+              label: 'Resign',
+              subtitle: 'Log pengajuan resign dan karyawan resign',
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ResignKaryawanScreen(),
                 ),
               ),
             ),
