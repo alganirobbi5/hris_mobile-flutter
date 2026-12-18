@@ -153,8 +153,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
       _MenuEntry(
         icon: Icons.account_tree_outlined,
-        label: 'Kelola Divisi & Departemen',
-        subtitle: 'Tambah atau edit divisi dan departemen',
+        label: 'Struktur Company',
+        subtitle: 'Struktur BOD, divisi, departemen, jabatan, dan karyawan',
         onTap: () => _push(const KelolaDivisiDepartemenScreen()),
       ),
       _MenuEntry(

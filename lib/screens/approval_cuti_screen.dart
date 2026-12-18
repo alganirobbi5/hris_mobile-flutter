@@ -2493,7 +2493,7 @@ class _TambahLeaderDialogState extends State<_TambahLeaderDialog> {
                           if (_jabatanOptions.isEmpty)
                             const Padding(
                               padding: EdgeInsets.only(top: 8),
-                              child: Text('Belum ada data jabatan. Tambahkan di Kelola Divisi & Departemen.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                              child: Text('Belum ada data jabatan. Tambahkan di menu Struktur Company.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                             ),
                         ],
                       ),
