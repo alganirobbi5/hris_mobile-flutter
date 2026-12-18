@@ -124,6 +124,16 @@ class KaryawanItem {
     ).toLowerCase();
     final dynamic statusValue =
         json['is_active'] ?? json['active'] ?? json['status_aktif'] ?? json['status'];
+    // employees.php mengirim division_name/department_name; "-" berarti kosong.
+    final String divisi = _text(
+      json['divisi'] ?? json['division'] ?? json['division_name'],
+    );
+    final String departemen = _text(
+      json['departemen'] ??
+          json['department'] ??
+          json['dept'] ??
+          json['department_name'],
+    );
 
     return KaryawanItem(
       id: _int(json['employee_id'] ?? json['id'] ?? json['user_id']) ?? 0,
@@ -153,8 +163,8 @@ class KaryawanItem {
             json['department'] ??
             json['divisi'],
       ),
-      divisi: _text(json['divisi'] ?? json['division']),
-      departemen: _text(json['departemen'] ?? json['department'] ?? json['dept']),
+      divisi: divisi == '-' ? '' : divisi,
+      departemen: departemen == '-' ? '' : departemen,
       posisi: _text(json['posisi'] ?? json['position'] ?? json['nama_posisi']),
       nik: _text(
         json['nik'] ??

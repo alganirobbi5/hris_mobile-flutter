@@ -26,6 +26,8 @@ void main() {
       'email': 'andi@example.com',
       'mobile_no': '08123456789',
       'is_active': 1,
+      'division_name': 'Operasional',
+      'department_name': 'IT',
     });
     expect(item.id, 7);
     expect(item.username, 'andi.hr');
@@ -33,6 +35,19 @@ void main() {
     expect(item.email, 'andi@example.com');
     expect(item.mobileNo, '08123456789');
     expect(item.statusAktif, isTrue);
+    expect(item.divisi, 'Operasional');
+    expect(item.departemen, 'IT');
+  });
+
+  test('divisi dan departemen kosong saat backend mengirim tanda minus', () {
+    final KaryawanItem item = KaryawanItem.fromJson(<String, dynamic>{
+      'employee_id': 8,
+      'nama_lengkap': 'Tanpa Penempatan',
+      'division_name': '-',
+      'department_name': '-',
+    });
+    expect(item.divisi, isEmpty);
+    expect(item.departemen, isEmpty);
   });
 
   test('EmployeeService.update memakai POST employees.php dengan action update', () async {
