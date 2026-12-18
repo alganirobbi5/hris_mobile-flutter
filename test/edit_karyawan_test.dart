@@ -119,6 +119,31 @@ void main() {
     expect(body!['password'], 'rahasia123');
   });
 
+  test('EmployeeService.update mengirim status 0 saat karyawan di-resign', () async {
+    Map<String, dynamic>? body;
+    final http.Client client = MockClient((http.Request request) async {
+      body = jsonDecode(request.body) as Map<String, dynamic>;
+      return http.Response(
+        jsonEncode(<String, dynamic>{'success': true}),
+        200,
+      );
+    });
+
+    await EmployeeService.update(
+      id: 7,
+      employeeId: 7,
+      userId: 17,
+      namaLengkap: 'Andi Pratama',
+      username: 'andi.hr',
+      email: 'andi@example.com',
+      mobileNo: '08123456789',
+      statusAktif: false,
+      client: client,
+    );
+
+    expect(body!['status'], '0');
+  });
+
   testWidgets('Settings HR menampilkan menu Manajemen Karyawan', (
     WidgetTester tester,
   ) async {
