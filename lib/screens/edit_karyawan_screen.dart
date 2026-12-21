@@ -199,11 +199,12 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
     });
   }
 
-  /// Departemen yang berada di bawah divisi terpilih.
+  /// Departemen yang berada di bawah divisi terpilih. Departemen tanpa
+  /// divisi tetap ditampilkan agar data lama tidak hilang dari form.
   List<_OrgOption> _departemenTersedia() {
     final String? divisi = _divisi;
     if (divisi == null || divisi.trim().isEmpty) {
-      return const <_OrgOption>[];
+      return _departemenOptions;
     }
     _OrgOption? dipilih;
     for (final _OrgOption d in _divisiOptions) {
@@ -212,12 +213,14 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
         break;
       }
     }
-    if (dipilih == null) return const <_OrgOption>[];
+    if (dipilih == null) return _departemenOptions;
     final int divisiId = dipilih.id;
     return _departemenOptions
         .where(
           (_OrgOption dep) =>
-              dep.divisionIds.contains(divisiId) || dep.divisionId == divisiId,
+              dep.divisionIds.isEmpty ||
+              dep.divisionIds.contains(divisiId) ||
+              dep.divisionId == divisiId,
         )
         .toList();
   }
@@ -509,15 +512,6 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
     if (_departemen != null && _departemen!.isNotEmpty) {
       names.add(_departemen!);
     }
-    if (names.isEmpty && _divisi == null) {
-      names.addAll(const <String>[
-        'Umum',
-        'HRD',
-        'Keuangan',
-        'Operasional',
-        'IT',
-      ]);
-    }
     return names
         .map((String n) => DropdownMenuItem<String>(value: n, child: Text(n)))
         .toList();
@@ -676,20 +670,18 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
                       key: ValueKey<String>('departemen_${_divisi ?? ''}'),
                       label: 'Departemen',
                       value: _departemen,
-                      hint: _divisi == null
+                      hint: _divisi == null && _divisiOptions.isNotEmpty
                           ? 'Pilih divisi terlebih dahulu'
                           : 'Pilih departemen',
                       prefixIcon: Icons.business_outlined,
-                      enabled: _divisi != null,
+                      enabled: _divisi != null || _divisiOptions.isEmpty,
                       items: _departemenItems(),
                       onChanged: (String? v) => setState(() {
                         _departemen = v;
                         _departemenOtomatis = false;
                       }),
                       validator: (String? v) {
-                        if (_divisi == null || _departemenTersedia().isEmpty) {
-                          return null;
-                        }
+                        if (_departemenTersedia().isEmpty) return null;
                         return _wajib(v, 'Departemen');
                       },
                     ),

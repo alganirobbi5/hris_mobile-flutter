@@ -29,6 +29,8 @@
 - [x] Form edit Departemen hanya menampilkan field nama.
 - [x] Node BOD di Struktur Company mengikuti jabatan yang ditandai HR, bukan daftar statis.
 - [x] Kartu jabatan menampilkan badge BOD.
+- [x] Form karyawan hanya memakai daftar divisi dan departemen dari database; daftar cadangan statis dihapus.
+- [x] Departemen tanpa divisi tetap tampil dan dapat dipilih, dan dropdown departemen tidak terkunci saat data divisi kosong.
 
 #### Logic Update
 - [x] Daftar Departemen difilter berdasarkan Divisi yang dipilih.
@@ -76,6 +78,7 @@
 - Memperbarui build web ke versi 2.9.8
 - Menambahkan penanda BOD pada master jabatan
 - Memperbarui build web setelah fitur BOD
+- Menyambungkan pilihan divisi dan departemen dengan data database
 - Backend: Mendukung periode resign, lampiran surat, dan persetujuan leader
 - Backend: Menampilkan PDF dan teks secara inline pada lampiran
 - Backend: Mengirim foto profil karyawan pada data karyawan
