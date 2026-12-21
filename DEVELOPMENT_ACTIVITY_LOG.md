@@ -2,17 +2,44 @@
 
 ## 21 Desember 2026
 
-**Project:** hris_mobile
+### Project: hris_mobile
+**Modul/Halaman:** Edit Karyawan, Kelola Divisi & Departemen, Resign, Lampiran
 
-**Ringkasan:** Pengerjaan fitur, perbaikan, dan build HRIS Mobile pada hari ini.
+**Ringkasan:** Pengerjaan fitur, perbaikan, dan build HRIS Mobile pada hari ini: pengelolaan foto profil karyawan, hierarki organisasi, alur resign, pembukaan lampiran, serta build APK dan web.
 
-**Perubahan:**
-- Merapikan halaman Edit Karyawan: badge status aktif dihapus, foto profil karyawan bisa diubah HR lewat kamera, galeri, atau avatar katalog, dan foto profil tiap karyawan tampil dari server.
-- Menyamakan hierarki organisasi menjadi Divisi sebagai induk dan Departemen sebagai anak di seluruh form serta Struktur Company.
-- Menambahkan periode resign, lampiran surat resign (foto/PDF), alur persetujuan Leader/SLT lalu HR, dan pembuatan data resign oleh HR.
-- Membuka semua lampiran lewat Chrome/browser atau tab web baru, dengan PDF dan teks tampil langsung di browser.
-- Memakai sheet pencarian karyawan yang sama pada form Tambah Data Resign.
-- Membangun ulang APK release dan web (`web.zip`).
+#### Fixed
+- [x] Foto profil karyawan tidak kembali ke default setelah halaman Edit Karyawan dibuka ulang.
+- [x] Struktur company tidak lagi menampilkan departemen yang punya beberapa divisi.
+
+#### Add
+- [x] Ubah foto profil karyawan oleh HR lewat kamera, galeri, atau avatar katalog.
+- [x] Persetujuan resign dua tahap (Leader/SLT lalu HR) dan pembuatan data resign oleh HR.
+- [x] Halaman Persetujuan Resign untuk Leader/SLT di Menu Lainnya.
+
+#### UI Update
+- [x] Badge status aktif di halaman Edit Karyawan dihapus.
+- [x] Form karyawan dan form departemen memakai urutan Divisi lalu Departemen.
+- [x] Form resign memiliki periode tanggal dan lampiran surat resign (foto/PDF).
+- [x] Lampiran dibuka di Chrome/browser atau tab web baru.
+- [x] Foto profil karyawan tampil pada daftar karyawan dari server.
+
+#### Logic Update
+- [x] Daftar Departemen difilter berdasarkan Divisi yang dipilih.
+- [x] Satu departemen hanya menyimpan satu divisi induk.
+- [x] Alur resign berjalan dari karyawan, Leader/SLT, lalu HR.
+- [x] Data resign yang dibuat HR langsung berstatus final.
+
+#### Backend Update
+- [x] `resign_requests.php` mendukung periode resign, lampiran multipart, persetujuan Leader, dan pembuatan data oleh HR.
+- [x] `employees.php` mengirim `u.avatar` pada data karyawan.
+- [x] `lampiran_file.php` menampilkan PDF dan teks secara inline.
+
+#### Database Update
+- [x] Menambahkan kolom periode resign, lampiran, dan catatan Leader pada tabel `resign_requests` (otomatis oleh endpoint).
+
+#### Integration Update
+- [x] Lampiran diarahkan ke browser eksternal/tab baru lewat `url_launcher`.
+- [x] Build web (`web.zip`) diperbarui dan APK release dibangun ulang.
 
 **Commit terkait:**
 - Menghapus badge status aktif di halaman edit karyawan
@@ -29,3 +56,5 @@
 - Backend: Mendukung periode resign, lampiran surat, dan persetujuan leader
 - Backend: Menampilkan PDF dan teks secara inline pada lampiran
 - Backend: Mengirim foto profil karyawan pada data karyawan
+
+---
