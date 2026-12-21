@@ -8,6 +8,7 @@ import '../widgets/app_form_field.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
+import '../widgets/karyawan_picker_sheet.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
 
@@ -212,29 +213,26 @@ class _TambahResignScreenState extends State<TambahResignScreen> {
     }
   }
 
-  List<DropdownMenuItem<int>> _karyawanItems() {
-    final List<KaryawanItem> urut = List<KaryawanItem>.from(_karyawan)
-      ..sort(
-        (KaryawanItem a, KaryawanItem b) =>
-            a.namaLengkap.toLowerCase().compareTo(b.namaLengkap.toLowerCase()),
-      );
-    return urut
-        .map(
-          (KaryawanItem item) => DropdownMenuItem<int>(
-            value: item.id,
-            child: Text(
-              '${item.namaLengkap.isEmpty ? item.username : item.namaLengkap}'
-              '${item.statusAktif ? '' : ' (nonaktif)'}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        )
-        .toList();
+  KaryawanItem? get _karyawanTerpilih {
+    for (final KaryawanItem item in _karyawan) {
+      if (item.id == _employeeId) return item;
+    }
+    return null;
+  }
+
+  Future<void> _pilihKaryawan() async {
+    final KaryawanItem? hasil = await showKaryawanPicker(
+      context,
+      items: _karyawan,
+      subtitle: 'Cari nama, username, atau NIK karyawan.',
+    );
+    if (hasil == null || !mounted) return;
+    setState(() => _employeeId = hasil.id);
   }
 
   @override
   Widget build(BuildContext context) {
+    final KaryawanItem? terpilih = _karyawanTerpilih;
     return Scaffold(
       appBar: const GlassAppBar(title: Text('Tambah Data Resign')),
       body: SafeArea(
@@ -278,14 +276,67 @@ class _TambahResignScreenState extends State<TambahResignScreen> {
                                 icon: Icons.person_off_outlined,
                               ),
                               const SizedBox(height: 16),
-                              AppFormDropdown<int>(
-                                label: 'Karyawan',
-                                value: _employeeId,
-                                hint: 'Pilih karyawan',
-                                prefixIcon: Icons.person_search_rounded,
-                                items: _karyawanItems(),
-                                onChanged: (int? value) =>
-                                    setState(() => _employeeId = value),
+                              InkWell(
+                                onTap: _pilihKaryawan,
+                                borderRadius: BorderRadius.circular(14),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 14,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.field,
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Row(
+                                    children: <Widget>[
+                                      const Icon(
+                                        Icons.person_search_rounded,
+                                        size: 19,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: <Widget>[
+                                            const Text(
+                                              'Karyawan',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                color:
+                                                    AppColors.textSecondary,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              terpilih == null
+                                                  ? 'Pilih karyawan'
+                                                  : '${terpilih.namaLengkap.isEmpty ? terpilih.username : terpilih.namaLengkap}'
+                                                      '${terpilih.statusAktif ? '' : ' (nonaktif)'}',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: terpilih == null
+                                                    ? FontWeight.w500
+                                                    : FontWeight.w700,
+                                                color: terpilih == null
+                                                    ? AppColors.textSecondary
+                                                    : AppColors.textPrimary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                               const SizedBox(height: 14),
                               AppTextField(

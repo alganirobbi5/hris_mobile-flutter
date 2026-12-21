@@ -246,3 +246,35 @@
 - Menambahkan pilihan avatar pada ubah foto profil karyawan
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Edit Karyawan & Tambah Data Resign
+
+**Ringkasan:** Memakai sheet pencarian karyawan yang sama pada form Tambah Data Resign HR seperti di halaman Edit Karyawan.
+
+#### Fixed
+- Tidak ada perubahan pada bagian ini.
+
+#### Add
+- [x] Menambahkan widget bersama `KaryawanPickerSheet` dan fungsi `showKaryawanPicker`.
+
+#### UI Update
+- [x] Form Tambah Data Resign memilih karyawan lewat sheet pencarian (nama, username, NIK), bukan dropdown.
+- [x] Menampilkan nama karyawan terpilih beserta penanda nonaktif pada field.
+
+#### Logic Update
+- [x] Halaman Edit Karyawan memakai picker bersama tanpa mengubah perilaku pencarian.
+
+#### Backend Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- Tidak ada perubahan pada bagian ini.
+
+**Commit terkait:**
+- Menyamakan pemilih karyawan resign dengan pencarian di edit karyawan
+
+---
