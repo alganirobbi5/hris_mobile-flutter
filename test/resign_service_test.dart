@@ -17,6 +17,7 @@ void main() {
   test('fetch membaca log pengajuan dan ringkasan pending', () async {
     final http.Client client = MockClient((http.Request request) async {
       expect(request.url.path, endsWith('/resign_requests.php'));
+      expect(request.url.queryParameters['scope'], 'me');
       return http.Response(
         jsonEncode(<String, dynamic>{
           'success': true,
@@ -46,7 +47,8 @@ void main() {
       );
     });
 
-    final ResignListResult result = await ResignService.fetch(client: client);
+    final ResignListResult result =
+        await ResignService.fetch(client: client, onlyMine: true);
 
     expect(result.items, hasLength(2));
     expect(result.pending, 1);

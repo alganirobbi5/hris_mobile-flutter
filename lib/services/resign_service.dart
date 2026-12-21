@@ -152,13 +152,22 @@ class ResignService {
   static Future<Map<String, dynamic>> _request({
     String method = 'GET',
     Map<String, dynamic>? body,
+    Map<String, String>? query,
     http.Client? client,
   }) async {
     final http.Client httpClient = client ?? http.Client();
     final bool ownsClient = client == null;
     try {
       final String? token = await AppSession.resolveToken();
-      final Uri uri = ApiConfig.uri(endpoint);
+      Uri uri = ApiConfig.uri(endpoint);
+      if (query != null && query.isNotEmpty) {
+        uri = uri.replace(
+          queryParameters: <String, String>{
+            ...uri.queryParameters,
+            ...query,
+          },
+        );
+      }
       final http.Response response;
       if (method == 'POST') {
         response = await httpClient
@@ -207,8 +216,14 @@ class ResignService {
     return envelope;
   }
 
-  static Future<ResignListResult> fetch({http.Client? client}) async {
-    final Map<String, dynamic> envelope = await _request(client: client);
+  static Future<ResignListResult> fetch({
+    http.Client? client,
+    bool onlyMine = false,
+  }) async {
+    final Map<String, dynamic> envelope = await _request(
+      client: client,
+      query: onlyMine ? <String, String>{'scope': 'me'} : null,
+    );
     final dynamic raw = envelope['data'];
     final List<ResignRequest> items = raw is List
         ? raw

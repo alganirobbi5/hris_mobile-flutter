@@ -19,6 +19,7 @@
 - [x] Halaman Persetujuan Resign untuk Leader/SLT di Menu Lainnya.
 - [x] Form edit Divisi dapat menambah banyak Departemen (pilih dari daftar atau nama baru).
 - [x] HR dapat menandai jabatan sebagai BOD dari form Jabatan.
+- [x] HR dapat mengajukan resign untuk akunnya sendiri dari menu Settings.
 
 #### UI Update
 - [x] Badge status aktif di halaman Edit Karyawan dihapus.
@@ -40,6 +41,7 @@
 - [x] Data resign yang dibuat HR langsung berstatus final.
 - [x] Server menjadi sumber utama foto profil; cache lokal diperbarui dari server.
 - [x] Perubahan foto dari halaman Profil (kamera, galeri, avatar) ikut diunggah ke server.
+- [x] Halaman pengajuan resign self-service hanya menampilkan pengajuan milik sendiri (`scope=me`), termasuk untuk akun HR.
 - [x] Relasi departemen-divisi diselaraskan saat form Divisi disimpan (termasuk departemen baru).
 
 #### Backend Update
@@ -48,6 +50,7 @@
 - [x] `lampiran_file.php` menampilkan PDF dan teks secara inline.
 - [x] `designations.php` menyimpan penanda `is_bod` dan hanya HR yang boleh mengubahnya.
 - [x] `employees.php` mengirim nilai `gender` dan menerimanya saat HR mengubah karyawan.
+- [x] `resign_requests.php` mendukung `scope=me` agar daftar self-service hanya berisi pengajuan sendiri.
 
 #### Database Update
 - [x] Menambahkan kolom periode resign, lampiran, dan catatan Leader pada tabel `resign_requests` (otomatis oleh endpoint).
@@ -82,6 +85,7 @@
 - Memperbarui build web setelah fitur BOD
 - Menyambungkan pilihan divisi dan departemen dengan data database
 - Menambahkan jenis kelamin pada form edit karyawan
+- Menambahkan pengajuan resign untuk akun HR
 - Backend: Mendukung periode resign, lampiran surat, dan persetujuan leader
 - Backend: Menampilkan PDF dan teks secara inline pada lampiran
 - Backend: Mengirim foto profil karyawan pada data karyawan

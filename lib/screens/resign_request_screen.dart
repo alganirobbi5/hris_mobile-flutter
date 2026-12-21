@@ -61,7 +61,7 @@ class _ResignRequestScreenState extends State<ResignRequestScreen> {
       _error = null;
     });
     try {
-      final ResignListResult result = await ResignService.fetch();
+      final ResignListResult result = await ResignService.fetch(onlyMine: true);
       if (!mounted) return;
       setState(() {
         _items = result.items;

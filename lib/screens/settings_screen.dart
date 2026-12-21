@@ -20,6 +20,7 @@ import 'kelola_perusahaan_screen.dart';
 import 'laporan_screen.dart';
 import 'plan_rute_screen.dart';
 import 'riwayat_cuti_izin_semua_screen.dart';
+import 'resign_request_screen.dart';
 import 'ubah_lokasi_screen.dart';
 import 'update_karyawan_screen.dart';
 
@@ -253,6 +254,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   List<_MenuEntry> _layananEntries() {
     if (!widget.isHr) return <_MenuEntry>[];
     return <_MenuEntry>[
+      _MenuEntry(
+        icon: Icons.person_off_outlined,
+        label: 'Pengajuan Resign',
+        subtitle: 'Ajukan resign untuk akun Anda sendiri',
+        onTap: () => _push(const ResignRequestScreen()),
+      ),
       _MenuEntry(
         icon: Icons.route_outlined,
         label: 'Route Plan',
