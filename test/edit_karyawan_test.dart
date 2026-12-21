@@ -29,6 +29,7 @@ void main() {
       'division_name': 'Operasional',
       'department_name': 'IT',
       'avatar': 'storage/profil/andi.jpg',
+      'gender': 'Male',
     });
     expect(item.id, 7);
     expect(item.username, 'andi.hr');
@@ -39,6 +40,7 @@ void main() {
     expect(item.divisi, 'Operasional');
     expect(item.departemen, 'IT');
     expect(item.avatar, 'storage/profil/andi.jpg');
+    expect(item.jenisKelamin, 'Male');
   });
 
   test('divisi dan departemen kosong saat backend mengirim tanda minus', () {
@@ -144,6 +146,32 @@ void main() {
     );
 
     expect(body!['status'], '0');
+  });
+
+  test('EmployeeService.update mengirim jenis kelamin saat dipilih', () async {
+    Map<String, dynamic>? body;
+    final http.Client client = MockClient((http.Request request) async {
+      body = jsonDecode(request.body) as Map<String, dynamic>;
+      return http.Response(
+        jsonEncode(<String, dynamic>{'success': true}),
+        200,
+      );
+    });
+
+    await EmployeeService.update(
+      id: 7,
+      employeeId: 7,
+      userId: 17,
+      namaLengkap: 'Andi Pratama',
+      username: 'andi.hr',
+      email: 'andi@example.com',
+      mobileNo: '08123456789',
+      statusAktif: true,
+      gender: 'Female',
+      client: client,
+    );
+
+    expect(body!['gender'], 'Female');
   });
 
   testWidgets('Settings HR menampilkan menu Manajemen Karyawan', (

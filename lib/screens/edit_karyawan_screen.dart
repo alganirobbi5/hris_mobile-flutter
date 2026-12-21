@@ -59,6 +59,7 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
   String? _divisi;
   String? _departemen;
   String? _jabatan;
+  String? _jenisKelamin;
   bool _departemenOtomatis = false;
 
   List<_OrgOption> _divisiOptions = const <_OrgOption>[];
@@ -261,6 +262,7 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
       _usernameController.text = hasil.username;
       _emailController.text = hasil.email;
       _mobileController.text = hasil.mobileNo;
+      _jenisKelamin = _normalizeGender(hasil.jenisKelamin);
       _passwordController.clear();
       _divisi = hasil.divisi.isNotEmpty ? hasil.divisi : null;
       _departemen = hasil.departemen.isNotEmpty ? hasil.departemen : null;
@@ -418,6 +420,18 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
     }
   }
 
+  String? _normalizeGender(String value) {
+    final String v = value.trim().toLowerCase();
+    if (v.isEmpty) return null;
+    if (v.contains('female') || v.contains('perempuan') || v == 'p' || v == 'f') {
+      return 'Female';
+    }
+    if (v.contains('male') || v.contains('laki') || v == 'l' || v == 'm') {
+      return 'Male';
+    }
+    return null;
+  }
+
   Future<void> _pickTanggalLahir() async {
     final DateTime now = DateTime.now();
     final DateTime? current = DateTime.tryParse(_tanggalLahirController.text.trim());
@@ -470,6 +484,7 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
         username: _usernameController.text.trim(),
         email: _emailController.text.trim(),
         mobileNo: _mobileController.text.trim(),
+        gender: _jenisKelamin,
         statusAktif: karyawan.statusAktif,
         password: _passwordController.text,
         jabatan: _jabatan,
@@ -629,6 +644,25 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
                       keyboardType: TextInputType.phone,
                       prefixIcon: Icons.phone_outlined,
                       validator: WhatsAppHelper.validatePhone,
+                    ),
+                    const SizedBox(height: 14),
+                    AppFormDropdown<String>(
+                      label: 'Jenis Kelamin',
+                      value: _jenisKelamin,
+                      hint: 'Pilih jenis kelamin',
+                      prefixIcon: Icons.wc_outlined,
+                      items: const <DropdownMenuItem<String>>[
+                        DropdownMenuItem<String>(
+                          value: 'Male',
+                          child: Text('Laki-laki'),
+                        ),
+                        DropdownMenuItem<String>(
+                          value: 'Female',
+                          child: Text('Perempuan'),
+                        ),
+                      ],
+                      onChanged: (String? value) =>
+                          setState(() => _jenisKelamin = value),
                     ),
                     const SizedBox(height: 14),
                     AppTextField(

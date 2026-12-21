@@ -27,6 +27,7 @@
 - [x] Lampiran dibuka di Chrome/browser atau tab web baru.
 - [x] Foto profil karyawan tampil pada daftar karyawan dari server.
 - [x] Form edit Departemen hanya menampilkan field nama.
+- [x] Form edit karyawan HR menampilkan field Jenis Kelamin.
 - [x] Node BOD di Struktur Company mengikuti jabatan yang ditandai HR, bukan daftar statis.
 - [x] Kartu jabatan menampilkan badge BOD.
 - [x] Form karyawan hanya memakai daftar divisi dan departemen dari database; daftar cadangan statis dihapus.
@@ -46,6 +47,7 @@
 - [x] `employees.php` mengirim `u.avatar` pada data karyawan.
 - [x] `lampiran_file.php` menampilkan PDF dan teks secara inline.
 - [x] `designations.php` menyimpan penanda `is_bod` dan hanya HR yang boleh mengubahnya.
+- [x] `employees.php` mengirim nilai `gender` dan menerimanya saat HR mengubah karyawan.
 
 #### Database Update
 - [x] Menambahkan kolom periode resign, lampiran, dan catatan Leader pada tabel `resign_requests` (otomatis oleh endpoint).
@@ -79,6 +81,7 @@
 - Menambahkan penanda BOD pada master jabatan
 - Memperbarui build web setelah fitur BOD
 - Menyambungkan pilihan divisi dan departemen dengan data database
+- Menambahkan jenis kelamin pada form edit karyawan
 - Backend: Mendukung periode resign, lampiran surat, dan persetujuan leader
 - Backend: Menampilkan PDF dan teks secara inline pada lampiran
 - Backend: Mengirim foto profil karyawan pada data karyawan
