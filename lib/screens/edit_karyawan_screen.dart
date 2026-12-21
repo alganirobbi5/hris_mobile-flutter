@@ -55,7 +55,7 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
   String? _divisi;
   String? _departemen;
   String? _jabatan;
-  bool _divisiOtomatis = false;
+  bool _departemenOtomatis = false;
 
   List<_OrgOption> _divisiOptions = const <_OrgOption>[];
   List<_OrgOption> _departemenOptions = const <_OrgOption>[];
@@ -181,42 +181,41 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
     });
   }
 
-  void _onDepartemenChanged(String? value) {
+  void _onDivisiChanged(String? value) {
     setState(() {
-      _departemen = value;
-      _divisi = null;
-      _divisiOtomatis = false;
+      _divisi = value;
+      _departemen = null;
+      _departemenOtomatis = false;
       if (value == null) return;
-      final List<_OrgOption> tersedia = _divisiTersedia();
+      final List<_OrgOption> tersedia = _departemenTersedia();
       if (tersedia.length == 1) {
-        _divisi = tersedia.first.name;
-        _divisiOtomatis = true;
+        _departemen = tersedia.first.name;
+        _departemenOtomatis = true;
       }
     });
   }
 
-  /// Divisi yang memang terhubung dengan departemen terpilih.
-  List<_OrgOption> _divisiTersedia() {
-    final String? departemen = _departemen;
-    if (departemen == null || departemen.trim().isEmpty) {
+  /// Departemen yang berada di bawah divisi terpilih.
+  List<_OrgOption> _departemenTersedia() {
+    final String? divisi = _divisi;
+    if (divisi == null || divisi.trim().isEmpty) {
       return const <_OrgOption>[];
     }
     _OrgOption? dipilih;
-    for (final _OrgOption d in _departemenOptions) {
-      if (d.name == departemen) {
+    for (final _OrgOption d in _divisiOptions) {
+      if (d.name == divisi) {
         dipilih = d;
         break;
       }
     }
-    final Set<int> ids = <int>{};
-    if (dipilih != null) {
-      if (dipilih.divisionId != null && dipilih.divisionId! > 0) {
-        ids.add(dipilih.divisionId!);
-      }
-      ids.addAll(dipilih.divisionIds);
-    }
-    if (ids.isEmpty) return const <_OrgOption>[];
-    return _divisiOptions.where((_OrgOption d) => ids.contains(d.id)).toList();
+    if (dipilih == null) return const <_OrgOption>[];
+    final int divisiId = dipilih.id;
+    return _departemenOptions
+        .where(
+          (_OrgOption dep) =>
+              dep.divisionIds.contains(divisiId) || dep.divisionId == divisiId,
+        )
+        .toList();
   }
 
   Future<void> _fetchKaryawan() async {
@@ -272,7 +271,7 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
       _jabatan = jabatanVal.isNotEmpty ? jabatanVal : 'Employee';
       _nikController.text = hasil.nik;
       _tanggalLahirController.text = hasil.birthDate;
-      _divisiOtomatis = false;
+      _departemenOtomatis = false;
     });
   }
 
@@ -461,7 +460,7 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
 
   List<DropdownMenuItem<String>> _divisiItems() {
     final Set<String> names = <String>{
-      ..._divisiTersedia().map((_OrgOption e) => e.name),
+      ..._divisiOptions.map((_OrgOption e) => e.name),
     };
     if (_divisi != null && _divisi!.isNotEmpty) names.add(_divisi!);
     return names
@@ -471,12 +470,12 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
 
   List<DropdownMenuItem<String>> _departemenItems() {
     final Set<String> names = <String>{
-      ..._departemenOptions.map((_OrgOption e) => e.name),
+      ..._departemenTersedia().map((_OrgOption e) => e.name),
     };
     if (_departemen != null && _departemen!.isNotEmpty) {
       names.add(_departemen!);
     }
-    if (names.isEmpty) {
+    if (names.isEmpty && _divisi == null) {
       names.addAll(const <String>[
         'Umum',
         'HRD',
@@ -629,43 +628,42 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
                   subtitle: 'Penempatan dan data pendukung',
                   children: <Widget>[
                     AppFormDropdown<String>(
-                      label: 'Departemen',
-                      value: _departemen,
-                      hint: 'Pilih departemen',
-                      prefixIcon: Icons.business_outlined,
-                      items: _departemenItems(),
-                      onChanged: _onDepartemenChanged,
-                      validator: (String? v) => _departemenOptions.isEmpty
-                          ? null
-                          : _wajib(v, 'Departemen'),
+                      label: 'Divisi',
+                      value: _divisi,
+                      hint: 'Pilih divisi',
+                      prefixIcon: Icons.apartment_outlined,
+                      items: _divisiItems(),
+                      onChanged: _onDivisiChanged,
+                      validator: (String? v) =>
+                          _divisiOptions.isEmpty ? null : _wajib(v, 'Divisi'),
                     ),
                     const SizedBox(height: 14),
                     AppFormDropdown<String>(
-                      key: ValueKey<String>('divisi_${_departemen ?? ''}'),
-                      label: 'Divisi',
-                      value: _divisi,
-                      hint: _departemen == null
-                          ? 'Pilih departemen terlebih dahulu'
-                          : 'Pilih divisi',
-                      prefixIcon: Icons.apartment_outlined,
-                      enabled: _departemen != null,
-                      items: _divisiItems(),
+                      key: ValueKey<String>('departemen_${_divisi ?? ''}'),
+                      label: 'Departemen',
+                      value: _departemen,
+                      hint: _divisi == null
+                          ? 'Pilih divisi terlebih dahulu'
+                          : 'Pilih departemen',
+                      prefixIcon: Icons.business_outlined,
+                      enabled: _divisi != null,
+                      items: _departemenItems(),
                       onChanged: (String? v) => setState(() {
-                        _divisi = v;
-                        _divisiOtomatis = false;
+                        _departemen = v;
+                        _departemenOtomatis = false;
                       }),
                       validator: (String? v) {
-                        if (_departemen == null || _divisiTersedia().isEmpty) {
+                        if (_divisi == null || _departemenTersedia().isEmpty) {
                           return null;
                         }
-                        return _wajib(v, 'Divisi');
+                        return _wajib(v, 'Departemen');
                       },
                     ),
-                    if (_divisiOtomatis)
+                    if (_departemenOtomatis)
                       const Padding(
                         padding: EdgeInsets.only(top: 6),
                         child: Text(
-                          'Otomatis mengikuti divisi dari departemen terpilih',
+                          'Otomatis mengikuti departemen dari divisi terpilih',
                           style: TextStyle(
                             fontSize: 11.5,
                             color: AppColors.primary,

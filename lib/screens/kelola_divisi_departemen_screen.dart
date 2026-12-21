@@ -282,7 +282,8 @@ class _KelolaDivisiDepartemenScreenState
     required BuildContext context,
     required List<int> selectedDivisionIds,
   }) async {
-    final Set<int> current = selectedDivisionIds.toSet();
+    int? current =
+        selectedDivisionIds.isNotEmpty ? selectedDivisionIds.first : null;
     final List<int>? result = await showModalBottomSheet<List<int>>(
       context: context,
       isScrollControlled: true,
@@ -343,7 +344,7 @@ class _KelolaDivisiDepartemenScreenState
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
                                 const Text(
-                                  'Pilih Divisi',
+                                  'Pilih Divisi Induk',
                                   style: TextStyle(
                                     fontSize: 17,
                                     fontWeight: FontWeight.w800,
@@ -351,7 +352,9 @@ class _KelolaDivisiDepartemenScreenState
                                   ),
                                 ),
                                 Text(
-                                  '${current.length} dipilih',
+                                  current == null
+                                      ? 'Belum ada divisi induk dipilih'
+                                      : 'Divisi induk: ${_divisionNameById(current)}',
                                   style: const TextStyle(
                                     fontSize: 11.5,
                                     color: AppColors.textSecondary,
@@ -360,10 +363,12 @@ class _KelolaDivisiDepartemenScreenState
                               ],
                             ),
                           ),
-                          TextButton(
-                            onPressed: () => setSheetState(current.clear),
-                            child: const Text('Reset'),
-                          ),
+                          if (current != null)
+                            TextButton(
+                              onPressed: () =>
+                                  setSheetState(() => current = null),
+                              child: const Text('Kosongkan'),
+                            ),
                         ],
                       ),
                     ),
@@ -417,14 +422,10 @@ class _KelolaDivisiDepartemenScreenState
                                 int index,
                               ) {
                                 final _OrgItem d = filtered[index];
-                                final bool selected = current.contains(d.id);
+                                final bool selected = current == d.id;
                                 return GestureDetector(
                                   onTap: () => setSheetState(() {
-                                    if (selected) {
-                                      current.remove(d.id);
-                                    } else {
-                                      current.add(d.id);
-                                    }
+                                    current = selected ? null : d.id;
                                   }),
                                   child: AnimatedContainer(
                                     duration: const Duration(milliseconds: 220),
@@ -507,12 +508,14 @@ class _KelolaDivisiDepartemenScreenState
                               borderRadius: BorderRadius.circular(16),
                             ),
                           ),
-                          onPressed: () =>
-                              Navigator.pop(sheetContext, current.toList()),
+                          onPressed: () => Navigator.pop(
+                            sheetContext,
+                            current == null ? <int>[] : <int>[current!],
+                          ),
                           child: Text(
-                            current.isEmpty
+                            current == null
                                 ? 'Tanpa Divisi'
-                                : 'Simpan ${current.length} Divisi',
+                                : 'Simpan Divisi',
                           ),
                         ),
                       ),
@@ -701,7 +704,7 @@ class _KelolaDivisiDepartemenScreenState
                               Expanded(
                                 child: Text(
                                   selectedDivisionIds.isEmpty
-                                      ? 'Tanpa Divisi'
+                                      ? 'Pilih Divisi Induk'
                                       : _divisionNamesByIds(
                                           selectedDivisionIds),
                                   maxLines: 2,

@@ -121,7 +121,7 @@ void main() {
     expect(terkirim, isEmpty);
   });
 
-  testWidgets('divisi mengikuti departemen yang dipilih', (
+  testWidgets('departemen mengikuti divisi yang dipilih', (
     WidgetTester tester,
   ) async {
     final http.Client client = MockClient((http.Request request) async {
@@ -164,7 +164,7 @@ void main() {
     );
     await _settle(tester);
 
-    // Dropdown: 0 jenis kelamin, 1 departemen, 2 divisi.
+    // Dropdown: 0 jenis kelamin, 1 divisi, 2 departemen.
     expect(
       tester
           .widget<DropdownButtonFormField<String>>(
@@ -179,14 +179,14 @@ void main() {
     );
     await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
     await _settle(tester);
-    await tester.tap(find.text('Produksi').last);
+    await tester.tap(find.text('Operasional').last);
     await _settle(tester);
 
     await tester.tap(find.byType(DropdownButtonFormField<String>).at(2));
     await _settle(tester);
 
-    expect(find.text('Operasional'), findsWidgets);
-    expect(find.text('Keuangan'), findsNothing);
+    expect(find.text('Produksi'), findsWidgets);
+    expect(find.text('Akuntansi'), findsNothing);
   });
 
   testWidgets('Simpan Karyawan mengirim data yang dibutuhkan ke backend', (

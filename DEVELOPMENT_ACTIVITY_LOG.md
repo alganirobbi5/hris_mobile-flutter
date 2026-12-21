@@ -70,3 +70,39 @@
 - Menambahkan ubah foto profil karyawan di halaman edit karyawan
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Kelola Divisi & Departemen, Tambah Karyawan, Edit Karyawan
+
+**Ringkasan:** Menyamakan hierarki organisasi di seluruh form: Divisi sebagai induk dan Departemen sebagai anak, termasuk pemilihan tunggal divisi induk untuk departemen.
+
+#### Fixed
+- Tidak ada perubahan pada bagian ini.
+
+#### Add
+- Tidak ada perubahan pada bagian ini.
+
+#### UI Update
+- [x] Menukar urutan field pada form Tambah Karyawan: Divisi dipilih lebih dulu, lalu Departemen.
+- [x] Menukar urutan field pada form Edit Karyawan: Divisi dipilih lebih dulu, lalu Departemen.
+- [x] Mengubah sheet pemilihan divisi pada form Departemen menjadi pilihan tunggal "Divisi Induk".
+
+#### Logic Update
+- [x] Daftar Departemen kini difilter berdasarkan Divisi yang dipilih.
+- [x] Saat Divisi berubah, Departemen direset dan otomatis dipilih bila divisi hanya memiliki satu departemen.
+- [x] Form Departemen hanya menyimpan satu divisi induk, bukan beberapa divisi sekaligus.
+- [x] Memperbarui test Tambah Karyawan sesuai alur Divisi lalu Departemen.
+
+#### Backend Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- [x] Menyesuaikan payload simpan departemen agar tetap kompatibel dengan `departments.php` (division_id dan division_ids berisi satu nilai).
+
+**Commit terkait:**
+- Membalik hierarki form organisasi menjadi divisi induk dan departemen anak
+
+---
