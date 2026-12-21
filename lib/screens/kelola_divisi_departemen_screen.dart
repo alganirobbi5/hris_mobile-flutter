@@ -536,6 +536,295 @@ class _KelolaDivisiDepartemenScreenState
     );
     return result ?? selectedDivisionIds;
   }
+
+  Future<List<int>> _pilihDepartemen({
+    required BuildContext context,
+    required List<int> selectedDepartmentIds,
+  }) async {
+    final Set<int> current = selectedDepartmentIds.toSet();
+    final List<int>? result = await showModalBottomSheet<List<int>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (BuildContext sheetContext) {
+        final TextEditingController search = TextEditingController();
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setSheetState) {
+            final String query = search.text.trim().toLowerCase();
+            final List<_OrgItem> filtered = _departemen
+                .where(
+                  (_OrgItem d) =>
+                      query.isEmpty || d.name.toLowerCase().contains(query),
+                )
+                .toList();
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+              ),
+              child: SizedBox(
+                height: MediaQuery.of(context).size.height * 0.78,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const SizedBox(height: 10),
+                    Center(
+                      child: Container(
+                        width: 44,
+                        height: 4.5,
+                        decoration: BoxDecoration(
+                          color: AppColors.border,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          const Text(
+                            'Pilih Departemen',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            '${current.length} dipilih',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                      child: TextField(
+                        controller: search,
+                        onChanged: (_) => setSheetState(() {}),
+                        decoration: InputDecoration(
+                          hintText: 'Cari nama departemen...',
+                          prefixIcon:
+                              const Icon(Icons.search_rounded, size: 20),
+                          filled: true,
+                          fillColor: AppColors.field,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(
+                              color: AppColors.primary,
+                              width: 1.3,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: filtered.isEmpty
+                          ? const Center(
+                              child: Text(
+                                'Departemen tidak ditemukan.',
+                                style:
+                                    TextStyle(color: AppColors.textSecondary),
+                              ),
+                            )
+                          : ListView.separated(
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                              itemCount: filtered.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 8),
+                              itemBuilder: (BuildContext context, int index) {
+                                final _OrgItem d = filtered[index];
+                                final bool selected = current.contains(d.id);
+                                return GestureDetector(
+                                  onTap: () => setSheetState(() {
+                                    if (selected) {
+                                      current.remove(d.id);
+                                    } else {
+                                      current.add(d.id);
+                                    }
+                                  }),
+                                  child: AnimatedContainer(
+                                    duration:
+                                        const Duration(milliseconds: 220),
+                                    curve: Curves.easeOut,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 13,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: selected
+                                          ? AppColors.primary
+                                              .withValues(alpha: 0.06)
+                                          : AppColors.field,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: selected
+                                            ? AppColors.primary
+                                                .withValues(alpha: 0.45)
+                                            : Colors.transparent,
+                                        width: 1.2,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: <Widget>[
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: <Widget>[
+                                              Text(
+                                                d.name,
+                                                style: TextStyle(
+                                                  fontSize: 13.5,
+                                                  fontWeight: selected
+                                                      ? FontWeight.w700
+                                                      : FontWeight.w500,
+                                                  color: selected
+                                                      ? AppColors.primary
+                                                      : AppColors.textPrimary,
+                                                ),
+                                              ),
+                                              if (d.divisionId != null &&
+                                                  d.divisionId! > 0)
+                                                Text(
+                                                  'Divisi: ${_divisionNameById(d.divisionId)}',
+                                                  style: const TextStyle(
+                                                    fontSize: 10.5,
+                                                    color: AppColors
+                                                        .textSecondary,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                        Icon(
+                                          selected
+                                              ? Icons.check_circle_rounded
+                                              : Icons.circle_outlined,
+                                          size: 20,
+                                          color: selected
+                                              ? AppColors.primary
+                                              : AppColors.border,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          onPressed: () =>
+                              Navigator.pop(sheetContext, current.toList()),
+                          child: Text(
+                            current.isEmpty
+                                ? 'Tanpa Departemen'
+                                : 'Simpan ${current.length} Departemen',
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+    return result ?? selectedDepartmentIds;
+  }
+
+  /// Menyelaraskan relasi departemen–divisi setelah form divisi disimpan.
+  Future<void> _syncDepartemenDivisi({
+    required int divisionId,
+    required List<int> selectedIds,
+    required List<String> namaBaru,
+  }) async {
+    final String? token = await AppSession.resolveToken();
+
+    Future<void> kirim(Map<String, dynamic> body) async {
+      final http.Response response = await http
+          .post(
+            ApiConfig.uri('departments.php'),
+            headers: ApiConfig.authHeaders(token),
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 20));
+      if (!_responsSukses(response)) {
+        throw Exception(
+          _pesanDariRespons(response, 'Gagal memperbarui departemen.'),
+        );
+      }
+    }
+
+    for (final _OrgItem dept in _departemen) {
+      final bool dipilih = selectedIds.contains(dept.id);
+      final bool sudahDiDivisi = dept.divisionId == divisionId;
+      if (dipilih && !sudahDiDivisi) {
+        await kirim(<String, dynamic>{
+          'action': 'update',
+          'id': dept.id,
+          'name': dept.name,
+          'departemen': dept.name,
+          'division_ids': <int>[divisionId],
+          'divisi_ids': <int>[divisionId],
+          'division_id': divisionId,
+        });
+      } else if (!dipilih && sudahDiDivisi) {
+        await kirim(<String, dynamic>{
+          'action': 'update',
+          'id': dept.id,
+          'name': dept.name,
+          'departemen': dept.name,
+          'division_ids': <int>[],
+          'divisi_ids': <int>[],
+          'division_id': 0,
+        });
+      }
+    }
+
+    for (final String nama in namaBaru) {
+      await kirim(<String, dynamic>{
+        'action': 'create',
+        'name': nama,
+        'departemen': nama,
+        'division_ids': <int>[divisionId],
+        'divisi_ids': <int>[divisionId],
+        'division_id': divisionId,
+      });
+    }
+  }
+
   String _pesanDariRespons(http.Response response, String fallback) {
     try {
       final dynamic decoded = jsonDecode(response.body);
@@ -593,11 +882,20 @@ class _KelolaDivisiDepartemenScreenState
     final String label = _label;
     final TextEditingController nameController =
         TextEditingController(text: item?.name ?? '');
-    List<int> selectedDivisionIds = item == null
-        ? <int>[]
-        : (item.divisionIds.isNotEmpty
-            ? List<int>.from(item.divisionIds)
-            : (item.divisionId != null ? <int>[item.divisionId!] : <int>[]));
+    final TextEditingController departemenBaruController =
+        TextEditingController();
+    List<int> selectedDivisionIds = <int>[];
+    List<int> selectedDepartmentIds = <int>[];
+    final List<String> departemenBaru = <String>[];
+    if (isDivisi && isEdit && item.id > 0) {
+      selectedDepartmentIds = _departemen
+          .where(
+            (_OrgItem d) =>
+                d.divisionId == item.id || d.divisionIds.contains(item.id),
+          )
+          .map((_OrgItem d) => d.id)
+          .toList();
+    }
 
     final bool? ok = await showDialog<bool>(
       context: context,
@@ -672,7 +970,123 @@ class _KelolaDivisiDepartemenScreenState
                       autofocus: !isEdit,
                       decoration: _fieldDecoration('Nama $label'),
                     ),
-                    if (!isDivisi && !isJabatan) ...<Widget>[
+                    if (isDivisi && isEdit) ...<Widget>[
+                      const SizedBox(height: 14),
+                      const Text(
+                        'Departemen di bawah divisi ini',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      InkWell(
+                        onTap: () async {
+                          final List<int> picked = await _pilihDepartemen(
+                            context: context,
+                            selectedDepartmentIds: selectedDepartmentIds,
+                          );
+                          setDialogState(
+                            () => selectedDepartmentIds = picked,
+                          );
+                        },
+                        borderRadius: BorderRadius.circular(14),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 13,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.field,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: selectedDepartmentIds.isEmpty
+                                  ? Colors.transparent
+                                  : AppColors.primary.withValues(alpha: 0.35),
+                              width: 1.2,
+                            ),
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              const Icon(
+                                Icons.apartment_outlined,
+                                size: 19,
+                                color: AppColors.textSecondary,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  selectedDepartmentIds.isEmpty
+                                      ? 'Pilih Departemen'
+                                      : '${selectedDepartmentIds.length} departemen dipilih',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: selectedDepartmentIds.isEmpty
+                                        ? FontWeight.w500
+                                        : FontWeight.w700,
+                                    color: selectedDepartmentIds.isEmpty
+                                        ? AppColors.textSecondary
+                                        : AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                              const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                color: AppColors.textSecondary,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: TextField(
+                              controller: departemenBaruController,
+                              decoration: _fieldDecoration(
+                                'Nama departemen baru',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton.filledTonal(
+                            tooltip: 'Tambah departemen',
+                            onPressed: () {
+                              final String nama =
+                                  departemenBaruController.text.trim();
+                              if (nama.isEmpty) return;
+                              setDialogState(() {
+                                departemenBaru.add(nama);
+                                departemenBaruController.clear();
+                              });
+                            },
+                            icon: const Icon(Icons.add_rounded),
+                          ),
+                        ],
+                      ),
+                      if (departemenBaru.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: <Widget>[
+                            for (final String nama in departemenBaru)
+                              Chip(
+                                label: Text(nama),
+                                onDeleted: () => setDialogState(
+                                  () => departemenBaru.remove(nama),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                    if (!isDivisi && !isJabatan && !isEdit) ...<Widget>[
                       const SizedBox(height: 14),
                       InkWell(
                         onTap: () async {
@@ -760,6 +1174,7 @@ class _KelolaDivisiDepartemenScreenState
         },
       ),
     );
+    departemenBaruController.dispose();
     if (ok != true) return;
     final String name = nameController.text.trim();
     if (name.isEmpty) {
@@ -794,18 +1209,20 @@ class _KelolaDivisiDepartemenScreenState
       } else {
         body['departemen'] = name;
         body['department'] = name;
-        final String divCsv = selectedDivisionIds.join(',');
-        body['division_ids'] = selectedDivisionIds;
-        body['divisi_ids'] = selectedDivisionIds;
-        body['division_ids_csv'] = divCsv;
-        body['divisi_ids_csv'] = divCsv;
-        if (selectedDivisionIds.isNotEmpty) {
-          body['division_id'] = divCsv;
-          body['divisi_id'] = divCsv;
-          body['primary_division_id'] = selectedDivisionIds.first;
-        } else {
-          body['division_id'] = 0;
-          body['divisi_id'] = 0;
+        if (!isEdit) {
+          final String divCsv = selectedDivisionIds.join(',');
+          body['division_ids'] = selectedDivisionIds;
+          body['divisi_ids'] = selectedDivisionIds;
+          body['division_ids_csv'] = divCsv;
+          body['divisi_ids_csv'] = divCsv;
+          if (selectedDivisionIds.isNotEmpty) {
+            body['division_id'] = divCsv;
+            body['divisi_id'] = divCsv;
+            body['primary_division_id'] = selectedDivisionIds.first;
+          } else {
+            body['division_id'] = 0;
+            body['divisi_id'] = 0;
+          }
         }
       }
       final http.Response response = await http
@@ -827,6 +1244,13 @@ class _KelolaDivisiDepartemenScreenState
             ? '$label berhasil diperbarui.'
             : '$label berhasil ditambahkan.',
       );
+      if (isDivisi && isEdit) {
+        await _syncDepartemenDivisi(
+          divisionId: item.id,
+          selectedIds: selectedDepartmentIds,
+          namaBaru: departemenBaru,
+        );
+      }
       await _fetchAll();
     } catch (_) {
       AppToast.error('Gagal terhubung ke server.');

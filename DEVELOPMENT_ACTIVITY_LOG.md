@@ -16,6 +16,7 @@
 - [x] Ubah foto profil karyawan oleh HR lewat kamera, galeri, atau avatar katalog.
 - [x] Persetujuan resign dua tahap (Leader/SLT lalu HR) dan pembuatan data resign oleh HR.
 - [x] Halaman Persetujuan Resign untuk Leader/SLT di Menu Lainnya.
+- [x] Form edit Divisi dapat menambah banyak Departemen (pilih dari daftar atau nama baru).
 
 #### UI Update
 - [x] Badge status aktif di halaman Edit Karyawan dihapus.
@@ -23,6 +24,7 @@
 - [x] Form resign memiliki periode tanggal dan lampiran surat resign (foto/PDF).
 - [x] Lampiran dibuka di Chrome/browser atau tab web baru.
 - [x] Foto profil karyawan tampil pada daftar karyawan dari server.
+- [x] Form edit Departemen hanya menampilkan field nama.
 
 #### Logic Update
 - [x] Daftar Departemen difilter berdasarkan Divisi yang dipilih.
@@ -31,6 +33,7 @@
 - [x] Data resign yang dibuat HR langsung berstatus final.
 - [x] Server menjadi sumber utama foto profil; cache lokal diperbarui dari server.
 - [x] Perubahan foto dari halaman Profil (kamera, galeri, avatar) ikut diunggah ke server.
+- [x] Relasi departemen-divisi diselaraskan saat form Divisi disimpan (termasuk departemen baru).
 
 #### Backend Update
 - [x] `resign_requests.php` mendukung periode resign, lampiran multipart, persetujuan Leader, dan pembuatan data oleh HR.
@@ -58,6 +61,7 @@
 - Memastikan struktur company memakai divisi sebagai induk departemen
 - Memperbarui build web dari kode terbaru
 - Menyinkronkan foto profil karyawan dengan server
+- Menambahkan pengelolaan departemen pada edit divisi dan menyederhanakan edit departemen
 - Backend: Mendukung periode resign, lampiran surat, dan persetujuan leader
 - Backend: Menampilkan PDF dan teks secara inline pada lampiran
 - Backend: Mengirim foto profil karyawan pada data karyawan
