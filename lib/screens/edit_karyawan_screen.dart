@@ -1,10 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import '../config/api_config.dart';
+import '../config/avatar_catalog.dart';
 import '../services/app_session.dart';
 import '../services/avatar_service.dart';
 import '../services/employee_service.dart';
@@ -16,6 +18,7 @@ import '../utils/whatsapp_helper.dart';
 import '../widgets/app_form_field.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/app_text_field.dart';
+import '../widgets/avatar_picker_sheet.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
@@ -279,7 +282,7 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
     final KaryawanItem? karyawan = _selected;
     if (karyawan == null || _isUploadingAvatar) return;
 
-    final ImageSource? sumber = await showModalBottomSheet<ImageSource>(
+    final String? pilihan = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
@@ -313,11 +316,20 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
               ),
               ListTile(
                 leading: const Icon(
+                  Icons.face_retouching_natural_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text('Pilih Avatar'),
+                subtitle: const Text('Koleksi avatar bawaan aplikasi'),
+                onTap: () => Navigator.of(sheetContext).pop('avatar'),
+              ),
+              ListTile(
+                leading: const Icon(
                   Icons.photo_camera_outlined,
                   color: AppColors.primary,
                 ),
                 title: const Text('Kamera'),
-                onTap: () => Navigator.of(sheetContext).pop(ImageSource.camera),
+                onTap: () => Navigator.of(sheetContext).pop('camera'),
               ),
               ListTile(
                 leading: const Icon(
@@ -325,7 +337,7 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
                   color: AppColors.primary,
                 ),
                 title: const Text('Galeri'),
-                onTap: () => Navigator.of(sheetContext).pop(ImageSource.gallery),
+                onTap: () => Navigator.of(sheetContext).pop('gallery'),
               ),
               const SizedBox(height: 8),
             ],
@@ -333,8 +345,25 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
         );
       },
     );
-    if (sumber == null || !mounted) return;
+    if (pilihan == null || !mounted) return;
 
+    if (pilihan == 'avatar') {
+      final String? avatarId = await showAvatarPicker(context);
+      if (avatarId == null || avatarId.isEmpty || !mounted) return;
+      final ProfileAvatarEntry? entry = ProfileAvatarCatalog.byId(avatarId);
+      if (entry == null) return;
+      final ByteData asset = await rootBundle.load(entry.assetPath);
+      await _unggahAvatar(
+        karyawan,
+        bytes: asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes),
+        filename: entry.assetPath.split('/').last,
+        mimeType: 'image/png',
+      );
+      return;
+    }
+
+    final ImageSource sumber =
+        pilihan == 'camera' ? ImageSource.camera : ImageSource.gallery;
     XFile? foto;
     try {
       foto = await ImagePicker().pickImage(
@@ -349,15 +378,28 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
     }
     if (foto == null || !mounted) return;
 
+    await _unggahAvatar(
+      karyawan,
+      bytes: await foto.readAsBytes(),
+      filename: foto.name,
+      mimeType: foto.mimeType,
+    );
+  }
+
+  Future<void> _unggahAvatar(
+    KaryawanItem karyawan, {
+    required List<int> bytes,
+    required String filename,
+    String? mimeType,
+  }) async {
     setState(() => _isUploadingAvatar = true);
     try {
-      final List<int> bytes = await foto.readAsBytes();
       final String avatar = await AvatarService.upload(
         employeeId: karyawan.id,
         username: karyawan.username,
         bytes: bytes,
-        filename: foto.name,
-        mimeType: foto.mimeType,
+        filename: filename,
+        mimeType: mimeType,
         client: _httpClient,
       );
       if (!mounted) return;

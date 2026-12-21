@@ -214,3 +214,35 @@
 - Menyamakan build web dengan kode Flutter terbaru
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Edit Karyawan
+
+**Ringkasan:** Menambahkan opsi Pilih Avatar pada fitur ubah foto profil karyawan, selain Kamera dan Galeri.
+
+#### Fixed
+- Tidak ada perubahan pada bagian ini.
+
+#### Add
+- Tidak ada perubahan pada bagian ini.
+
+#### UI Update
+- [x] Menambahkan opsi "Pilih Avatar" pada sheet ubah foto profil di halaman Edit Karyawan.
+
+#### Logic Update
+- [x] Avatar katalog dimuat dari asset lalu diunggah ke akun karyawan lewat `AvatarService`.
+- [x] Proses unggah dari kamera, galeri, dan avatar katalog memakai satu fungsi `_unggahAvatar`.
+
+#### Backend Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- [x] Memakai `showAvatarPicker` dan `ProfileAvatarCatalog` yang sudah tersedia.
+
+**Commit terkait:**
+- Menambahkan pilihan avatar pada ubah foto profil karyawan
+
+---
