@@ -22,7 +22,7 @@ class AvatarService {
   /// Server menyimpan foto pada `users.avatar` berdasarkan employee_id dan
   /// mengembalikan nilai avatar yang tersimpan.
   static Future<String> upload({
-    required int employeeId,
+    int? employeeId,
     required String username,
     required List<int> bytes,
     String filename = 'avatar.jpg',
@@ -42,7 +42,6 @@ class AvatarService {
         ApiConfig.uri('upload_avatar.php'),
       )
         ..headers.addAll(ApiConfig.authHeadersMultipart(token))
-        ..fields['employee_id'] = employeeId.toString()
         ..fields['username'] = username.trim()
         ..files.add(
           http.MultipartFile.fromBytes(
@@ -52,6 +51,9 @@ class AvatarService {
             contentType: MediaType.parse(mimeType ?? 'image/jpeg'),
           ),
         );
+      if (employeeId != null && employeeId > 0) {
+        request.fields['employee_id'] = employeeId.toString();
+      }
 
       final http.StreamedResponse streamed =
           await httpClient.send(request).timeout(const Duration(seconds: 30));

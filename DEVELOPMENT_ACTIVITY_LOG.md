@@ -9,6 +9,7 @@
 
 #### Fixed
 - [x] Foto profil karyawan tidak kembali ke default setelah halaman Edit Karyawan dibuka ulang.
+- [x] Foto profil di halaman Profil sendiri tidak lagi memakai cache lama saat server sudah punya foto terbaru.
 - [x] Struktur company tidak lagi menampilkan departemen yang punya beberapa divisi.
 
 #### Add
@@ -28,6 +29,8 @@
 - [x] Satu departemen hanya menyimpan satu divisi induk.
 - [x] Alur resign berjalan dari karyawan, Leader/SLT, lalu HR.
 - [x] Data resign yang dibuat HR langsung berstatus final.
+- [x] Server menjadi sumber utama foto profil; cache lokal diperbarui dari server.
+- [x] Perubahan foto dari halaman Profil (kamera, galeri, avatar) ikut diunggah ke server.
 
 #### Backend Update
 - [x] `resign_requests.php` mendukung periode resign, lampiran multipart, persetujuan Leader, dan pembuatan data oleh HR.
@@ -39,6 +42,7 @@
 
 #### Integration Update
 - [x] Lampiran diarahkan ke browser eksternal/tab baru lewat `url_launcher`.
+- [x] Foto profil disinkronkan antara halaman Edit Karyawan, server, dan halaman Profil.
 - [x] Build web (`web.zip`) diperbarui dan APK release dibangun ulang.
 
 **Commit terkait:**
@@ -53,6 +57,7 @@
 - Menambahkan test pembacaan avatar pada data karyawan
 - Memastikan struktur company memakai divisi sebagai induk departemen
 - Memperbarui build web dari kode terbaru
+- Menyinkronkan foto profil karyawan dengan server
 - Backend: Mendukung periode resign, lampiran surat, dan persetujuan leader
 - Backend: Menampilkan PDF dan teks secara inline pada lampiran
 - Backend: Mengirim foto profil karyawan pada data karyawan

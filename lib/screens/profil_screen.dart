@@ -11,6 +11,7 @@ import '../config/api_config.dart';
 import '../config/avatar_catalog.dart';
 import '../config/company_config.dart';
 import '../services/app_session.dart';
+import '../services/avatar_service.dart';
 import '../services/birthday_service.dart';
 import '../services/company_profile.dart';
 import '../services/employee_request.dart';
@@ -157,14 +158,17 @@ class _ProfilScreenState extends State<ProfilScreen> {
             : '';
         final bool isDataUrl = serverAvatarText.startsWith('data:');
 
-        final bool hasLocalAvatar =
-            savedAvatarFile != null && savedAvatarFile.trim().isNotEmpty;
+        // Server adalah sumber utama foto profil: HR dapat mengubah foto
+        // karyawan dari halaman Edit Karyawan, jadi cache lokal harus ikut
+        // diperbarui agar tidak menampilkan foto lama.
         String? effectiveAvatar = savedAvatarFile;
-        if (!hasLocalAvatar && serverAvatarText.isNotEmpty) {
+        if (serverAvatarText.isNotEmpty) {
           final String stored = isDataUrl
               ? serverAvatarText
-              : _avatarFileName(serverAvatarText);
+              : _resolveAvatarUrl(serverAvatarText);
           await ProfileAvatarStore.saveImage(_userId, stored);
+          await ProfileAvatarStore.save(_userId, null);
+          ProfileAvatarStore.notify();
           effectiveAvatar = stored;
         }
 
@@ -176,7 +180,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 ? null
                 : _resolveAvatarUrl(effectiveAvatar),
           );
-          if (_avatarUrl != null && !hasLocalAvatar) _selectedAvatarId = null;
+          if (serverAvatarText.isNotEmpty) _selectedAvatarId = null;
           _isLoading = false;
         });
       } else {
@@ -475,6 +479,29 @@ class _ProfilScreenState extends State<ProfilScreen> {
     await _uploadAvatar(photo);
   }
 
+  Future<String?> _unggahAvatarKeServer({
+    required List<int> bytes,
+    required String filename,
+    String? mimeType,
+  }) async {
+    try {
+      final int? employeeId = await AppSession.currentEmployeeId();
+      final String username = (AppSession.username ?? '').trim();
+      if ((employeeId == null || employeeId <= 0) && username.isEmpty) {
+        return null;
+      }
+      return await AvatarService.upload(
+        employeeId: employeeId,
+        username: username,
+        bytes: bytes,
+        filename: filename,
+        mimeType: mimeType,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _uploadAvatar(XFile photo) async {
     _userId ??= await AppSession.resolveUserId();
     setState(() => _isUploadingAvatar = true);
@@ -487,16 +514,28 @@ class _ProfilScreenState extends State<ProfilScreen> {
           : photoMime;
       final String dataUrl = 'data:$mime;base64,${base64Encode(bytes)}';
 
-      await ProfileAvatarStore.saveImage(_userId, dataUrl);
+      final String? serverAvatar = await _unggahAvatarKeServer(
+        bytes: bytes,
+        filename: photo.name,
+        mimeType: mime,
+      );
+      final String stored =
+          serverAvatar == null ? dataUrl : _resolveAvatarUrl(serverAvatar);
+
+      await ProfileAvatarStore.saveImage(_userId, stored);
       await ProfileAvatarStore.save(_userId, null);
       ProfileAvatarStore.notify();
 
       if (!mounted) return;
       setState(() {
-        _setAvatarUrl(dataUrl);
+        _setAvatarUrl(stored);
         _selectedAvatarId = null;
       });
-      _showMessage('Avatar berhasil disimpan.');
+      _showMessage(
+        serverAvatar == null
+            ? 'Avatar tersimpan di perangkat (gagal sinkron ke server).'
+            : 'Avatar berhasil disimpan.',
+      );
     } catch (_) {
       if (!mounted) return;
       _showMessage('Gagal menyimpan avatar.');
@@ -517,16 +556,31 @@ class _ProfilScreenState extends State<ProfilScreen> {
       );
       final String dataUrl = 'data:image/png;base64,${base64Encode(bytes)}';
 
-      await ProfileAvatarStore.saveImage(_userId, dataUrl);
-      await ProfileAvatarStore.save(_userId, avatarId);
+      final String? serverAvatar = await _unggahAvatarKeServer(
+        bytes: bytes,
+        filename: assetPath.split('/').last,
+        mimeType: 'image/png',
+      );
+      final String stored =
+          serverAvatar == null ? dataUrl : _resolveAvatarUrl(serverAvatar);
+
+      await ProfileAvatarStore.saveImage(_userId, stored);
+      await ProfileAvatarStore.save(
+        _userId,
+        serverAvatar == null ? avatarId : null,
+      );
       ProfileAvatarStore.notify();
 
       if (!mounted) return;
       setState(() {
-        _setAvatarUrl(dataUrl);
-        _selectedAvatarId = avatarId;
+        _setAvatarUrl(stored);
+        _selectedAvatarId = serverAvatar == null ? avatarId : null;
       });
-      _showMessage('Avatar berhasil disimpan.');
+      _showMessage(
+        serverAvatar == null
+            ? 'Avatar tersimpan di perangkat (gagal sinkron ke server).'
+            : 'Avatar berhasil disimpan.',
+      );
     } catch (_) {
       if (!mounted) return;
       _showMessage('Gagal menyimpan avatar.');
