@@ -65,7 +65,7 @@ class KaryawanItem {
   final String emergencyContactName;
   final String emergencyContactPhone;
 
-  KaryawanItem copyWith({bool? statusAktif}) {
+  KaryawanItem copyWith({bool? statusAktif, String? avatar}) {
     return KaryawanItem(
       id: id,
       username: username,
@@ -76,7 +76,7 @@ class KaryawanItem {
       role: role,
       isLeader: isLeader,
       userId: userId,
-      avatar: avatar,
+      avatar: avatar ?? this.avatar,
       jabatan: jabatan,
       divisi: divisi,
       departemen: departemen,

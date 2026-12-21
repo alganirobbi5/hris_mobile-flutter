@@ -2,12 +2,15 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
+import '../services/avatar_service.dart';
 import '../services/employee_service.dart';
 import '../services/karyawan_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/avatar_image.dart';
 import '../utils/validators.dart';
 import '../utils/whatsapp_helper.dart';
 import '../widgets/app_form_field.dart';
@@ -67,6 +70,7 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
 
   bool _isLoading = false;
   bool _isSaving = false;
+  bool _isUploadingAvatar = false;
   String? _error;
   KaryawanItem? _selected;
   List<KaryawanItem> _karyawan = const <KaryawanItem>[];
@@ -270,6 +274,112 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
       _tanggalLahirController.text = hasil.birthDate;
       _divisiOtomatis = false;
     });
+  }
+
+  Future<void> _ubahFotoProfil() async {
+    final KaryawanItem? karyawan = _selected;
+    if (karyawan == null || _isUploadingAvatar) return;
+
+    final ImageSource? sumber = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (BuildContext sheetContext) {
+        return SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const SizedBox(height: 10),
+              Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              const ListTile(
+                title: Text(
+                  'Ubah Foto Profil',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                subtitle: Text('Foto tersimpan pada akun karyawan ini.'),
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.photo_camera_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text('Kamera'),
+                onTap: () => Navigator.of(sheetContext).pop(ImageSource.camera),
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.photo_library_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text('Galeri'),
+                onTap: () => Navigator.of(sheetContext).pop(ImageSource.gallery),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+    if (sumber == null || !mounted) return;
+
+    XFile? foto;
+    try {
+      foto = await ImagePicker().pickImage(
+        source: sumber,
+        imageQuality: 85,
+        maxWidth: 1200,
+        maxHeight: 1200,
+      );
+    } catch (_) {
+      if (mounted) AppToast.error('Tidak dapat membuka kamera/galeri.');
+      return;
+    }
+    if (foto == null || !mounted) return;
+
+    setState(() => _isUploadingAvatar = true);
+    try {
+      final List<int> bytes = await foto.readAsBytes();
+      final String avatar = await AvatarService.upload(
+        employeeId: karyawan.id,
+        username: karyawan.username,
+        bytes: bytes,
+        filename: foto.name,
+        mimeType: foto.mimeType,
+        client: _httpClient,
+      );
+      if (!mounted) return;
+      final KaryawanItem diperbarui = karyawan.copyWith(avatar: avatar);
+      setState(() {
+        _selected = diperbarui;
+        _karyawan = _karyawan
+            .map(
+              (KaryawanItem item) =>
+                  item.id == diperbarui.id ? diperbarui : item,
+            )
+            .toList();
+      });
+      AppToast.success('Foto profil berhasil diperbarui.');
+    } on AvatarServiceException catch (e) {
+      if (mounted) AppToast.error(e.message);
+    } catch (_) {
+      if (mounted) AppToast.error('Gagal memperbarui foto profil.');
+    } finally {
+      if (mounted) setState(() => _isUploadingAvatar = false);
+    }
   }
 
   Future<void> _pickTanggalLahir() async {
@@ -727,11 +837,46 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
         children: <Widget>[
           Row(
             children: <Widget>[
-              _AvatarCircle(
-                initials: _initials(selected.namaLengkap),
-                size: 50,
-                background: Colors.white.withValues(alpha: 0.18),
-                foreground: Colors.white,
+              Stack(
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  _AvatarCircle(
+                    initials: _initials(selected.namaLengkap),
+                    size: 50,
+                    background: Colors.white.withValues(alpha: 0.18),
+                    foreground: Colors.white,
+                    image: avatarImageProvider(selected.avatar),
+                  ),
+                  Positioned(
+                    right: -3,
+                    bottom: -3,
+                    child: Material(
+                      color: Colors.white,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: _isUploadingAvatar ? null : _ubahFotoProfil,
+                        child: Padding(
+                          padding: const EdgeInsets.all(5),
+                          child: _isUploadingAvatar
+                              ? const SizedBox(
+                                  width: 12,
+                                  height: 12,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppColors.primary,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.photo_camera_rounded,
+                                  size: 13,
+                                  color: AppColors.primary,
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -929,31 +1074,50 @@ class _AvatarCircle extends StatelessWidget {
     this.size = 42,
     this.background,
     this.foreground,
+    this.image,
   });
 
   final String initials;
   final double size;
   final Color? background;
   final Color? foreground;
+  final ImageProvider? image;
 
   @override
   Widget build(BuildContext context) {
+    final ImageProvider? foto = image;
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: background ?? AppColors.primary.withValues(alpha: 0.1),
         shape: BoxShape.circle,
       ),
-      child: Text(
-        initials,
-        style: TextStyle(
-          fontSize: size * 0.32,
-          fontWeight: FontWeight.w800,
-          color: foreground ?? AppColors.primary,
-        ),
-      ),
+      child: foto == null
+          ? Text(
+              initials,
+              style: TextStyle(
+                fontSize: size * 0.32,
+                fontWeight: FontWeight.w800,
+                color: foreground ?? AppColors.primary,
+              ),
+            )
+          : Image(
+              image: foto,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => Text(
+                initials,
+                style: TextStyle(
+                  fontSize: size * 0.32,
+                  fontWeight: FontWeight.w800,
+                  color: foreground ?? AppColors.primary,
+                ),
+              ),
+            ),
     );
   }
 }
@@ -1111,6 +1275,7 @@ class _KaryawanPickerSheetState extends State<_KaryawanPickerSheet> {
                                 children: <Widget>[
                                   _AvatarCircle(
                                     initials: _initials(item.namaLengkap),
+                                    image: avatarImageProvider(item.avatar),
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
