@@ -47,6 +47,7 @@
 - [x] Lampiran diarahkan ke browser eksternal/tab baru lewat `url_launcher`.
 - [x] Foto profil disinkronkan antara halaman Edit Karyawan, server, dan halaman Profil.
 - [x] Build web (`web.zip`) diperbarui dan APK release dibangun ulang.
+- [x] Versi project dinaikkan ke 2.9.8+30.
 
 **Commit terkait:**
 - Menghapus badge status aktif di halaman edit karyawan
@@ -62,6 +63,7 @@
 - Memperbarui build web dari kode terbaru
 - Menyinkronkan foto profil karyawan dengan server
 - Menambahkan pengelolaan departemen pada edit divisi dan menyederhanakan edit departemen
+- Menaikkan versi project ke 2.9.8
 - Backend: Mendukung periode resign, lampiran surat, dan persetujuan leader
 - Backend: Menampilkan PDF dan teks secara inline pada lampiran
 - Backend: Mengirim foto profil karyawan pada data karyawan

@@ -2,7 +2,7 @@ name: hris_mobile
 description: "HRIS Dignity - Human Resource Information System"
 publish_to: 'none'
 
-version: 2.9.6+29
+version: 2.9.8+30
 
 environment:
   sdk: ^3.13.7
