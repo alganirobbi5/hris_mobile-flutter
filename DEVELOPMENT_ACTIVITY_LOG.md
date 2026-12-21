@@ -18,6 +18,7 @@
 - [x] Persetujuan resign dua tahap (Leader/SLT lalu HR) dan pembuatan data resign oleh HR.
 - [x] Halaman Persetujuan Resign untuk Leader/SLT di Menu Lainnya.
 - [x] Form edit Divisi dapat menambah banyak Departemen (pilih dari daftar atau nama baru).
+- [x] HR dapat menandai jabatan sebagai BOD dari form Jabatan.
 
 #### UI Update
 - [x] Badge status aktif di halaman Edit Karyawan dihapus.
@@ -26,6 +27,8 @@
 - [x] Lampiran dibuka di Chrome/browser atau tab web baru.
 - [x] Foto profil karyawan tampil pada daftar karyawan dari server.
 - [x] Form edit Departemen hanya menampilkan field nama.
+- [x] Node BOD di Struktur Company mengikuti jabatan yang ditandai HR, bukan daftar statis.
+- [x] Kartu jabatan menampilkan badge BOD.
 
 #### Logic Update
 - [x] Daftar Departemen difilter berdasarkan Divisi yang dipilih.
@@ -40,9 +43,11 @@
 - [x] `resign_requests.php` mendukung periode resign, lampiran multipart, persetujuan Leader, dan pembuatan data oleh HR.
 - [x] `employees.php` mengirim `u.avatar` pada data karyawan.
 - [x] `lampiran_file.php` menampilkan PDF dan teks secara inline.
+- [x] `designations.php` menyimpan penanda `is_bod` dan hanya HR yang boleh mengubahnya.
 
 #### Database Update
 - [x] Menambahkan kolom periode resign, lampiran, dan catatan Leader pada tabel `resign_requests` (otomatis oleh endpoint).
+- [x] Menambahkan kolom `is_bod` pada tabel jabatan (otomatis oleh endpoint `designations.php`).
 
 #### Integration Update
 - [x] Lampiran diarahkan ke browser eksternal/tab baru lewat `url_launcher`.
@@ -68,6 +73,7 @@
 - Menaikkan versi project ke 2.9.8
 - Menangani sesi akun yang dipakai di perangkat lain
 - Memperbarui build web ke versi 2.9.8
+- Menambahkan penanda BOD pada master jabatan
 - Backend: Mendukung periode resign, lampiran surat, dan persetujuan leader
 - Backend: Menampilkan PDF dan teks secara inline pada lampiran
 - Backend: Mengirim foto profil karyawan pada data karyawan

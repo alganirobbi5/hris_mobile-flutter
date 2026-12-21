@@ -20,6 +20,7 @@ class _OrgItem {
     this.divisionId,
     this.divisionName = '',
     this.divisionIds = const <int>[],
+    this.isBod = false,
   });
 
   final int id;
@@ -28,6 +29,7 @@ class _OrgItem {
   final int? divisionId;
   final String divisionName;
   final List<int> divisionIds;
+  final bool isBod;
 
   factory _OrgItem.fromJson(Map<String, dynamic> json) {
     int? toInt(dynamic v) {
@@ -105,6 +107,11 @@ class _OrgItem {
     // tampilan dan form tidak lagi menampilkan departemen dengan banyak divisi.
     final int? primaryDivisionId =
         divisionIds.isNotEmpty ? divisionIds.first : divisionId;
+    final dynamic rawBod = json['is_bod'] ?? json['bod'];
+    final bool isBod = rawBod == true ||
+        rawBod == 1 ||
+        rawBod?.toString().trim() == '1' ||
+        rawBod?.toString().trim().toLowerCase() == 'true';
     return _OrgItem(
       id: id,
       name: name,
@@ -114,6 +121,7 @@ class _OrgItem {
       divisionIds: primaryDivisionId != null && primaryDivisionId > 0
           ? <int>[primaryDivisionId]
           : const <int>[],
+      isBod: isBod,
     );
   }
 }
@@ -137,12 +145,27 @@ class _KelolaDivisiDepartemenScreenState
   ];
   static const Duration _slideDuration = Duration(milliseconds: 380);
 
-  /// BOD sementara masih statis sesuai kebutuhan tahap ini.
-  static const List<({String nama, String jabatan})> _bod =
-      <({String nama, String jabatan})>[
-    (nama: 'Pak Dedi', jabatan: 'CEO / Owner'),
-    (nama: 'Pak Yadi', jabatan: 'President Director'),
-  ];
+  /// Anggota BOD diambil dari jabatan yang ditandai HR (is_bod).
+  List<({String nama, String jabatan})> get _bod {
+    final List<({String nama, String jabatan})> hasil =
+        <({String nama, String jabatan})>[];
+    for (final _OrgItem jabatan in _jabatan) {
+      if (!jabatan.isBod) continue;
+      bool adaPemegang = false;
+      for (final KaryawanItem orang in _karyawan) {
+        if (orang.designationId != jabatan.id) continue;
+        adaPemegang = true;
+        hasil.add((
+          nama: orang.namaLengkap.isEmpty ? orang.username : orang.namaLengkap,
+          jabatan: jabatan.name,
+        ));
+      }
+      if (!adaPemegang) {
+        hasil.add((nama: jabatan.name, jabatan: 'Jabatan BOD'));
+      }
+    }
+    return hasil;
+  }
 
   final PageController _pageController = PageController();
   int _activeTab = 0;
@@ -887,6 +910,7 @@ class _KelolaDivisiDepartemenScreenState
     List<int> selectedDivisionIds = <int>[];
     List<int> selectedDepartmentIds = <int>[];
     final List<String> departemenBaru = <String>[];
+    bool isBod = item?.isBod ?? false;
     if (isDivisi && isEdit && item.id > 0) {
       selectedDepartmentIds = _departemen
           .where(
@@ -970,6 +994,30 @@ class _KelolaDivisiDepartemenScreenState
                       autofocus: !isEdit,
                       decoration: _fieldDecoration('Nama $label'),
                     ),
+                    if (isJabatan) ...<Widget>[
+                      const SizedBox(height: 6),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: isBod,
+                        onChanged: (bool value) =>
+                            setDialogState(() => isBod = value),
+                        title: const Text(
+                          'Jadikan BOD',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        subtitle: const Text(
+                          'Jabatan ini tampil sebagai Board of Directors pada Struktur Company.',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
                     if (isDivisi && isEdit) ...<Widget>[
                       const SizedBox(height: 14),
                       const Text(
@@ -1206,6 +1254,7 @@ class _KelolaDivisiDepartemenScreenState
       } else if (isJabatan) {
         body['title'] = name;
         body['jabatan'] = name;
+        body['is_bod'] = isBod ? 1 : 0;
       } else {
         body['departemen'] = name;
         body['department'] = name;
@@ -1370,6 +1419,26 @@ class _KelolaDivisiDepartemenScreenState
                         if (!isDivisi && !isJabatan) ...<Widget>[
                           const SizedBox(height: 5),
                           _buildDivisionChips(item),
+                        ] else if (isJabatan && item.isBod) ...<Widget>[
+                          const SizedBox(height: 5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.blue.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: const Text(
+                              'BOD',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.blue,
+                              ),
+                            ),
+                          ),
                         ] else if (isDivisi && item.description.isNotEmpty) ...<Widget>[
                           const SizedBox(height: 3),
                           Text(
@@ -2010,8 +2079,17 @@ class _KelolaDivisiDepartemenScreenState
                 ],
               ),
               const SizedBox(height: 8),
-              for (final ({String nama, String jabatan}) person in _bod)
-                _buildBodPerson(person.nama, person.jabatan),
+              if (_bod.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Belum ada jabatan BOD. Tandai jabatan sebagai BOD di tab Jabatan.',
+                    style: TextStyle(fontSize: 11, color: Colors.white70),
+                  ),
+                )
+              else
+                for (final ({String nama, String jabatan}) person in _bod)
+                  _buildBodPerson(person.nama, person.jabatan),
             ],
           ),
         ),
