@@ -342,3 +342,36 @@
 - Memastikan struktur company memakai divisi sebagai induk departemen
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Build APK & Web
+
+**Ringkasan:** Membangun ulang APK release dan web dari kode terbaru, lalu memperbarui arsip `web.zip`.
+
+#### Fixed
+- Tidak ada perubahan pada bagian ini.
+
+#### Add
+- Tidak ada perubahan pada bagian ini.
+
+#### UI Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Logic Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Backend Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- [x] Build APK release berhasil dibuat (artefak lokal, tidak di-commit).
+- [x] Artefak `build/web` diperbarui dari hasil build terbaru.
+- [x] `web.zip` dibuat ulang dari hasil build terbaru.
+
+**Commit terkait:**
+- Memperbarui build web dari kode terbaru
+
+---
