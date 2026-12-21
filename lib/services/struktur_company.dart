@@ -176,13 +176,15 @@ class StrukturCompany {
     final Map<int, StrukturDepartemen> departemenById =
         <int, StrukturDepartemen>{};
     for (final StrukturUnit item in departemen) {
+      // Divisi adalah induk departemen. Bila data lama punya beberapa relasi,
+      // hanya relasi utama (pertama) yang dipakai agar pohon tetap satu induk.
       final int? indukId =
           item.divisionIds.isNotEmpty ? item.divisionIds.first : null;
       final StrukturDivisi induk = divisiUntuk(indukId);
       final StrukturDepartemen dept = StrukturDepartemen(
         id: item.id,
         nama: item.name,
-        divisionIds: item.divisionIds,
+        divisionIds: indukId == null ? const <int>[] : <int>[indukId],
       );
       induk.departemen.add(dept);
       if (item.id > 0) departemenById[item.id] = dept;

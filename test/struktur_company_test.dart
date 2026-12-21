@@ -129,6 +129,30 @@ void main() {
       );
     });
 
+    test('departemen dengan banyak divisi hanya tampil di divisi induk utama',
+        () {
+      final List<StrukturDivisi> hasil = StrukturCompany.build(
+        divisi: const <StrukturUnit>[
+          StrukturUnit(id: 1, name: 'IT'),
+          StrukturUnit(id: 2, name: 'HR'),
+        ],
+        departemen: const <StrukturUnit>[
+          StrukturUnit(id: 10, name: 'Shared', divisionIds: <int>[1, 2]),
+        ],
+        jabatan: const <StrukturUnit>[],
+        karyawan: const <StrukturEmployeeInput>[],
+      );
+
+      final StrukturDivisi it =
+          hasil.firstWhere((StrukturDivisi d) => d.id == 1);
+      final StrukturDivisi hr =
+          hasil.firstWhere((StrukturDivisi d) => d.id == 2);
+      expect(it.departemen.map((StrukturDepartemen d) => d.nama),
+          <String>['Shared']);
+      expect(hr.departemen, isEmpty);
+      expect(it.departemen.single.divisionIds, <int>[1]);
+    });
+
     test('jabatan dengan id sama tidak terduplikasi', () {
       final List<StrukturDivisi> hasil = StrukturCompany.build(
         divisi: const <StrukturUnit>[

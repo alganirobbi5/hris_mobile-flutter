@@ -309,3 +309,36 @@
 - Menambahkan test pembacaan avatar pada data karyawan
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Struktur Company (Kelola Divisi & Departemen)
+
+**Ringkasan:** Menegaskan hierarki Divisi sebagai induk dan Departemen sebagai anak pada struktur company, serta menghapus tampilan departemen yang punya banyak divisi.
+
+#### Fixed
+- [x] Struktur company tidak lagi menampilkan departemen dengan beberapa divisi.
+
+#### Add
+- [x] Menambahkan test struktur untuk departemen dengan banyak relasi divisi.
+
+#### UI Update
+- [x] Node departemen hanya menampilkan satu divisi induk.
+- [x] Daftar departemen hanya menampilkan satu chip divisi induk.
+
+#### Logic Update
+- [x] Parsing data organisasi menyimpan satu divisi induk utama per departemen.
+- [x] Pohon struktur menempatkan setiap departemen hanya di bawah satu divisi.
+
+#### Backend Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- Tidak ada perubahan pada bagian ini.
+
+**Commit terkait:**
+- Memastikan struktur company memakai divisi sebagai induk departemen
+
+---

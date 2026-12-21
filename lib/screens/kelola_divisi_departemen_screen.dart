@@ -101,13 +101,19 @@ class _OrgItem {
         json['nama_divisi'] ??
         json['divisi_name'] ??
         json['division']);
+    // Divisi adalah induk departemen: simpan satu induk utama saja agar
+    // tampilan dan form tidak lagi menampilkan departemen dengan banyak divisi.
+    final int? primaryDivisionId =
+        divisionIds.isNotEmpty ? divisionIds.first : divisionId;
     return _OrgItem(
       id: id,
       name: name,
       description: description,
-      divisionId: divisionIds.isNotEmpty ? divisionIds.first : divisionId,
+      divisionId: primaryDivisionId,
       divisionName: divisionName,
-      divisionIds: divisionIds,
+      divisionIds: primaryDivisionId != null && primaryDivisionId > 0
+          ? <int>[primaryDivisionId]
+          : const <int>[],
     );
   }
 }
@@ -978,25 +984,16 @@ class _KelolaDivisiDepartemenScreenState
   }
 
   Widget _buildDivisionChips(_OrgItem item) {
-    final List<String> names = <String>[];
-    if (item.divisionIds.isNotEmpty) {
-      names.addAll(
-        item.divisionIds
-            .map(_divisionNameById)
-            .where((String n) => n.trim().isNotEmpty),
-      );
+    String nama = '';
+    final int? primary = item.divisionId ??
+        (item.divisionIds.isNotEmpty ? item.divisionIds.first : null);
+    if (primary != null && primary > 0) {
+      nama = _divisionNameById(primary);
     }
-    if (names.isEmpty && item.divisionName.isNotEmpty) {
-      for (final String part in item.divisionName.split(RegExp(r'[,;|]'))) {
-        final String n = part.trim();
-        if (n.isNotEmpty && !names.contains(n)) names.add(n);
-      }
+    if (nama.isEmpty && item.divisionName.isNotEmpty) {
+      nama = item.divisionName.split(RegExp(r'[,;|]')).first.trim();
     }
-    if (names.isEmpty && item.divisionId != null) {
-      final String n = _divisionNameById(item.divisionId);
-      if (n.isNotEmpty) names.add(n);
-    }
-    if (names.isEmpty) {
+    if (nama.isEmpty) {
       return const Text(
         'Tanpa Divisi',
         style: TextStyle(
@@ -1006,44 +1003,25 @@ class _KelolaDivisiDepartemenScreenState
         ),
       );
     }
-    final List<String> tampil = names.take(3).toList();
-    final int sisa = names.length - tampil.length;
     return Wrap(
       spacing: 6,
       runSpacing: 6,
       children: <Widget>[
-        for (final String name in tampil)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.07),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              name,
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primary,
-              ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.07),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            nama,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: AppColors.primary,
             ),
           ),
-        if (sisa > 0)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: AppColors.field,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              '+$sisa',
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
+        ),
       ],
     );
   }
@@ -1737,8 +1715,6 @@ class _KelolaDivisiDepartemenScreenState
           expanded: expanded,
           onToggle: () => _toggleStruktur(key),
           chips: <String>[
-            if (dept.divisionIds.length > 1)
-              '${dept.divisionIds.length} divisi terkait',
             '$jumlahJabatan jabatan',
           ],
         ),
