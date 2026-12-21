@@ -763,22 +763,6 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
                   ],
                 ),
               ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  selected.statusAktif ? 'Aktif' : 'Nonaktif',
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
             ],
           ),
           if (selected.email.isNotEmpty) ...<Widget>[
@@ -1171,30 +1155,6 @@ class _KaryawanPickerSheetState extends State<_KaryawanPickerSheet> {
                                       ],
                                     ),
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: (item.statusAktif
-                                              ? AppColors.success
-                                              : AppColors.textSecondary)
-                                          .withValues(alpha: 0.1),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      item.statusAktif ? 'Aktif' : 'Nonaktif',
-                                      style: TextStyle(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: item.statusAktif
-                                            ? AppColors.success
-                                            : AppColors.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
                                   const Icon(
                                     Icons.chevron_right_rounded,
                                     color: AppColors.textSecondary,
