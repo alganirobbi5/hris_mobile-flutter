@@ -49,6 +49,7 @@
 - [x] Foto profil disinkronkan antara halaman Edit Karyawan, server, dan halaman Profil.
 - [x] Build web (`web.zip`) diperbarui dan APK release dibangun ulang.
 - [x] Versi project dinaikkan ke 2.9.8+30.
+- [x] Build web diperbarui ke versi 2.9.8 (build 30) dan `web.zip` dibuat ulang.
 
 **Commit terkait:**
 - Menghapus badge status aktif di halaman edit karyawan
@@ -66,6 +67,7 @@
 - Menambahkan pengelolaan departemen pada edit divisi dan menyederhanakan edit departemen
 - Menaikkan versi project ke 2.9.8
 - Menangani sesi akun yang dipakai di perangkat lain
+- Memperbarui build web ke versi 2.9.8
 - Backend: Mendukung periode resign, lampiran surat, dan persetujuan leader
 - Backend: Menampilkan PDF dan teks secara inline pada lampiran
 - Backend: Mengirim foto profil karyawan pada data karyawan
