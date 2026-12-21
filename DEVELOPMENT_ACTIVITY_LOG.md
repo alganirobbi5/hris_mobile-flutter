@@ -64,6 +64,7 @@
 - [x] Versi project dinaikkan ke 2.9.8+30.
 - [x] Build web diperbarui ke versi 2.9.8 (build 30) dan `web.zip` dibuat ulang.
 - [x] APK release dan web dibangun ulang setelah fitur penanda BOD.
+- [x] APK release dan web dibangun ulang setelah penghapusan menu hapus karyawan.
 
 **Commit terkait:**
 - Menghapus badge status aktif di halaman edit karyawan
@@ -88,6 +89,7 @@
 - Menambahkan jenis kelamin pada form edit karyawan
 - Menambahkan pengajuan resign untuk akun HR
 - Menghapus menu hapus karyawan di HR
+- Memperbarui build web setelah penghapusan menu hapus karyawan
 - Backend: Mendukung periode resign, lampiran surat, dan persetujuan leader
 - Backend: Menampilkan PDF dan teks secara inline pada lampiran
 - Backend: Mengirim foto profil karyawan pada data karyawan
