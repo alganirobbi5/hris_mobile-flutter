@@ -182,3 +182,35 @@
 - Membuka semua lampiran lewat browser atau tab web baru
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Build Web
+
+**Ringkasan:** Membangun ulang versi web dari kode Flutter terbaru agar seluruh fitur dan tampilan web sama dengan aplikasi Flutter, lalu memperbarui arsip `web.zip`.
+
+#### Fixed
+- Tidak ada perubahan pada bagian ini.
+
+#### Add
+- Tidak ada perubahan pada bagian ini.
+
+#### UI Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Logic Update
+- Tidak ada perubahan pada bagian ini (hanya artefak build, bukan kode sumber).
+
+#### Backend Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- [x] Memperbarui artefak `build/web` dari hasil `flutter build web` terbaru.
+- [x] Membuat ulang `web.zip` dari hasil build terbaru agar siap dideploy.
+
+**Commit terkait:**
+- Menyamakan build web dengan kode Flutter terbaru
+
+---
