@@ -28,6 +28,7 @@ void main() {
       'is_active': 1,
       'division_name': 'Operasional',
       'department_name': 'IT',
+      'avatar': 'storage/profil/andi.jpg',
     });
     expect(item.id, 7);
     expect(item.username, 'andi.hr');
@@ -37,6 +38,7 @@ void main() {
     expect(item.statusAktif, isTrue);
     expect(item.divisi, 'Operasional');
     expect(item.departemen, 'IT');
+    expect(item.avatar, 'storage/profil/andi.jpg');
   });
 
   test('divisi dan departemen kosong saat backend mengirim tanda minus', () {

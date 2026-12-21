@@ -278,3 +278,34 @@
 - Menyamakan pemilih karyawan resign dengan pencarian di edit karyawan
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Edit Karyawan
+
+**Ringkasan:** Memperbaiki foto profil karyawan yang kembali ke default setelah halaman dibuka ulang, dan memastikan foto profil setiap karyawan tampil di daftar.
+
+#### Fixed
+- [x] Foto profil yang diunggah HR tidak lagi kembali ke default saat halaman Edit Karyawan dibuka ulang.
+
+#### Add
+- [x] Menambahkan test pembacaan field avatar pada data karyawan.
+
+#### UI Update
+- [x] Daftar pilih karyawan dan kartu karyawan terpilih menampilkan foto profil masing-masing karyawan dari server.
+
+#### Logic Update
+- [x] Data karyawan sekarang membawa nilai avatar pada setiap pemuatan ulang.
+
+#### Backend Update
+- [x] `employees.php` mengirim `u.avatar` dan memetakannya sebagai `avatar`/`avatar_url` pada respons karyawan.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- [x] Menghubungkan penyimpanan avatar di `users.avatar` dengan tampilan daftar karyawan di aplikasi.
+
+**Commit terkait:**
+- Menambahkan test pembacaan avatar pada data karyawan
+
+---
