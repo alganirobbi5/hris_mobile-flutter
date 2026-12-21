@@ -37,6 +37,11 @@ class AppToast {
     final String trimmed = message.trim();
     if (trimmed.isEmpty) return;
     final String lower = trimmed.toLowerCase();
+    if (lower.contains('perangkat lain') || lower.contains('di loginkan')) {
+      // Akun dipakai di perangkat lain: tampilkan dialog lalu ke halaman login.
+      AppSession.handleSessionExpired(message: trimmed, perangkatLain: true);
+      return;
+    }
     if (lower.contains('sesi login berakhir') || lower.contains('session expired') || lower.contains('token tidak valid')) {
       AppSession.handleSessionExpired(message: trimmed);
       return;

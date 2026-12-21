@@ -10,6 +10,7 @@
 #### Fixed
 - [x] Foto profil karyawan tidak kembali ke default setelah halaman Edit Karyawan dibuka ulang.
 - [x] Foto profil di halaman Profil sendiri tidak lagi memakai cache lama saat server sudah punya foto terbaru.
+- [x] Akun yang dipakai di perangkat lain menampilkan dialog OK lalu langsung diarahkan ke halaman login.
 - [x] Struktur company tidak lagi menampilkan departemen yang punya beberapa divisi.
 
 #### Add
@@ -64,6 +65,7 @@
 - Menyinkronkan foto profil karyawan dengan server
 - Menambahkan pengelolaan departemen pada edit divisi dan menyederhanakan edit departemen
 - Menaikkan versi project ke 2.9.8
+- Menangani sesi akun yang dipakai di perangkat lain
 - Backend: Mendukung periode resign, lampiran surat, dan persetujuan leader
 - Backend: Menampilkan PDF dan teks secara inline pada lampiran
 - Backend: Mengirim foto profil karyawan pada data karyawan
