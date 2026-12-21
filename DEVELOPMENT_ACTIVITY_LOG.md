@@ -148,3 +148,37 @@
 - Menambahkan alur resign berperiode dengan lampiran dan persetujuan leader
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Semua fitur lampiran (Pratinjau Lampiran)
+
+**Ringkasan:** Membuka lampiran server melalui browser eksternal (Chrome di perangkat) atau tab web baru agar jenis file tampil langsung sesuai dukungan browser.
+
+#### Fixed
+- Tidak ada perubahan pada bagian ini.
+
+#### Add
+- [x] Menambahkan helper `bukaLampiranDiBrowser` untuk membuka lampiran di browser/tab baru.
+- [x] Menambahkan test helper peluncur lampiran.
+
+#### UI Update
+- [x] Mengetuk lampiran kini membuka browser eksternal di perangkat dan tab baru di web.
+- [x] Tombol lihat pada daftar lampiran memakai jalur pembukaan yang sama.
+
+#### Logic Update
+- [x] Semua pembukaan lampiran remote dialihkan lewat helper browser sebelum jatuh ke pratinjau dalam aplikasi.
+- [x] File lokal yang belum diunggah (data URL) tetap memakai pratinjau dalam aplikasi karena browser tidak bisa mengaksesnya.
+
+#### Backend Update
+- [x] `lampiran_file.php` mengirim PDF dan teks dengan `Content-Disposition: inline` agar tampil langsung di Chrome.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- [x] Menyatukan alur buka lampiran dari `LampiranPreview`, `LampiranDaftar`, dan `LampiranViewer`.
+
+**Commit terkait:**
+- Membuka semua lampiran lewat browser atau tab web baru
+
+---

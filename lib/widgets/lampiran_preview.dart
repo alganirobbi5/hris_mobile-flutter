@@ -14,6 +14,7 @@ import '../config/api_config.dart';
 import '../models/lampiran_pengumuman.dart';
 import '../services/app_session.dart';
 import '../theme/app_theme.dart';
+import '../utils/attachment_launcher.dart';
 import '../utils/platform_file_io.dart' as platform_file;
 import '../widgets/app_toast.dart';
 
@@ -162,9 +163,8 @@ class LampiranPreview extends StatelessWidget {
   }
 
   Future<void> _bukaPenuh(BuildContext context) {
-    if (!lampiran.isImage && !lampiran.isVideo) {
-      return unduh(lampiran, context: context);
-    }
+    // Semua lampiran server dibuka di browser/tab web baru agar jenis file
+    // (foto, PDF, dokumen) tampil langsung sesuai dukungan browser.
     return bukaLampiran(context, lampiran: lampiran, shareText: shareText);
   }
 
@@ -174,11 +174,19 @@ class LampiranPreview extends StatelessWidget {
     String? shareText,
     NavigatorState? navigator,
   }) async {
-    final NavigatorState nav = navigator ?? Navigator.of(context!);
+    final NavigatorState? nav =
+        navigator ?? (context == null ? null : Navigator.of(context));
+    // Coba buka di browser eksternal / tab baru terlebih dahulu.
+    final String? urlBrowser = lampiran.previewUrl();
+    if (urlBrowser != null && urlBrowser.isNotEmpty) {
+      if (await bukaLampiranDiBrowser(urlBrowser)) return;
+    }
+
     final String? resolvedUrl = lampiran.previewUrl();
     final Uint8List? decodedBytes = lampiran.decodeBytes();
 
     if (lampiran.isImage) {
+      if (nav == null) return;
       if (decodedBytes == null &&
           (resolvedUrl == null || resolvedUrl.isEmpty)) {
         AppToast.warning('Pratinjau gambar tidak tersedia.');
@@ -196,6 +204,7 @@ class LampiranPreview extends StatelessWidget {
       return;
     }
     if (lampiran.isVideo) {
+      if (nav == null) return;
       if ((resolvedUrl == null || resolvedUrl.isEmpty) &&
           (decodedBytes == null || decodedBytes.isEmpty)) {
         AppToast.warning('Pratinjau video tidak tersedia.');
@@ -219,6 +228,7 @@ class LampiranPreview extends StatelessWidget {
       AppToast.warning('Dokumen tidak tersedia.');
       return;
     }
+    if (context != null && !context.mounted) return;
     await unduh(lampiran, context: context);
   }
 
