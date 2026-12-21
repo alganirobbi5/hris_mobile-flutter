@@ -5,6 +5,7 @@ import '../theme/app_theme.dart';
 import '../widgets/badge_dot.dart';
 import '../widgets/glass_app_bar.dart';
 import 'approval_cuti_screen.dart';
+import 'approval_resign_screen.dart';
 import 'hr_ticket_screen.dart';
 import 'company_regulation_screen.dart';
 import 'medical_claim_screen.dart';
@@ -139,6 +140,18 @@ class MenuLainnyaScreen extends StatelessWidget {
                 ),
               ),
             ),
+            if (isLeader || AppSession.isLeader)
+              _buildMenuCard(
+                context: context,
+                icon: Icons.how_to_reg_outlined,
+                label: 'Persetujuan Resign',
+                subtitle: 'Tinjau pengajuan resign dari karyawan',
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ApprovalResignScreen(),
+                  ),
+                ),
+              ),
             if (isLeader || AppSession.isLeader)
               _buildMenuCard(
                 context: context,

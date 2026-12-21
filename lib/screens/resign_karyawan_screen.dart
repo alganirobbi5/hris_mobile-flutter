@@ -6,7 +6,9 @@ import '../theme/app_theme.dart';
 import '../widgets/animated_empty_state.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
+import '../widgets/lampiran_preview.dart';
 import '../widgets/section_card.dart';
+import 'tambah_resign_screen.dart';
 
 /// Halaman HR untuk memantau log pengajuan resign dan mengelola karyawan
 /// yang sudah resign.
@@ -110,6 +112,8 @@ class _ResignKaryawanScreenState extends State<ResignKaryawanScreen> {
 
   String _statusLabel(String status) {
     switch (status) {
+      case 'pending_leader':
+        return 'Menunggu Leader';
       case 'approved':
         return 'Disetujui';
       case 'rejected':
@@ -118,6 +122,17 @@ class _ResignKaryawanScreenState extends State<ResignKaryawanScreen> {
         return 'Dibatalkan';
       default:
         return 'Menunggu HR';
+    }
+  }
+
+  Future<void> _tambahResign() async {
+    final bool? tersimpan = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => const TambahResignScreen(),
+      ),
+    );
+    if (tersimpan == true && mounted) {
+      await _fetchSemua();
     }
   }
 
@@ -295,15 +310,62 @@ class _ResignKaryawanScreenState extends State<ResignKaryawanScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Tanggal resign: ${item.resignDate.isEmpty ? '-' : item.resignDate}',
+              'Periode resign: ${item.periodeLabel}',
               style: const TextStyle(
                 fontSize: 12,
                 color: AppColors.textSecondary,
               ),
             ),
+            if (item.hasAttachment)
+              InkWell(
+                onTap: () => LampiranViewer.buka(
+                  context,
+                  sumber: item.attachmentUrl,
+                  namaFile: item.attachmentLabel,
+                ),
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: <Widget>[
+                      const Icon(
+                        Icons.attach_file_rounded,
+                        size: 15,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          item.attachmentLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.open_in_new_rounded,
+                        size: 14,
+                        color: AppColors.primary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             if (item.reason.isNotEmpty)
               Text(
                 'Alasan: ${item.reason}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            if (item.leaderNote.isNotEmpty)
+              Text(
+                'Catatan Leader: ${item.leaderNote}',
                 style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.textSecondary,
@@ -317,7 +379,28 @@ class _ResignKaryawanScreenState extends State<ResignKaryawanScreen> {
                   color: AppColors.textSecondary,
                 ),
               ),
-            if (item.isPending) ...<Widget>[
+            if (item.isPendingLeader) ...<Widget>[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.pending.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text(
+                  'Menunggu persetujuan Leader/SLT sebelum diproses HR.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+            if (item.isWaitingHr) ...<Widget>[
               const SizedBox(height: 12),
               Row(
                 children: <Widget>[
@@ -511,6 +594,11 @@ class _ResignKaryawanScreenState extends State<ResignKaryawanScreen> {
       length: 2,
       child: Scaffold(
         appBar: const GlassAppBar(title: Text('Resign')),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _tambahResign,
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('Tambah Resign'),
+        ),
         body: SafeArea(
           top: false,
           child: Column(

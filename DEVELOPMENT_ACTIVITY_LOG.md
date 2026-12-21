@@ -106,3 +106,45 @@
 - Membalik hierarki form organisasi menjadi divisi induk dan departemen anak
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Resign (Pengajuan Resign, Resign HR, Persetujuan Resign)
+
+**Ringkasan:** Menambahkan periode resign, lampiran surat resign (foto/PDF), alur persetujuan Leader/SLT sebelum HR, dan pembuatan data resign oleh HR.
+
+#### Fixed
+- Tidak ada perubahan pada bagian ini.
+
+#### Add
+- [x] Menambahkan `TambahResignScreen` untuk HR membuat data resign karyawan lama.
+- [x] Menambahkan `ApprovalResignScreen` untuk Leader/SLT menyetujui atau menolak pengajuan resign.
+- [x] Menambahkan menu Persetujuan Resign di Menu Lainnya untuk Leader/SLT.
+- [x] Menambahkan test layanan resign untuk multipart, leader review, dan status menunggu leader.
+
+#### UI Update
+- [x] Menambahkan dua tanggal resign (mulai dan akhir periode notice) pada form karyawan dan form HR.
+- [x] Menambahkan pemilih lampiran surat resign (foto/PDF) pada form karyawan dan form HR.
+- [x] Menampilkan periode resign, nama lampiran, dan catatan Leader pada kartu pengajuan.
+- [x] Menambahkan tombol Tambah Resign di halaman Resign HR.
+- [x] Menampilkan status Menunggu Leader pada log pengajuan.
+
+#### Logic Update
+- [x] Alur resign: karyawan submit, Leader/SLT menyetujui, lalu HR memproses final.
+- [x] HR hanya dapat menyetujui atau menolak pengajuan yang sudah lolos persetujuan Leader.
+- [x] Data resign yang dibuat HR langsung berstatus final/disetujui.
+- [x] Pembatalan pengajuan tetap diizinkan selama status menunggu Leader atau HR.
+- [x] `ResignRequest` mendukung status `pending_leader`, periode resign, lampiran, dan catatan Leader.
+
+#### Backend Update
+- [x] `resign_requests.php` mendukung unggah lampiran multipart, periode resign, persetujuan Leader, dan pembuatan data oleh HR.
+
+#### Database Update
+- [x] Menambahkan kolom `resign_start_date`, `attachment`, `attachment_name`, `leader_id`, `leader_reviewed_at`, dan `leader_note` pada tabel `resign_requests` (dijalankan otomatis oleh endpoint).
+
+#### Integration Update
+- [x] Mengintegrasikan `ResignService` dengan `resign_requests.php` untuk unggah lampiran dan persetujuan dua tahap.
+
+**Commit terkait:**
+- Menambahkan alur resign berperiode dengan lampiran dan persetujuan leader
+
+---

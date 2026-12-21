@@ -56,7 +56,7 @@ void main() {
     expect(result.items.last.isApproved, isTrue);
   });
 
-  test('create mengirim alasan dan tanggal resign', () async {
+  test('create mengirim alasan dan periode resign', () async {
     Map<String, dynamic>? body;
     final http.Client client = MockClient((http.Request request) async {
       body = jsonDecode(request.body) as Map<String, dynamic>;
@@ -68,13 +68,94 @@ void main() {
 
     await ResignService.create(
       reason: 'Alasan pribadi',
+      resignStartDate: '2026-12-01',
       resignDate: '2026-12-31',
       client: client,
     );
 
     expect(body!['action'], 'create');
     expect(body!['reason'], 'Alasan pribadi');
+    expect(body!['resign_start_date'], '2026-12-01');
     expect(body!['resign_date'], '2026-12-31');
+    expect(body!.containsKey('employee_id'), isFalse);
+  });
+
+  test('create dengan lampiran memakai multipart dan employee_id HR', () async {
+    http.Request? terkirim;
+    final http.Client client = MockClient((http.Request request) async {
+      terkirim = request;
+      return http.Response(
+        jsonEncode(<String, dynamic>{'success': true}),
+        200,
+      );
+    });
+
+    await ResignService.create(
+      reason: 'Data resign lama',
+      resignStartDate: '2025-01-01',
+      resignDate: '2025-01-31',
+      employeeId: 7,
+      attachmentBytes: <int>[1, 2, 3],
+      attachmentName: 'surat.pdf',
+      attachmentMime: 'application/pdf',
+      client: client,
+    );
+
+    expect(terkirim!.method, 'POST');
+    expect(
+      terkirim!.headers['content-type'],
+      startsWith('multipart/form-data'),
+    );
+    final String body = latin1.decode(terkirim!.bodyBytes);
+    expect(body, contains('name="action"'));
+    expect(body, contains('create'));
+    expect(body, contains('name="resign_start_date"'));
+    expect(body, contains('2025-01-01'));
+    expect(body, contains('name="resign_date"'));
+    expect(body, contains('2025-01-31'));
+    expect(body, contains('name="employee_id"'));
+    expect(body, contains('name="attachment"; filename="surat.pdf"'));
+  });
+
+  test('leaderReview mengirim keputusan tahap leader', () async {
+    Map<String, dynamic>? body;
+    final http.Client client = MockClient((http.Request request) async {
+      body = jsonDecode(request.body) as Map<String, dynamic>;
+      return http.Response(
+        jsonEncode(<String, dynamic>{'success': true}),
+        200,
+      );
+    });
+
+    await ResignService.leaderReview(
+      id: 5,
+      approve: true,
+      client: client,
+    );
+
+    expect(body!['action'], 'leader_review');
+    expect(body!['id'], 5);
+    expect(body!['status'], 'pending');
+  });
+
+  test('status pending_leader menampilkan periode dan lampiran', () {
+    final ResignRequest item = ResignRequest.fromJson(<String, dynamic>{
+      'id': 9,
+      'status': 'pending_leader',
+      'resign_start_date': '2026-12-01',
+      'resign_date': '2026-12-31',
+      'attachment': 'storage/resign/surat.pdf',
+      'attachment_name': 'surat.pdf',
+      'leader_note': 'Sudah dicek',
+    });
+
+    expect(item.isPendingLeader, isTrue);
+    expect(item.isPending, isTrue);
+    expect(item.statusLabel, 'Menunggu Leader');
+    expect(item.periodeLabel, '2026-12-01 s/d 2026-12-31');
+    expect(item.hasAttachment, isTrue);
+    expect(item.attachmentLabel, 'surat.pdf');
+    expect(item.leaderNote, 'Sudah dicek');
   });
 
   test('review mengirim keputusan dan catatan HR', () async {

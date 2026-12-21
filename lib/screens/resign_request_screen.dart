@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../services/resign_service.dart';
@@ -6,6 +7,7 @@ import '../widgets/app_motion.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
+import '../widgets/lampiran_preview.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
 
@@ -18,14 +20,25 @@ class ResignRequestScreen extends StatefulWidget {
 }
 
 class _ResignRequestScreenState extends State<ResignRequestScreen> {
+  static const List<String> _allowedExtensions = <String>[
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'pdf',
+  ];
+
   final TextEditingController _reasonController = TextEditingController();
-  final TextEditingController _tanggalController = TextEditingController();
+  final TextEditingController _tanggalMulaiController = TextEditingController();
+  final TextEditingController _tanggalAkhirController = TextEditingController();
 
   bool _isLoading = true;
   bool _isSubmitting = false;
   String? _error;
   List<ResignRequest> _items = const <ResignRequest>[];
-  DateTime? _tanggalResign;
+  DateTime? _tanggalMulai;
+  DateTime? _tanggalAkhir;
+  PlatformFile? _lampiran;
 
   @override
   void initState() {
@@ -36,7 +49,8 @@ class _ResignRequestScreenState extends State<ResignRequestScreen> {
   @override
   void dispose() {
     _reasonController.dispose();
-    _tanggalController.dispose();
+    _tanggalMulaiController.dispose();
+    _tanggalAkhirController.dispose();
     super.dispose();
   }
 
@@ -81,19 +95,51 @@ class _ResignRequestScreenState extends State<ResignRequestScreen> {
         '${date.day.toString().padLeft(2, '0')}';
   }
 
-  Future<void> _pickTanggal() async {
+  Future<void> _pickTanggal({required bool mulai}) async {
     final DateTime now = DateTime.now();
+    final DateTime awal = _tanggalMulai ?? now;
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: _tanggalResign ?? now,
+      initialDate: (mulai ? _tanggalMulai : _tanggalAkhir) ?? awal,
       firstDate: now,
       lastDate: DateTime(now.year + 3),
     );
     if (picked == null) return;
     setState(() {
-      _tanggalResign = picked;
-      _tanggalController.text = _formatTanggal(picked);
+      if (mulai) {
+        _tanggalMulai = picked;
+        _tanggalMulaiController.text = _formatTanggal(picked);
+        if (_tanggalAkhir != null && _tanggalAkhir!.isBefore(picked)) {
+          _tanggalAkhir = null;
+          _tanggalAkhirController.clear();
+        }
+      } else {
+        _tanggalAkhir = picked;
+        _tanggalAkhirController.text = _formatTanggal(picked);
+      }
     });
+  }
+
+  Future<void> _pilihLampiran() async {
+    try {
+      final FilePickerResult? result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: _allowedExtensions,
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final PlatformFile file = result.files.first;
+      final String ext = file.name.contains('.')
+          ? file.name.split('.').last.toLowerCase()
+          : '';
+      if (!_allowedExtensions.contains(ext)) {
+        AppToast.error('Lampiran hanya boleh berupa foto atau PDF.');
+        return;
+      }
+      setState(() => _lampiran = file);
+    } catch (_) {
+      AppToast.error('Gagal membuka pemilih file.');
+    }
   }
 
   Future<void> _ajukan() async {
@@ -102,8 +148,12 @@ class _ResignRequestScreenState extends State<ResignRequestScreen> {
       AppToast.warning('Alasan resign wajib diisi (minimal 5 karakter)');
       return;
     }
-    if (_tanggalResign == null) {
-      AppToast.warning('Pilih tanggal resign terlebih dahulu');
+    if (_tanggalMulai == null || _tanggalAkhir == null) {
+      AppToast.warning('Pilih periode resign terlebih dahulu');
+      return;
+    }
+    if (_tanggalAkhir!.isBefore(_tanggalMulai!)) {
+      AppToast.warning('Tanggal akhir tidak boleh sebelum tanggal mulai');
       return;
     }
     final bool? yakin = await showDialog<bool>(
@@ -112,7 +162,8 @@ class _ResignRequestScreenState extends State<ResignRequestScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Kirim Pengajuan Resign?'),
         content: const Text(
-          'Pengajuan akan dikirim ke HR untuk diproses. Kamu masih bisa membatalkannya selama belum diproses.',
+          'Pengajuan akan dikirim ke Leader/SLT untuk disetujui, lalu diproses HR. '
+          'Kamu masih bisa membatalkannya selama belum diproses.',
         ),
         actions: <Widget>[
           TextButton(
@@ -132,13 +183,21 @@ class _ResignRequestScreenState extends State<ResignRequestScreen> {
     try {
       await ResignService.create(
         reason: alasan,
-        resignDate: _formatTanggal(_tanggalResign!),
+        resignStartDate: _formatTanggal(_tanggalMulai!),
+        resignDate: _formatTanggal(_tanggalAkhir!),
+        attachmentBytes: _lampiran?.bytes,
+        attachmentName: _lampiran?.name ?? '',
       );
       if (!mounted) return;
       AppToast.success('Pengajuan resign berhasil dikirim');
       _reasonController.clear();
-      _tanggalController.clear();
-      setState(() => _tanggalResign = null);
+      _tanggalMulaiController.clear();
+      _tanggalAkhirController.clear();
+      setState(() {
+        _tanggalMulai = null;
+        _tanggalAkhir = null;
+        _lampiran = null;
+      });
       await _fetch();
     } on ResignServiceException catch (e) {
       if (mounted) AppToast.error(e.message);
@@ -236,16 +295,67 @@ class _ResignRequestScreenState extends State<ResignRequestScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Tanggal resign: ${item.resignDate.isEmpty ? '-' : item.resignDate}',
+              'Periode resign: ${item.periodeLabel}',
               style: const TextStyle(
                 fontSize: 12,
                 color: AppColors.textSecondary,
               ),
             ),
+            if (item.hasAttachment) ...<Widget>[
+              const SizedBox(height: 6),
+              InkWell(
+                onTap: () => LampiranViewer.buka(
+                  context,
+                  sumber: item.attachmentUrl,
+                  namaFile: item.attachmentLabel,
+                ),
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: <Widget>[
+                      const Icon(
+                        Icons.attach_file_rounded,
+                        size: 15,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          item.attachmentLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.open_in_new_rounded,
+                        size: 14,
+                        color: AppColors.primary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             if (item.reason.isNotEmpty) ...<Widget>[
               const SizedBox(height: 4),
               Text(
                 'Alasan: ${item.reason}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+            if (item.leaderNote.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 4),
+              Text(
+                'Catatan Leader: ${item.leaderNote}',
                 style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.textSecondary,
@@ -354,12 +464,94 @@ class _ResignRequestScreenState extends State<ResignRequestScreen> {
                   ),
                   const SizedBox(height: 14),
                   AppTextField(
-                    label: 'Tanggal Resign',
-                    hint: 'Pilih tanggal',
-                    controller: _tanggalController,
+                    label: 'Tanggal Mulai Resign',
+                    hint: 'Awal periode notice',
+                    controller: _tanggalMulaiController,
+                    prefixIcon: Icons.event_available_outlined,
+                    readOnly: true,
+                    onTap: () => _pickTanggal(mulai: true),
+                  ),
+                  const SizedBox(height: 14),
+                  AppTextField(
+                    label: 'Tanggal Akhir Resign',
+                    hint: 'Tanggal efektif resign',
+                    controller: _tanggalAkhirController,
                     prefixIcon: Icons.event_outlined,
                     readOnly: true,
-                    onTap: _pickTanggal,
+                    onTap: () => _pickTanggal(mulai: false),
+                  ),
+                  const SizedBox(height: 14),
+                  InkWell(
+                    onTap: _pilihLampiran,
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 13,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.field,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: _lampiran == null
+                              ? Colors.transparent
+                              : AppColors.primary.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          const Icon(
+                            Icons.attach_file_rounded,
+                            size: 19,
+                            color: AppColors.textSecondary,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                const Text(
+                                  'Surat Resign (opsional)',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  _lampiran == null
+                                      ? 'Foto atau PDF surat yang sudah ditandatangani Leader'
+                                      : _lampiran!.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: _lampiran == null
+                                        ? AppColors.textSecondary
+                                        : AppColors.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_lampiran == null)
+                            const Icon(
+                              Icons.upload_file_rounded,
+                              color: AppColors.textSecondary,
+                            )
+                          else
+                            IconButton(
+                              onPressed: () =>
+                                  setState(() => _lampiran = null),
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                              color: AppColors.danger,
+                              tooltip: 'Hapus lampiran',
+                              visualDensity: VisualDensity.compact,
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 18),
                   PrimaryButton(
