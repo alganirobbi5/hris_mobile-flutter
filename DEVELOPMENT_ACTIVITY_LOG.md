@@ -29,6 +29,7 @@
 - [x] Foto profil karyawan tampil pada daftar karyawan dari server.
 - [x] Form edit Departemen hanya menampilkan field nama.
 - [x] Form edit karyawan HR menampilkan field Jenis Kelamin.
+- [x] Menu Hapus Karyawan dihapus dari halaman Update Karyawan HR.
 - [x] Node BOD di Struktur Company mengikuti jabatan yang ditandai HR, bukan daftar statis.
 - [x] Kartu jabatan menampilkan badge BOD.
 - [x] Form karyawan hanya memakai daftar divisi dan departemen dari database; daftar cadangan statis dihapus.
@@ -86,6 +87,7 @@
 - Menyambungkan pilihan divisi dan departemen dengan data database
 - Menambahkan jenis kelamin pada form edit karyawan
 - Menambahkan pengajuan resign untuk akun HR
+- Menghapus menu hapus karyawan di HR
 - Backend: Mendukung periode resign, lampiran surat, dan persetujuan leader
 - Backend: Menampilkan PDF dan teks secara inline pada lampiran
 - Backend: Mengirim foto profil karyawan pada data karyawan
