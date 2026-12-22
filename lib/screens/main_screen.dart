@@ -189,8 +189,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           label: 'Pengumuman',
         ),
         AppNavItem(
-          icon: Icons.settings_outlined,
-          activeIcon: Icons.settings_rounded,
+          icon: Icons.person_outline_rounded,
+          activeIcon: Icons.person_rounded,
           label: 'Settings',
         ),
       ];
@@ -222,14 +222,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       ),
       if (akses.isHr)
         const AppNavItem(
-          icon: Icons.settings_outlined,
-          activeIcon: Icons.settings_rounded,
+          icon: Icons.person_outline_rounded,
+          activeIcon: Icons.person_rounded,
           label: 'Settings',
         )
       else
         const AppNavItem(
-          icon: Icons.apps_outlined,
-          activeIcon: Icons.apps_rounded,
+          icon: Icons.person_outline_rounded,
+          activeIcon: Icons.person_rounded,
           label: 'Menu Lainnya',
         ),
     ];
@@ -253,8 +253,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         final List<Widget> screens = _screens(akses);
         final List<AppNavItem> navItems = _navItems(akses);
         final int index = _currentIndex < screens.length ? _currentIndex : 0;
-        final bool tampilProfilHeader =
-            akses.isSuperAdmin ? index != 1 : index != 4;
         _pageController ??= PageController(initialPage: index);
 
         return Scaffold(
@@ -274,7 +272,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                     _KeepAlivePage(child: screen),
                 ],
               ),
-              DashboardIdentityBadges(showProfile: tampilProfilHeader),
+              DashboardIdentityBadges(),
               Positioned(
                 left: 0,
                 right: 0,

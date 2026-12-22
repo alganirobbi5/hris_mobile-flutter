@@ -27,7 +27,7 @@
 1. **Hubungi Karyawan** dibuat lebih sederhana: kartu biasa berisi foto, nama, kontak, dan tombol chat.
 2. **Pengumuman:** HR bisa mengatur apakah pengumuman boleh dikomentari, dan jam komentar memakai format AM/PM.
 3. **Absen:** tampilan disederhanakan: peringatan "lewat jam masuk" dihapus, jam kerja masuk ke kartu utama, tombol **Detail Absen** menyatukan jam masuk/keluar/absen kedua/waktu kerja, lokasi dipadatkan dengan tombol Lokasi, dan **Menu Utama** berisi pintasan pengajuan dengan ikon emoji.
-4. **Settings:** profil dipindah ke dalam halaman Settings, menu fitur di bawahnya.
+4. **Profil:** tidak lagi tampil di header; kartu profil ada di halaman Settings dan Menu Lainnya, dan ikon tab terakhir diganti ikon profil.
 5. **Pin notifikasi** muncul di semua fitur dan lebih cepat tampil.
 6. **Pemberi persetujuan cuti/izin:** Head Divisi tampil paling atas, lalu SLT.
 7. **Ketua Divisi** bisa dipilih HR di master Divisi.

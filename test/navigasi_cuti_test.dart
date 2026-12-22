@@ -15,7 +15,6 @@ import 'package:hris_mobile/services/kuota_cuti_log_service.dart';
 import 'package:hris_mobile/services/leave_balance.dart';
 import 'package:hris_mobile/services/riwayat_cuti_service.dart';
 import 'package:hris_mobile/widgets/glass_bottom_nav.dart';
-import 'package:hris_mobile/widgets/profile_avatar_button.dart';
 import 'package:hris_mobile/widgets/status_badge.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -48,7 +47,6 @@ void main() {
       'Menu Lainnya',
       'Absen',
     ]);
-    expect(find.byType(ProfileAvatarButton), findsOneWidget);
   });
 
   testWidgets('halaman Cuti & Izin menyusunleader, libur, log, username, tombol, lalu riwayat', (

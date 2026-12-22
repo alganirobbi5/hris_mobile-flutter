@@ -2,14 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../services/company_profile.dart';
 import 'company_logo_badge.dart';
-import 'profile_avatar_button.dart';
 
 class DashboardIdentityBadges extends StatefulWidget {
-  const DashboardIdentityBadges({super.key, this.showProfile = true});
-
-  /// Profil bisa disembunyikan dari header, mis. di halaman Settings yang
-  /// menampilkan kartu profil di dalam halaman.
-  final bool showProfile;
+  const DashboardIdentityBadges({super.key});
 
   @override
   State<DashboardIdentityBadges> createState() =>
@@ -54,10 +49,6 @@ class _DashboardIdentityBadgesState extends State<DashboardIdentityBadges> {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 const CompanyLogoBadge(standalone: false),
-                if (widget.showProfile) ...<Widget>[
-                  const SizedBox(width: 8),
-                  const ProfileAvatarButton(standalone: false),
-                ],
               ],
             ),
             const SizedBox(height: 4),
