@@ -79,7 +79,7 @@ void main() {
     expect(find.text('Update Karyawan'), findsOneWidget);
   });
 
-  testWidgets('ID Card karyawan menampilkan No. HP dan Chat WhatsApp', (
+  testWidgets('Kartu karyawan menampilkan kontak dan Chat WhatsApp', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(900, 3600);
@@ -148,20 +148,15 @@ void main() {
     await pumpHinggaTenang(tester);
 
     expect(find.text('PT Contoh'), findsNothing);
-    // Tombol WhatsApp baru muncul setelah kartu dibalik.
-    expect(find.text('Chat WhatsApp'), findsNothing);
+    // Kontak langsung terlihat pada kartu sederhana.
+    expect(find.text('@andi.hr'), findsOneWidget);
+    expect(find.text('08123456789'), findsOneWidget);
+    expect(find.byTooltip('Chat WhatsApp'), findsNWidgets(3));
 
     expect(find.text('SLT'), findsNWidgets(2));
     expect(find.text('HR'), findsOneWidget);
     expect(find.text('EMPLOYEE'), findsOneWidget);
     expect(find.text('TEACHER'), findsNothing);
-
-    // Detail kontak ada di sisi belakang kartu (ketuk untuk membalik).
-    await tester.tap(find.text('Andi Pratama').first);
-    await pumpHinggaTenang(tester);
-    expect(find.text('@andi.hr'), findsOneWidget);
-    expect(find.text('08123456789'), findsWidgets);
-    expect(find.text('Chat WhatsApp'), findsOneWidget);
 
     final Finder kolomCari = find.byWidgetPredicate(
       (Widget widget) =>

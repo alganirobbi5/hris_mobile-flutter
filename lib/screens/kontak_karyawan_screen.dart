@@ -12,7 +12,6 @@ import '../theme/app_theme.dart';
 import '../utils/whatsapp_helper.dart';
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/glass_app_bar.dart';
-import '../widgets/kartu_karyawan_id.dart';
 
 class KontakKaryawanScreen extends StatefulWidget {
   const KontakKaryawanScreen({super.key, this.httpClient});
@@ -149,22 +148,156 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
     );
   }
 
+  String _inisial(String name) {
+    final List<String> parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((String p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
+    return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
+        .toUpperCase();
+  }
+
   Widget _buildKartu(KaryawanItem item) {
     final ProfileAvatarEntry katalog = _avatarCatalog(item);
     final ImageProvider avatar =
         _avatarProvider(item) ?? AssetImage(katalog.assetPath);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: KartuKaryawanId(
-        item: item,
-        avatarProvider: avatar,
-        onChat: item.mobileNo.isEmpty
-            ? null
-            : () => WhatsAppHelper.openChat(
-                  context,
-                  phone: item.mobileNo,
-                  message: 'Halo ${item.namaLengkap}, ',
+    final String nama =
+        item.namaLengkap.trim().isEmpty ? item.username : item.namaLengkap;
+    final String penempatan = <String>[
+      if (item.departemen.isNotEmpty) item.departemen,
+      if (item.divisi.isNotEmpty) item.divisi,
+    ].join(' • ');
+    final bool bisaChat = item.mobileNo.trim().isNotEmpty;
+
+    void chat() => WhatsAppHelper.openChat(
+          context,
+          phone: item.mobileNo,
+          message: 'Halo $nama, ',
+        );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: bisaChat ? chat : null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+            child: Row(
+              children: <Widget>[
+                ClipOval(
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Image(
+                      image: avatar,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        alignment: Alignment.center,
+                        color: AppColors.primary.withValues(alpha: 0.1),
+                        child: Text(
+                          _inisial(nama),
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Flexible(
+                            child: Text(
+                              nama,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              item.roleLabel,
+                              style: const TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (item.username.isNotEmpty)
+                        Text(
+                          '@${item.username}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      if (penempatan.isNotEmpty)
+                        Text(
+                          penempatan,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      if (bisaChat)
+                        Text(
+                          item.mobileNo,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (bisaChat)
+                  IconButton(
+                    tooltip: 'Chat WhatsApp',
+                    onPressed: chat,
+                    icon: const Icon(Icons.chat_outlined, size: 20),
+                    color: AppColors.primary,
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -269,57 +402,43 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
   }
 
   Widget _skeleton() {
-    final double lebar = MediaQuery.sizeOf(context).width.clamp(280.0, 520.0);
-    final double tinggi = lebar / 1.58;
     return ListView(
       physics: const NeverScrollableScrollPhysics(),
       children: <Widget>[
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 6; i++)
           Container(
-            height: tinggi,
-            margin: const EdgeInsets.only(bottom: 14),
-            padding: const EdgeInsets.all(14),
+            height: 68,
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: AppColors.field,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(color: AppColors.border),
             ),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Container(
-                  width: 66,
-                  height: 82,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
                     color: AppColors.border.withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(10),
+                    shape: BoxShape.circle,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Container(
                         width: 140,
-                        height: 12,
+                        height: 11,
                         decoration: _skeletonBar(),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 7),
                       Container(
                         width: 90,
-                        height: 9,
-                        decoration: _skeletonBar(),
-                      ),
-                      const SizedBox(height: 14),
-                      Container(
-                        width: double.infinity,
-                        height: 8,
-                        decoration: _skeletonBar(),
-                      ),
-                      const SizedBox(height: 6),
-                      Container(
-                        width: 160,
                         height: 8,
                         decoration: _skeletonBar(),
                       ),
@@ -481,7 +600,7 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
       controller: _scrollController,
       padding: const EdgeInsets.only(bottom: 90),
       itemCount: tampil.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 14),
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (BuildContext context, int index) {
         final KaryawanItem item = tampil[index];
         final int delay = (index > 6 ? 6 : index) * 40;
