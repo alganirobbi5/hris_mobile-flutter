@@ -111,19 +111,23 @@
 
 #### Add
 - [x] HR dapat mengatur izin komentar saat membuat atau mengedit pengumuman.
+- [x] HR dapat memilih Ketua Divisi pada form Divisi.
 
 #### UI Update
 - [x] Kartu di halaman Hubungi Karyawan disederhanakan menjadi kartu daftar biasa (avatar, nama, role, kontak, tombol chat).
 - [x] Form pengumuman menampilkan switch "Izinkan Komentar".
+- [x] Struktur Company dan kartu Divisi menampilkan nama Ketua Divisi.
 
 #### Logic Update
 - [x] Tombol komentar disembunyikan bila izin komentar dinonaktifkan.
 
 #### Backend Update
 - [x] `pengumuman.php`, `tambah_pengumuman.php`, dan `edit_pengumuman.php` mendukung pengaturan `allow_comments`.
+- [x] `divisions.php` dan `CompanyMasterService` menyimpan serta mengirim data Ketua Divisi.
 
 #### Database Update
 - [x] Menambahkan kolom `allow_comments` pada tabel `notices` (otomatis oleh endpoint pengumuman).
+- [x] Menambahkan kolom `head_employee_id` pada tabel `divisions` (otomatis oleh endpoint `divisions.php`).
 
 #### Integration Update
 - [x] Build web diperbarui setelah penyederhanaan kartu Hubungi Karyawan.
@@ -133,5 +137,7 @@
 - Memperbarui build web setelah penyederhanaan kartu Hubungi Karyawan
 - Menambahkan pengaturan izin komentar pada pengumuman
 - Backend: Mendukung pengaturan izin komentar pada pengumuman
+- Menambahkan ketua divisi pada struktur company
+- Backend: Menyimpan ketua divisi pada master divisi
 
 ---

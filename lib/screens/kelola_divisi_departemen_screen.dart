@@ -11,6 +11,7 @@ import '../theme/app_theme.dart';
 import '../widgets/animated_empty_state.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/glass_app_bar.dart';
+import '../widgets/karyawan_picker_sheet.dart';
 
 class _OrgItem {
   const _OrgItem({
@@ -21,6 +22,8 @@ class _OrgItem {
     this.divisionName = '',
     this.divisionIds = const <int>[],
     this.isBod = false,
+    this.headEmployeeId,
+    this.headName = '',
   });
 
   final int id;
@@ -30,6 +33,8 @@ class _OrgItem {
   final String divisionName;
   final List<int> divisionIds;
   final bool isBod;
+  final int? headEmployeeId;
+  final String headName;
 
   factory _OrgItem.fromJson(Map<String, dynamic> json) {
     int? toInt(dynamic v) {
@@ -122,6 +127,11 @@ class _OrgItem {
           ? <int>[primaryDivisionId]
           : const <int>[],
       isBod: isBod,
+      headEmployeeId:
+          toInt(json['head_employee_id'] ?? json['ketua_employee_id']),
+      headName: toText(
+        json['head_name'] ?? json['ketua_name'] ?? json['head_username'],
+      ),
     );
   }
 }
@@ -889,6 +899,13 @@ class _KelolaDivisiDepartemenScreenState
     }
     return '';
   }
+  String _ketuaDivisi(int id) {
+    for (final _OrgItem d in _divisi) {
+      if (d.id == id && d.headName.trim().isNotEmpty) return d.headName.trim();
+    }
+    return '';
+  }
+
   String _divisionNamesByIds(List<int> ids) {
     final List<String> names = <String>[];
     for (final int id in ids) {
@@ -911,6 +928,8 @@ class _KelolaDivisiDepartemenScreenState
     List<int> selectedDepartmentIds = <int>[];
     final List<String> departemenBaru = <String>[];
     bool isBod = item?.isBod ?? false;
+    int? selectedHeadId = item?.headEmployeeId;
+    String headNama = item?.headName ?? '';
     if (isDivisi && isEdit && item.id > 0) {
       selectedDepartmentIds = _departemen
           .where(
@@ -994,6 +1013,89 @@ class _KelolaDivisiDepartemenScreenState
                       autofocus: !isEdit,
                       decoration: _fieldDecoration('Nama $label'),
                     ),
+                    if (isDivisi) ...<Widget>[
+                      const SizedBox(height: 14),
+                      InkWell(
+                        onTap: () async {
+                          final KaryawanItem? dipilih =
+                              await showKaryawanPicker(
+                            context,
+                            items: _karyawan,
+                            title: 'Pilih Ketua Divisi',
+                            subtitle:
+                                'Cari nama, username, atau NIK karyawan.',
+                          );
+                          if (dipilih == null) return;
+                          setDialogState(() {
+                            selectedHeadId = dipilih.id;
+                            headNama = dipilih.namaLengkap.isEmpty
+                                ? dipilih.username
+                                : dipilih.namaLengkap;
+                          });
+                        },
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 13,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.field,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: headNama.isEmpty
+                                  ? Colors.transparent
+                                  : AppColors.primary.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              const Icon(
+                                Icons.badge_outlined,
+                                size: 19,
+                                color: AppColors.textSecondary,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  headNama.isEmpty
+                                      ? 'Pilih Ketua Divisi'
+                                      : headNama,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: headNama.isEmpty
+                                        ? FontWeight.w500
+                                        : FontWeight.w700,
+                                    color: headNama.isEmpty
+                                        ? AppColors.textSecondary
+                                        : AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                              if (headNama.isNotEmpty)
+                                InkWell(
+                                  onTap: () => setDialogState(() {
+                                    selectedHeadId = null;
+                                    headNama = '';
+                                  }),
+                                  child: const Icon(
+                                    Icons.close_rounded,
+                                    size: 18,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                )
+                              else
+                                const Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  color: AppColors.textSecondary,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                     if (isJabatan) ...<Widget>[
                       const SizedBox(height: 6),
                       SwitchListTile(
@@ -1251,6 +1353,8 @@ class _KelolaDivisiDepartemenScreenState
       if (isEdit && item.id > 0) body['id'] = item.id;
       if (isDivisi) {
         body['divisi'] = name;
+        body['head_employee_id'] = selectedHeadId ?? 0;
+        body['ketua_employee_id'] = selectedHeadId ?? 0;
       } else if (isJabatan) {
         body['title'] = name;
         body['jabatan'] = name;
@@ -1449,6 +1553,19 @@ class _KelolaDivisiDepartemenScreenState
                               fontSize: 11.5,
                               height: 1.4,
                               color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                        if (isDivisi && item.headName.trim().isNotEmpty) ...<Widget>[
+                          const SizedBox(height: 3),
+                          Text(
+                            'Ketua: ${item.headName}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
                             ),
                           ),
                         ],
@@ -2168,6 +2285,7 @@ class _KelolaDivisiDepartemenScreenState
   Widget _buildDivisiNode(StrukturDivisi divisi) {
     final String key = _divisiKey(divisi);
     final bool expanded = _expandedStruktur.contains(key);
+    final String ketua = _ketuaDivisi(divisi.id);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -2175,8 +2293,11 @@ class _KelolaDivisiDepartemenScreenState
           icon: Icons.account_tree_rounded,
           accent: AppColors.primary,
           title: divisi.nama,
-          subtitle:
-              '${divisi.departemen.length} departemen • ${divisi.jumlahKaryawan} karyawan',
+          subtitle: <String>[
+            if (ketua.isNotEmpty) 'Ketua: $ketua',
+            '${divisi.departemen.length} departemen',
+            '${divisi.jumlahKaryawan} karyawan',
+          ].join(' • '),
           expanded: expanded,
           onToggle: () => _toggleStruktur(key),
         ),
