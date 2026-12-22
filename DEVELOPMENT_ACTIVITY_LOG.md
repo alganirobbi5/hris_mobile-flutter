@@ -5,7 +5,7 @@
 ### Project: hris_mobile
 **Modul/Halaman:** Edit Karyawan, Kelola Divisi & Departemen, Resign, Lampiran
 
-**Ringkasan:** Pengerjaan fitur, perbaikan, dan build HRIS Mobile pada hari ini: pengelolaan foto profil karyawan, hierarki organisasi, alur resign, pembukaan lampiran, serta build APK dan web.
+**Ringkasan:** Pengerjaan fitur, perbaikan, dan build HRIS Mobile: pengelolaan foto profil karyawan, hierarki organisasi, alur resign, pembukaan lampiran, serta build APK dan web.
 
 #### Fixed
 - [x] Foto profil karyawan tidak kembali ke default setelah halaman Edit Karyawan dibuka ulang.
@@ -20,7 +20,6 @@
 - [x] Form edit Divisi dapat menambah banyak Departemen (pilih dari daftar atau nama baru).
 - [x] HR dapat menandai jabatan sebagai BOD dari form Jabatan.
 - [x] HR dapat mengajukan resign untuk akunnya sendiri dari menu Settings.
-- [x] HR dapat mengatur izin komentar saat membuat atau mengedit pengumuman.
 
 #### UI Update
 - [x] Badge status aktif di halaman Edit Karyawan dihapus.
@@ -31,8 +30,6 @@
 - [x] Form edit Departemen hanya menampilkan field nama.
 - [x] Form edit karyawan HR menampilkan field Jenis Kelamin.
 - [x] Menu Hapus Karyawan dihapus dari halaman Update Karyawan HR.
-- [x] Kartu di halaman Hubungi Karyawan disederhanakan menjadi kartu daftar biasa (avatar, nama, role, kontak, tombol chat).
-- [x] Form pengumuman menampilkan switch "Izinkan Komentar" dan tombol komentar disembunyikan bila dinonaktifkan.
 - [x] Node BOD di Struktur Company mengikuti jabatan yang ditandai HR, bukan daftar statis.
 - [x] Kartu jabatan menampilkan badge BOD.
 - [x] Form karyawan hanya memakai daftar divisi dan departemen dari database; daftar cadangan statis dihapus.
@@ -55,12 +52,10 @@
 - [x] `designations.php` menyimpan penanda `is_bod` dan hanya HR yang boleh mengubahnya.
 - [x] `employees.php` mengirim nilai `gender` dan menerimanya saat HR mengubah karyawan.
 - [x] `resign_requests.php` mendukung `scope=me` agar daftar self-service hanya berisi pengajuan sendiri.
-- [x] `pengumuman.php`, `tambah_pengumuman.php`, dan `edit_pengumuman.php` mendukung pengaturan `allow_comments`.
 
 #### Database Update
 - [x] Menambahkan kolom periode resign, lampiran, dan catatan Leader pada tabel `resign_requests` (otomatis oleh endpoint).
 - [x] Menambahkan kolom `is_bod` pada tabel jabatan (otomatis oleh endpoint `designations.php`).
-- [x] Menambahkan kolom `allow_comments` pada tabel `notices` (otomatis oleh endpoint pengumuman).
 
 #### Integration Update
 - [x] Lampiran diarahkan ke browser eksternal/tab baru lewat `url_launcher`.
@@ -70,7 +65,6 @@
 - [x] Build web diperbarui ke versi 2.9.8 (build 30) dan `web.zip` dibuat ulang.
 - [x] APK release dan web dibangun ulang setelah fitur penanda BOD.
 - [x] APK release dan web dibangun ulang setelah penghapusan menu hapus karyawan.
-- [x] Build web diperbarui setelah penyederhanaan kartu Hubungi Karyawan.
 
 **Commit terkait:**
 - Menghapus badge status aktif di halaman edit karyawan
@@ -96,11 +90,48 @@
 - Menambahkan pengajuan resign untuk akun HR
 - Menghapus menu hapus karyawan di HR
 - Memperbarui build web setelah penghapusan menu hapus karyawan
-- Menyederhanakan kartu Hubungi Karyawan
-- Memperbarui build web setelah penyederhanaan kartu Hubungi Karyawan
-- Menambahkan pengaturan izin komentar pada pengumuman
 - Backend: Mendukung periode resign, lampiran surat, dan persetujuan leader
 - Backend: Menampilkan PDF dan teks secara inline pada lampiran
 - Backend: Mengirim foto profil karyawan pada data karyawan
+- Backend: Menyimpan penanda BOD pada master jabatan
+- Backend: Mendukung daftar resign milik sendiri untuk akun HR
+- Backend: Mengirim data jenis kelamin pada karyawan
+
+---
+
+## 22 Desember 2026
+
+### Project: hris_mobile
+**Modul/Halaman:** Hubungi Karyawan, Pengumuman
+
+**Ringkasan:** Penyederhanaan kartu Hubungi Karyawan dan penambahan pengaturan izin komentar pada pengumuman.
+
+#### Fixed
+- Tidak ada perubahan pada bagian ini.
+
+#### Add
+- [x] HR dapat mengatur izin komentar saat membuat atau mengedit pengumuman.
+
+#### UI Update
+- [x] Kartu di halaman Hubungi Karyawan disederhanakan menjadi kartu daftar biasa (avatar, nama, role, kontak, tombol chat).
+- [x] Form pengumuman menampilkan switch "Izinkan Komentar".
+
+#### Logic Update
+- [x] Tombol komentar disembunyikan bila izin komentar dinonaktifkan.
+
+#### Backend Update
+- [x] `pengumuman.php`, `tambah_pengumuman.php`, dan `edit_pengumuman.php` mendukung pengaturan `allow_comments`.
+
+#### Database Update
+- [x] Menambahkan kolom `allow_comments` pada tabel `notices` (otomatis oleh endpoint pengumuman).
+
+#### Integration Update
+- [x] Build web diperbarui setelah penyederhanaan kartu Hubungi Karyawan.
+
+**Commit terkait:**
+- Menyederhanakan kartu Hubungi Karyawan
+- Memperbarui build web setelah penyederhanaan kartu Hubungi Karyawan
+- Menambahkan pengaturan izin komentar pada pengumuman
+- Backend: Mendukung pengaturan izin komentar pada pengumuman
 
 ---
