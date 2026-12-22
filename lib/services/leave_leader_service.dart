@@ -158,6 +158,44 @@ class LeaveLeaderService {
     revision.value = revision.value + 1;
   }
 
+  /// Employee ID yang tercatat sebagai Ketua/Head Divisi pada master divisi.
+  static Future<Set<int>> fetchDivisionHeadEmployeeIds({
+    http.Client? client,
+  }) async {
+    final bool ownsClient = client == null;
+    final http.Client httpClient = client ?? http.Client();
+    try {
+      final String? token = await AppSession.resolveToken();
+      final http.Response response = await httpClient
+          .get(
+            ApiConfig.uri('divisions.php'),
+            headers: ApiConfig.authHeaders(token),
+          )
+          .timeout(ApiConfig.requestTimeout);
+      if (response.statusCode != 200) return <int>{};
+      final dynamic decoded = jsonDecode(response.body);
+      dynamic raw = decoded;
+      if (decoded is Map<String, dynamic>) {
+        raw = decoded['data'] ?? decoded['divisions'] ?? decoded['result'];
+      }
+      if (raw is! List) return <int>{};
+      final Set<int> ids = <int>{};
+      for (final dynamic item in raw) {
+        if (item is! Map) continue;
+        final dynamic head =
+            item['head_employee_id'] ?? item['ketua_employee_id'];
+        final int? id =
+            head is int ? head : int.tryParse(head?.toString().trim() ?? '');
+        if (id != null && id > 0) ids.add(id);
+      }
+      return ids;
+    } catch (_) {
+      return <int>{};
+    } finally {
+      if (ownsClient) httpClient.close();
+    }
+  }
+
   static List<LeaveLeader> tanpaDiriSendiri(
     List<LeaveLeader> leaders,
     int? currentUserId,

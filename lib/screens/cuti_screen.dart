@@ -24,6 +24,7 @@ import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/app_refresh_indicator.dart';
+import '../widgets/approver_dropdown.dart';
 
 class CutiScreen extends StatefulWidget {
   const CutiScreen({
@@ -78,6 +79,7 @@ class _CutiScreenState extends State<CutiScreen>
   String? _penggantiError;
   List<_EmployeeOption> _employees = const [];
   List<LeaveLeader> _leaders = const <LeaveLeader>[];
+  Set<int> _headEmployeeIds = <int>{};
   int? _selectedLeaderId;
   bool _isLoadingLeaders = true;
   int _leaderFieldToken = 0;
@@ -102,7 +104,20 @@ class _CutiScreenState extends State<CutiScreen>
     LeaveLeaderService.revision.addListener(_onLeadersChanged);
     _loadRole();
     _muatKategori();
-    if (!widget.onlyHistory) _fetchLeaders();
+    if (!widget.onlyHistory) {
+      _fetchLeaders();
+      _fetchHeadEmployeeIds();
+    }
+  }
+
+  Future<void> _fetchHeadEmployeeIds() async {
+    final Set<int> ids =
+        await LeaveLeaderService.fetchDivisionHeadEmployeeIds();
+    if (!mounted) return;
+    setState(() {
+      _headEmployeeIds = ids;
+      _leaderFieldToken++;
+    });
   }
 
   void _onLeadersChanged() {
@@ -697,7 +712,7 @@ class _CutiScreenState extends State<CutiScreen>
     }
 
     if (_selectedLeaderId == null) {
-      _showMessage('Pilih SLT pemberi persetujuan terlebih dahulu');
+      _showMessage('Pilih Head pemberi persetujuan terlebih dahulu');
       return;
     }
 
@@ -1755,31 +1770,14 @@ class _CutiScreenState extends State<CutiScreen>
                         ),
                       ],
                       const SizedBox(height: 18),
-                      DropdownButtonFormField<int>(
-                        key: ValueKey<String>('leader_$_formResetToken-$_leaderFieldToken'),
-                        initialValue: _selectedLeaderId,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Pilih SLT Pemberi Persetujuan',
+                      ApproverDropdown(
+                        key: ValueKey<String>(
+                          'leader_$_formResetToken-$_leaderFieldToken',
                         ),
-                        hint: _isLoadingLeaders
-                            ? const Text('Memuat SLT...')
-                            : const Text('Pilih SLT'),
-                        items: _leaders
-                            .map(
-                              (LeaveLeader leader) => DropdownMenuItem<int>(
-                                value: leader.userId,
-                                child: Text(
-                                  leader.displayName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        validator: (int? value) => value == null
-                            ? 'SLT wajib dipilih'
-                            : null,
+                        leaders: _leaders,
+                        headEmployeeIds: _headEmployeeIds,
+                        selectedUserId: _selectedLeaderId,
+                        isLoading: _isLoadingLeaders,
                         onChanged: (int? value) {
                           setState(() => _selectedLeaderId = value);
                         },

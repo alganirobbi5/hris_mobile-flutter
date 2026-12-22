@@ -48,6 +48,7 @@
 - [x] Pemetaan tipe notifikasi diperluas (absen, resign, regulasi, route plan, izin masuk ke cuti).
 - [x] Polling notifikasi dipercepat dari 15 detik menjadi 5 detik agar pin cepat muncul.
 - [x] Pin dibersihkan otomatis saat fitur dibuka dari menu.
+- [x] Head Divisi diambil dari Ketua Divisi pada master divisi dan ditampilkan paling atas pada pilihan pemberi persetujuan.
 
 #### Backend Update
 - [x] `resign_requests.php` mendukung periode resign, lampiran multipart, persetujuan Leader, dan pembuatan data oleh HR.
@@ -124,6 +125,7 @@
 - [x] Struktur Company dan kartu Divisi menampilkan nama Ketua Divisi.
 - [x] Pin merah tampil pada ikon fitur di menu dan navigasi bawah.
 - [x] Waktu komentar pengumuman ditampilkan dalam format AM/PM.
+- [x] Dropdown pemberi persetujuan cuti/izin keluar menjadi "Pilih Head Pemberi Persetujuan" dengan grup Head Divisi lalu SLT.
 
 #### Logic Update
 - [x] Tombol komentar disembunyikan bila izin komentar dinonaktifkan.
@@ -152,5 +154,6 @@
 - Backend: Memperbaiki edit pengumuman dari aplikasi web
 - Menampilkan jam komentar pengumuman dalam format AM/PM
 - Menghapus input nama departemen baru pada edit divisi
+- Mengelompokkan pemberi persetujuan cuti dan izin keluar
 
 ---
