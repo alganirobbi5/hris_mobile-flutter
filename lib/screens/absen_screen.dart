@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -1740,118 +1740,90 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildAksiCepat() {
-    final List<({IconData icon, String label, Widget halaman})> aksi =
-        <({IconData icon, String label, Widget halaman})>[
+    final List<({String emoji, String label, Widget halaman})> aksi =
+        <({String emoji, String label, Widget halaman})>[
+      (emoji: '🗓️', label: 'Cuti/Izin', halaman: const LayananCutiScreen()),
       (
-        icon: Icons.event_available_rounded,
-        label: 'Cuti/Izin',
-        halaman: const LayananCutiScreen(),
-      ),
-      (
-        icon: Icons.support_agent_rounded,
+        emoji: '🎫',
         label: 'Tiket HR',
         halaman: HrTicketScreen(isHrMode: AppSession.isHr),
       ),
+      (emoji: '👋', label: 'Resign', halaman: const ResignRequestScreen()),
+      (emoji: '🩺', label: 'Medical', halaman: const MedicalClaimScreen()),
+      (emoji: '💰', label: 'Pay Slip', halaman: const PaySlipScreen()),
       (
-        icon: Icons.person_off_outlined,
-        label: 'Resign',
-        halaman: const ResignRequestScreen(),
-      ),
-      (
-        icon: Icons.medical_services_outlined,
-        label: 'Medical',
-        halaman: const MedicalClaimScreen(),
-      ),
-      (
-        icon: Icons.receipt_long_outlined,
-        label: 'Pay Slip',
-        halaman: const PaySlipScreen(),
-      ),
-      (
-        icon: Icons.bar_chart_rounded,
+        emoji: '📈',
         label: 'Kinerja',
         halaman: const PerformanceManagementScreen(),
       ),
     ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        const Text(
-          'Pengajuan Cepat',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: AppColors.textPrimary,
+    return SectionCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            'Menu Utama',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-        LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            final int kolom = constraints.maxWidth >= 520
-                ? 6
-                : (constraints.maxWidth >= 360 ? 3 : 2);
-            final double lebar =
-                (constraints.maxWidth - (kolom - 1) * 10) / kolom;
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: <Widget>[
-                for (final ({IconData icon, String label, Widget halaman}) a
-                    in aksi)
-                  SizedBox(
-                    width: lebar,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => Navigator.of(context).push<void>(
-                        MaterialPageRoute<void>(builder: (_) => a.halaman),
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 12,
+          const SizedBox(height: 8),
+          LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              final int kolom = constraints.maxWidth >= 520
+                  ? 6
+                  : (constraints.maxWidth >= 360 ? 3 : 2);
+              final double lebar =
+                  (constraints.maxWidth - (kolom - 1) * 8) / kolom;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: <Widget>[
+                  for (final ({String emoji, String label, Widget halaman}) a
+                      in aksi)
+                    SizedBox(
+                      width: lebar,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(builder: (_) => a.halaman),
                         ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Column(
-                          children: <Widget>[
-                            Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color:
-                                    AppColors.primary.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(11),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 10,
+                          ),
+                          child: Column(
+                            children: <Widget>[
+                              Text(
+                                a.emoji,
+                                style: const TextStyle(fontSize: 26),
                               ),
-                              child: Icon(
-                                a.icon,
-                                size: 19,
-                                color: AppColors.primary,
+                              const SizedBox(height: 6),
+                              Text(
+                                a.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              a.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
-            );
-          },
-        ),
-      ],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 
@@ -1890,12 +1862,30 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
             ],
           ),
         ),
+        TextButton(
+          onPressed: _bukaDetailAbsen,
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.primary,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            minimumSize: const Size(0, 32),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                'Detail Absen',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+              ),
+              Icon(Icons.chevron_right_rounded, size: 16),
+            ],
+          ),
+        ),
       ],
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Future<void> _bukaDetailAbsen() async {
     final StatusAbsenKind statusMasuk = AbsenStatus.statusMasuk(
       jamMasuk: _sudahAbsenMasuk ? _jamAbsenTeks : null,
       jamMulaiKerja: _jamMasukKerja,
@@ -1905,7 +1895,153 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       jamSelesaiKerja: _jamKeluarKerja,
       statusEksplisit: _statusPulangApi,
     );
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (BuildContext ctx) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Detail Absen',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  _tanggalHariIni(),
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _detailAbsenRow(
+                  icon: Icons.schedule_rounded,
+                  label: 'Jam kerja',
+                  value: '$_jamMasukKerja - $_jamKeluarKerja',
+                ),
+                const Divider(height: 18),
+                _detailAbsenRow(
+                  icon: Icons.login_rounded,
+                  label: 'Waktu masuk hari ini',
+                  value: _jamAbsenTeks == '--:--'
+                      ? 'Belum melakukan absen'
+                      : _jamAbsenTeks,
+                  badge: statusMasuk != StatusAbsenKind.tidakAda
+                      ? StatusBadge(
+                          label: statusMasuk.label,
+                          color: statusMasuk.color,
+                        )
+                      : null,
+                ),
+                if (_sudahAbsenKedua) ...<Widget>[
+                  const Divider(height: 18),
+                  _detailAbsenRow(
+                    icon: Icons.camera_alt_rounded,
+                    label: 'Absen kedua',
+                    value: _jamAbsenKeduaTeks,
+                    badge: const StatusBadge(
+                      label: 'Tercatat',
+                      color: AppColors.success,
+                    ),
+                  ),
+                ],
+                const Divider(height: 18),
+                _detailAbsenRow(
+                  icon: Icons.logout_rounded,
+                  label: 'Waktu keluar hari ini',
+                  value: _jamPulangTeks == '--:--'
+                      ? 'Belum melakukan absen pulang'
+                      : _jamPulangTeks,
+                  badge: statusPulang != StatusAbsenKind.tidakAda
+                      ? StatusBadge(
+                          label: statusPulang.label,
+                          color: statusPulang.color,
+                        )
+                      : null,
+                ),
+                if (_sudahAbsenPulang) ...<Widget>[
+                  const Divider(height: 18),
+                  _detailAbsenRow(
+                    icon: Icons.timer_outlined,
+                    label: 'Waktu Kerja Hari Ini',
+                    value: 'Waktu Kerja: $_waktuKerjaTeks',
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 
+  Widget _detailAbsenRow({
+    required IconData icon,
+    required String label,
+    required String value,
+    Widget? badge,
+  }) {
+    return Row(
+      children: <Widget>[
+        _IconBox(icon: icon),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (badge != null) ...<Widget>[const SizedBox(width: 8), badge],
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: GlassAppBar(
         title: const Text('Absen'),
@@ -2097,316 +2233,89 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 14),
 
                 SectionCard(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const _IconBox(icon: Icons.location_on_outlined),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'LOKASI TERDETEKSI',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.7,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                                const SizedBox(height: 5),
-                                Text(
-                                  _isGpsEnabled
-                                      ? _lokasiTeks
-                                      : 'Lokasi GPS dimatikan',
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    height: 1.35,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox.shrink(),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          if (_lokasiPerluIzin || !_isGpsEnabled)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.red.shade50,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                _lokasiPerluIzin ? 'Izin lokasi' : 'GPS nonaktif',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.red.shade700,
-                                ),
-                              ),
-                            )
-                          else
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const StatusBadge(
-                                  label: 'GPS aktif',
-                                  color: AppColors.success,
-                                ),
-                                IconButton(
-                                  tooltip: 'Perbarui Lokasi',
-                                  onPressed: _memintaIzinLokasi
-                                      ? null
-                                      : () => _dapatkanLokasi(dariTombol: true),
-                                  icon: _memintaIzinLokasi
-                                      ? const SizedBox(
-                                          width: 18,
-                                          height: 18,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : const Icon(Icons.refresh_rounded),
-                                ),
-                              ],
-                            ),
-                        ],
-                      ),
-                      if (_lokasiPerluIzin || !_isGpsEnabled) ...[
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            onPressed: _memintaIzinLokasi
-                                ? null
-                                : () => _dapatkanLokasi(dariTombol: true),
-                            icon: _memintaIzinLokasi
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Icon(Icons.my_location),
-                            label: Text(
-                              _memintaIzinLokasi
-                                  ? 'Meminta izin lokasi...'
-                                  : 'Izinkan & Aktifkan Lokasi',
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                SectionCard(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
                   child: Row(
-                    children: [
-                      const _IconBox(icon: Icons.access_time_filled_rounded),
-                      const SizedBox(width: 12),
+                    children: <Widget>[
+                      const _IconBox(icon: Icons.location_on_outlined),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
+                          children: <Widget>[
                             const Text(
-                              'Waktu masuk hari ini',
+                              'Lokasi Terdeteksi',
                               style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.7,
                                 color: AppColors.textSecondary,
                               ),
                             ),
                             const SizedBox(height: 3),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.center,
-                              child: Text(
-                                _jamAbsenTeks == '--:--'
-                                    ? 'Belum melakukan absen'
-                                    : _jamAbsenTeks,
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                softWrap: false,
-                                style: TextStyle(
-                                  fontSize: _jamAbsenTeks == '--:--' ? 14 : 18,
-                                  fontWeight: FontWeight.w800,
-                                  color: _jamAbsenTeks == '--:--'
-                                      ? AppColors.textSecondary
-                                      : AppColors.textPrimary,
-                                ),
+                            Text(
+                              _isGpsEnabled
+                                  ? _lokasiTeks
+                                  : 'Lokasi GPS dimatikan',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                height: 1.3,
+                                color: AppColors.textPrimary,
                               ),
                             ),
+                            if (_lokasiPerluIzin)
+                              const Padding(
+                                padding: EdgeInsets.only(top: 2),
+                                child: Text(
+                                  'Izin lokasi diperlukan',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.danger,
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),
-                      if (statusMasuk != StatusAbsenKind.tidakAda) ...[
-                        const SizedBox(width: 8),
-                        StatusBadge(
-                          label: statusMasuk.label,
-                          color: statusMasuk.color,
+                      const SizedBox(width: 6),
+                      TextButton(
+                        onPressed: _memintaIzinLokasi
+                            ? null
+                            : () => _dapatkanLokasi(dariTombol: true),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          minimumSize: const Size(0, 36),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (_sudahAbsenKedua) ...[
-                  const SizedBox(height: 14),
-                  SectionCard(
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const _IconBox(icon: Icons.camera_alt_rounded),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Absen Kedua',
+                        child: _memintaIzinLokasi
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  Icon(Icons.chevron_right_rounded, size: 18),
+                                  Text(
+                                    'Lokasi',
                                     style: TextStyle(
                                       fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    _jamAbsenKeduaTeks,
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ],
                               ),
-                            ),
-                            const StatusBadge(
-                              label: 'Tercatat',
-                              color: AppColors.success,
-                            ),
-                          ],
-                        ),
-                        const SizedBox.shrink(),
-                      ],
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 14),
-
-                SectionCard(
-                  padding: const EdgeInsets.all(18),
-                  child: Row(
-                    children: [
-                      const _IconBox(icon: Icons.logout_rounded),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Waktu keluar hari ini',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.center,
-                              child: Text(
-                                _jamPulangTeks == '--:--'
-                                    ? 'Belum melakukan absen pulang'
-                                    : _jamPulangTeks,
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                softWrap: false,
-                                style: TextStyle(
-                                  fontSize: _jamPulangTeks == '--:--' ? 14 : 18,
-                                  fontWeight: FontWeight.w800,
-                                  color: _jamPulangTeks == '--:--'
-                                      ? AppColors.textSecondary
-                                      : AppColors.textPrimary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
-                      if (statusPulang != StatusAbsenKind.tidakAda) ...[
-                        const SizedBox(width: 8),
-                        StatusBadge(
-                          label: statusPulang.label,
-                          color: statusPulang.color,
-                        ),
-                      ],
                     ],
                   ),
                 ),
-                if (_sudahAbsenPulang) ...<Widget>[
-                  const SizedBox(height: 14),
-                  SectionCard(
-                    padding: const EdgeInsets.all(18),
-                    child: Row(
-                      children: <Widget>[
-                        const _IconBox(icon: Icons.timer_outlined),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              const Text(
-                                'Waktu Kerja Hari Ini',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.center,
-                                child: Text(
-                                  'Waktu Kerja: $_waktuKerjaTeks',
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-
+                
               ],
             ),
           ),

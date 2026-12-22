@@ -23,13 +23,10 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
-    expect(find.text('Waktu Kerja Hari Ini'), findsOneWidget);
+    await tester.tap(find.text('Detail Absen'));
+    await pumpHinggaTenang(tester);
 
-    await tester.drag(
-      find.byType(SingleChildScrollView),
-      const Offset(0, -2000),
-    );
-    await tester.pump();
+    expect(find.text('Waktu Kerja Hari Ini'), findsOneWidget);
     expect(find.text('Anda sudah menyelesaikan absen hari ini'), findsOneWidget);
     expect(find.text('Waktu Kerja: 08:15:32'), findsOneWidget);
     expect(find.text('Absen Pulang'), findsNothing);
@@ -65,7 +62,7 @@ void main() {
     );
     expect(
       tester.getTopLeft(tombol).dy,
-      lessThan(tester.getTopLeft(find.text('LOKASI TERDETEKSI')).dy),
+      lessThan(tester.getTopLeft(find.text('Lokasi Terdeteksi')).dy),
     );
   });
 
@@ -87,6 +84,8 @@ void main() {
       MaterialApp(home: AbsenScreen(httpClient: _absenClient(dariApi: false))),
     );
     await pumpHinggaTenang(tester);
+    await tester.tap(find.text('Detail Absen'));
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Waktu Kerja: 08:15:32'), findsWidgets);
   });
@@ -104,6 +103,8 @@ void main() {
       ),
     );
     await pumpHinggaTenang(tester);
+    await tester.tap(find.text('Detail Absen'));
+    await pumpHinggaTenang(tester);
 
     expect(find.text('Waktu Kerja: 08:03:20'), findsWidgets);
     expect(find.text('Waktu Kerja: 00:00:00'), findsNothing);
@@ -115,6 +116,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: AbsenScreen(httpClient: _absenClient(dariApi: false))),
     );
+    await pumpHinggaTenang(tester);
+    await tester.tap(find.text('Detail Absen'));
     await pumpHinggaTenang(tester);
 
     expect(find.text('Waktu Kerja: 08:15:32'), findsWidgets);
