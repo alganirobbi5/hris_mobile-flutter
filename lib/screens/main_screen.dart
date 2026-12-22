@@ -76,7 +76,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     _pollingTimer?.cancel();
     _pollingTimer = Timer.periodic(
-      const Duration(seconds: 15),
+      const Duration(seconds: 5),
       (_) => AbsenPollingService.pollOnce(),
     );
     AbsenPollingService.pollOnce();
@@ -128,6 +128,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   static const Map<int, String> _fiturPerTab = <int, String>{
     0: 'pengumuman',
     1: 'cuti',
+    2: 'absen',
     3: 'chat',
   };
 
@@ -211,6 +212,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         icon: Icons.photo_camera_outlined,
         activeIcon: Icons.photo_camera_rounded,
         label: 'Absen',
+        fitur: 'absen',
       ),
       const AppNavItem(
         icon: Icons.forum_outlined,

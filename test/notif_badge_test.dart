@@ -19,10 +19,14 @@ void main() {
   });
 
   test('tipe notifikasi dipetakan ke fitur yang tepat', () {
-    expect(NotifBadgeService.fiturDariTipe('izin_keluar'), 'izin');
+    expect(NotifBadgeService.fiturDariTipe('izin_keluar'), 'cuti');
     expect(NotifBadgeService.fiturDariTipe('announcement'), 'pengumuman');
     expect(NotifBadgeService.fiturDariTipe('hr_ticket'), 'tiket_hr');
     expect(NotifBadgeService.fiturDariTipe('pay_slip'), 'pay_slip');
+    expect(NotifBadgeService.fiturDariTipe('attendance_reminder'), 'absen');
+    expect(NotifBadgeService.fiturDariTipe('resign_request'), 'resign');
+    expect(NotifBadgeService.fiturDariTipe('company_regulation'), 'regulasi');
+    expect(NotifBadgeService.fiturDariTipe('route_plan'), 'route_plan');
     expect(NotifBadgeService.fiturDariTipe('asal-asalan'), isNull);
   });
 

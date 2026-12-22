@@ -19,6 +19,11 @@ class NotifBadgeService {
     'performance',
     'route_plan',
     'chat',
+    'absen',
+    'resign',
+    'regulasi',
+    'divisi',
+    'karyawan',
   };
 
   /// Fitur yang masih punya data baru.
@@ -32,10 +37,9 @@ class NotifBadgeService {
     switch (type.trim().toLowerCase()) {
       case 'leave_request':
       case 'cuti':
-        return 'cuti';
       case 'izin_keluar':
       case 'izin_keluar_request':
-        return 'izin';
+        return 'cuti';
       case 'announcement':
       case 'pengumuman':
         return 'pengumuman';
@@ -53,6 +57,20 @@ class NotifBadgeService {
       case 'room_chat':
       case 'chat':
         return 'chat';
+      case 'attendance':
+      case 'attendance_self':
+      case 'attendance_reminder':
+        return 'absen';
+      case 'resign':
+      case 'resign_request':
+        return 'resign';
+      case 'company_regulation':
+      case 'regulation':
+      case 'regulasi':
+        return 'regulasi';
+      case 'route_plan':
+      case 'plan_rute':
+        return 'route_plan';
       default:
         return null;
     }

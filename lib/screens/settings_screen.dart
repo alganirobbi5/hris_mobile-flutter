@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 
+import '../services/notif_badge_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/badge_dot.dart';
 import '../widgets/glass_app_bar.dart';
@@ -156,6 +157,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         icon: Icons.account_tree_outlined,
         label: 'Struktur Company',
         subtitle: 'Struktur BOD, divisi, departemen, jabatan, dan karyawan',
+        fitur: 'divisi',
         onTap: () => _push(const KelolaDivisiDepartemenScreen()),
       ),
       _MenuEntry(
@@ -180,6 +182,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         icon: Icons.manage_accounts_rounded,
         label: 'Update Karyawan',
         subtitle: 'Tambah, edit, atau hapus data karyawan',
+        fitur: 'karyawan',
         onTap: () => _push(const UpdateKaryawanScreen()),
       ),
       _MenuEntry(
@@ -198,6 +201,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         icon: Icons.fact_check_outlined,
         label: 'Persetujuan',
         subtitle: 'Periksa dan setujui cuti serta izin keluar',
+        fitur: 'cuti',
         onTap: () => _push(const ApprovalCutiScreen()),
       ));
     }
@@ -206,12 +210,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         icon: Icons.schedule_rounded,
         label: 'Kelola Kuota Cuti',
         subtitle: 'Tambah kuota cuti karyawan',
+        fitur: 'cuti',
         onTap: () => _push(const KelolaKuotaCutiScreen()),
       ));
       entries.add(_MenuEntry(
         icon: Icons.history_rounded,
         label: 'Riwayat Cuti & Izin Keluar',
         subtitle: 'Pantau seluruh pengajuan karyawan',
+        fitur: 'cuti',
         onTap: () => _push(const RiwayatCutiIzinSemuaScreen()),
       ));
       entries.add(_MenuEntry(
@@ -258,12 +264,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         icon: Icons.person_off_outlined,
         label: 'Pengajuan Resign',
         subtitle: 'Ajukan resign untuk akun Anda sendiri',
+        fitur: 'resign',
         onTap: () => _push(const ResignRequestScreen()),
       ),
       _MenuEntry(
         icon: Icons.route_outlined,
         label: 'Route Plan',
         subtitle: 'Agenda perjalanan seluruh karyawan',
+        fitur: 'route_plan',
         onTap: () => _push(const PlanRuteScreen()),
       ),
       _MenuEntry(
@@ -277,7 +285,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         icon: Icons.gavel_rounded,
         label: 'Company Regulation',
         subtitle: 'Dokumen regulasi perusahaan',
-        fitur: 'pengumuman',
+        fitur: 'regulasi',
         onTap: () => _push(const CompanyRegulationScreen()),
       ),
       _MenuEntry(
@@ -536,6 +544,9 @@ class _SubMenuItem extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           onTap: () {
             Navigator.of(context).pop();
+            if (entry.fitur.isNotEmpty) {
+              NotifBadgeService.tandaiDibaca(entry.fitur);
+            }
             entry.onTap();
           },
           child: Padding(

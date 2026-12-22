@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/app_session.dart';
+import '../services/notif_badge_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/badge_dot.dart';
 import '../widgets/glass_app_bar.dart';
@@ -65,6 +66,7 @@ class MenuLainnyaScreen extends StatelessWidget {
                 icon: Icons.fact_check_outlined,
                 label: 'Persetujuan',
                 subtitle: 'Periksa dan setujui cuti serta izin keluar',
+                fitur: 'cuti',
                 onTap: () => Navigator.of(context).push<void>(
                   MaterialPageRoute<void>(
                     builder: (_) => const ApprovalCutiScreen(),
@@ -76,6 +78,7 @@ class MenuLainnyaScreen extends StatelessWidget {
               icon: Icons.route_outlined,
               label: 'Route Plan',
               subtitle: 'Agenda catatan perjalanan Anda',
+              fitur: 'route_plan',
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
                   builder: (_) => const PlanRuteScreen(),
@@ -87,6 +90,7 @@ class MenuLainnyaScreen extends StatelessWidget {
               icon: Icons.gavel_rounded,
               label: 'Company Regulation',
               subtitle: 'Dokumen regulasi perusahaan',
+              fitur: 'regulasi',
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
                   builder: (_) => const CompanyRegulationScreen(),
@@ -134,6 +138,7 @@ class MenuLainnyaScreen extends StatelessWidget {
               icon: Icons.person_off_outlined,
               label: 'Pengajuan Resign',
               subtitle: 'Ajukan resign dan pantau statusnya',
+              fitur: 'resign',
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
                   builder: (_) => const ResignRequestScreen(),
@@ -146,6 +151,7 @@ class MenuLainnyaScreen extends StatelessWidget {
                 icon: Icons.how_to_reg_outlined,
                 label: 'Persetujuan Resign',
                 subtitle: 'Tinjau pengajuan resign dari karyawan',
+                fitur: 'resign',
                 onTap: () => Navigator.of(context).push<void>(
                   MaterialPageRoute<void>(
                     builder: (_) => const ApprovalResignScreen(),
@@ -158,6 +164,7 @@ class MenuLainnyaScreen extends StatelessWidget {
                 icon: Icons.history_rounded,
                 label: 'Riwayat Cuti & Izin Keluar',
                 subtitle: 'Pantau seluruh pengajuan karyawan',
+                fitur: 'cuti',
                 onTap: () => Navigator.of(context).push<void>(
                   MaterialPageRoute<void>(
                     builder: (_) => const RiwayatCutiIzinSemuaScreen(),
@@ -185,7 +192,10 @@ class MenuLainnyaScreen extends StatelessWidget {
         elevation: 1,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: InkWell(
-          onTap: onTap,
+          onTap: () {
+            if (fitur.isNotEmpty) NotifBadgeService.tandaiDibaca(fitur);
+            onTap();
+          },
           borderRadius: BorderRadius.circular(16),
           child: Padding(
             padding: const EdgeInsets.all(16),

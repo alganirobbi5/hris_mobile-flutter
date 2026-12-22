@@ -44,6 +44,9 @@
 - [x] Perubahan foto dari halaman Profil (kamera, galeri, avatar) ikut diunggah ke server.
 - [x] Halaman pengajuan resign self-service hanya menampilkan pengajuan milik sendiri (`scope=me`), termasuk untuk akun HR.
 - [x] Relasi departemen-divisi diselaraskan saat form Divisi disimpan (termasuk departemen baru).
+- [x] Pemetaan tipe notifikasi diperluas (absen, resign, regulasi, route plan, izin masuk ke cuti).
+- [x] Polling notifikasi dipercepat dari 15 detik menjadi 5 detik agar pin cepat muncul.
+- [x] Pin dibersihkan otomatis saat fitur dibuka dari menu.
 
 #### Backend Update
 - [x] `resign_requests.php` mendukung periode resign, lampiran multipart, persetujuan Leader, dan pembuatan data oleh HR.
@@ -112,11 +115,13 @@
 #### Add
 - [x] HR dapat mengatur izin komentar saat membuat atau mengedit pengumuman.
 - [x] HR dapat memilih Ketua Divisi pada form Divisi.
+- [x] Pin notifikasi merah kini tersedia di seluruh kartu menu fitur (Menu Lainnya dan Settings).
 
 #### UI Update
 - [x] Kartu di halaman Hubungi Karyawan disederhanakan menjadi kartu daftar biasa (avatar, nama, role, kontak, tombol chat).
 - [x] Form pengumuman menampilkan switch "Izinkan Komentar".
 - [x] Struktur Company dan kartu Divisi menampilkan nama Ketua Divisi.
+- [x] Pin merah tampil pada ikon fitur di menu dan navigasi bawah.
 
 #### Logic Update
 - [x] Tombol komentar disembunyikan bila izin komentar dinonaktifkan.
@@ -139,5 +144,6 @@
 - Backend: Mendukung pengaturan izin komentar pada pengumuman
 - Menambahkan ketua divisi pada struktur company
 - Backend: Menyimpan ketua divisi pada master divisi
+- Menampilkan pin notifikasi di semua fitur
 
 ---
