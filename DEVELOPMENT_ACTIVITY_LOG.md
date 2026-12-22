@@ -18,7 +18,7 @@
 - [x] Ubah foto profil karyawan oleh HR lewat kamera, galeri, atau avatar katalog.
 - [x] Persetujuan resign dua tahap (Leader/SLT lalu HR) dan pembuatan data resign oleh HR.
 - [x] Halaman Persetujuan Resign untuk Leader/SLT di Menu Lainnya.
-- [x] Form edit Divisi dapat menambah banyak Departemen (pilih dari daftar atau nama baru).
+- [x] Form edit Divisi dapat menambah banyak Departemen (pilih dari daftar).
 - [x] HR dapat menandai jabatan sebagai BOD dari form Jabatan.
 - [x] HR dapat mengajukan resign untuk akunnya sendiri dari menu Settings.
 
@@ -151,5 +151,6 @@
 - Memperjelas pesan gagal simpan pengumuman
 - Backend: Memperbaiki edit pengumuman dari aplikasi web
 - Menampilkan jam komentar pengumuman dalam format AM/PM
+- Menghapus input nama departemen baru pada edit divisi
 
 ---

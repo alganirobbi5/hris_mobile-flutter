@@ -801,7 +801,6 @@ class _KelolaDivisiDepartemenScreenState
   Future<void> _syncDepartemenDivisi({
     required int divisionId,
     required List<int> selectedIds,
-    required List<String> namaBaru,
   }) async {
     final String? token = await AppSession.resolveToken();
 
@@ -844,17 +843,6 @@ class _KelolaDivisiDepartemenScreenState
           'division_id': 0,
         });
       }
-    }
-
-    for (final String nama in namaBaru) {
-      await kirim(<String, dynamic>{
-        'action': 'create',
-        'name': nama,
-        'departemen': nama,
-        'division_ids': <int>[divisionId],
-        'divisi_ids': <int>[divisionId],
-        'division_id': divisionId,
-      });
     }
   }
 
@@ -922,11 +910,8 @@ class _KelolaDivisiDepartemenScreenState
     final String label = _label;
     final TextEditingController nameController =
         TextEditingController(text: item?.name ?? '');
-    final TextEditingController departemenBaruController =
-        TextEditingController();
     List<int> selectedDivisionIds = <int>[];
     List<int> selectedDepartmentIds = <int>[];
-    final List<String> departemenBaru = <String>[];
     bool isBod = item?.isBod ?? false;
     int? selectedHeadId = item?.headEmployeeId;
     String headNama = item?.headName ?? '';
@@ -1192,49 +1177,6 @@ class _KelolaDivisiDepartemenScreenState
                           ),
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: TextField(
-                              controller: departemenBaruController,
-                              decoration: _fieldDecoration(
-                                'Nama departemen baru',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          IconButton.filledTonal(
-                            tooltip: 'Tambah departemen',
-                            onPressed: () {
-                              final String nama =
-                                  departemenBaruController.text.trim();
-                              if (nama.isEmpty) return;
-                              setDialogState(() {
-                                departemenBaru.add(nama);
-                                departemenBaruController.clear();
-                              });
-                            },
-                            icon: const Icon(Icons.add_rounded),
-                          ),
-                        ],
-                      ),
-                      if (departemenBaru.isNotEmpty) ...<Widget>[
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: <Widget>[
-                            for (final String nama in departemenBaru)
-                              Chip(
-                                label: Text(nama),
-                                onDeleted: () => setDialogState(
-                                  () => departemenBaru.remove(nama),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
                     ],
                     if (!isDivisi && !isJabatan && !isEdit) ...<Widget>[
                       const SizedBox(height: 14),
@@ -1324,7 +1266,6 @@ class _KelolaDivisiDepartemenScreenState
         },
       ),
     );
-    departemenBaruController.dispose();
     if (ok != true) return;
     final String name = nameController.text.trim();
     if (name.isEmpty) {
@@ -1401,7 +1342,6 @@ class _KelolaDivisiDepartemenScreenState
         await _syncDepartemenDivisi(
           divisionId: item.id,
           selectedIds: selectedDepartmentIds,
-          namaBaru: departemenBaru,
         );
       }
       await _fetchAll();
