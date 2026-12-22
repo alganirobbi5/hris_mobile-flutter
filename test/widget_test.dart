@@ -122,6 +122,8 @@ void main() {
     expect(tester.widget<GlassBottomNav>(navigationBar).currentIndex, 4);
     expect(find.text('Perusahaan & Operasional'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Layanan HR, Regulasi & Laporan'));
+    await tester.pump();
     await tester.tap(find.text('Layanan HR, Regulasi & Laporan'));
     await pumpHinggaTenang(tester);
     await tester.tap(find.text('Laporan'));

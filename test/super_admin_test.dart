@@ -81,7 +81,7 @@ void main() {
     expect(labels, <String>['Pengumuman', 'Settings']);
     expect(find.text('Absen'), findsNothing);
     expect(find.text('Cuti & Izin'), findsNothing);
-    expect(find.byType(ProfileAvatarButton), findsOneWidget);
+    expect(find.byType(ProfileAvatarButton), findsWidgets);
   });
 
   testWidgets('Settings super admin menampilkan menu kelola', (

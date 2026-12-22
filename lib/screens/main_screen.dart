@@ -253,6 +253,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         final List<Widget> screens = _screens(akses);
         final List<AppNavItem> navItems = _navItems(akses);
         final int index = _currentIndex < screens.length ? _currentIndex : 0;
+        final bool tampilProfilHeader =
+            akses.isSuperAdmin ? index != 1 : index != 4;
         _pageController ??= PageController(initialPage: index);
 
         return Scaffold(
@@ -272,7 +274,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                     _KeepAlivePage(child: screen),
                 ],
               ),
-              const DashboardIdentityBadges(),
+              DashboardIdentityBadges(showProfile: tampilProfilHeader),
               Positioned(
                 left: 0,
                 right: 0,

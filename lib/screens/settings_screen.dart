@@ -1,9 +1,11 @@
 ﻿import 'package:flutter/material.dart';
 
+import '../services/app_session.dart';
 import '../services/notif_badge_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/badge_dot.dart';
 import '../widgets/glass_app_bar.dart';
+import '../widgets/profile_avatar_button.dart';
 import 'approval_cuti_screen.dart';
 import 'atur_jam_screen.dart';
 import 'edit_perusahaan_screen.dart';
@@ -20,6 +22,7 @@ import 'kontak_karyawan_screen.dart';
 import 'kelola_perusahaan_screen.dart';
 import 'laporan_screen.dart';
 import 'plan_rute_screen.dart';
+import 'profil_screen.dart';
 import 'riwayat_cuti_izin_semua_screen.dart';
 import 'resign_request_screen.dart';
 import 'ubah_lokasi_screen.dart';
@@ -99,6 +102,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 116),
           children: <Widget>[
+            _ProfilCard(
+              isHr: widget.isHr,
+              isSuperAdmin: widget.isSuperAdmin,
+            ),
+            const SizedBox(height: 14),
             if (widget.isSuperAdmin) ...<Widget>[
               const _SectionHeader(title: 'MENU SUPER ADMIN'),
               _buildMenuCard(
@@ -356,6 +364,79 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfilCard extends StatelessWidget {
+  const _ProfilCard({required this.isHr, required this.isSuperAdmin});
+
+  final bool isHr;
+  final bool isSuperAdmin;
+
+  String get _peran {
+    if (isSuperAdmin) return 'Super Admin';
+    if (isHr) return 'HR / Admin';
+    if (AppSession.isLeader) return 'SLT / Leader';
+    return 'Karyawan';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final String nama =
+        (AppSession.name ?? AppSession.username ?? '').trim();
+    final String tampilNama = nama.isEmpty ? 'Pengguna' : nama;
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(builder: (_) => const ProfilScreen()),
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: <Widget>[
+              const ProfileAvatarButton(standalone: false),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      tampilNama,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _peran,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textSecondary,
+              ),
+            ],
           ),
         ),
       ),
