@@ -44,6 +44,7 @@ class TambahPengumumanScreen extends StatefulWidget {
     this.targetModeAwal,
     this.targetDivisionIdAwal,
     this.targetEmployeeIdsAwal,
+    this.allowCommentsAwal,
   });
 
   final int? id;
@@ -55,6 +56,7 @@ class TambahPengumumanScreen extends StatefulWidget {
   final String? targetModeAwal;
   final int? targetDivisionIdAwal;
   final List<int>? targetEmployeeIdsAwal;
+  final bool? allowCommentsAwal;
 
   bool get isEdit => id != null;
 
@@ -69,6 +71,7 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
   bool _isLoading = false;
   String _targetType = 'all'; // all | division | selected
   int? _targetDivisionId;
+  bool _allowComments = true;
   List<_DivisionOption> _divisiOptions = const <_DivisionOption>[];
   List<KaryawanItem> _karyawan = const <KaryawanItem>[];
   final Set<int> _selectedKaryawan = <int>{};
@@ -99,6 +102,7 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
         : 'all';
     _targetDivisionId = widget.targetDivisionIdAwal;
     _selectedKaryawan.addAll(widget.targetEmployeeIdsAwal ?? const <int>[]);
+    _allowComments = widget.allowCommentsAwal ?? true;
     _fetchKaryawan();
     _fetchDivisi();
   }
@@ -301,6 +305,7 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
       'target_type': _targetType,
       'target_employee_ids': selectedIds,
       'recipient_employee_ids': selectedIds,
+      'allow_comments': _allowComments ? 1 : 0,
       if (_targetType == 'division') 'target_division_id': _targetDivisionId,
       if (_targetType == 'division') 'division_id': _targetDivisionId,
     };
@@ -733,6 +738,38 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
               hint: 'Tulis pesan lengkap di sini...',
               controller: _messageController,
               maxLines: 5,
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.field,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _allowComments,
+                  onChanged: (bool value) =>
+                      setState(() => _allowComments = value),
+                  title: const Text(
+                    'Izinkan Komentar',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Karyawan dapat berkomentar pada pengumuman ini.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
             ),
             const SizedBox(height: 16),
             _buildTargetPenerima(),

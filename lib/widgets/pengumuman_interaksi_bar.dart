@@ -147,13 +147,15 @@ class _PengumumanInteraksiBarState extends State<PengumumanInteraksiBar>
       child: Row(
         children: <Widget>[
           _tombolLike(),
-          const SizedBox(width: 6),
-          _tombolAksi(
-            icon: Icons.chat_bubble_outline_rounded,
-            jumlah: _comments,
-            tooltip: 'Komentar',
-            onTap: _bukaKomentar,
-          ),
+          if (widget.item.allowComments) ...<Widget>[
+            const SizedBox(width: 6),
+            _tombolAksi(
+              icon: Icons.chat_bubble_outline_rounded,
+              jumlah: _comments,
+              tooltip: 'Komentar',
+              onTap: _bukaKomentar,
+            ),
+          ],
         ],
       ),
     );

@@ -30,6 +30,7 @@ class PengumumanItem {
     this.likesCount = 0,
     this.commentsCount = 0,
     this.likedByMe = false,
+    this.allowComments = true,
   });
 
   final int? id;
@@ -51,6 +52,7 @@ class PengumumanItem {
   final int likesCount;
   final int commentsCount;
   final bool likedByMe;
+  final bool allowComments;
 
   String get targetLabel {
     final String type = (targetType ?? targetPenerima ?? 'all').toLowerCase();
@@ -215,6 +217,10 @@ class PengumumanItem {
       likedByMe: _boolDari(
         json['liked_by_me'] ?? json['is_liked'] ?? json['liked'],
       ),
+      allowComments: (json.containsKey('allow_comments') ||
+              json.containsKey('komentar_aktif'))
+          ? _boolDari(json['allow_comments'] ?? json['komentar_aktif'])
+          : true,
     );
   }
 

@@ -151,6 +151,7 @@ class _PengumumanScreenState extends State<PengumumanScreen> {
           targetModeAwal: item.targetType ?? item.targetPenerima,
           targetDivisionIdAwal: item.targetDivisionId,
           targetEmployeeIdsAwal: item.targetEmployeeIds,
+          allowCommentsAwal: item.allowComments,
         ),
       ),
     );

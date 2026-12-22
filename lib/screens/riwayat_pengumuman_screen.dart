@@ -146,6 +146,7 @@ class _RiwayatPengumumanScreenState extends State<RiwayatPengumumanScreen> {
           isiAwal: item.isi,
           lampiranAwal: item.lampiran,
           namaLampiranAwal: item.namaLampiran,
+          allowCommentsAwal: item.allowComments,
         ),
       ),
     );
