@@ -11,6 +11,7 @@
 - [x] Foto profil karyawan tidak kembali ke default setelah halaman Edit Karyawan dibuka ulang.
 - [x] Foto profil di halaman Profil sendiri tidak lagi memakai cache lama saat server sudah punya foto terbaru.
 - [x] Akun yang dipakai di perangkat lain menampilkan dialog OK lalu langsung diarahkan ke halaman login.
+- [x] Edit pengumuman dari aplikasi web tidak lagi gagal dengan pesan "gagal terhubung ke server".
 - [x] Struktur company tidak lagi menampilkan departemen yang punya beberapa divisi.
 
 #### Add
@@ -129,6 +130,7 @@
 #### Backend Update
 - [x] `pengumuman.php`, `tambah_pengumuman.php`, dan `edit_pengumuman.php` mendukung pengaturan `allow_comments`.
 - [x] `divisions.php` dan `CompanyMasterService` menyimpan serta mengirim data Ketua Divisi.
+- [x] `tambah_pengumuman.php` dan `edit_pengumuman.php` mengizinkan header `X-Authorization` (CORS web) dan membaca data multipart dari `$_POST`.
 
 #### Database Update
 - [x] Menambahkan kolom `allow_comments` pada tabel `notices` (otomatis oleh endpoint pengumuman).
@@ -145,5 +147,7 @@
 - Menambahkan ketua divisi pada struktur company
 - Backend: Menyimpan ketua divisi pada master divisi
 - Menampilkan pin notifikasi di semua fitur
+- Memperjelas pesan gagal simpan pengumuman
+- Backend: Memperbaiki edit pengumuman dari aplikasi web
 
 ---

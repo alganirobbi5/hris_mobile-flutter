@@ -439,7 +439,15 @@ class _TambahPengumumanScreenState extends State<TambahPengumumanScreen> {
         'message': 'Server mengembalikan HTTP ${response.statusCode}.',
       };
     }
-    final dynamic decoded = jsonDecode(response.body);
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(response.body);
+    } on FormatException {
+      return <String, dynamic>{
+        'success': false,
+        'message': 'Respons server tidak valid.',
+      };
+    }
     return decoded is Map<String, dynamic>
         ? decoded
         : <String, dynamic>{'success': true};
