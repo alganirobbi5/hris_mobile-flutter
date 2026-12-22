@@ -117,6 +117,7 @@
 #### Add
 - [x] HR dapat mengatur izin komentar saat membuat atau mengedit pengumuman.
 - [x] HR dapat memilih Ketua Divisi pada form Divisi.
+- [x] Pintasan Pengajuan Cepat (Cuti/Izin, Tiket HR, Resign, Medical, Pay Slip, Kinerja) di halaman Absen.
 - [x] Pin notifikasi merah kini tersedia di seluruh kartu menu fitur (Menu Lainnya dan Settings).
 
 #### UI Update
@@ -126,6 +127,7 @@
 - [x] Pin merah tampil pada ikon fitur di menu dan navigasi bawah.
 - [x] Waktu komentar pengumuman ditampilkan dalam format AM/PM.
 - [x] Dropdown pemberi persetujuan cuti/izin keluar menjadi "Pilih Head Pemberi Persetujuan" dengan grup Head Divisi lalu SLT.
+- [x] Halaman Absen disederhanakan: peringatan lewat jam masuk dihapus dan jam kerja digabung ke kartu utama bersama tombol absen.
 
 #### Logic Update
 - [x] Tombol komentar disembunyikan bila izin komentar dinonaktifkan.
@@ -155,5 +157,6 @@
 - Menampilkan jam komentar pengumuman dalam format AM/PM
 - Menghapus input nama departemen baru pada edit divisi
 - Mengelompokkan pemberi persetujuan cuti dan izin keluar
+- Menyederhanakan halaman absen dan menambahkan pintasan pengajuan
 
 ---

@@ -29,6 +29,12 @@ import '../widgets/selfie_preview_card.dart';
 import '../widgets/web_camera_capture.dart';
 import '../widgets/status_badge.dart';
 import 'absen_success_screen.dart';
+import 'hr_ticket_screen.dart';
+import 'layanan_cuti_screen.dart';
+import 'medical_claim_screen.dart';
+import 'pay_slip_screen.dart';
+import 'performance_management_screen.dart';
+import 'resign_request_screen.dart';
 import '../widgets/app_refresh_indicator.dart';
 
 class AbsenScreen extends StatefulWidget {
@@ -283,12 +289,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     final DateTime now = _wibSekarang();
     return DateTime(now.year, now.month, now.day, h, min)
         .add(const Duration(minutes: 1));
-  }
-
-  bool get _isClockInOverdue {
-    if (_sudahAbsenMasuk || _jamMasukKerja == '00:00') return false;
-    final DateTime? batas = _batasKerja(_jamMasukKerja);
-    return batas != null && DateTime.now().isAfter(batas);
   }
 
   bool get _isClockOutOverdue {
@@ -1739,6 +1739,161 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     );
   }
 
+  Widget _buildAksiCepat() {
+    final List<({IconData icon, String label, Widget halaman})> aksi =
+        <({IconData icon, String label, Widget halaman})>[
+      (
+        icon: Icons.event_available_rounded,
+        label: 'Cuti/Izin',
+        halaman: const LayananCutiScreen(),
+      ),
+      (
+        icon: Icons.support_agent_rounded,
+        label: 'Tiket HR',
+        halaman: HrTicketScreen(isHrMode: AppSession.isHr),
+      ),
+      (
+        icon: Icons.person_off_outlined,
+        label: 'Resign',
+        halaman: const ResignRequestScreen(),
+      ),
+      (
+        icon: Icons.medical_services_outlined,
+        label: 'Medical',
+        halaman: const MedicalClaimScreen(),
+      ),
+      (
+        icon: Icons.receipt_long_outlined,
+        label: 'Pay Slip',
+        halaman: const PaySlipScreen(),
+      ),
+      (
+        icon: Icons.bar_chart_rounded,
+        label: 'Kinerja',
+        halaman: const PerformanceManagementScreen(),
+      ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const Text(
+          'Pengajuan Cepat',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 10),
+        LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final int kolom = constraints.maxWidth >= 520
+                ? 6
+                : (constraints.maxWidth >= 360 ? 3 : 2);
+            final double lebar =
+                (constraints.maxWidth - (kolom - 1) * 10) / kolom;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: <Widget>[
+                for (final ({IconData icon, String label, Widget halaman}) a
+                    in aksi)
+                  SizedBox(
+                    width: lebar,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(builder: (_) => a.halaman),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Column(
+                          children: <Widget>[
+                            Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color:
+                                    AppColors.primary.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              child: Icon(
+                                a.icon,
+                                size: 19,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              a.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildJamKerjaHeader() {
+    return Row(
+      children: <Widget>[
+        const _IconBox(icon: Icons.schedule_rounded),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Text(
+                'Jam kerja hari ini',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '$_jamMasukKerja - $_jamKeluarKerja',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: const TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final StatusAbsenKind statusMasuk = AbsenStatus.statusMasuk(
@@ -1777,26 +1932,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                   usernameLoader: AppSession.resolveUsername,
                 ),
                 const SizedBox(height: 12),
-                if (_isClockInOverdue) ...[
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    margin: const EdgeInsets.only(bottom: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.orange.withValues(alpha: 0.35)),
-                    ),
-                    child: Text(
-                      'Sudah lewat jam masuk ($_jamMasukKerja), Anda belum melakukan Absen Masuk hari ini',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.orange.shade800,
-                      ),
-                    ),
-                  ),
-                ],
                 if (_isClockOutOverdue) ...[
                   Container(
                     width: double.infinity,
@@ -1817,7 +1952,19 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ],
-                SelfiePreviewCard(
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      _buildJamKerjaHeader(),
+                      const SizedBox(height: 10),
+                      SelfiePreviewCard(
                   sudahMasuk: _sudahAbsenMasuk,
                   sudahPulang: _sudahAbsenPulang,
                   sudahKedua: _sudahAbsenKedua,
@@ -1918,6 +2065,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ],
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 10),
                 const Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1942,6 +2092,8 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 14),
                 const BirthdayCard(),
+                const SizedBox(height: 14),
+                _buildAksiCepat(),
                 const SizedBox(height: 14),
 
                 SectionCard(
@@ -2056,48 +2208,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                           ),
                         ),
                       ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                SectionCard(
-                  padding: const EdgeInsets.all(18),
-                  child: Row(
-                    children: [
-                      const _IconBox(icon: Icons.schedule_rounded),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Jam kerja hari ini',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.center,
-                              child: Text(
-                                '$_jamMasukKerja - $_jamKeluarKerja',
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                softWrap: false,
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                     ],
                   ),
                 ),
