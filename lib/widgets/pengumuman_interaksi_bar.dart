@@ -454,13 +454,14 @@ class _KomentarPengumumanSheetState extends State<KomentarPengumumanSheet> {
   String _waktu(String value) {
     final DateTime? parsed = DateTime.tryParse(value.trim());
     if (parsed == null) return value;
-    // Ikuti jam perangkat (di Indonesia = WIB/WITA/WIT).
+    // Ikuti jam perangkat (di Indonesia = WIB/WITA/WIT), tampil AM/PM.
     final DateTime tanggal = parsed.toLocal();
-    final String jam = '${tanggal.hour.toString().padLeft(2, '0')}:'
-        '${tanggal.minute.toString().padLeft(2, '0')}';
+    final int jam12 = tanggal.hour % 12 == 0 ? 12 : tanggal.hour % 12;
+    final String menit = tanggal.minute.toString().padLeft(2, '0');
+    final String ampm = tanggal.hour < 12 ? 'AM' : 'PM';
     final bool wib = tanggal.timeZoneOffset == const Duration(hours: 7);
     return '${tanggal.day} ${_bulan[tanggal.month - 1]} ${tanggal.year} • '
-        '$jam${wib ? ' WIB' : ''}';
+        '${jam12.toString().padLeft(2, '0')}:$menit $ampm${wib ? ' WIB' : ''}';
   }
 
   @override

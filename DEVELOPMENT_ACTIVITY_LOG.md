@@ -123,6 +123,7 @@
 - [x] Form pengumuman menampilkan switch "Izinkan Komentar".
 - [x] Struktur Company dan kartu Divisi menampilkan nama Ketua Divisi.
 - [x] Pin merah tampil pada ikon fitur di menu dan navigasi bawah.
+- [x] Waktu komentar pengumuman ditampilkan dalam format AM/PM.
 
 #### Logic Update
 - [x] Tombol komentar disembunyikan bila izin komentar dinonaktifkan.
@@ -149,5 +150,6 @@
 - Menampilkan pin notifikasi di semua fitur
 - Memperjelas pesan gagal simpan pengumuman
 - Backend: Memperbaiki edit pengumuman dari aplikasi web
+- Menampilkan jam komentar pengumuman dalam format AM/PM
 
 ---
