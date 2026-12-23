@@ -40,7 +40,7 @@
 14. **Menu Profile HR** hanya menyisakan fitur yang belum ada di Menu Utama Absen (Tiket HR, Route Plan, Medical, Pay Slip, Kinerja, Resign dihapus dari Profile).
 15. **Pemilih Tipe Request** di form cuti/izin dipoles menjadi sheet dengan ikon dan penanda pilihan.
 16. **Kamera absen** memakai tampilan kamera aplikasi sendiri dengan panduan bentuk wajah dan animasi scan (bukan kamera bawaan HP).
-17. **Regulasi Hari & Jam Kerja:** jam normal perusahaan, shift kerja (bisa ditugaskan ke karyawan), dan hari kerja per karyawan; karyawan tanpa shift memakai jam normal.
-18. **Ubah Lokasi:** HR dapat mengunci atau melepas kunci lokasi absen per karyawan (dikunci = wajib di koordinat kantor, dilepas = bebas absen).
+17. **Regulasi Hari & Jam Kerja:** jam normal perusahaan, shift kerja (bisa ditugaskan ke karyawan), dan hari kerja per karyawan; karyawan tanpa shift memakai jam normal, dan daftar karyawan bisa dicari.
+18. **Ubah Lokasi:** HR memilih karyawan lalu mengunci absennya ke salah satu lokasi kantor tertentu, melepasnya jadi bebas, atau membiarkannya ikut pengaturan perusahaan.
 
 ---

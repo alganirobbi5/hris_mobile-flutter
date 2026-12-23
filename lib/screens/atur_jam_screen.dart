@@ -36,6 +36,8 @@ class _AturJamScreenState extends State<AturJamScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _jamMasukController = TextEditingController();
   final TextEditingController _jamKeluarController = TextEditingController();
+  final TextEditingController _cariKaryawanController = TextEditingController();
+  String _cariKaryawan = '';
 
   bool _isLoading = false;
   bool _isLoadingShift = true;
@@ -52,6 +54,7 @@ class _AturJamScreenState extends State<AturJamScreen> {
   void dispose() {
     _jamMasukController.dispose();
     _jamKeluarController.dispose();
+    _cariKaryawanController.dispose();
     super.dispose();
   }
 
@@ -556,6 +559,15 @@ class _AturJamScreenState extends State<AturJamScreen> {
 
   Widget _buildKaryawanSection() {
     if (_isLoadingShift) return const SizedBox.shrink();
+    final String keyword = _cariKaryawan.trim().toLowerCase();
+    final List<Map<String, dynamic>> tampil = keyword.isEmpty
+        ? _employees
+        : _employees
+            .where(
+              (Map<String, dynamic> e) =>
+                  (e['nama'] ?? '').toString().toLowerCase().contains(keyword),
+            )
+            .toList();
     return SectionCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -573,14 +585,48 @@ class _AturJamScreenState extends State<AturJamScreen> {
             'Tanpa shift berarti memakai jam kerja normal.',
             style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
           ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _cariKaryawanController,
+            onChanged: (String value) => setState(() => _cariKaryawan = value),
+            decoration: InputDecoration(
+              hintText: 'Cari nama karyawan...',
+              prefixIcon: const Icon(Icons.search_rounded, size: 20),
+              suffixIcon: _cariKaryawan.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Bersihkan pencarian',
+                      onPressed: () {
+                        _cariKaryawanController.clear();
+                        setState(() => _cariKaryawan = '');
+                      },
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+              filled: true,
+              fillColor: AppColors.field,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
           const SizedBox(height: 8),
-          if (_employees.isEmpty)
-            const Text(
-              'Belum ada data karyawan.',
-              style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+          if (tampil.isEmpty)
+            Text(
+              _employees.isEmpty
+                  ? 'Belum ada data karyawan.'
+                  : 'Karyawan tidak ditemukan.',
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: AppColors.textSecondary,
+              ),
             )
           else
-            for (final Map<String, dynamic> employee in _employees)
+            for (final Map<String, dynamic> employee in tampil)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,

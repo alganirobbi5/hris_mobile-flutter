@@ -140,11 +140,12 @@ class LocationService {
     );
   }
 
-  /// Mengunci (true), melepas (false), atau mengikuti pengaturan perusahaan
-  /// (null) lokasi absen seorang karyawan.
+  /// Mengunci absen karyawan ke lokasi kantor tertentu ([mode] `location`),
+  /// melepas kunci (`free`), atau mengikuti pengaturan perusahaan (`default`).
   static Future<void> setUserLocationLock(
-    int employeeId,
-    bool? locked, {
+    int employeeId, {
+    int? locationId,
+    String mode = 'location',
     int? companyId,
     http.Client? client,
   }) async {
@@ -153,7 +154,8 @@ class LocationService {
       <String, dynamic>{
         'action': 'set_user_lock',
         'employee_id': employeeId,
-        'locked': locked == null ? null : (locked ? 1 : 0),
+        'mode': mode,
+        'location_id': ?locationId,
         'company_id': ?companyId,
       },
       'Gagal memperbarui kunci lokasi karyawan.',

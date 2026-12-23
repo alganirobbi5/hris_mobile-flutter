@@ -40,6 +40,7 @@ class KaryawanItem {
     this.emergencyContactName = '',
     this.emergencyContactPhone = '',
     this.locationLocked,
+    this.lockedLocationId,
   });
 
   final int id;
@@ -70,6 +71,9 @@ class KaryawanItem {
   /// null = ikut pengaturan perusahaan.
   final bool? locationLocked;
 
+  /// ID lokasi kantor tempat absen dikunci (null = tidak dikunci ke lokasi).
+  final int? lockedLocationId;
+
   KaryawanItem copyWith({bool? statusAktif, String? avatar}) {
     return KaryawanItem(
       id: id,
@@ -96,6 +100,7 @@ class KaryawanItem {
       emergencyContactName: emergencyContactName,
       emergencyContactPhone: emergencyContactPhone,
       locationLocked: locationLocked,
+      lockedLocationId: lockedLocationId,
     );
   }
 
@@ -219,6 +224,7 @@ class KaryawanItem {
       locationLocked: json['location_locked'] == null
           ? null
           : _bool(json['location_locked']),
+      lockedLocationId: _int(json['locked_location_id']),
       userId: _int(
             json['user_id'] ?? json['employee_id'] ?? json['id'],
           ) ??
