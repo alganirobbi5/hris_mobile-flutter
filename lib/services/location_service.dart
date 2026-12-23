@@ -140,6 +140,27 @@ class LocationService {
     );
   }
 
+  /// Mengunci (true), melepas (false), atau mengikuti pengaturan perusahaan
+  /// (null) lokasi absen seorang karyawan.
+  static Future<void> setUserLocationLock(
+    int employeeId,
+    bool? locked, {
+    int? companyId,
+    http.Client? client,
+  }) async {
+    await _post(
+      'locations.php',
+      <String, dynamic>{
+        'action': 'set_user_lock',
+        'employee_id': employeeId,
+        'locked': locked == null ? null : (locked ? 1 : 0),
+        'company_id': ?companyId,
+      },
+      'Gagal memperbarui kunci lokasi karyawan.',
+      client: client,
+    );
+  }
+
   static Future<void> _post(
     String endpoint,
     Map<String, dynamic> body,

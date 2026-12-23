@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
+import '../services/karyawan_service.dart';
 import '../services/location_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_text_field.dart';
@@ -34,6 +35,9 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
   bool _savingSetting = false;
   String? _error;
   List<LocationItem> _locations = const <LocationItem>[];
+  List<KaryawanItem> _karyawan = const <KaryawanItem>[];
+  bool _isLoadingKaryawan = true;
+  final Set<int> _menyimpanKunci = <int>{};
 
   int? get _effectiveCompanyId => widget.companyId ?? AppSession.getCompanyId();
 
@@ -41,6 +45,49 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
   void initState() {
     super.initState();
     _fetch();
+    _fetchKaryawan();
+  }
+
+  Future<void> _fetchKaryawan() async {
+    if (!mounted) return;
+    setState(() => _isLoadingKaryawan = true);
+    try {
+      final List<KaryawanItem> hasil = await KaryawanService.fetchAll();
+      if (!mounted) return;
+      setState(() {
+        _karyawan = hasil;
+        _isLoadingKaryawan = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoadingKaryawan = false);
+    }
+  }
+
+  Future<void> _toggleKunci(KaryawanItem item, bool value) async {
+    if (_menyimpanKunci.contains(item.id)) return;
+    setState(() => _menyimpanKunci.add(item.id));
+    try {
+      await LocationService.setUserLocationLock(
+        item.id,
+        value,
+        companyId: _effectiveCompanyId,
+      );
+      await _fetchKaryawan();
+      if (mounted) {
+        AppToast.success(
+          value
+              ? 'Lokasi absen ${item.namaLengkap.isEmpty ? item.username : item.namaLengkap} dikunci'
+              : 'Lokasi absen ${item.namaLengkap.isEmpty ? item.username : item.namaLengkap} dilepas',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        AppToast.error(e is LocationException ? e.message : 'Gagal mengubah kunci lokasi.');
+      }
+    } finally {
+      if (mounted) setState(() => _menyimpanKunci.remove(item.id));
+    }
   }
 
   Future<void> _fetch() async {
@@ -308,6 +355,68 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
     }
   }
 
+  Widget _buildKunciKaryawan() {
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            'Kunci Lokasi Absen Karyawan',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Aktif = absen harus di koordinat kantor. Nonaktif = absen bebas.',
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 6),
+          if (_isLoadingKaryawan)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else if (_karyawan.isEmpty)
+            const Text(
+              'Belum ada data karyawan.',
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            )
+          else
+            for (final KaryawanItem item in _karyawan)
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: item.locationLocked ?? false,
+                onChanged: _menyimpanKunci.contains(item.id)
+                    ? null
+                    : (bool value) => _toggleKunci(item, value),
+                title: Text(
+                  item.namaLengkap.isEmpty ? item.username : item.namaLengkap,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  item.locationLocked == null
+                      ? 'Ikut pengaturan perusahaan'
+                      : (item.locationLocked!
+                          ? 'Dikunci ke lokasi kantor'
+                          : 'Bebas absen'),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final String title = widget.companyName == null
@@ -445,6 +554,8 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
                                 ),
                               ),
                             ),
+                        const SizedBox(height: 12),
+                        _buildKunciKaryawan(),
                       ],
                     ),
                   ),
