@@ -29,10 +29,6 @@ import '../widgets/selfie_preview_card.dart';
 import '../widgets/web_camera_capture.dart';
 import '../widgets/status_badge.dart';
 import 'absen_success_screen.dart';
-import 'hr_ticket_screen.dart';
-import 'medical_claim_screen.dart';
-import 'pay_slip_screen.dart';
-import 'performance_management_screen.dart';
 import 'plan_rute_screen.dart';
 import 'resign_request_screen.dart';
 import '../widgets/app_refresh_indicator.dart';
@@ -102,6 +98,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   bool _isGpsEnabled = true;
   bool _memintaIzinLokasi = false;
   bool _lokasiPerluIzin = false;
+  bool _lokasiTerbuka = false;
   StreamSubscription<ServiceStatus>? _gpsStatusSubscription;
   Timer? _bannerTimer;
 
@@ -1739,26 +1736,121 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     );
   }
 
+  Widget _buildLokasiBar() {
+    final String lokasi = !_isGpsEnabled
+        ? 'Lokasi GPS dimatikan'
+        : (_lokasiPerluIzin ? 'Izin lokasi diperlukan' : _lokasiTeks);
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        return Align(
+          alignment: Alignment.centerRight,
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            child: Container(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+              padding: const EdgeInsets.fromLTRB(12, 5, 6, 5),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (_lokasiTerbuka) ...<Widget>[
+                    Flexible(
+                      child: Text(
+                        lokasi,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    TextButton.icon(
+                      onPressed: _memintaIzinLokasi
+                          ? null
+                          : () => _dapatkanLokasi(dariTombol: true),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: const Size(0, 30),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: _memintaIzinLokasi
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.my_location_rounded, size: 15),
+                      label: const Text(
+                        'Aktifkan Lokasi',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                  InkWell(
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: () =>
+                        setState(() => _lokasiTerbuka = !_lokasiTerbuka),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          const Icon(
+                            Icons.location_on_outlined,
+                            size: 15,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 4),
+                          const Text(
+                            'Lokasi',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          Icon(
+                            _lokasiTerbuka
+                                ? Icons.chevron_right_rounded
+                                : Icons.chevron_left_rounded,
+                            size: 16,
+                            color: AppColors.primary,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildAksiCepat() {
     final List<({String emoji, String label, Widget halaman})> aksi =
         <({String emoji, String label, Widget halaman})>[
-      (
-        emoji: '🎫',
-        label: 'Tiket HR',
-        halaman: HrTicketScreen(isHrMode: AppSession.isHr),
-      ),
       (emoji: '🗺️', label: 'Route Plan', halaman: const PlanRuteScreen()),
-      (emoji: '🩺', label: 'Medical', halaman: const MedicalClaimScreen()),
-      (emoji: '💰', label: 'Pay Slip', halaman: const PaySlipScreen()),
-      (
-        emoji: '📈',
-        label: 'Kinerja',
-        halaman: const PerformanceManagementScreen(),
-      ),
       (emoji: '👋', label: 'Resign', halaman: const ResignRequestScreen()),
     ];
     return SectionCard(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -1770,7 +1862,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
               color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
               final int kolom = constraints.maxWidth >= 520
@@ -1780,27 +1872,38 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                   (constraints.maxWidth - (kolom - 1) * 8) / kolom;
               return Wrap(
                 spacing: 8,
-                runSpacing: 4,
+                runSpacing: 8,
                 children: <Widget>[
                   for (final ({String emoji, String label, Widget halaman}) a
                       in aksi)
                     SizedBox(
                       width: lebar,
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(14),
                         onTap: () => Navigator.of(context).push<void>(
                           MaterialPageRoute<void>(builder: (_) => a.halaman),
                         ),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 10,
-                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 6),
                           child: Column(
                             children: <Widget>[
-                              Text(
-                                a.emoji,
-                                style: const TextStyle(fontSize: 26),
+                              Container(
+                                width: 46,
+                                height: 46,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color:
+                                      AppColors.primary.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: AppColors.primary
+                                        .withValues(alpha: 0.15),
+                                  ),
+                                ),
+                                child: Text(
+                                  a.emoji,
+                                  style: const TextStyle(fontSize: 24),
+                                ),
                               ),
                               const SizedBox(height: 6),
                               Text(
@@ -2232,89 +2335,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                 _buildAksiCepat(),
                 const SizedBox(height: 14),
 
-                SectionCard(
-                  padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-                  child: Row(
-                    children: <Widget>[
-                      const _IconBox(icon: Icons.location_on_outlined),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            const Text(
-                              'Lokasi Terdeteksi',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.7,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              _isGpsEnabled
-                                  ? _lokasiTeks
-                                  : 'Lokasi GPS dimatikan',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                height: 1.3,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            if (_lokasiPerluIzin)
-                              const Padding(
-                                padding: EdgeInsets.only(top: 2),
-                                child: Text(
-                                  'Izin lokasi diperlukan',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.danger,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      TextButton(
-                        onPressed: _memintaIzinLokasi
-                            ? null
-                            : () => _dapatkanLokasi(dariTombol: true),
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.primary,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          minimumSize: const Size(0, 36),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: _memintaIzinLokasi
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  Icon(Icons.chevron_right_rounded, size: 18),
-                                  Text(
-                                    'Lokasi',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                      ),
-                    ],
-                  ),
-                ),
+                _buildLokasiBar(),
                 
               ],
             ),

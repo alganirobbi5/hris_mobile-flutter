@@ -267,7 +267,7 @@ void main() {
     }
   });
 
-  testWidgets('Menu Utama karyawan membuka Tiket HR', (
+  testWidgets('Menu Lainnya karyawan membuka Open Tiket HR', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{'role': 'employee'});
@@ -276,12 +276,17 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
     await pumpHinggaTenang(tester);
 
-    expect(find.text('Menu Utama'), findsOneWidget);
-    expect(find.text('Hubungi Karyawan'), findsNothing);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(GlassBottomNav),
+        matching: find.text('Menu Lainnya'),
+      ),
+    );
+    await pumpHinggaTenang(tester);
 
-    await tester.ensureVisible(find.text('Tiket HR'));
+    await tester.ensureVisible(find.text('Ticket HR'));
     await tester.pump();
-    await tester.tap(find.text('Tiket HR'));
+    await tester.tap(find.text('Ticket HR'));
     await tester.pump();
     await tester.pump();
     expect(find.byType(HrTicketScreen), findsOneWidget);

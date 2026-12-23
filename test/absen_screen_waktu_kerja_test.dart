@@ -62,7 +62,7 @@ void main() {
     );
     expect(
       tester.getTopLeft(tombol).dy,
-      lessThan(tester.getTopLeft(find.text('Lokasi Terdeteksi')).dy),
+      lessThan(tester.getTopLeft(find.text('Lokasi')).dy),
     );
   });
 
