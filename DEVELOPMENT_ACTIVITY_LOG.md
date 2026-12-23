@@ -33,5 +33,6 @@
 7. **Ketua Divisi** bisa dipilih HR di master Divisi.
 8. **Build web** diperbarui.
 9. **Transisi halaman** diganti dari slide biasa menjadi efek fade + skala yang lebih modern.
+10. **Web responsive:** meta viewport ditambahkan agar tampilan tidak nge-zoom saat dibuka di Android/iPhone.
 
 ---
