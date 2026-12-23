@@ -23,6 +23,7 @@ import '../widgets/app_toast.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
 import '../widgets/status_badge.dart';
+import '../widgets/request_type_picker.dart';
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/approver_dropdown.dart';
 
@@ -1594,30 +1595,18 @@ class _CutiScreenState extends State<CutiScreen>
                         },
                       ),
                       const SizedBox(height: 18),
-                      DropdownButtonFormField<String>(
+                      RequestTypePicker(
                         key: ValueKey<String>('kategori_$_formResetToken'),
-                        initialValue: _kategori,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Kategori Cuti',
-                          prefixIcon: Icon(Icons.category_outlined),
-                        ),
-                        hint: const Text('Pilih kategori cuti'),
-                        items: _daftarKategori
-                            .map(
-                              (String value) => DropdownMenuItem<String>(
-                                value: value,
-                                child: Text(
-                                  value,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        validator: (String? value) =>
-                            value == null ? 'Kategori cuti wajib dipilih' : null,
-                        onChanged: _onKategoriChanged,
+                        label: 'Kategori Cuti',
+                        hint: 'Pilih kategori cuti',
+                        icon: Icons.category_outlined,
+                        value: _kategori,
+                        items: _daftarKategori,
+                        validator: (String? value) => value == null
+                            ? 'Kategori cuti wajib dipilih'
+                            : null,
+                        onChanged: (String value) =>
+                            _onKategoriChanged(value),
                       ),
                       const SizedBox(height: 18),
                       Container(

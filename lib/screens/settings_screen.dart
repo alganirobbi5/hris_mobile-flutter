@@ -8,21 +8,15 @@ import '../widgets/profile_info_card.dart';
 import 'approval_cuti_screen.dart';
 import 'atur_jam_screen.dart';
 import 'edit_perusahaan_screen.dart';
-import 'hr_ticket_screen.dart';
 import 'kelola_hr_admin_screen.dart';
 import 'kelola_kategori_screen.dart';
 import 'kelola_kuota_cuti_screen.dart';
 import 'kelola_divisi_departemen_screen.dart';
 import 'company_regulation_screen.dart';
-import 'medical_claim_screen.dart';
-import 'pay_slip_screen.dart';
-import 'performance_management_screen.dart';
 import 'kontak_karyawan_screen.dart';
 import 'kelola_perusahaan_screen.dart';
 import 'laporan_screen.dart';
-import 'plan_rute_screen.dart';
 import 'riwayat_cuti_izin_semua_screen.dart';
-import 'resign_request_screen.dart';
 import 'ubah_lokasi_screen.dart';
 import 'update_karyawan_screen.dart';
 
@@ -73,12 +67,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           title: 'Cuti, Izin & Persetujuan',
           summary: 'Persetujuan, kuota cuti, riwayat, dan kategori pengajuan',
           entries: _cutiEntries(),
-        ),
-        _MenuCategory(
-          icon: Icons.account_balance_wallet_outlined,
-          title: 'Kompensasi, Kinerja & Klaim',
-          summary: 'Pay slip, medical claim, dan performance management',
-          entries: _kompensasiEntries(),
         ),
         _MenuCategory(
           icon: Icons.support_agent_outlined,
@@ -236,57 +224,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return entries;
   }
 
-  List<_MenuEntry> _kompensasiEntries() {
-    if (!widget.isHr) return <_MenuEntry>[];
-    return <_MenuEntry>[
-      _MenuEntry(
-        icon: Icons.receipt_outlined,
-        label: 'Pay Slip',
-        subtitle: 'Lihat dan unduh slip gaji',
-        fitur: 'pay_slip',
-        onTap: () => _push(const PaySlipScreen()),
-      ),
-      _MenuEntry(
-        icon: Icons.medical_services_outlined,
-        label: 'Medical Claim',
-        subtitle: 'Kelola klaim medis karyawan',
-        fitur: 'medical',
-        onTap: () => _push(const MedicalClaimScreen()),
-      ),
-      _MenuEntry(
-        icon: Icons.bar_chart,
-        label: 'Performance Management',
-        subtitle: 'Kelola penilaian kinerja dan komentar SLT',
-        fitur: 'performance',
-        onTap: () => _push(const PerformanceManagementScreen()),
-      ),
-    ];
-  }
-
   List<_MenuEntry> _layananEntries() {
     if (!widget.isHr) return <_MenuEntry>[];
     return <_MenuEntry>[
-      _MenuEntry(
-        icon: Icons.person_off_outlined,
-        label: 'Pengajuan Resign',
-        subtitle: 'Ajukan resign untuk akun Anda sendiri',
-        fitur: 'resign',
-        onTap: () => _push(const ResignRequestScreen()),
-      ),
-      _MenuEntry(
-        icon: Icons.route_outlined,
-        label: 'Route Plan',
-        subtitle: 'Agenda perjalanan seluruh karyawan',
-        fitur: 'route_plan',
-        onTap: () => _push(const PlanRuteScreen()),
-      ),
-      _MenuEntry(
-        icon: Icons.support_agent_outlined,
-        label: 'Open Tiket HR',
-        subtitle: 'Pantau tiket masuk dan lampirkan file balasan',
-        fitur: 'tiket_hr',
-        onTap: () => _push(const HrTicketScreen(isHrMode: true)),
-      ),
       _MenuEntry(
         icon: Icons.gavel_rounded,
         label: 'Company Regulation',

@@ -13,6 +13,7 @@ import '../widgets/app_text_field.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
 import '../widgets/app_refresh_indicator.dart';
+import '../widgets/request_type_picker.dart';
 import '../widgets/approver_dropdown.dart';
 
 class IzinKeluarScreen extends StatefulWidget {
@@ -413,21 +414,13 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
             ),
           ],
           const SizedBox(height: 16),
-          DropdownButtonFormField<String>(
-            initialValue: _kategori,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Kategori'),
-            items: _kategoriList
-                .map(
-                  (String value) => DropdownMenuItem<String>(
-                    value: value,
-                    child: Text(value),
-                  ),
-                )
-                .toList(),
-            onChanged: (String? value) {
-              if (value != null) setState(() => _kategori = value);
-            },
+          RequestTypePicker(
+            label: 'Kategori',
+            hint: 'Pilih kategori izin',
+            icon: Icons.category_outlined,
+            value: _kategori,
+            items: _kategoriList,
+            onChanged: (String value) => setState(() => _kategori = value),
           ),
           const SizedBox(height: 16),
           AppTextField(
