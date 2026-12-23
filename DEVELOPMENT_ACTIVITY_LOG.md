@@ -26,7 +26,7 @@
 **Yang di-update:**
 1. **Hubungi Karyawan** dibuat lebih sederhana: kartu biasa berisi foto, nama, kontak, dan tombol chat.
 2. **Pengumuman:** HR bisa mengatur apakah pengumuman boleh dikomentari, dan jam komentar memakai format AM/PM.
-3. **Absen:** tampilan disederhanakan: peringatan "lewat jam masuk" dihapus, jam kerja masuk ke kartu utama, tombol **Detail Absen** menyatukan jam masuk/keluar/absen kedua/waktu kerja, **Menu Utama** berisi Route Plan dan Resign dengan ikon dalam kotak (fitur lain ada di Menu Lainnya), dan **label Lokasi di kanan** bisa dibuka ke kiri dengan tombol Aktifkan Lokasi.
+3. **Absen:** tampilan disederhanakan: peringatan "lewat jam masuk" dihapus, jam kerja masuk ke kartu utama, tombol **Detail Absen** menyatukan jam masuk/keluar/absen kedua/waktu kerja, **Menu Utama** berisi Tiket HR, Route Plan, Medical, Pay Slip, Kinerja, dan Resign dengan ikon dalam kotak (fitur lain yang tersisa ada di Menu Lainnya), dan **label Lokasi di kanan** bisa dibuka ke kiri dengan tombol Aktifkan Lokasi.
 4. **Profil:** tidak lagi tampil di header; kartu profil ada di halaman Settings dan Menu Lainnya, dan ikon tab terakhir diganti ikon profil.
 5. **Pin notifikasi** muncul di semua fitur dan lebih cepat tampil.
 6. **Pemberi persetujuan cuti/izin:** Head Divisi tampil paling atas, lalu SLT.
