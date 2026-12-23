@@ -304,7 +304,8 @@ void main() {
 
     final double edit = tester.getCenter(find.text('Edit Perusahaan')).dy;
     final double lokasi = tester.getCenter(find.text('Ubah Lokasi')).dy;
-    final double jam = tester.getCenter(find.text('Atur Jam Kerja')).dy;
+    final double jam =
+        tester.getCenter(find.text('Regulasi Hari & Jam Kerja')).dy;
     expect(lokasi, greaterThan(edit));
     expect(lokasi, lessThan(jam));
   });

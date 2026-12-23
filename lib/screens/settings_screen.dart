@@ -162,8 +162,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
       _MenuEntry(
         icon: Icons.access_time_rounded,
-        label: 'Atur Jam Kerja',
-        subtitle: 'Atur jam masuk dan pulang kerja',
+        label: 'Regulasi Hari & Jam Kerja',
+        subtitle: 'Atur jam normal, shift, dan hari kerja karyawan',
         onTap: () => _push(const AturJamScreen()),
       ),
     ];
