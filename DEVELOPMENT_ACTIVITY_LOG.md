@@ -39,5 +39,6 @@
 13. **Login** bisa memakai username, first name, last name, atau nama lengkap; data akun `admins` sekarang punya kolom first name dan last name.
 14. **Menu Profile HR** hanya menyisakan fitur yang belum ada di Menu Utama Absen (Tiket HR, Route Plan, Medical, Pay Slip, Kinerja, Resign dihapus dari Profile).
 15. **Pemilih Tipe Request** di form cuti/izin dipoles menjadi sheet dengan ikon dan penanda pilihan.
+16. **Kamera absen** memakai tampilan kamera aplikasi sendiri dengan panduan bentuk wajah dan animasi scan (bukan kamera bawaan HP).
 
 ---
