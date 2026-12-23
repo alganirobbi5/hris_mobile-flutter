@@ -27,7 +27,7 @@
 1. **Hubungi Karyawan** dibuat lebih sederhana: kartu biasa berisi foto, nama, kontak, dan tombol chat.
 2. **Pengumuman:** HR bisa mengatur apakah pengumuman boleh dikomentari, dan jam komentar memakai format AM/PM.
 3. **Absen:** tampilan disederhanakan: peringatan "lewat jam masuk" dihapus, jam kerja masuk ke kartu utama, tombol **Detail Absen** menyatukan jam masuk/keluar/absen kedua/waktu kerja, **Menu Utama** berisi Tiket HR, Route Plan, Medical, Pay Slip, Kinerja, dan Resign dengan ikon dalam kotak (fitur lain yang tersisa ada di Menu Lainnya), dan **label Lokasi di kanan** bisa dibuka ke kiri dengan tombol Aktifkan Lokasi.
-4. **Profil:** tab ke-5 bernama Profile dengan tampilan profil langsung (avatar, nama, username, peran, perusahaan) dan menu fitur di bawahnya.
+4. **Profil:** tab ke-5 bernama Profile dengan kartu profil berisi seluruh data user (akun, kepegawaian, pribadi, bank/BPJS) dan ikon edit; sapaan di Absen memakai first name + last name.
 5. **Pin notifikasi** muncul di semua fitur dan lebih cepat tampil.
 6. **Pemberi persetujuan cuti/izin:** Head Divisi tampil paling atas, lalu SLT.
 7. **Ketua Divisi** bisa dipilih HR di master Divisi.
@@ -36,5 +36,6 @@
 10. **Web responsive:** meta viewport ditambahkan agar tampilan tidak nge-zoom saat dibuka di Android/iPhone.
 11. **Company Regulation** dipindah ke halaman Absen (di bawah Lokasi) dalam bentuk daftar file dokumen yang bisa dibuka.
 12. **Pusat notifikasi:** ikon lonceng di samping sapaan halaman Absen, dengan pin merah dan halaman Notifikasi yang menampung semua notifikasi.
+13. **Login** bisa memakai username, first name, last name, atau nama lengkap; data akun `admins` sekarang punya kolom first name dan last name.
 
 ---

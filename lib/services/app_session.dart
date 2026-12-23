@@ -586,6 +586,7 @@ class AppSession {
   }
 
   static int? get storedEmployeeId => employeeId;
+
   static bool get isLoggedIn => token != null && token!.trim().isNotEmpty;
   static bool get isSuperAdmin =>
       (role ?? '').trim().toLowerCase() == 'super_admin';
@@ -602,4 +603,25 @@ class AppSession {
   static int? getCompanyId() => companyId;
   static String? getCompanyCode() => companyCode;
   static String? getCompanyName() => companyName;
+
+  /// Nama tampil ringkas: first name + last name.
+  static String? namaDepanBelakang(String? value) {
+    final List<String> parts = (value ?? '')
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((String part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return null;
+    if (parts.length == 1) return parts.first;
+    return '${parts.first} ${parts.last}';
+  }
+
+  static Future<String?> resolveNamaDepanBelakang() async {
+    final String? current = name;
+    if (current != null && current.trim().isNotEmpty) {
+      return namaDepanBelakang(current);
+    }
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    return namaDepanBelakang(prefs.getString('nama_lengkap'));
+  }
 }

@@ -2224,7 +2224,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 DashboardWelcome(
-                  usernameLoader: AppSession.resolveUsername,
+                  usernameLoader: AppSession.resolveNamaDepanBelakang,
                   trailing: _buildNotifButton(),
                 ),
                 const SizedBox(height: 12),

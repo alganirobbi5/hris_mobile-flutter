@@ -118,8 +118,12 @@ void main() {
     expect(tester.widget<GlassBottomNav>(navigationBar).currentIndex, 4);
     expect(find.text('Perusahaan & Operasional'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Layanan HR, Regulasi & Laporan'));
-    await tester.pump();
+    await tester.fling(
+      find.text('Perusahaan & Operasional'),
+      const Offset(0, -600),
+      1200,
+    );
+    await pumpHinggaTenang(tester);
     await tester.tap(find.text('Layanan HR, Regulasi & Laporan'));
     await pumpHinggaTenang(tester);
     await tester.tap(find.text('Laporan'));
@@ -336,8 +340,7 @@ void main() {
       ),
     );
     await pumpHinggaTenang(tester);
-    await tester.ensureVisible(find.text('Profil & Akun'));
-    await tester.tap(find.text('Profil & Akun'));
+    await tester.tap(find.byTooltip('Edit profil'));
     await pumpHinggaTenang(tester);
 
     expect(find.text('Profil'), findsWidgets);
@@ -371,9 +374,7 @@ void main() {
       ),
     );
     await pumpHinggaTenang(tester);
-    await tester.tap(find.text('Manajemen Karyawan'));
-    await pumpHinggaTenang(tester);
-    await tester.tap(find.text('Profil & Akun'));
+    await tester.tap(find.byTooltip('Edit profil'));
     await pumpHinggaTenang(tester);
 
     expect(find.text('Memuat profil...'), findsNothing);
@@ -437,9 +438,7 @@ void main() {
       ),
     );
     await pumpHinggaTenang(tester);
-    await tester.tap(find.text('Manajemen Karyawan'));
-    await pumpHinggaTenang(tester);
-    await tester.tap(find.text('Profil & Akun'));
+    await tester.tap(find.byTooltip('Edit profil'));
     await pumpHinggaTenang(tester);
 
     await tester.ensureVisible(find.byType(DangerButton));

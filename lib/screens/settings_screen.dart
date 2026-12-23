@@ -21,7 +21,6 @@ import 'kontak_karyawan_screen.dart';
 import 'kelola_perusahaan_screen.dart';
 import 'laporan_screen.dart';
 import 'plan_rute_screen.dart';
-import 'profil_screen.dart';
 import 'riwayat_cuti_izin_semua_screen.dart';
 import 'resign_request_screen.dart';
 import 'ubah_lokasi_screen.dart';
@@ -122,13 +121,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 subtitle: 'Daftar dan tambah akun HR/Admin',
                 onTap: () => _push(const KelolaHrAdminScreen()),
               ),
-              _buildMenuCard(
-                context: context,
-                icon: Icons.person_outline_rounded,
-                label: 'Profil & Akun',
-                subtitle: 'Ubah data profil, password, atau logout',
-                onTap: () => _push(const ProfilScreen()),
-              ),
             ] else ...<Widget>[
               for (final _MenuCategory category in _visibleCategories)
                 Padding(
@@ -198,12 +190,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         subtitle: 'Tambah, edit, atau hapus data karyawan',
         fitur: 'karyawan',
         onTap: () => _push(const UpdateKaryawanScreen()),
-      ),
-      _MenuEntry(
-        icon: Icons.person_outline_rounded,
-        label: 'Profil & Akun',
-        subtitle: 'Ubah data profil, password, atau logout',
-        onTap: () => _push(const ProfilScreen()),
       ),
       _MenuEntry(
         icon: Icons.chat_bubble_outlined,
