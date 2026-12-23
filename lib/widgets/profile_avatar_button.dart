@@ -12,12 +12,16 @@ class ProfileAvatarButton extends StatefulWidget {
     super.key,
     this.standalone = true,
     this.interactive = true,
+    this.size = 44,
   });
 
   final bool standalone;
 
   /// Jika false, avatar hanya ditampilkan tanpa membuka halaman profil.
   final bool interactive;
+
+  /// Diameter avatar.
+  final double size;
 
   @override
   State<ProfileAvatarButton> createState() => _ProfileAvatarButtonState();
@@ -92,8 +96,8 @@ class _ProfileAvatarButtonState extends State<ProfileAvatarButton> {
   @override
   Widget build(BuildContext context) {
     final Widget avatar = Container(
-      width: 44,
-      height: 44,
+      width: widget.size,
+      height: widget.size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: AppColors.surface.withValues(alpha: 0.92),
@@ -109,8 +113,8 @@ class _ProfileAvatarButtonState extends State<ProfileAvatarButton> {
       clipBehavior: Clip.antiAlias,
       alignment: Alignment.center,
       child: DefaultTextStyle(
-        style: const TextStyle(
-          fontSize: 14,
+        style: TextStyle(
+          fontSize: widget.size * 0.32,
           fontWeight: FontWeight.w800,
           color: AppColors.primary,
         ),
