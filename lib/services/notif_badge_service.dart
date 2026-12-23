@@ -117,4 +117,11 @@ class NotifBadgeService {
     unread.value = <String>{...unread.value}..remove(fitur);
     await _simpan();
   }
+
+  /// Menghapus semua pin, mis. setelah "Tandai semua dibaca" di notifikasi.
+  static Future<void> tandaiSemuaDibaca() async {
+    if (unread.value.isEmpty) return;
+    unread.value = <String>{};
+    await _simpan();
+  }
 }

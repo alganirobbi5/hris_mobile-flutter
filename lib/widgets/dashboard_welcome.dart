@@ -12,11 +12,15 @@ class DashboardWelcome extends StatelessWidget {
     this.nameLoader,
     this.usernameLoader,
     this.tanggal,
+    this.trailing,
   });
 
   final DashboardNameLoader? nameLoader;
   final DashboardUsernameLoader? usernameLoader;
   final String? tanggal;
+
+  /// Widget tambahan di kanan sapaan, mis. tombol notifikasi.
+  final Widget? trailing;
 
   static String _sapaan(int hour) {
     if (hour < 11) return 'Selamat pagi';
@@ -50,14 +54,22 @@ class DashboardWelcome extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text(
-              '${_sapaan(hour)}, $tampil!',
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.4,
-                color: AppColors.textPrimary,
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    '${_sapaan(hour)}, $tampil!',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                ?trailing,
+              ],
             ),
             const SizedBox(height: 3),
             Text(

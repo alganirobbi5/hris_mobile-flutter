@@ -16,6 +16,7 @@ import '../services/absen_status.dart';
 import '../services/app_session.dart';
 import '../services/employee_request.dart';
 import '../services/location_service.dart';
+import '../services/notif_badge_service.dart';
 import '../services/selfie_storage.dart';
 import '../services/work_duration.dart';
 import '../theme/app_theme.dart';
@@ -36,6 +37,7 @@ import 'pay_slip_screen.dart';
 import 'performance_management_screen.dart';
 import 'plan_rute_screen.dart';
 import 'resign_request_screen.dart';
+import 'notifikasi_screen.dart';
 import '../widgets/app_refresh_indicator.dart';
 
 class AbsenScreen extends StatefulWidget {
@@ -1741,6 +1743,43 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     );
   }
 
+  Widget _buildNotifButton() {
+    return ValueListenableBuilder<Set<String>>(
+      valueListenable: NotifBadgeService.unread,
+      builder: (BuildContext context, Set<String> unread, Widget? _) {
+        return IconButton(
+          tooltip: 'Notifikasi',
+          onPressed: () => Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(builder: (_) => const NotifikasiScreen()),
+          ),
+          icon: Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              const Icon(Icons.notifications_none_rounded),
+              if (unread.isNotEmpty)
+                Positioned(
+                  right: -1,
+                  top: -1,
+                  child: Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: AppColors.danger,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColors.background,
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildLokasiBar() {
     final String lokasi = !_isGpsEnabled
         ? 'Lokasi GPS dimatikan'
@@ -2186,6 +2225,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
               children: [
                 DashboardWelcome(
                   usernameLoader: AppSession.resolveUsername,
+                  trailing: _buildNotifButton(),
                 ),
                 const SizedBox(height: 12),
                 if (_isClockOutOverdue) ...[

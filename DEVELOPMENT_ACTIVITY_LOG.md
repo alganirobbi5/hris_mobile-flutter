@@ -35,5 +35,6 @@
 9. **Transisi halaman** diganti dari slide biasa menjadi efek fade + skala yang lebih modern.
 10. **Web responsive:** meta viewport ditambahkan agar tampilan tidak nge-zoom saat dibuka di Android/iPhone.
 11. **Company Regulation** dipindah ke halaman Absen (di bawah Lokasi) dalam bentuk daftar file dokumen yang bisa dibuka.
+12. **Pusat notifikasi:** ikon lonceng di samping sapaan halaman Absen, dengan pin merah dan halaman Notifikasi yang menampung semua notifikasi.
 
 ---
