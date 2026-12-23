@@ -8,7 +8,6 @@ import 'package:hris_mobile/screens/absen_success_screen.dart';
 import 'package:hris_mobile/screens/edit_perusahaan_screen.dart';
 import 'package:hris_mobile/screens/hr_ticket_screen.dart';
 import 'package:hris_mobile/screens/main_screen.dart';
-import 'package:hris_mobile/screens/menu_lainnya_screen.dart';
 import 'package:hris_mobile/screens/room_chat_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
 import 'package:hris_mobile/screens/login_screen.dart';
@@ -268,7 +267,7 @@ void main() {
     }
   });
 
-  testWidgets('Menu Lainnya karyawan membuka Open Tiket HR', (
+  testWidgets('Menu Utama karyawan membuka Tiket HR', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{'role': 'employee'});
@@ -277,14 +276,12 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: MainScreen()));
     await pumpHinggaTenang(tester);
 
-    await tester.tap(find.text('Menu Lainnya'));
-    await pumpHinggaTenang(tester);
-
-    expect(find.byType(MenuLainnyaScreen), findsOneWidget);
-    expect(find.text('Ticket HR'), findsOneWidget);
+    expect(find.text('Menu Utama'), findsOneWidget);
     expect(find.text('Hubungi Karyawan'), findsNothing);
 
-    await tester.tap(find.text('Ticket HR'));
+    await tester.ensureVisible(find.text('Tiket HR'));
+    await tester.pump();
+    await tester.tap(find.text('Tiket HR'));
     await tester.pump();
     await tester.pump();
     expect(find.byType(HrTicketScreen), findsOneWidget);

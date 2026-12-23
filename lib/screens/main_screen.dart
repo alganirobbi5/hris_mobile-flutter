@@ -253,23 +253,30 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         final List<Widget> screens = _screens(akses);
         final List<AppNavItem> navItems = _navItems(akses);
         final int index = _currentIndex < screens.length ? _currentIndex : 0;
-        _pageController ??= PageController(initialPage: index);
+        final PageController pageController =
+            _pageController ??= PageController(initialPage: index);
 
         return Scaffold(
           extendBody: true,
           body: Stack(
             children: [
               PageView(
-                controller: _pageController,
+                controller: pageController,
                 physics: const NeverScrollableScrollPhysics(),
                 onPageChanged: (int pageIndex) {
                   if (pageIndex != _currentIndex) {
                     setState(() => _currentIndex = pageIndex);
                   }
                 },
-                children: [
-                  for (final Widget screen in screens)
-                    _KeepAlivePage(child: screen),
+                children: <Widget>[
+                  for (int i = 0; i < screens.length; i++)
+                    _KeepAlivePage(
+                      child: _PageTransition(
+                        controller: pageController,
+                        index: i,
+                        child: screens[i],
+                      ),
+                    ),
                 ],
               ),
               DashboardIdentityBadges(),
@@ -309,6 +316,45 @@ class _KeepAlivePageState extends State<_KeepAlivePage>
   Widget build(BuildContext context) {
     super.build(context);
     return widget.child;
+  }
+}
+
+/// Transisi antar halaman: fade + skala + sedikit naik, bukan slide
+/// horizontal biasa.
+class _PageTransition extends StatelessWidget {
+  const _PageTransition({
+    required this.controller,
+    required this.index,
+    required this.child,
+  });
+
+  final PageController controller;
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      child: child,
+      builder: (BuildContext context, Widget? child) {
+        final double halaman =
+            controller.hasClients && controller.position.haveDimensions
+                ? (controller.page ?? controller.initialPage.toDouble())
+                : controller.initialPage.toDouble();
+        final double jarak = (halaman - index).abs().clamp(0.0, 1.0);
+        return Opacity(
+          opacity: 1 - 0.45 * jarak,
+          child: Transform.translate(
+            offset: Offset(0, 18 * jarak),
+            child: Transform.scale(
+              scale: 1 - 0.06 * jarak,
+              child: child,
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 

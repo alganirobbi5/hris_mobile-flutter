@@ -30,10 +30,10 @@ import '../widgets/web_camera_capture.dart';
 import '../widgets/status_badge.dart';
 import 'absen_success_screen.dart';
 import 'hr_ticket_screen.dart';
-import 'layanan_cuti_screen.dart';
 import 'medical_claim_screen.dart';
 import 'pay_slip_screen.dart';
 import 'performance_management_screen.dart';
+import 'plan_rute_screen.dart';
 import 'resign_request_screen.dart';
 import '../widgets/app_refresh_indicator.dart';
 
@@ -1742,13 +1742,12 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   Widget _buildAksiCepat() {
     final List<({String emoji, String label, Widget halaman})> aksi =
         <({String emoji, String label, Widget halaman})>[
-      (emoji: '🗓️', label: 'Cuti/Izin', halaman: const LayananCutiScreen()),
       (
         emoji: '🎫',
         label: 'Tiket HR',
         halaman: HrTicketScreen(isHrMode: AppSession.isHr),
       ),
-      (emoji: '👋', label: 'Resign', halaman: const ResignRequestScreen()),
+      (emoji: '🗺️', label: 'Route Plan', halaman: const PlanRuteScreen()),
       (emoji: '🩺', label: 'Medical', halaman: const MedicalClaimScreen()),
       (emoji: '💰', label: 'Pay Slip', halaman: const PaySlipScreen()),
       (
@@ -1756,6 +1755,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         label: 'Kinerja',
         halaman: const PerformanceManagementScreen(),
       ),
+      (emoji: '👋', label: 'Resign', halaman: const ResignRequestScreen()),
     ];
     return SectionCard(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
