@@ -5,10 +5,11 @@ import '../services/notif_badge_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/badge_dot.dart';
 import '../widgets/glass_app_bar.dart';
-import '../widgets/profile_menu_card.dart';
+import '../widgets/profile_info_card.dart';
 import 'approval_cuti_screen.dart';
 import 'approval_resign_screen.dart';
 import 'riwayat_cuti_izin_semua_screen.dart';
+import 'profil_screen.dart';
 
 class MenuLainnyaScreen extends StatelessWidget {
   const MenuLainnyaScreen({
@@ -24,7 +25,7 @@ class MenuLainnyaScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const GlassAppBar(
-        title: Text('Menu Lainnya'),
+        title: Text('Profile'),
         showBackButton: false,
       ),
       body: SafeArea(
@@ -32,7 +33,7 @@ class MenuLainnyaScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 116),
           children: <Widget>[
-            const ProfileMenuCard(isHr: false),
+            const ProfileInfoCard(isHr: false),
             const SizedBox(height: 14),
             const Text(
               'MENU KARYAWAN',
@@ -83,6 +84,17 @@ class MenuLainnyaScreen extends StatelessWidget {
                   ),
                 ),
               ),
+            _buildMenuCard(
+              context: context,
+              icon: Icons.person_outline_rounded,
+              label: 'Profil & Akun',
+              subtitle: 'Ubah data profil, password, atau logout',
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ProfilScreen(),
+                ),
+              ),
+            ),
           ],
         ),
       ),

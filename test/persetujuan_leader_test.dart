@@ -55,14 +55,14 @@ void main() {
     final Finder nav = find.byType(GlassBottomNav);
     expect(nav, findsOneWidget);
     expect(
-      find.descendant(of: nav, matching: find.text('Menu Lainnya')),
+      find.descendant(of: nav, matching: find.text('Profile')),
       findsOneWidget,
     );
     expect(
       find.descendant(of: nav, matching: find.text('Laporan')),
       findsNothing,
     );
-    await tester.tap(find.text('Menu Lainnya'));
+    await tester.tap(find.text('Profile'));
     await pumpHinggaTenang(tester);
     expect(find.text('Persetujuan'), findsOneWidget);
   });

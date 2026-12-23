@@ -8,9 +8,16 @@ import '../theme/app_theme.dart';
 import '../screens/profil_screen.dart';
 
 class ProfileAvatarButton extends StatefulWidget {
-  const ProfileAvatarButton({super.key, this.standalone = true});
+  const ProfileAvatarButton({
+    super.key,
+    this.standalone = true,
+    this.interactive = true,
+  });
 
   final bool standalone;
+
+  /// Jika false, avatar hanya ditampilkan tanpa membuka halaman profil.
+  final bool interactive;
 
   @override
   State<ProfileAvatarButton> createState() => _ProfileAvatarButtonState();
@@ -84,47 +91,50 @@ class _ProfileAvatarButtonState extends State<ProfileAvatarButton> {
 
   @override
   Widget build(BuildContext context) {
+    final Widget avatar = Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: AppColors.surface.withValues(alpha: 0.92),
+        border: Border.all(color: AppColors.border, width: 1.4),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.18),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      alignment: Alignment.center,
+      child: DefaultTextStyle(
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w800,
+          color: AppColors.primary,
+        ),
+        child: _avatarContent(),
+      ),
+    );
     final Widget badge = Material(
       color: Colors.transparent,
       child: Semantics(
-        button: true,
+        button: widget.interactive,
         label: 'Profil',
-        child: InkWell(
-          onTap: () {
-            Navigator.of(context).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) => const ProfilScreen(),
-              ),
-            );
-          },
-          customBorder: const CircleBorder(),
-          child: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: AppColors.surface.withValues(alpha: 0.92),
-              border: Border.all(color: AppColors.border, width: 1.4),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.18),
-                  blurRadius: 16,
-                  offset: const Offset(0, 5),
-                ),
-              ],
-            ),
-            clipBehavior: Clip.antiAlias,
-            alignment: Alignment.center,
-            child: DefaultTextStyle(
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: AppColors.primary,
-              ),
-              child: _avatarContent(),
-            ),
-          ),
-        ),
+        child: widget.interactive
+            ? InkWell(
+                onTap: () {
+                  Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ProfilScreen(),
+                    ),
+                  );
+                },
+                customBorder: const CircleBorder(),
+                child: avatar,
+              )
+            : avatar,
       ),
     );
     if (!widget.standalone) return badge;

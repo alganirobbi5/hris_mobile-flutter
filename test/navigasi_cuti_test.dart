@@ -44,7 +44,7 @@ void main() {
       'Pengumuman',
       'Cuti & Izin',
       'Room Chat',
-      'Menu Lainnya',
+      'Profile',
       'Absen',
     ]);
   });
@@ -254,7 +254,7 @@ void main() {
           .widgetList<Text>(find.descendant(of: nav, matching: find.byType(Text)))
           .map((Text widget) => widget.data ?? '')
           .toList();
-      final String expected = role == 'hr' ? 'Settings' : 'Menu Lainnya';
+      final String expected = 'Profile';
       expect(labels, <String>[
         'Pengumuman',
         'Cuti & Izin',

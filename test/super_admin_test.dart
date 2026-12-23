@@ -78,14 +78,14 @@ void main() {
         .map((Text widget) => widget.data ?? '')
         .toList();
 
-    expect(labels, <String>['Pengumuman', 'Settings']);
+    expect(labels, <String>['Pengumuman', 'Profile']);
     expect(find.text('Absen'), findsNothing);
     expect(find.text('Cuti & Izin'), findsNothing);
 
     await tester.tap(
       find.descendant(
         of: find.byType(GlassBottomNav),
-        matching: find.text('Settings'),
+        matching: find.text('Profile'),
       ),
     );
     await pumpHinggaTenang(tester);

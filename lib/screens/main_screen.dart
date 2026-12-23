@@ -191,7 +191,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         AppNavItem(
           icon: Icons.person_outline_rounded,
           activeIcon: Icons.person_rounded,
-          label: 'Settings',
+          label: 'Profile',
         ),
       ];
     }
@@ -224,13 +224,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         const AppNavItem(
           icon: Icons.person_outline_rounded,
           activeIcon: Icons.person_rounded,
-          label: 'Settings',
+          label: 'Profile',
         )
       else
         const AppNavItem(
           icon: Icons.person_outline_rounded,
           activeIcon: Icons.person_rounded,
-          label: 'Menu Lainnya',
+          label: 'Profile',
         ),
     ];
   }

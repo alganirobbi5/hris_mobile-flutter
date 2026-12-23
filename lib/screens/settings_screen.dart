@@ -4,7 +4,7 @@ import '../services/notif_badge_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/badge_dot.dart';
 import '../widgets/glass_app_bar.dart';
-import '../widgets/profile_menu_card.dart';
+import '../widgets/profile_info_card.dart';
 import 'approval_cuti_screen.dart';
 import 'atur_jam_screen.dart';
 import 'edit_perusahaan_screen.dart';
@@ -21,6 +21,7 @@ import 'kontak_karyawan_screen.dart';
 import 'kelola_perusahaan_screen.dart';
 import 'laporan_screen.dart';
 import 'plan_rute_screen.dart';
+import 'profil_screen.dart';
 import 'riwayat_cuti_izin_semua_screen.dart';
 import 'resign_request_screen.dart';
 import 'ubah_lokasi_screen.dart';
@@ -94,13 +95,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const GlassAppBar(title: Text('Menu Lainnya'), showBackButton: false),
+      appBar: const GlassAppBar(title: Text('Profile'), showBackButton: false),
       body: SafeArea(
         top: false,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 116),
           children: <Widget>[
-            ProfileMenuCard(
+            ProfileInfoCard(
               isHr: widget.isHr,
               isSuperAdmin: widget.isSuperAdmin,
             ),
@@ -120,6 +121,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 label: 'Kelola HR / Admin',
                 subtitle: 'Daftar dan tambah akun HR/Admin',
                 onTap: () => _push(const KelolaHrAdminScreen()),
+              ),
+              _buildMenuCard(
+                context: context,
+                icon: Icons.person_outline_rounded,
+                label: 'Profil & Akun',
+                subtitle: 'Ubah data profil, password, atau logout',
+                onTap: () => _push(const ProfilScreen()),
               ),
             ] else ...<Widget>[
               for (final _MenuCategory category in _visibleCategories)
@@ -190,6 +198,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         subtitle: 'Tambah, edit, atau hapus data karyawan',
         fitur: 'karyawan',
         onTap: () => _push(const UpdateKaryawanScreen()),
+      ),
+      _MenuEntry(
+        icon: Icons.person_outline_rounded,
+        label: 'Profil & Akun',
+        subtitle: 'Ubah data profil, password, atau logout',
+        onTap: () => _push(const ProfilScreen()),
       ),
       _MenuEntry(
         icon: Icons.chat_bubble_outlined,
