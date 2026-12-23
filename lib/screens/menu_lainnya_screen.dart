@@ -8,7 +8,6 @@ import '../widgets/glass_app_bar.dart';
 import '../widgets/profile_menu_card.dart';
 import 'approval_cuti_screen.dart';
 import 'approval_resign_screen.dart';
-import 'company_regulation_screen.dart';
 import 'riwayat_cuti_izin_semua_screen.dart';
 
 class MenuLainnyaScreen extends StatelessWidget {
@@ -58,18 +57,6 @@ class MenuLainnyaScreen extends StatelessWidget {
                   ),
                 ),
               ),
-            _buildMenuCard(
-              context: context,
-              icon: Icons.gavel_rounded,
-              label: 'Company Regulation',
-              subtitle: 'Dokumen regulasi perusahaan',
-              fitur: 'regulasi',
-              onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (_) => const CompanyRegulationScreen(),
-                ),
-              ),
-            ),
             if (isLeader || AppSession.isLeader)
               _buildMenuCard(
                 context: context,

@@ -21,6 +21,7 @@ import '../services/work_duration.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/birthday_card.dart';
+import '../widgets/company_regulation_files.dart';
 import '../widgets/dashboard_welcome.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/primary_button.dart';
@@ -2352,7 +2353,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 14),
 
                 _buildLokasiBar(),
-                
+                const SizedBox(height: 14),
+                CompanyRegulationFiles(client: _httpClient),
+
               ],
             ),
           ),
