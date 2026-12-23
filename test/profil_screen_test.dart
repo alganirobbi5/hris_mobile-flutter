@@ -364,6 +364,7 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
+    await tester.ensureVisible(_tombolUbahNama());
     await tester.tap(_tombolUbahNama());
     await pumpHinggaTenang(tester);
     await tester.enterText(find.byType(TextFormField).last, 'Nama Baru');
@@ -380,6 +381,7 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
+    await tester.ensureVisible(_editIcon(tester, 'Email'));
     await tester.tap(_editIcon(tester, 'Email'));
     await pumpHinggaTenang(tester);
     await tester.enterText(

@@ -50,7 +50,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
   bool _isSavingEmail = false;
   bool _isSavingPhone = false;
   bool _isSavingCredential = false;
-  bool _isLanyard = false;
   String? _error;
   Map<String, dynamic>? _profil;
   int? _userId;
@@ -1581,110 +1580,10 @@ class _ProfilScreenState extends State<ProfilScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: GlassAppBar(
-        title: const Text('Profil'),
-        actions: <Widget>[_buildTampilanToggle()],
-      ),
+      appBar: const GlassAppBar(title: Text('Profil')),
       body: SafeArea(
         top: false,
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          transitionBuilder: (Widget child, Animation<double> animation) {
-            return FadeTransition(
-              opacity: animation,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, 0.02),
-                  end: Offset.zero,
-                ).animate(animation),
-                child: child,
-              ),
-            );
-          },
-          child: KeyedSubtree(
-            key: ValueKey<bool>(_isLanyard),
-            child: _buildBody(),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTampilanToggle() {
-    final bool kartu = _isLanyard;
-    return Padding(
-      padding: const EdgeInsets.only(right: 12),
-      child: GestureDetector(
-        onTap: () => setState(() => _isLanyard = !_isLanyard),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 260),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: kartu
-                  ? <Color>[AppColors.primary, AppColors.blue]
-                  : <Color>[
-                      Colors.white,
-                      const Color(0xFFE7EAF3),
-                      Colors.white,
-                    ],
-            ),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.75)),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: AppColors.primary.withValues(alpha: kartu ? 0.32 : 0.12),
-                blurRadius: 14,
-                offset: const Offset(0, 5),
-              ),
-              BoxShadow(
-                color: Colors.white.withValues(alpha: 0.9),
-                blurRadius: 3,
-                offset: const Offset(0, -1),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 260),
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: kartu
-                      ? Colors.white.withValues(alpha: 0.24)
-                      : AppColors.primary.withValues(alpha: 0.10),
-                ),
-                child: Icon(
-                  kartu
-                      ? Icons.visibility_off_outlined
-                      : Icons.badge_outlined,
-                  size: 15,
-                  color: kartu ? Colors.white : AppColors.primary,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(left: 7, right: 9),
-                child: Text(
-                  kartu ? 'Hide' : 'Show',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.2,
-                    color: kartu ? Colors.white : AppColors.primary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        child: _buildBody(),
       ),
     );
   }
@@ -1757,8 +1656,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
       );
     }
 
-    if (_isLanyard) return _buildLanyardView();
-
     return AppRefreshIndicator(
       onRefresh: _fetchProfil,
       child: SingleChildScrollView(
@@ -1767,6 +1664,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            _buildLanyardView(),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
@@ -1987,13 +1885,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
         (avatarEntry == null ? null : AssetImage(avatarEntry.assetPath));
     String bersih(String value) => value == 'Belum tersedia' ? '' : value;
 
-    return AppRefreshIndicator(
-      onRefresh: _fetchProfil,
-      child: SingleChildScrollView(
-        physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
-        child: Column(
-          children: <Widget>[
+    return Column(
+      children: <Widget>[
             Container(
               clipBehavior: Clip.antiAlias,
               padding: const EdgeInsets.fromLTRB(12, 18, 12, 20),
@@ -2094,7 +1987,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                   ),
                   SizedBox(width: 6),
                   Text(
-                    'Mode Kartu • tekan Hide untuk mengubah data',
+                    'Kartu identitas karyawan',
                     style: TextStyle(
                       fontSize: 11.5,
                       color: AppColors.textSecondary,
@@ -2103,9 +1996,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 ],
               ),
             ),
-          ],
-        ),
-      ),
+      ],
     );
   }
 

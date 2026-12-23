@@ -4,8 +4,9 @@ import '../services/app_session.dart';
 import '../services/notif_badge_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/badge_dot.dart';
-import '../widgets/glass_app_bar.dart';
 import '../widgets/profile_info_card.dart';
+import '../widgets/profile_logout_button.dart';
+import '../widgets/personal_documents_card.dart';
 import 'approval_cuti_screen.dart';
 import 'approval_resign_screen.dart';
 import 'riwayat_cuti_izin_semua_screen.dart';
@@ -23,27 +24,13 @@ class MenuLainnyaScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const GlassAppBar(
-        title: Text('Profile'),
-        showBackButton: false,
-      ),
       body: SafeArea(
-        top: false,
+        top: true,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 116),
+          padding: const EdgeInsets.fromLTRB(20, 64, 20, 116),
           children: <Widget>[
             const ProfileInfoCard(isHr: false),
             const SizedBox(height: 14),
-            const Text(
-              'MENU KARYAWAN',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 10),
             if (canApprove)
               _buildMenuCard(
                 context: context,
@@ -83,6 +70,10 @@ class MenuLainnyaScreen extends StatelessWidget {
                   ),
                 ),
               ),
+            const SizedBox(height: 2),
+            const PersonalDocumentsCard(),
+            const SizedBox(height: 14),
+            const ProfileLogoutButton(),
           ],
         ),
       ),

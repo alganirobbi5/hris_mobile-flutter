@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../services/notif_badge_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/badge_dot.dart';
-import '../widgets/glass_app_bar.dart';
 import '../widgets/profile_info_card.dart';
+import '../widgets/profile_logout_button.dart';
+import '../widgets/personal_documents_card.dart';
 import 'approval_cuti_screen.dart';
 import 'atur_jam_screen.dart';
 import 'edit_perusahaan_screen.dart';
@@ -82,11 +83,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const GlassAppBar(title: Text('Profile'), showBackButton: false),
       body: SafeArea(
-        top: false,
+        top: true,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 116),
+          padding: const EdgeInsets.fromLTRB(20, 64, 20, 116),
           children: <Widget>[
             ProfileInfoCard(
               isHr: widget.isHr,
@@ -119,6 +119,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
             ],
+            const SizedBox(height: 14),
+            const PersonalDocumentsCard(),
+            const SizedBox(height: 14),
+            const ProfileLogoutButton(),
           ],
         ),
       ),

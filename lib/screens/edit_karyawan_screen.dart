@@ -21,6 +21,7 @@ import '../widgets/app_text_field.dart';
 import '../widgets/avatar_picker_sheet.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/karyawan_picker_sheet.dart';
+import '../widgets/personal_documents_card.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
 
@@ -756,6 +757,11 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
                       onTap: _pickTanggalLahir,
                     ),
                   ],
+                ),
+                const SizedBox(height: 14),
+                PersonalDocumentsCard(
+                  key: ValueKey<int>(_selected!.id),
+                  employeeId: _selected!.id,
                 ),
                 const SizedBox(height: 24),
                 PrimaryButton(

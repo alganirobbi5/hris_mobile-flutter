@@ -42,5 +42,7 @@
 16. **Kamera absen** memakai tampilan kamera aplikasi sendiri dengan panduan bentuk wajah dan animasi scan (bukan kamera bawaan HP).
 17. **Regulasi Hari & Jam Kerja:** jam normal perusahaan, shift kerja (bisa ditugaskan ke karyawan), dan hari kerja per karyawan; karyawan tanpa shift memakai jam normal, dan daftar karyawan bisa dicari.
 18. **Ubah Lokasi:** HR memilih karyawan lalu mengunci absennya ke salah satu lokasi kantor tertentu, melepasnya jadi bebas, atau membiarkannya ikut pengaturan perusahaan.
+19. **Dokumen Pribadi:** karyawan bisa mengunggah CV, ijazah, sertifikat, dan dokumen lain dari halaman Profile; HR dapat melihat dan mengelolanya lewat Edit Karyawan.
+20. **Halaman Profil:** header dihapus, kartu identitas selalu tampil dan seluruh data profil langsung ada di bawahnya (tanpa tombol Show/Hide).
 
 ---
