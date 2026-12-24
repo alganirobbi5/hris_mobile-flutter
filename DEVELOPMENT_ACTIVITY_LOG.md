@@ -3,9 +3,9 @@
 ## 24 Desember 2026
 
 ### Project: hris_mobile
-**Modul/Halaman:** Login, Loading setelah login, Dokumen Karyawan, Profil, Hubungi Karyawan, Cuti & Izin Keluar, Resign, Performance, Absen, Detail Absensi, Ubah Lokasi, Struktur Company, dan backend terkait
+**Modul/Halaman:** Login, Loading setelah login, Dokumen Karyawan, Profil, Hubungi Karyawan, Cuti & Izin Keluar, Resign, Performance, Absen, Detail Absensi, Ubah Lokasi, Struktur Company, Notifikasi, Room Chat, Hari Libur, Super Admin, dan backend terkait
 
-**Ringkasan:** Merapikan profil dan dokumen karyawan, mengarahkan persetujuan ke head divisi masing-masing, memperbaiki performance, menampilkan peta dan aturan lokasi absen per karyawan dan per divisi, serta memperbarui tampilan login, loading setelah login, dan Struktur Company.
+**Ringkasan:** Merapikan profil dan dokumen karyawan, mengarahkan persetujuan ke head divisi masing-masing, memperbaiki performance, menampilkan peta dan aturan lokasi absen per karyawan dan per divisi, serta memperbarui tampilan login, loading setelah login, dan Struktur Company, serta memeriksa dan memperbaiki fitur di seluruh aplikasi.
 
 #### Fixed
 - [x] **Dokumen Karyawan:** HR tidak lagi dapat mengunggah, mengubah, atau menghapus dokumen pribadi karyawan lain dari halaman Edit Karyawan.
@@ -33,6 +33,12 @@
 - [x] **Ubah Lokasi:** Efek sentuh pada daftar karyawan kini terlihat.
 - [x] **Konfigurasi:** Kunci privat dihapus dari `fcm.local.php.example` dan diganti contoh kosong.
 - [x] **Login:** Pesan wajib diisi langsung hilang setelah kolomnya diisi.
+- [x] **Ubah Lokasi:** Daftar dan penghapusan lokasi kantor di Kelola Perusahaan tidak lagi gagal karena alamat endpoint yang salah.
+- [x] **Cuti & Izin Keluar:** Riwayat Semua milik HR kini berisi data seluruh karyawan, bukan hanya milik HR sendiri.
+- [x] **Room Chat:** Lampiran yang berhasil terkirim tidak lagi ditampilkan sebagai gagal.
+- [x] **Super Admin:** Data profil kini dapat dimuat dan akun HR baru dapat dibuat.
+- [x] **Notifikasi:** Notifikasi untuk satu penerima kini tersimpan; sebelumnya gagal tanpa pesan.
+- [x] **Laporan:** `laporan_absensi_admin.php` dan `ringkasan_cuti.php` tidak lagi error.
 
 #### Add
 - [x] **Dokumen Karyawan:** Halaman Dokumen Karyawan di Settings HR menampilkan dokumen pribadi seluruh karyawan dikelompokkan per karyawan, dengan pencarian nama karyawan atau nama file dan aksi buka file.
@@ -75,6 +81,7 @@
 - [x] **Login:** Gambar atas mengecil saat keyboard terbuka, dan tampilan dua kolom dipakai di layar lebar.
 - [x] **Struktur Company:** Struktur ditampilkan sebagai gedung: BOD di atap, divisi sebagai lantai, departemen sebagai ruangan berisi foto karyawan, dan tombol lift untuk pindah lantai.
 - [x] **Struktur Company:** Warna disederhanakan menjadi hitam, putih, abu, dan satu warna aksen pada seluruh tab.
+- [x] **Super Admin:** Kartu Dokumen Pribadi disembunyikan karena akun Super Admin bukan karyawan.
 
 #### Logic Update
 - [x] **Dokumen Karyawan:** Karyawan tetap dapat mengunggah dan menghapus dokumen pribadinya sendiri dari halaman Profile/Menu Karyawan.
@@ -109,6 +116,14 @@
 - [x] **Absen:** Absen masuk, absen pulang, dan peta memakai satu aturan lokasi yang sama.
 - [x] **Ubah Lokasi:** Action `set_division_lock` pada `locations.php` untuk karyawan aktif di divisi dan perusahaan HR sendiri.
 - [x] **Peta:** Endpoint `peta_google.php` mengambil peta dari Google tanpa mengirim API key ke aplikasi.
+- [x] **Notifikasi:** Pengajuan cuti memberi tahu head dan HR; keputusan cuti dan izin keluar memberi tahu pemohon.
+- [x] **Notifikasi:** Notifikasi ke HR dan head hanya dikirim di perusahaan yang sama.
+- [x] **Keamanan:** Profil, pengaktifan kembali karyawan, dan penggantian foto dibatasi sesuai perusahaan dan peran.
+- [x] **Keamanan:** No. KTP, NPWP, BPJS, rekening, alamat, dan kontak darurat karyawan lain tidak lagi dikirim ke karyawan biasa.
+- [x] **Keamanan:** Unduhan absensi `export_excel.php` hanya untuk HR.
+- [x] **Room Chat:** Grup buatan pengguna dipisahkan dari grup perusahaan.
+- [x] **Hari Libur:** Pengambilan kalender dibatasi 8 detik dan tidak diulang selama 6 jam bila gagal; libur perusahaan terlihat oleh semua karyawan.
+- [x] **Edit Perusahaan:** Kode perusahaan yang sudah dipakai ditolak sebelum data disimpan.
 
 #### Database Update
 - [x] **Hubungi Karyawan:** Kolom `location_locked` dan `locked_location_id` dibuat otomatis bila belum ada pada tabel `employees`.
@@ -122,9 +137,10 @@
 - [x] **Absen:** 18 pemeriksaan endpoint lulus pada PHP 8.3 dan 7.4 dengan database sementara.
 - [x] **Ubah Lokasi:** Pemeriksaan endpoint divisi lulus pada PHP 8.3 dan 7.4 dengan database sementara.
 - [x] **Peta:** Alur Google lulus dengan server tiruan pada PHP 8.3 dan 7.4; belum diuji dengan API key asli.
-- [x] **Semua modul:** Analyzer Dart bersih; test bertambah dari 325 menjadi 363 dan seluruhnya lulus.
+- [x] **Semua modul:** Analyzer Dart bersih; test bertambah dari 325 menjadi 365 dan seluruhnya lulus.
 - [x] **Build web:** `web.zip` diperbarui sampai pembatasan persetujuan ke Head Divisi.
 - [x] **Login dan loading:** Tampilan diperiksa pada ukuran 390 dan 320 piksel; login juga pada lebar 1280 piksel.
+- [x] **Semua modul:** 224 pemeriksaan layanan aplikasi lulus untuk Super Admin, HR, head, dan karyawan pada server lokal dengan database sementara (PHP 8.3).
 
 **Commit terkait:**
 - Menambahkan halaman dokumen karyawan hanya baca untuk HR
@@ -155,5 +171,13 @@
 - Memperbarui tampilan halaman login
 - Menampilkan kartu karyawan dengan foto profil saat loading setelah login
 - Mengubah tampilan Struktur Company menjadi gedung perusahaan
+- Memperbaiki daftar lokasi kantor dan profil Super Admin
+- Memperbaiki riwayat cuti semua karyawan dan lampiran chat
+- Backend: Memperbaiki notifikasi cuti dan izin keluar yang tidak terkirim
+- Backend: Membatasi akses data karyawan sesuai perusahaan dan peran
+- Backend: Memisahkan grup chat buatan pengguna dari grup perusahaan
+- Backend: Memperbaiki daftar hari libur yang lambat dan tidak lengkap
+- Backend: Memperbaiki pembuatan akun HR, laporan absensi, dan data perusahaan
+- Mencatat hasil pemeriksaan seluruh fitur aplikasi
 
 ---
