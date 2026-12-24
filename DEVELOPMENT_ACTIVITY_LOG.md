@@ -453,3 +453,35 @@
 - Backend: Menyiapkan peta Google Maps dengan API key di server
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Backend - Konfigurasi notifikasi
+
+**Ringkasan:** File contoh konfigurasi Firebase tidak lagi memuat kunci asli.
+
+#### Fixed
+- [x] Kunci privat dihapus dari `fcm.local.php.example` dan diganti contoh kosong.
+
+#### Add
+- Tidak ada perubahan pada bagian ini.
+
+#### UI Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Logic Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Backend Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- Tidak ada perubahan pada bagian ini.
+
+**Commit terkait:**
+- Mencatat pembersihan file contoh konfigurasi Firebase
+- Backend: Menghapus kunci asli dari file contoh konfigurasi Firebase
+
+---
