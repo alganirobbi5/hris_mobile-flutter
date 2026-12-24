@@ -286,3 +286,35 @@
 - Backend: Membatasi pemberi persetujuan ke head divisi pemohon sendiri
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Profil dan Edit Profil
+
+**Ringkasan:** Mendesain ulang tampilan profil dengan warna tema aplikasi.
+
+#### Fixed
+- Tidak ada perubahan pada bagian ini.
+
+#### Add
+- [x] Ringkasan sisa cuti, masa kerja, dan status kepegawaian pada kartu profil.
+
+#### UI Update
+- [x] Header profil memakai gradient tema dengan corak orbit dan gelombang.
+- [x] Data profil dikelompokkan per bagian pada tab Profil dan halaman edit profil.
+
+#### Logic Update
+- [x] Masa kerja dihitung dari tanggal bergabung.
+
+#### Backend Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- [x] Tampilan diperiksa pada lebar 390 dan 320 piksel; analyzer Dart bersih dan 338 test lulus.
+
+**Commit terkait:**
+- Mempercantik tampilan profil dan edit profil
+
+---

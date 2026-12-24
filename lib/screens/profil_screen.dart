@@ -22,6 +22,7 @@ import '../widgets/app_text_field.dart';
 import '../widgets/avatar_picker_sheet.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/info_row.dart';
+import '../widgets/profile_hero.dart';
 import '../widgets/section_card.dart';
 import 'login_screen.dart';
 import '../widgets/app_refresh_indicator.dart';
@@ -627,14 +628,13 @@ class _ProfilScreenState extends State<ProfilScreen> {
     final ProfileAvatarEntry? avatar = ProfileAvatarCatalog.byId(
       _selectedAvatarId,
     );
-    final bool hasImage = _avatarUrl != null || avatar != null;
     final Widget initials = Text(
       _initials,
       style: const TextStyle(
         fontSize: 30,
         fontWeight: FontWeight.w800,
         letterSpacing: 1,
-        color: Colors.white,
+        color: AppColors.primary,
       ),
     );
 
@@ -649,15 +649,13 @@ class _ProfilScreenState extends State<ProfilScreen> {
             child: Container(
               width: 96,
               height: 96,
-              padding: EdgeInsets.all(hasImage ? 3 : 0),
+              padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
-                gradient: hasImage ? null : AppColors.primaryGradient,
-                color: hasImage ? AppColors.surface : null,
+                color: AppColors.surface,
                 shape: BoxShape.circle,
-                border: hasImage ? Border.all(color: AppColors.border) : null,
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.28),
+                    color: AppColors.primaryDark.withValues(alpha: 0.34),
                     blurRadius: 22,
                     offset: const Offset(0, 9),
                   ),
@@ -666,7 +664,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
               alignment: Alignment.center,
               child: _isUploadingAvatar
                   ? CircularProgressIndicator(
-                      color: hasImage ? AppColors.primary : Colors.white,
+                      color: AppColors.primary,
                     )
                   : _avatarUrl != null
                   ? ClipOval(child: _avatarImage(initials))
@@ -722,75 +720,12 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 
   Widget _buildEmailRow() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: <Widget>[
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: const Icon(
-              Icons.mail_outline_rounded,
-              size: 19,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                const Text(
-                  'Email',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  _email,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    height: 1.3,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Material(
-            color: AppColors.primary.withValues(alpha: 0.08),
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: _isSavingEmail ? null : _showEditEmailDialog,
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: _isSavingEmail
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(
-                        Icons.edit_outlined,
-                        size: 18,
-                        color: AppColors.primary,
-                      ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return _buildCredentialRow(
+      icon: Icons.mail_outline_rounded,
+      label: 'Email',
+      value: _email,
+      onEdit: _showEditEmailDialog,
+      isSaving: _isSavingEmail,
     );
   }
 
@@ -1133,75 +1068,27 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 
   Widget _buildPhoneRow() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: <Widget>[
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: const Icon(
-              Icons.phone_outlined,
-              size: 19,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                const Text(
-                  'No. HP (WhatsApp)',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  _phone,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    height: 1.3,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Material(
-            color: AppColors.primary.withValues(alpha: 0.08),
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: _isSavingPhone ? null : _showEditPhoneDialog,
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: _isSavingPhone
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(
-                        Icons.edit_outlined,
-                        size: 18,
-                        color: AppColors.primary,
-                      ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return _buildCredentialRow(
+      icon: Icons.phone_outlined,
+      label: 'No. HP (WhatsApp)',
+      value: _phone,
+      onEdit: _showEditPhoneDialog,
+      isSaving: _isSavingPhone,
+    );
+  }
+
+  Widget _buildBagian(String judul, List<Widget> baris) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const SizedBox(height: 22),
+        ProfileSectionTitle(judul),
+        const SizedBox(height: 10),
+        SectionCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Column(children: baris),
+        ),
+      ],
     );
   }
 
@@ -1577,112 +1464,86 @@ class _ProfilScreenState extends State<ProfilScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
+            DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(28),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: <Color>[
-                    AppColors.primary.withValues(alpha: 0.10),
-                    AppColors.blue.withValues(alpha: 0.05),
-                    Colors.white.withValues(alpha: 0.75),
-                  ],
-                ),
-                border: Border.all(
-                  color: AppColors.primary.withValues(alpha: 0.14),
-                  width: 1.2,
-                ),
                 boxShadow: <BoxShadow>[
                   BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.10),
-                    blurRadius: 22,
-                    offset: const Offset(0, 10),
+                    color: AppColors.primary.withValues(alpha: 0.24),
+                    blurRadius: 24,
+                    offset: const Offset(0, 12),
                   ),
                 ],
               ),
-              child: Column(
-                children: [
-                  _buildAvatar(),
-                  const SizedBox(height: 12),
-                  Semantics(
-                    key: const Key('ubah-nama'),
-                    button: true,
-                    label: 'Ubah Nama',
-                    child: InkWell(
-                      onTap: _showEditNameDialog,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Flexible(
-                            child: Text(
-                              _name,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.3,
-                                color: AppColors.textPrimary,
-                              ),
+              child: ProfileHero(
+                borderRadius: BorderRadius.circular(28),
+                child: Column(
+                  children: [
+                    _buildAvatar(),
+                    const SizedBox(height: 14),
+                    Semantics(
+                      key: const Key('ubah-nama'),
+                      button: true,
+                      label: 'Ubah Nama',
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: _showEditNameDialog,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Flexible(
+                                  child: Text(
+                                    _name,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -0.3,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                const Icon(
+                                  Icons.edit_outlined,
+                                  size: 17,
+                                  color: Colors.white,
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          const Icon(
-                            Icons.edit_outlined,
-                            size: 17,
-                            color: AppColors.primary,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
+                    const SizedBox(height: 8),
+                    ProfileHeroChip(
+                      icon: Icons.work_outline_rounded,
+                      label: _displayJabatan,
                     ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.09),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: AppColors.primary.withValues(alpha: 0.16),
-                      ),
-                    ),
-                    child: Text(
-                      _displayJabatan,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 28),
-            const Text(
-              'INFORMASI KARYAWAN',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 10),
-            SectionCard(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-              child: Column(
-                children: [
-                  _buildEmailRow(),
-                  _buildUsernameRow(),
-                  _buildPasswordRow(),
-                  _buildPhoneRow(),
+            _buildBagian('Kontak', <Widget>[
+              _buildEmailRow(),
+              const Divider(height: 1),
+              _buildPhoneRow(),
+            ]),
+            _buildBagian('Akun & Keamanan', <Widget>[
+              _buildUsernameRow(),
+              const Divider(height: 1),
+              _buildPasswordRow(),
+            ]),
+            if (<String>[_tanggalLahir, _divisi, _departemen, _posisi]
+                .any((String nilai) => nilai != 'Belum tersedia'))
+              _buildBagian('Informasi Karyawan', <Widget>[
                   if (_tanggalLahir != 'Belum tersedia')
                     InfoRow(
                       icon: Icons.cake_outlined,
@@ -1714,9 +1575,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                       value: _posisi,
                       isLast: true,
                     ),
-                ],
-              ),
-            ),
+              ]),
           ],
         ),
       ),

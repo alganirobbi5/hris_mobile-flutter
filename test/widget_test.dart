@@ -14,6 +14,7 @@ import 'package:hris_mobile/screens/settings_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
 import 'package:hris_mobile/screens/login_screen.dart';
 import 'package:hris_mobile/services/company_profile.dart';
+import 'package:hris_mobile/widgets/profile_logout_button.dart';
 import 'package:hris_mobile/widgets/glass_bottom_nav.dart';
 import 'package:hris_mobile/widgets/selfie_preview_card.dart';
 import 'package:http/http.dart' as http;
@@ -150,6 +151,8 @@ void main() {
 
     expect(find.text('Profile'), findsOneWidget);
     await tester.tap(find.text('Profile'));
+    await pumpHinggaTenang(tester);
+    await tester.ensureVisible(find.text('Cuti, Izin & Persetujuan'));
     await pumpHinggaTenang(tester);
     await tester.tap(find.text('Cuti, Izin & Persetujuan'));
     await pumpHinggaTenang(tester);
@@ -347,7 +350,7 @@ void main() {
     );
     await pumpHinggaTenang(tester);
     await tester.scrollUntilVisible(
-      find.text('Logout').last,
+      find.byType(ProfileLogoutButton),
       600,
       scrollable: find.byType(Scrollable).last,
     );
