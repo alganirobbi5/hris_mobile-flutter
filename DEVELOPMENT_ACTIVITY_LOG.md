@@ -3,9 +3,9 @@
 ## 24 Desember 2026
 
 ### Project: hris_mobile
-**Modul/Halaman:** Login, Dokumen Karyawan, Profil, Hubungi Karyawan, Cuti & Izin Keluar, Resign, Performance, Absen, Detail Absensi, Ubah Lokasi, dan backend terkait
+**Modul/Halaman:** Login, Loading setelah login, Dokumen Karyawan, Profil, Hubungi Karyawan, Cuti & Izin Keluar, Resign, Performance, Absen, Detail Absensi, Ubah Lokasi, dan backend terkait
 
-**Ringkasan:** Merapikan profil dan dokumen karyawan, mengarahkan persetujuan ke head divisi masing-masing, memperbaiki performance, menampilkan peta dan aturan lokasi absen per karyawan dan per divisi, serta memperbarui tampilan login.
+**Ringkasan:** Merapikan profil dan dokumen karyawan, mengarahkan persetujuan ke head divisi masing-masing, memperbaiki performance, menampilkan peta dan aturan lokasi absen per karyawan dan per divisi, serta memperbarui tampilan login dan loading setelah login.
 
 #### Fixed
 - [x] **Dokumen Karyawan:** HR tidak lagi dapat mengunggah, mengubah, atau menghapus dokumen pribadi karyawan lain dari halaman Edit Karyawan.
@@ -48,6 +48,7 @@
 - [x] **Absen:** Tombol untuk membuka lokasi di Google Maps.
 - [x] **Ubah Lokasi:** Tombol "Atur per divisi" untuk membebaskan, mengunci ke satu lokasi, atau mengikuti pengaturan perusahaan.
 - [x] **Peta:** Lapisan peta bersama yang memakai Google Maps, atau OpenStreetMap bila Google belum aktif atau gagal.
+- [x] **Loading setelah login:** Kartu karyawan menampilkan foto profil, nama, jabatan, dan perusahaan pengguna; inisial dipakai bila belum ada foto.
 
 #### UI Update
 - [x] **Dokumen Karyawan:** `PersonalDocumentsCard` memiliki mode `readOnly` yang menyembunyikan tombol Unggah Dokumen dan ikon hapus, menggantinya dengan ikon lihat dan keterangan hanya baca.
@@ -86,6 +87,7 @@
 - [x] **Profil:** Masa kerja dihitung dari tanggal bergabung.
 - [x] **Performance:** Pemilik pengajuan dapat langsung membalas tanpa mengunduh lampirannya sendiri.
 - [x] **Absen:** Tampilan dibedakan untuk karyawan terkunci, ikut perusahaan, dan bebas lokasi.
+- [x] **Loading setelah login:** Foto profil diambil dari server, sehingga tampil juga di perangkat baru; loading tetap 3 sampai 4,5 detik.
 
 #### Backend Update
 - [x] **Dokumen Karyawan:** Aksi unggah dan hapus di `employee_documents.php` hanya diizinkan untuk `employee_id` milik akun yang login; HR tidak dapat mengubah dokumen karyawan lain.
@@ -117,8 +119,9 @@
 - [x] **Absen:** 18 pemeriksaan endpoint lulus pada PHP 8.3 dan 7.4 dengan database sementara.
 - [x] **Ubah Lokasi:** Pemeriksaan endpoint divisi lulus pada PHP 8.3 dan 7.4 dengan database sementara.
 - [x] **Peta:** Alur Google lulus dengan server tiruan pada PHP 8.3 dan 7.4; belum diuji dengan API key asli.
-- [x] **Semua modul:** Analyzer Dart bersih; test bertambah dari 325 menjadi 354 dan seluruhnya lulus.
+- [x] **Semua modul:** Analyzer Dart bersih; test bertambah dari 325 menjadi 358 dan seluruhnya lulus.
 - [x] **Build web:** `web.zip` diperbarui sampai pembatasan persetujuan ke Head Divisi.
+- [x] **Login dan loading:** Tampilan diperiksa pada ukuran 390 dan 320 piksel; login juga pada lebar 1280 piksel.
 
 **Commit terkait:**
 - Menambahkan halaman dokumen karyawan hanya baca untuk HR
@@ -147,5 +150,6 @@
 - Backend: Menghapus kunci asli dari file contoh konfigurasi Firebase
 - Menggabungkan log development menjadi satu bagian per hari
 - Memperbarui tampilan halaman login
+- Menampilkan kartu karyawan dengan foto profil saat loading setelah login
 
 ---
