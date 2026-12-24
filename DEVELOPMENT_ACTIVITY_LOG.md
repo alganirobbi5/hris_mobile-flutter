@@ -3,9 +3,9 @@
 ## 24 Desember 2026
 
 ### Project: hris_mobile
-**Modul/Halaman:** Dokumen Karyawan, Profil, Hubungi Karyawan, Cuti & Izin Keluar, Resign, Performance, Absen, Detail Absensi, Ubah Lokasi, dan backend terkait
+**Modul/Halaman:** Login, Dokumen Karyawan, Profil, Hubungi Karyawan, Cuti & Izin Keluar, Resign, Performance, Absen, Detail Absensi, Ubah Lokasi, dan backend terkait
 
-**Ringkasan:** Merapikan profil dan dokumen karyawan, mengarahkan persetujuan ke head divisi masing-masing, memperbaiki performance, serta menampilkan peta dan aturan lokasi absen per karyawan dan per divisi.
+**Ringkasan:** Merapikan profil dan dokumen karyawan, mengarahkan persetujuan ke head divisi masing-masing, memperbaiki performance, menampilkan peta dan aturan lokasi absen per karyawan dan per divisi, serta memperbarui tampilan login.
 
 #### Fixed
 - [x] **Dokumen Karyawan:** HR tidak lagi dapat mengunggah, mengubah, atau menghapus dokumen pribadi karyawan lain dari halaman Edit Karyawan.
@@ -32,6 +32,7 @@
 - [x] **Absen:** Peta pada Detail Absensi kini menampilkan koordinat yang benar.
 - [x] **Ubah Lokasi:** Efek sentuh pada daftar karyawan kini terlihat.
 - [x] **Konfigurasi:** Kunci privat dihapus dari `fcm.local.php.example` dan diganti contoh kosong.
+- [x] **Login:** Pesan wajib diisi langsung hilang setelah kolomnya diisi.
 
 #### Add
 - [x] **Dokumen Karyawan:** Halaman Dokumen Karyawan di Settings HR menampilkan dokumen pribadi seluruh karyawan dikelompokkan per karyawan, dengan pencarian nama karyawan atau nama file dan aksi buka file.
@@ -68,6 +69,8 @@
 - [x] **Absen:** Jam, langkah absen, dan tombol absen berada tepat di bawah peta.
 - [x] **Ubah Lokasi:** Nama divisi tampil di daftar karyawan, dan perubahan divisi meminta konfirmasi.
 - [x] **Peta:** Teks sumber dan hak cipta peta tampil pada kedua halaman.
+- [x] **Login:** Tampilan baru dengan logo Dignity, avatar tim, sapaan sesuai jam, dan isian berikon.
+- [x] **Login:** Gambar atas mengecil saat keyboard terbuka, dan tampilan dua kolom dipakai di layar lebar.
 
 #### Logic Update
 - [x] **Dokumen Karyawan:** Karyawan tetap dapat mengunggah dan menghapus dokumen pribadinya sendiri dari halaman Profile/Menu Karyawan.
@@ -143,5 +146,6 @@
 - Mencatat pembersihan file contoh konfigurasi Firebase
 - Backend: Menghapus kunci asli dari file contoh konfigurasi Firebase
 - Menggabungkan log development menjadi satu bagian per hari
+- Memperbarui tampilan halaman login
 
 ---

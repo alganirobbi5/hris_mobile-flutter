@@ -1,17 +1,19 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
 import '../services/company_profile.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_text_field.dart';
 import '../widgets/app_toast.dart';
-import '../widgets/primary_button.dart';
+import '../widgets/dashboard_welcome.dart';
+import '../widgets/login_hero.dart';
 import 'splash_after_login_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -252,110 +254,394 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 58,
-                      height: 58,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(18),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.28),
-                            blurRadius: 18,
-                            offset: const Offset(0, 8),
+    final bool mengetik = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: AppColors.surface,
+        body: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints c) {
+            if (c.maxWidth >= 860) {
+              return Row(
+                children: <Widget>[
+                  const Expanded(child: LoginHero()),
+                  SizedBox(
+                    width: 480,
+                    child: Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(40),
+                        child: _buildForm(),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }
+            // Gambar mengecil saat keyboard terbuka agar isian tetap terlihat.
+            final double atas = MediaQuery.paddingOf(context).top;
+            final double hero = atas +
+                (mengetik
+                    ? 120
+                    : (math.min(c.maxHeight * 0.42 - atas, c.maxHeight - 470))
+                        .clamp(160, 400)
+                        .toDouble());
+            const double lengkung = 36;
+            return SingleChildScrollView(
+              child: Stack(
+                children: <Widget>[
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOut,
+                    height: hero + lengkung,
+                    padding: const EdgeInsets.only(bottom: lengkung),
+                    color: AppColors.primary,
+                    child: const LoginHero(),
+                  ),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOut,
+                    margin: EdgeInsets.only(top: hero - 4),
+                    constraints: BoxConstraints(
+                      minHeight: math.max(0, c.maxHeight - hero + 4),
+                    ),
+                    width: double.infinity,
+                    decoration: const BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(lengkung),
+                      ),
+                    ),
+                    child: SafeArea(
+                      top: false,
+                      child: Center(
+                        heightFactor: 1,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 460),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+                            child: _buildForm(),
                           ),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(18),
-                        child: Image.asset(
-                          'assets/logo/icon-dignity.png',
-                          fit: BoxFit.cover,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 30),
-                    const Text(
-                      'Selamat datang',
-                      style: TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w800,
-                        height: 1.2,
-                        letterSpacing: -0.5,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Masuk ke akun perusahaanmu untuk absen dan mengajukan cuti.',
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        height: 1.5,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-                    AppTextField(
-                      label: 'Kode Perusahaan',
-                      hint: 'Masukkan kode perusahaan',
-                      controller: _companyController,
-                      prefixIcon: Icons.business_outlined,
-                      textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: 18),
-                    AppTextField(
-                      label: 'Nama User',
-                      hint: 'Masukkan nama user dari HR',
-                      controller: _usernameController,
-                      prefixIcon: Icons.person_outline_rounded,
-                      keyboardType: TextInputType.text,
-                      textInputAction: TextInputAction.next,
-                      validator: _required,
-                    ),
-                    const SizedBox(height: 18),
-                    AppTextField(
-                      label: 'Kata Sandi',
-                      hint: 'Masukkan kata sandi',
-                      controller: _passwordController,
-                      prefixIcon: Icons.lock_outline_rounded,
-                      obscureText: true,
-                      textInputAction: TextInputAction.done,
-                      validator: _required,
-                    ),
-                    const SizedBox(height: 24),
-                    PrimaryButton(
-                      label: 'Masuk',
-                      icon: Icons.login_rounded,
-                      isLoading: _isLoading,
-                      onPressed: _handleLogin,
-                    ),
-                    const SizedBox(height: 22),
-                    const Center(
-                      child: Text(
-                        'Butuh bantuan? Hubungi tim HR perusahaanmu.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildForm() {
+    return Form(
+      key: _formKey,
+      autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            '${DashboardWelcome.sapaan(DateTime.now().hour)}!',
+            style: const TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+              height: 1.2,
+              letterSpacing: -0.7,
+              color: AppColors.textPrimary,
             ),
           ),
+          const SizedBox(height: 4),
+          const Text(
+            'Masuk dan mulai harimu bersama tim.',
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.5,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 18),
+          _LoginField(
+            label: 'Kode perusahaan',
+            hint: 'Masukkan kode perusahaan',
+            icon: Icons.business_outlined,
+            controller: _companyController,
+          ),
+          const SizedBox(height: 12),
+          _LoginField(
+            label: 'Nama user',
+            hint: 'Masukkan nama user dari HR',
+            icon: Icons.person_outline_rounded,
+            controller: _usernameController,
+            validator: _required,
+          ),
+          const SizedBox(height: 12),
+          _LoginField(
+            label: 'Kata sandi',
+            hint: 'Masukkan kata sandi',
+            icon: Icons.lock_outline_rounded,
+            controller: _passwordController,
+            sandi: true,
+            validator: _required,
+            onSubmitted: _isLoading ? null : _handleLogin,
+          ),
+          const SizedBox(height: 18),
+          _TombolMasuk(isLoading: _isLoading, onPressed: _handleLogin),
+          const SizedBox(height: 16),
+          const Center(
+            child: Text(
+              'Butuh bantuan? Hubungi tim HR perusahaanmu.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Isian login dengan ikon berlatar dan label di dalam kotak.
+class _LoginField extends StatefulWidget {
+  const _LoginField({
+    required this.label,
+    required this.hint,
+    required this.icon,
+    required this.controller,
+    this.validator,
+    this.sandi = false,
+    this.onSubmitted,
+  });
+
+  final String label;
+  final String hint;
+  final IconData icon;
+  final TextEditingController controller;
+  final String? Function(String?)? validator;
+  final bool sandi;
+  final VoidCallback? onSubmitted;
+
+  @override
+  State<_LoginField> createState() => _LoginFieldState();
+}
+
+class _LoginFieldState extends State<_LoginField> {
+  final FocusNode _fokus = FocusNode();
+  late bool _tersembunyi = widget.sandi;
+
+  @override
+  void initState() {
+    super.initState();
+    _fokus.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _fokus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool aktif = _fokus.hasFocus;
+    _BorderDalam garis(Color warna, [double tebal = 1.4]) => _BorderDalam(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide(color: warna, width: tebal),
+        );
+    return TextFormField(
+      controller: widget.controller,
+      focusNode: _fokus,
+      obscureText: _tersembunyi,
+      autocorrect: false,
+      enableSuggestions: !widget.sandi,
+      textInputAction:
+          widget.sandi ? TextInputAction.done : TextInputAction.next,
+      validator: widget.validator,
+      onFieldSubmitted: (_) => widget.onSubmitted?.call(),
+      style: const TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        color: AppColors.textPrimary,
+      ),
+      decoration: InputDecoration(
+        labelText: widget.label,
+        hintText: widget.hint,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        labelStyle: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+          color: AppColors.textSecondary,
+        ),
+        fillColor: aktif ? AppColors.surface : AppColors.field,
+        contentPadding: const EdgeInsets.fromLTRB(0, 10, 14, 10),
+        enabledBorder: garis(AppColors.border),
+        focusedBorder: garis(AppColors.primary, 1.8),
+        errorBorder: garis(AppColors.danger),
+        focusedErrorBorder: garis(AppColors.danger, 1.8),
+        prefixIcon: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 9, 12, 9),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              gradient: aktif ? AppColors.primaryGradient : null,
+              borderRadius: BorderRadius.circular(13),
+              boxShadow: const <BoxShadow>[
+                BoxShadow(
+                  color: Color(0x122A2A60),
+                  blurRadius: 8,
+                  offset: Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Icon(
+              widget.icon,
+              size: 20,
+              color: aktif ? Colors.white : AppColors.textSecondary,
+            ),
+          ),
+        ),
+        suffixIcon: !widget.sandi
+            ? null
+            : IconButton(
+                tooltip: _tersembunyi
+                    ? 'Tampilkan kata sandi'
+                    : 'Sembunyikan kata sandi',
+                onPressed: () => setState(() => _tersembunyi = !_tersembunyi),
+                icon: Icon(
+                  _tersembunyi
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 20,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+/// Garis tepi membulat yang membiarkan label berada di dalam kotak, tidak
+/// memotong garis seperti [OutlineInputBorder] biasa.
+class _BorderDalam extends OutlineInputBorder {
+  const _BorderDalam({super.borderSide, super.borderRadius});
+
+  @override
+  bool get isOutline => false;
+
+  @override
+  _BorderDalam copyWith({
+    BorderSide? borderSide,
+    BorderRadius? borderRadius,
+    double? gapPadding,
+  }) =>
+      _BorderDalam(
+        borderSide: borderSide ?? this.borderSide,
+        borderRadius: borderRadius ?? this.borderRadius,
+      );
+
+  @override
+  _BorderDalam scale(double t) => _BorderDalam(
+        borderSide: borderSide.scale(t),
+        borderRadius: borderRadius * t,
+      );
+
+  /// Garis selalu utuh; celah untuk label diabaikan.
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0,
+    double gapPercentage = 0,
+    TextDirection? textDirection,
+  }) =>
+      super.paint(canvas, rect, textDirection: textDirection);
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) => a is _BorderDalam
+      ? _BorderDalam(
+          borderSide: BorderSide.lerp(a.borderSide, borderSide, t),
+          borderRadius: BorderRadius.lerp(a.borderRadius, borderRadius, t)!,
+        )
+      : super.lerpFrom(a, t);
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) => b is _BorderDalam
+      ? _BorderDalam(
+          borderSide: BorderSide.lerp(borderSide, b.borderSide, t),
+          borderRadius: BorderRadius.lerp(borderRadius, b.borderRadius, t)!,
+        )
+      : super.lerpTo(b, t);
+}
+
+class _TombolMasuk extends StatelessWidget {
+  const _TombolMasuk({required this.isLoading, required this.onPressed});
+
+  final bool isLoading;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: AppColors.primaryGradient,
+        borderRadius: BorderRadius.circular(19),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.45),
+            blurRadius: 24,
+            spreadRadius: -8,
+            offset: const Offset(0, 14),
+          ),
+        ],
+      ),
+      child: FilledButton(
+        onPressed: isLoading ? null : onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: Colors.transparent,
+          disabledBackgroundColor: Colors.transparent,
+          disabledForegroundColor: Colors.white,
+          shadowColor: Colors.transparent,
+          minimumSize: const Size.fromHeight(58),
+          padding: const EdgeInsets.symmetric(horizontal: 9),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(19),
+          ),
+        ),
+        child: Row(
+          children: <Widget>[
+            const SizedBox(width: 40),
+            const Expanded(
+              child: Text(
+                'Masuk',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+            ),
+            Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: isLoading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.arrow_forward_rounded, size: 20),
+            ),
+          ],
         ),
       ),
     );

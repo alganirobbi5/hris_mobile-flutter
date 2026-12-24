@@ -22,7 +22,7 @@ class DashboardWelcome extends StatelessWidget {
   /// Widget tambahan di kanan sapaan, mis. tombol notifikasi.
   final Widget? trailing;
 
-  static String _sapaan(int hour) {
+  static String sapaan(int hour) {
     if (hour < 11) return 'Selamat pagi';
     if (hour < 15) return 'Selamat siang';
     if (hour < 18) return 'Selamat sore';
@@ -59,7 +59,7 @@ class DashboardWelcome extends StatelessWidget {
               children: <Widget>[
                 Expanded(
                   child: Text(
-                    '${_sapaan(hour)}, $tampil!',
+                    '${sapaan(hour)}, $tampil!',
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,

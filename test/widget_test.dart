@@ -41,8 +41,8 @@ void main() {
   ) async {
     await tester.pumpWidget(const HrisApp(isLoggedIn: false));
 
-    expect(find.text('Selamat datang'), findsOneWidget);
-    expect(find.textContaining('KODE PERUSAHAAN'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Selamat (pagi|siang|sore|malam)!$')), findsOneWidget);
+    expect(find.text('Kode perusahaan'), findsOneWidget);
     expect(find.text('Masuk'), findsOneWidget);
   });
 
@@ -494,7 +494,7 @@ void main() {
     await tester.tap(find.text('Ya'));
     await pumpHinggaTenang(tester);
 
-    expect(find.text('Selamat datang'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Selamat (pagi|siang|sore|malam)!$')), findsOneWidget);
     expect(AppSession.getRole(), isNull);
     expect(AppSession.getToken(), isNull);
     expect((await SharedPreferences.getInstance()).containsKey('user_id'),
