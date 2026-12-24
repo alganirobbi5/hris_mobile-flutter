@@ -762,6 +762,7 @@ class _EditKaryawanScreenState extends State<EditKaryawanScreen> {
                 PersonalDocumentsCard(
                   key: ValueKey<int>(_selected!.id),
                   employeeId: _selected!.id,
+                  readOnly: true,
                 ),
                 const SizedBox(height: 24),
                 PrimaryButton(

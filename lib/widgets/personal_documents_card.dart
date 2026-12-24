@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../services/employee_document_service.dart';
 import '../theme/app_theme.dart';
@@ -9,10 +10,21 @@ import 'section_card.dart';
 
 /// Daftar dan unggah dokumen pribadi karyawan (CV, ijazah, sertifikat, dll).
 class PersonalDocumentsCard extends StatefulWidget {
-  const PersonalDocumentsCard({super.key, this.employeeId});
+  const PersonalDocumentsCard({
+    super.key,
+    this.employeeId,
+    this.readOnly = false,
+    this.client,
+  });
 
   /// null berarti dokumen milik akun yang sedang login.
   final int? employeeId;
+
+  /// true menyembunyikan unggah & hapus (mode hanya baca untuk HR).
+  final bool readOnly;
+
+  /// Klien HTTP opsional untuk pengujian.
+  final http.Client? client;
 
   @override
   State<PersonalDocumentsCard> createState() => _PersonalDocumentsCardState();
@@ -53,8 +65,10 @@ class _PersonalDocumentsCardState extends State<PersonalDocumentsCard> {
       _error = null;
     });
     try {
-      final List<EmployeeDocument> docs =
-          await EmployeeDocumentService.fetch(employeeId: widget.employeeId);
+      final List<EmployeeDocument> docs = await EmployeeDocumentService.fetch(
+        employeeId: widget.employeeId,
+        client: widget.client,
+      );
       if (!mounted) return;
       setState(() {
         _docs = docs;
@@ -76,7 +90,7 @@ class _PersonalDocumentsCardState extends State<PersonalDocumentsCard> {
   }
 
   Future<void> _unggah() async {
-    if (_isUploading) return;
+    if (widget.readOnly || _isUploading) return;
     final FilePickerResult? result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: _ekstensi,
@@ -90,6 +104,7 @@ class _PersonalDocumentsCardState extends State<PersonalDocumentsCard> {
         file: file,
         employeeId: widget.employeeId,
         judul: file.name,
+        client: widget.client,
       );
       await _fetch();
       if (mounted) AppToast.success('Dokumen berhasil diunggah.');
@@ -103,6 +118,7 @@ class _PersonalDocumentsCardState extends State<PersonalDocumentsCard> {
   }
 
   Future<void> _hapus(EmployeeDocument doc) async {
+    if (widget.readOnly) return;
     final bool? yakin = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
@@ -125,7 +141,7 @@ class _PersonalDocumentsCardState extends State<PersonalDocumentsCard> {
     if (yakin != true) return;
     setState(() => _deletingId = doc.id);
     try {
-      await EmployeeDocumentService.delete(doc.id);
+      await EmployeeDocumentService.delete(doc.id, client: widget.client);
       await _fetch();
       if (mounted) AppToast.success('Dokumen dihapus.');
     } on EmployeeDocumentException catch (e) {
@@ -231,7 +247,13 @@ class _PersonalDocumentsCardState extends State<PersonalDocumentsCard> {
                     ],
                   ),
                 ),
-                if (dihapus)
+                if (widget.readOnly)
+                  const Icon(
+                    Icons.visibility_outlined,
+                    size: 17,
+                    color: AppColors.textSecondary,
+                  )
+                else if (dihapus)
                   const Padding(
                     padding: EdgeInsets.all(10),
                     child: SizedBox(
@@ -300,9 +322,11 @@ class _PersonalDocumentsCardState extends State<PersonalDocumentsCard> {
             ],
           ),
           const SizedBox(height: 2),
-          const Text(
-            'Simpan CV, ijazah, sertifikat, dan dokumen pribadi lain. Dapat dilihat HR.',
-            style: TextStyle(
+          Text(
+            widget.readOnly
+                ? 'Dokumen pribadi karyawan. HR hanya dapat melihat, tidak mengubah.'
+                : 'Simpan CV, ijazah, sertifikat, dan dokumen pribadi lain. Dapat dilihat HR.',
+            style: const TextStyle(
               fontSize: 11,
               height: 1.35,
               color: AppColors.textSecondary,
@@ -337,29 +361,31 @@ class _PersonalDocumentsCardState extends State<PersonalDocumentsCard> {
             )
           else
             for (final EmployeeDocument doc in _docs) _item(doc),
-          const SizedBox(height: 4),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: _isUploading ? null : _unggah,
-              icon: _isUploading
-                  ? const SizedBox(
-                      width: 15,
-                      height: 15,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.upload_file_rounded, size: 18),
-              label: Text(
-                _isUploading ? 'Mengunggah...' : 'Unggah Dokumen',
-              ),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(44),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+          if (!widget.readOnly) ...<Widget>[
+            const SizedBox(height: 4),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _isUploading ? null : _unggah,
+                icon: _isUploading
+                    ? const SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.upload_file_rounded, size: 18),
+                label: Text(
+                  _isUploading ? 'Mengunggah...' : 'Unggah Dokumen',
+                ),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(44),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

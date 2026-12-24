@@ -14,6 +14,7 @@ import 'kelola_kategori_screen.dart';
 import 'kelola_kuota_cuti_screen.dart';
 import 'kelola_divisi_departemen_screen.dart';
 import 'company_regulation_screen.dart';
+import 'dokumen_karyawan_screen.dart';
 import 'kontak_karyawan_screen.dart';
 import 'kelola_perusahaan_screen.dart';
 import 'laporan_screen.dart';
@@ -188,6 +189,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         label: 'Hubungi Karyawan',
         subtitle: 'ID Card dan chat WhatsApp karyawan',
         onTap: () => _push(const KontakKaryawanScreen()),
+      ),
+      _MenuEntry(
+        icon: Icons.folder_shared_outlined,
+        label: 'Dokumen Karyawan',
+        subtitle: 'Lihat CV dan dokumen pribadi karyawan (hanya baca)',
+        onTap: () => _push(const DokumenKaryawanScreen()),
       ),
     ];
   }

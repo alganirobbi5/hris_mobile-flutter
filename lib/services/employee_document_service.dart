@@ -19,6 +19,9 @@ class EmployeeDocument {
     required this.mime,
     required this.size,
     required this.createdAt,
+    this.employeeName = '',
+    this.employeeUsername = '',
+    this.employeeNik = '',
   });
 
   final int id;
@@ -30,6 +33,16 @@ class EmployeeDocument {
   final String mime;
   final int size;
   final String createdAt;
+  final String employeeName;
+  final String employeeUsername;
+  final String employeeNik;
+
+  String get namaKaryawan {
+    if (employeeName.trim().isNotEmpty) return employeeName.trim();
+    if (employeeUsername.trim().isNotEmpty) return employeeUsername.trim();
+    if (employeeNik.trim().isNotEmpty) return employeeNik.trim();
+    return employeeId > 0 ? 'Karyawan #$employeeId' : 'Karyawan';
+  }
 
   String get url => filePath.isEmpty ? '' : ApiConfig.resolveFileUrl(filePath);
   String get namaTampil => fileName.isNotEmpty ? fileName : judul;
@@ -49,6 +62,9 @@ class EmployeeDocument {
       mime: _text(json['mime'] ?? json['file_mime']),
       size: _int(json['size']),
       createdAt: _text(json['created_at'] ?? json['tanggal']),
+      employeeName: _text(json['employee_name']),
+      employeeUsername: _text(json['employee_username']),
+      employeeNik: _text(json['employee_nik']),
     );
   }
 
@@ -79,6 +95,7 @@ class EmployeeDocumentService {
 
   static Future<List<EmployeeDocument>> fetch({
     int? employeeId,
+    bool semua = false,
     http.Client? client,
   }) async {
     final bool ownsClient = client == null;
@@ -86,7 +103,11 @@ class EmployeeDocumentService {
     try {
       final String? token = await AppSession.resolveToken();
       Uri uri = ApiConfig.uri(endpoint);
-      if (employeeId != null && employeeId > 0) {
+      if (semua) {
+        uri = uri.replace(
+          queryParameters: <String, String>{'semua': '1'},
+        );
+      } else if (employeeId != null && employeeId > 0) {
         uri = uri.replace(
           queryParameters: <String, String>{'employee_id': '$employeeId'},
         );
