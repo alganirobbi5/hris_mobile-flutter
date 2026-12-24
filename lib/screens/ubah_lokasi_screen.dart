@@ -37,6 +37,7 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
   List<LocationItem> _locations = const <LocationItem>[];
   List<KaryawanItem> _karyawan = const <KaryawanItem>[];
   bool _isLoadingKaryawan = true;
+  String? _errorKaryawan;
   final Set<int> _menyimpanKunci = <int>{};
   final TextEditingController _cariKaryawanController = TextEditingController();
   String _cariKaryawan = '';
@@ -58,17 +59,24 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
 
   Future<void> _fetchKaryawan() async {
     if (!mounted) return;
-    setState(() => _isLoadingKaryawan = true);
+    setState(() {
+      _isLoadingKaryawan = true;
+      _errorKaryawan = null;
+    });
     try {
       final List<KaryawanItem> hasil = await KaryawanService.fetchAll();
       if (!mounted) return;
       setState(() {
         _karyawan = hasil;
         _isLoadingKaryawan = false;
+        _errorKaryawan = null;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      setState(() => _isLoadingKaryawan = false);
+      setState(() {
+        _isLoadingKaryawan = false;
+        _errorKaryawan = e.toString();
+      });
     }
   }
 
@@ -487,15 +495,13 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
     final String keyword = _cariKaryawan.trim().toLowerCase();
     final List<KaryawanItem> tampil = keyword.isEmpty
         ? _karyawan
-        : _karyawan
-            .where(
-              (KaryawanItem e) => (e.namaLengkap.isEmpty
-                      ? e.username
-                      : e.namaLengkap)
-                  .toLowerCase()
-                  .contains(keyword),
-            )
-            .toList();
+        : _karyawan.where((KaryawanItem e) {
+            final String nama =
+                e.namaLengkap.isEmpty ? e.username : e.namaLengkap;
+            final String haystack =
+                '$nama ${e.username} ${e.nik} ${e.email}'.toLowerCase();
+            return haystack.contains(keyword);
+          }).toList();
     return SectionCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -547,6 +553,28 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
             const Padding(
               padding: EdgeInsets.all(12),
               child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else if (_errorKaryawan != null && _karyawan.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    _errorKaryawan!,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.danger,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: _fetchKaryawan,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: const Text('Coba lagi'),
+                  ),
+                ],
+              ),
             )
           else if (tampil.isEmpty)
             Text(
