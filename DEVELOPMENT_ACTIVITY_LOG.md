@@ -318,3 +318,37 @@
 - Mempercantik tampilan profil dan edit profil
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Performance Management
+
+**Ringkasan:** Head Divisi dan karyawan dapat mengajukan performance tanpa saling menunggu, serta perbaikan upload lampiran.
+
+#### Fixed
+- [x] Upload lampiran performance tidak lagi gagal karena pengecekan akses lama di backend.
+- [x] Head kini dapat membalas permintaan revisi atas pengajuannya sendiri.
+
+#### Add
+- [x] Pesan yang jelas saat file gagal dibaca atau ukurannya melebihi batas server.
+
+#### UI Update
+- [x] Setelah mengirim, daftar berpindah ke tab Pengajuan Saya.
+
+#### Logic Update
+- [x] Pemilik pengajuan dapat langsung membalas tanpa mengunduh lampirannya sendiri.
+
+#### Backend Update
+- [x] Lampiran dipindahkan langsung ke penyimpanan agar file besar tidak memenuhi memori.
+- [x] Menambahkan `.user.ini` untuk batas upload 100 MB pada PHP-FPM/FastCGI.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- [x] 21 pemeriksaan upload lulus pada PHP 8.3 dan 7.4 dengan database sementara; analyzer Dart bersih dan 341 test lulus.
+
+**Commit terkait:**
+- Memperbaiki pengajuan performance untuk Head dan karyawan
+- Backend: Memperbaiki upload lampiran performance
+
+---

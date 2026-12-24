@@ -108,6 +108,17 @@ String _pick(Map<String, dynamic> map, List<String> keys) {
   return '';
 }
 
+/// Pemilik pengajuan (karyawan maupun Head) dapat langsung membalas. Karyawan
+/// yang ditunjuk Head membaca lampirannya dahulu sebelum membalas.
+bool bolehBalasPerformance(
+  Map<String, dynamic> item, {
+  required int? employeeId,
+  required bool sudahUnduh,
+}) {
+  final int pemilik = int.tryParse('${item['employee_id']}') ?? 0;
+  return sudahUnduh || (pemilik > 0 && pemilik == employeeId);
+}
+
 List<Map<String, dynamic>> _asComments(dynamic raw) {
   if (raw is List) return raw.whereType<Map<String, dynamic>>().toList();
   return <Map<String, dynamic>>[];
@@ -183,6 +194,12 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
     final int id = int.tryParse('${item['id']}') ?? 0;
     return id > 0 && _downloadedIds.contains(id);
   }
+
+  bool _bolehBalas(Map<String, dynamic> item) => bolehBalasPerformance(
+        item,
+        employeeId: _employeeId,
+        sudahUnduh: _isDownloaded(item),
+      );
 
   // Semua karyawan non-HR boleh mengajukan performance, termasuk Head/Atasan Divisi yang
   // mungkin belum terdaftar sebagai leave leader.
@@ -361,7 +378,12 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
         targets: targets,
       ),
     );
-    if (saved == true) {
+    if (saved == true && mounted) {
+      // Tampilkan pengajuan yang baru dikirim, juga bagi Head yang membuka tab review.
+      setState(() {
+        _tab = 0;
+        _statusFilter = 'all';
+      });
       await _loadData();
       AppToast.success('Pengajuan performance terkirim');
     }
@@ -422,7 +444,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
   }
 
   Future<void> _openReply(Map<String, dynamic> item) async {
-    if (!_isDownloaded(item)) {
+    if (!_bolehBalas(item)) {
       AppToast.warning('Silakan unduh lampiran terlebih dahulu sebelum membalas');
       return;
     }
@@ -831,7 +853,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
         itemBuilder: (BuildContext context, int index) {
           final Map<String, dynamic> item = list[index];
           final bool ownerView = _tab == 0 && !_isHr;
-          final bool canReply = ownerView && !_isLeader && _isDownloaded(item);
+          final bool canReply = ownerView && _bolehBalas(item);
           return _PerformanceCard(
             item: item,
             ownerView: ownerView,
@@ -1244,11 +1266,16 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
       );
       body.forEach((String k, dynamic v) => request.fields[k] = v.toString());
       for (final PlatformFile file in _files) {
-        await EmployeeRequest.attachPlatformFile(
-          request,
-          file,
-          fieldNames: const <String>['file[]'],
-        );
+        try {
+          await EmployeeRequest.attachPlatformFile(
+            request,
+            file,
+            fieldNames: const <String>['file[]'],
+          );
+        } catch (_) {
+          AppToast.error('Gagal membaca file ${file.name}. Pilih ulang file tersebut.');
+          return;
+        }
       }
       final http.StreamedResponse response =
           await request.send().timeout(const Duration(seconds: 120));
