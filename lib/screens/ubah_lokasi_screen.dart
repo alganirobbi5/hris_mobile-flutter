@@ -20,16 +20,19 @@ class UbahLokasiScreen extends StatefulWidget {
     super.key,
     this.companyId,
     this.companyName,
+    this.client,
   });
 
   final int? companyId;
   final String? companyName;
+  final http.Client? client;
 
   @override
   State<UbahLokasiScreen> createState() => _UbahLokasiScreenState();
 }
 
 class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
+  late final http.Client _client = widget.client ?? http.Client();
   bool _isLoading = true;
   bool _locationRequired = true;
   bool _savingSetting = false;
@@ -39,6 +42,7 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
   bool _isLoadingKaryawan = true;
   String? _errorKaryawan;
   final Set<int> _menyimpanKunci = <int>{};
+  bool _menyimpanDivisi = false;
   final TextEditingController _cariKaryawanController = TextEditingController();
   String _cariKaryawan = '';
 
@@ -54,6 +58,7 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
   @override
   void dispose() {
     _cariKaryawanController.dispose();
+    if (widget.client == null) _client.close();
     super.dispose();
   }
 
@@ -64,7 +69,7 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
       _errorKaryawan = null;
     });
     try {
-      final List<KaryawanItem> hasil = await KaryawanService.fetchAll();
+      final List<KaryawanItem> hasil = await KaryawanService.fetchAll(client: _client);
       if (!mounted) return;
       setState(() {
         _karyawan = hasil;
@@ -80,98 +85,114 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
     }
   }
 
-  Future<void> _pilihKunci(KaryawanItem item) async {
-    final String? pilihan = await showModalBottomSheet<String>(
+  /// Mengembalikan `default`, `free`, `loc:<id>`, atau null bila dibatalkan.
+  Future<String?> _bukaPilihanKunci({
+    required String nama,
+    bool ikutDefault = false,
+    bool bebas = false,
+    int? lokasiTerpilih,
+  }) {
+    return showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (BuildContext ctx) {
-        final bool ikutDefault =
-            item.lockedLocationId == null && item.locationLocked == null;
-        final bool bebas = item.locationLocked == false;
         return SafeArea(
           top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              const SizedBox(height: 10),
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(999),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const SizedBox(height: 10),
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    const Text(
-                      'Kunci Lokasi Absen',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const Text(
+                        'Kunci Lokasi Absen',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
-                    ),
-                    Text(
-                      item.namaLengkap.isEmpty ? item.username : item.namaLengkap,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.textSecondary,
+                      Text(
+                        nama,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.domain_rounded,
-                    color: AppColors.textSecondary),
-                title: const Text('Ikut pengaturan perusahaan'),
-                trailing: ikutDefault
-                    ? const Icon(Icons.check_circle_rounded,
-                        color: AppColors.primary)
-                    : null,
-                onTap: () => Navigator.pop(ctx, 'default'),
-              ),
-              ListTile(
-                leading:
-                    const Icon(Icons.public_rounded, color: AppColors.warning),
-                title: const Text('Bebas absen (tanpa kunci)'),
-                trailing: bebas
-                    ? const Icon(Icons.check_circle_rounded,
-                        color: AppColors.primary)
-                    : null,
-                onTap: () => Navigator.pop(ctx, 'free'),
-              ),
-              const Divider(height: 1),
-              for (final LocationItem lokasi in _locations)
                 ListTile(
-                  leading: const Icon(Icons.place_outlined,
-                      color: AppColors.primary),
-                  title: Text(lokasi.name),
-                  subtitle: Text(
-                    '${lokasi.koordinat} • radius ${lokasi.radiusMeter} m',
-                    style: const TextStyle(fontSize: 10.5),
-                  ),
-                  trailing: item.lockedLocationId == lokasi.id
+                  leading: const Icon(Icons.domain_rounded,
+                      color: AppColors.textSecondary),
+                  title: const Text('Ikut pengaturan perusahaan'),
+                  trailing: ikutDefault
                       ? const Icon(Icons.check_circle_rounded,
                           color: AppColors.primary)
                       : null,
-                  onTap: () => Navigator.pop(ctx, 'loc:${lokasi.id}'),
+                  onTap: () => Navigator.pop(ctx, 'default'),
                 ),
-              const SizedBox(height: 8),
-            ],
+                ListTile(
+                  leading:
+                      const Icon(Icons.public_rounded, color: AppColors.warning),
+                  title: const Text('Bebas absen (tanpa kunci)'),
+                  trailing: bebas
+                      ? const Icon(Icons.check_circle_rounded,
+                          color: AppColors.primary)
+                      : null,
+                  onTap: () => Navigator.pop(ctx, 'free'),
+                ),
+                const Divider(height: 1),
+                for (final LocationItem lokasi in _locations)
+                  ListTile(
+                    leading: const Icon(Icons.place_outlined,
+                        color: AppColors.primary),
+                    title: Text(lokasi.name),
+                    subtitle: Text(
+                      '${lokasi.koordinat} • radius ${lokasi.radiusMeter} m',
+                      style: const TextStyle(fontSize: 10.5),
+                    ),
+                    trailing: lokasiTerpilih == lokasi.id
+                        ? const Icon(Icons.check_circle_rounded,
+                            color: AppColors.primary)
+                        : null,
+                    onTap: () => Navigator.pop(ctx, 'loc:${lokasi.id}'),
+                  ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         );
       },
+    );
+  }
+
+  Future<void> _pilihKunci(KaryawanItem item) async {
+    final String? pilihan = await _bukaPilihanKunci(
+      nama: item.namaLengkap.isEmpty ? item.username : item.namaLengkap,
+      ikutDefault: item.lockedLocationId == null && item.locationLocked == null,
+      bebas: item.locationLocked == false,
+      lokasiTerpilih: item.lockedLocationId,
     );
     if (pilihan == null || !mounted) return;
 
@@ -182,12 +203,14 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
           item.id,
           mode: 'default',
           companyId: _effectiveCompanyId,
+          client: _client,
         );
       } else if (pilihan == 'free') {
         await LocationService.setUserLocationLock(
           item.id,
           mode: 'free',
           companyId: _effectiveCompanyId,
+          client: _client,
         );
       } else if (pilihan.startsWith('loc:')) {
         await LocationService.setUserLocationLock(
@@ -195,6 +218,7 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
           mode: 'location',
           locationId: int.tryParse(pilihan.substring(4)),
           companyId: _effectiveCompanyId,
+          client: _client,
         );
       }
       await _fetchKaryawan();
@@ -209,6 +233,137 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
       if (mounted) setState(() => _menyimpanKunci.remove(item.id));
     }
   }
+
+  /// Karyawan per divisi, urut nama divisi.
+  List<List<KaryawanItem>> get _perDivisi {
+    final Map<int, List<KaryawanItem>> hasil = <int, List<KaryawanItem>>{};
+    for (final KaryawanItem item in _karyawan) {
+      if (item.divisionId > 0) {
+        hasil.putIfAbsent(item.divisionId, () => <KaryawanItem>[]).add(item);
+      }
+    }
+    return hasil.values.toList()
+      ..sort((List<KaryawanItem> a, List<KaryawanItem> b) =>
+          a.first.divisi.toLowerCase().compareTo(b.first.divisi.toLowerCase()));
+  }
+
+  String _ringkasanDivisi(List<KaryawanItem> anggota) {
+    final Set<String> status = anggota.map(_statusKunci).toSet();
+    return '${anggota.length} karyawan • '
+        '${status.length == 1 ? status.first : 'Pengaturan berbeda-beda'}';
+  }
+
+  Future<void> _aturPerDivisi() async {
+    final List<KaryawanItem>? anggota =
+        await showModalBottomSheet<List<KaryawanItem>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (BuildContext ctx) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 4, 20, 6),
+                child: Text(
+                  'Pilih Divisi',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              for (final List<KaryawanItem> isi in _perDivisi)
+                ListTile(
+                  leading: const Icon(
+                    Icons.groups_rounded,
+                    color: AppColors.primary,
+                  ),
+                  title: Text(_namaDivisi(isi)),
+                  subtitle: Text(
+                    _ringkasanDivisi(isi),
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: () => Navigator.pop(ctx, isi),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (anggota == null || !mounted) return;
+
+    final String divisi = _namaDivisi(anggota);
+    final String? pilihan = await _bukaPilihanKunci(
+      nama: 'Divisi $divisi • ${anggota.length} karyawan',
+    );
+    if (pilihan == null || !mounted) return;
+    final int? lokasi =
+        pilihan.startsWith('loc:') ? int.tryParse(pilihan.substring(4)) : null;
+    final String tujuan = switch (pilihan) {
+      'default' => 'ikut pengaturan perusahaan',
+      'free' => 'bebas absen di mana saja',
+      _ => 'dikunci ke ${_namaLokasi(lokasi)}',
+    };
+    final bool? yakin = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text('Terapkan ke Divisi $divisi?'),
+        content: Text(
+          '${anggota.length} karyawan akan $tujuan. Pengaturan lokasi '
+          'masing-masing karyawan di divisi ini akan diganti.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Terapkan'),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true || !mounted) return;
+
+    setState(() => _menyimpanDivisi = true);
+    try {
+      await LocationService.setDivisionLocationLock(
+        anggota.first.divisionId,
+        mode: lokasi == null ? pilihan : 'location',
+        locationId: lokasi,
+        companyId: _effectiveCompanyId,
+        client: _client,
+      );
+      await _fetchKaryawan();
+      if (mounted) AppToast.success('Lokasi absen divisi $divisi diperbarui');
+    } catch (e) {
+      if (mounted) {
+        AppToast.error(
+          e is LocationException
+              ? e.message
+              : 'Gagal mengatur lokasi absen divisi.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _menyimpanDivisi = false);
+    }
+  }
+
+  String _namaDivisi(List<KaryawanItem> anggota) => anggota.first.divisi.isEmpty
+      ? '#${anggota.first.divisionId}'
+      : anggota.first.divisi;
 
   String _namaLokasi(int? id) {
     if (id == null || id <= 0) return '';
@@ -237,7 +392,7 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
       final String? token = await AppSession.resolveToken();
       final Map<String, String> params = <String, String>{};
       if (_effectiveCompanyId != null) params['company_id'] = '$_effectiveCompanyId';
-      final http.Response response = await http
+      final http.Response response = await _client
           .get(
             ApiConfig.uri('office_locations.php').replace(
               queryParameters: params.isEmpty ? null : params,
@@ -289,7 +444,7 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
 
   Future<void> _post(Map<String, dynamic> body) async {
     final String? token = await AppSession.resolveToken();
-    final http.Response response = await http
+    final http.Response response = await _client
         .post(
           ApiConfig.uri('office_locations.php'),
           headers: ApiConfig.authHeaders(token),
@@ -516,9 +671,26 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Pilih karyawan lalu tentukan lokasi tempat ia boleh absen.',
+            'Pilih karyawan atau satu divisi, lalu tentukan lokasi absennya.',
             style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
+          if (_perDivisi.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _menyimpanDivisi ? null : _aturPerDivisi,
+                icon: _menyimpanDivisi
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.groups_rounded, size: 20),
+                label: const Text('Atur per divisi'),
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           TextField(
             controller: _cariKaryawanController,
@@ -588,33 +760,38 @@ class _UbahLokasiScreenState extends State<UbahLokasiScreen> {
             )
           else
             for (final KaryawanItem item in tampil)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                onTap: _menyimpanKunci.contains(item.id)
-                    ? null
-                    : () => _pilihKunci(item),
-                title: Text(
-                  item.namaLengkap.isEmpty ? item.username : item.namaLengkap,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
+              Material(
+                type: MaterialType.transparency,
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  onTap: _menyimpanKunci.contains(item.id)
+                      ? null
+                      : () => _pilihKunci(item),
+                  title: Text(
+                    item.namaLengkap.isEmpty ? item.username : item.namaLengkap,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                subtitle: Text(
-                  _statusKunci(item),
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: AppColors.textSecondary,
+                  subtitle: Text(
+                    item.divisi.isEmpty
+                        ? _statusKunci(item)
+                        : '${item.divisi} • ${_statusKunci(item)}',
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
+                  trailing: _menyimpanKunci.contains(item.id)
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.chevron_right_rounded, size: 20),
                 ),
-                trailing: _menyimpanKunci.contains(item.id)
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.chevron_right_rounded, size: 20),
               ),
         ],
       ),

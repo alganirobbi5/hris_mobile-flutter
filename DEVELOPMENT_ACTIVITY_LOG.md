@@ -388,3 +388,35 @@
 - Backend: Menyamakan aturan lokasi absen masuk, pulang, dan peta
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Ubah Lokasi
+
+**Ringkasan:** HR dapat mengatur lokasi absen seluruh karyawan satu divisi sekaligus.
+
+#### Fixed
+- [x] Efek sentuh pada daftar karyawan kini terlihat.
+
+#### Add
+- [x] Tombol "Atur per divisi" untuk membebaskan, mengunci ke satu lokasi, atau mengikuti pengaturan perusahaan.
+
+#### UI Update
+- [x] Nama divisi tampil di daftar karyawan, dan perubahan divisi meminta konfirmasi.
+
+#### Logic Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Backend Update
+- [x] Action `set_division_lock` pada `locations.php` untuk karyawan aktif di divisi dan perusahaan HR sendiri.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- [x] Pemeriksaan endpoint divisi lulus pada PHP 8.3 dan 7.4 dengan database sementara.
+
+**Commit terkait:**
+- Menambahkan pengaturan lokasi absen per divisi
+- Backend: Menambahkan pengaturan lokasi absen per divisi
+
+---

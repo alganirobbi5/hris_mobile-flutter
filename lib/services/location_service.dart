@@ -163,6 +163,28 @@ class LocationService {
     );
   }
 
+  /// Sama seperti [setUserLocationLock], untuk seluruh karyawan satu divisi.
+  static Future<void> setDivisionLocationLock(
+    int divisionId, {
+    required String mode,
+    int? locationId,
+    int? companyId,
+    http.Client? client,
+  }) async {
+    await _post(
+      'locations.php',
+      <String, dynamic>{
+        'action': 'set_division_lock',
+        'division_id': divisionId,
+        'mode': mode,
+        'location_id': ?locationId,
+        'company_id': ?companyId,
+      },
+      'Gagal mengatur lokasi absen divisi.',
+      client: client,
+    );
+  }
+
   static Future<void> _post(
     String endpoint,
     Map<String, dynamic> body,
