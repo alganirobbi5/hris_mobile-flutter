@@ -325,7 +325,7 @@ class _PersonalDocumentsCardState extends State<PersonalDocumentsCard> {
           Text(
             widget.readOnly
                 ? 'Dokumen pribadi karyawan. HR hanya dapat melihat, tidak mengubah.'
-                : 'Simpan CV, ijazah, sertifikat, dan dokumen pribadi lain. Dapat dilihat HR.',
+                : 'Simpan CV, ijazah, sertifikat, dan dokumen pribadi lain.',
             style: const TextStyle(
               fontSize: 11,
               height: 1.35,

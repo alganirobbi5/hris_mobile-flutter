@@ -9,11 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import '../config/avatar_catalog.dart';
-import '../config/company_config.dart';
 import '../services/app_session.dart';
 import '../services/avatar_service.dart';
 import '../services/birthday_service.dart';
-import '../services/company_profile.dart';
 import '../services/employee_request.dart';
 import '../services/profile_avatar_store.dart';
 import '../services/profile_credential_service.dart';
@@ -24,7 +22,6 @@ import '../widgets/app_text_field.dart';
 import '../widgets/avatar_picker_sheet.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/info_row.dart';
-import '../widgets/lanyard_card.dart';
 import '../widgets/section_card.dart';
 import 'login_screen.dart';
 import '../widgets/app_refresh_indicator.dart';
@@ -54,30 +51,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
   String? _selectedAvatarId;
   String? _avatarUrl;
   ImageProvider? _avatarProvider;
-  String _companyName = CompanyConfig.namaPerusahaan;
-  String _companyCode = CompanyConfig.kodePerusahaan;
 
   @override
   void initState() {
     super.initState();
-    _loadCompany();
     _fetchProfil();
-  }
-
-  Future<void> _loadCompany({bool refreshFromApi = true}) async {
-    final CompanyProfileData local = await CompanyProfile.load();
-    if (!mounted) return;
-    setState(() {
-      _companyName = local.name;
-      _companyCode = local.code;
-    });
-    if (!refreshFromApi) return;
-    final CompanyProfileData? server = await CompanyProfile.fetch();
-    if (server == null || !mounted) return;
-    setState(() {
-      _companyName = server.name;
-      _companyCode = server.code;
-    });
   }
 
   Future<void> _fetchProfil() async {
@@ -1599,7 +1577,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildLanyardView(),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
@@ -1743,162 +1720,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildLanyardView() {
-    final Map<String, dynamic>? data = _profil;
-    String idKaryawan = '';
-    final String? employeeId = data?['employee_id']?.toString().trim();
-    if (employeeId != null &&
-        employeeId.isNotEmpty &&
-        employeeId.toLowerCase() != 'null') {
-      idKaryawan = '#$employeeId';
-    } else {
-      final int? fallback = AppSession.getEmployeeId();
-      if (fallback != null && fallback > 0) idKaryawan = '#$fallback';
-    }
-
-    bool statusAktif = true;
-    if (data != null) {
-      final dynamic value =
-          data['status_aktif'] ?? data['is_active'] ?? data['active'];
-      if (value is bool) {
-        statusAktif = value;
-      } else if (value is num) {
-        statusAktif = value == 1;
-      } else {
-        final String text = value?.toString().trim().toLowerCase() ?? '';
-        if (text.isNotEmpty) {
-          statusAktif = text == '1' ||
-              text == 'true' ||
-              text == 'aktif' ||
-              text == 'active' ||
-              text == 'yes';
-        }
-      }
-    }
-
-    final ProfileAvatarEntry? avatarEntry = ProfileAvatarCatalog.byId(
-      _selectedAvatarId,
-    );
-    final ImageProvider? avatarProvider =
-        _avatarProvider ??
-        (avatarEntry == null ? null : AssetImage(avatarEntry.assetPath));
-    String bersih(String value) => value == 'Belum tersedia' ? '' : value;
-
-    return Column(
-      children: <Widget>[
-            Container(
-              clipBehavior: Clip.antiAlias,
-              padding: const EdgeInsets.fromLTRB(12, 18, 12, 20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: <Color>[
-                    Color(0xFFF8F9FD),
-                    Color(0xFFE8EBF4),
-                    Color(0xFFF7F5FF),
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(30),
-                border: Border.all(color: Colors.white, width: 1.2),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.10),
-                    blurRadius: 26,
-                    offset: const Offset(0, 12),
-                  ),
-                  BoxShadow(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    blurRadius: 6,
-                    offset: const Offset(-2, -2),
-                  ),
-                ],
-              ),
-              child: Stack(
-                children: <Widget>[
-                  Positioned(
-                    top: -50,
-                    right: -70,
-                    child: IgnorePointer(
-                      child: Transform.rotate(
-                        angle: -0.35,
-                        child: Container(
-                          width: 150,
-                          height: 300,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: <Color>[
-                                Colors.white.withValues(alpha: 0),
-                                Colors.white.withValues(alpha: 0.55),
-                                Colors.white.withValues(alpha: 0),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  LanyardCard(
-                    nama: _name == 'Belum tersedia' ? 'Pengguna' : _name,
-                    role: _displayJabatan,
-                    companyName: _companyName,
-                    companyCode: _companyCode,
-                    email: bersih(_email),
-                    username: bersih(_username),
-                    divisi: bersih(_divisi),
-                    departemen: bersih(_departemen),
-                    idKaryawan: idKaryawan,
-                    mobileNo: bersih(_phone),
-                    statusAktif: statusAktif,
-                    initials: _initials,
-                    avatarProvider: avatarProvider,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 9,
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.surface.withValues(alpha: 0.85),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: AppColors.border),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: AppColors.textPrimary.withValues(alpha: 0.04),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Icon(
-                    Icons.touch_app_outlined,
-                    size: 14,
-                    color: AppColors.primary,
-                  ),
-                  SizedBox(width: 6),
-                  Text(
-                    'Kartu identitas karyawan',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-      ],
     );
   }
 

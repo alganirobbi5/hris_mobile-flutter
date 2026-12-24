@@ -96,6 +96,7 @@ void main() {
     expect(find.text('cv.pdf'), findsOneWidget);
     expect(find.text('Unggah Dokumen'), findsOneWidget);
     expect(find.byTooltip('Hapus dokumen'), findsOneWidget);
+    expect(find.textContaining('Dapat dilihat HR'), findsNothing);
   });
 
   testWidgets('mode readOnly menyembunyikan unggah dan hapus dokumen', (

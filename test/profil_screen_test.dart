@@ -8,6 +8,7 @@ import 'package:hris_mobile/services/app_session.dart';
 import 'package:hris_mobile/services/employee_request.dart';
 import 'package:hris_mobile/services/profile_credential_service.dart';
 import 'package:hris_mobile/utils/whatsapp_helper.dart';
+import 'package:hris_mobile/widgets/lanyard_card.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -178,6 +179,8 @@ void main() {
     expect(find.text('Kode Perusahaan'), findsNothing);
     expect(find.text('Sisa Kuota Cuti'), findsNothing);
     expect(find.text('Jabatan'), findsNothing);
+    expect(find.byType(LanyardCard), findsNothing);
+    expect(find.text('Kartu identitas karyawan'), findsNothing);
     expect(find.text('Keluar'), findsNothing);
     expect(find.text('Logout'), findsNothing);
     expect(find.textContaining('HRIS Dignity'), findsNothing);

@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'helpers/pump.dart';
 import 'package:hris_mobile/config/app_version.dart';
+import 'package:hris_mobile/screens/main_screen.dart';
 import 'package:hris_mobile/screens/menu_lainnya_screen.dart';
 import 'package:hris_mobile/screens/settings_screen.dart';
+import 'package:hris_mobile/widgets/dashboard_identity_badges.dart';
+import 'package:hris_mobile/widgets/glass_bottom_nav.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 double _posisiY(WidgetTester tester, String teks) {
@@ -50,5 +54,24 @@ void main() {
       _posisiY(tester, AppVersion.label),
       greaterThan(_posisiY(tester, 'Logout')),
     );
+  });
+
+  testWidgets('tab Profile tidak menampilkan logo dan nama perusahaan di header', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: MainScreen()));
+    await pumpHinggaTenang(tester);
+
+    expect(find.byType(DashboardIdentityBadges), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(GlassBottomNav),
+        matching: find.text('Profile'),
+      ),
+    );
+    await pumpHinggaTenang(tester);
+
+    expect(find.byType(DashboardIdentityBadges), findsNothing);
   });
 }

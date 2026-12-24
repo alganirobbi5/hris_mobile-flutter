@@ -72,3 +72,37 @@
 - Memindahkan logout dan versi aplikasi ke halaman Profile serta merapikan edit profil
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Profile (tab ke-5), ProfilScreen (edit profil), PersonalDocumentsCard
+
+**Ringkasan:** Menghilangkan logo dan nama perusahaan di header tab Profile, menghapus keterangan "Dapat dilihat HR", dan menyederhanakan halaman edit profil tanpa kartu identitas.
+
+#### Fixed
+- [x] `DashboardIdentityBadges` (logo dan nama perusahaan di kanan atas) tidak lagi menimpa header pada tab Profile; tab lain tetap menampilkannya.
+- [x] Keterangan "Dapat dilihat HR" dihapus dari deskripsi kartu Dokumen Pribadi.
+
+#### Add
+- Tidak ada perubahan pada bagian ini.
+
+#### UI Update
+- [x] `ProfilScreen` menampilkan langsung tampilan edit yang polos tanpa kartu identitas (`LanyardCard`) dan hint "Kartu identitas karyawan"; tampilan baca (`ProfileInfoCard`) tetap tampil langsung di tab Profile.
+- [x] Pemuatan nama dan kode perusahaan untuk kartu identitas di `ProfilScreen` dihapus.
+
+#### Logic Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Backend Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- [x] Test profil, footer Profile, dan akses dokumen diperbarui; `flutter analyze` bersih dan seluruh test suite lulus 328 test.
+- [x] Build web (`web.zip`) diperbarui.
+
+**Commit terkait:**
+- Menyederhanakan header dan tampilan edit profil
+
+---

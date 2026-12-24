@@ -279,7 +279,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                     ),
                 ],
               ),
-              DashboardIdentityBadges(),
+              if (index != screens.length - 1) DashboardIdentityBadges(),
               Positioned(
                 left: 0,
                 right: 0,
