@@ -15,7 +15,6 @@ import '../services/avatar_service.dart';
 import '../services/birthday_service.dart';
 import '../services/company_profile.dart';
 import '../services/employee_request.dart';
-import '../services/leave_balance.dart';
 import '../services/profile_avatar_store.dart';
 import '../services/profile_credential_service.dart';
 import '../services/profile_email_store.dart';
@@ -26,7 +25,6 @@ import '../widgets/avatar_picker_sheet.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/info_row.dart';
 import '../widgets/lanyard_card.dart';
-import '../widgets/primary_button.dart';
 import '../widgets/section_card.dart';
 import 'login_screen.dart';
 import '../widgets/app_refresh_indicator.dart';
@@ -62,13 +60,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
   @override
   void initState() {
     super.initState();
-    LeaveBalanceService.quotaRevision.addListener(_onQuotaRevision);
     _loadCompany();
     _fetchProfil();
-  }
-
-  void _onQuotaRevision() {
-    if (mounted) setState(() {});
   }
 
   Future<void> _loadCompany({bool refreshFromApi = true}) async {
@@ -332,31 +325,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
       if (value.isNotEmpty && value.toLowerCase() != 'null') return value;
     }
     return 'Belum tersedia';
-  }
-
-  String get _leaveQuota {
-    final MyLeaveQuota? cached = LeaveBalanceService.lastQuota;
-    if (cached != null) return MyLeaveQuota.formatHari(cached.remainingDays);
-
-    final Map<String, dynamic>? data = _profil;
-    if (data == null) return 'Belum tersedia';
-
-    final dynamic value =
-        data['sisa_kuota_cuti'] ??
-        data['sisa_cuti'] ??
-        data['kuota_cuti'] ??
-        data['leave_quota'] ??
-        data['sisa_kuota'];
-
-    if (value == null) return 'Belum tersedia';
-
-    final double? angka = value is num
-        ? value.toDouble()
-        : double.tryParse(value.toString().trim());
-    if (angka != null) return MyLeaveQuota.formatHari(angka);
-
-    final String text = value.toString().trim();
-    return text.isEmpty ? 'Belum tersedia' : text;
   }
 
   String get _initials {
@@ -1544,39 +1512,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _showLogoutConfirmation() {
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          title: const Text('Konfirmasi'),
-          content: const Text('Apakah Anda yakin ingin keluar?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Batal'),
-            ),
-            TextButton(
-              onPressed: () async {
-                await AppSession.clear();
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.remove('laporan_tanggal');
-                if (!dialogContext.mounted) return;
-                Navigator.of(dialogContext).pop();
-                if (!mounted) return;
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-                  (route) => false,
-                );
-              },
-              child: const Text('Ya', style: TextStyle(color: Colors.red)),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -1767,16 +1702,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
               child: Column(
                 children: [
-                  InfoRow(
-                    icon: Icons.apartment_rounded,
-                    label: 'Nama Perusahaan',
-                    value: _companyName,
-                  ),
-                  InfoRow(
-                    icon: Icons.badge_outlined,
-                    label: 'Kode Perusahaan',
-                    value: _companyCode,
-                  ),
                   _buildEmailRow(),
                   _buildUsernameRow(),
                   _buildPasswordRow(),
@@ -1786,56 +1711,33 @@ class _ProfilScreenState extends State<ProfilScreen> {
                       icon: Icons.cake_outlined,
                       label: 'Tanggal Lahir',
                       value: _tanggalLahir,
+                      isLast: _divisi == 'Belum tersedia' &&
+                          _departemen == 'Belum tersedia' &&
+                          _posisi == 'Belum tersedia',
                     ),
                   if (_divisi != 'Belum tersedia')
                     InfoRow(
                       icon: Icons.apartment_rounded,
                       label: 'Divisi',
                       value: _divisi,
+                      isLast: _departemen == 'Belum tersedia' &&
+                          _posisi == 'Belum tersedia',
                     ),
                   if (_departemen != 'Belum tersedia')
                     InfoRow(
                       icon: Icons.business_outlined,
                       label: 'Departemen',
                       value: _departemen,
+                      isLast: _posisi == 'Belum tersedia',
                     ),
                   if (_posisi != 'Belum tersedia')
                     InfoRow(
                       icon: Icons.work_outline_rounded,
                       label: 'Posisi',
                       value: _posisi,
-                    ),
-                  if (_jabatanProfil != 'Belum tersedia')
-                    InfoRow(
-                      icon: Icons.badge_outlined,
-                      label: 'Jabatan',
-                      value: _jabatanProfil,
-                      isLast: AppSession.isSuperAdmin,
-                    ),
-                  if (!AppSession.isSuperAdmin)
-                    InfoRow(
-                      icon: Icons.beach_access_outlined,
-                      label: 'Sisa Kuota Cuti',
-                      value: _leaveQuota,
-                      valueColor: AppColors.primary,
                       isLast: true,
                     ),
                 ],
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // TOMBOL KELUAR (Dengan konfirmasi & hapus sesi)
-            DangerButton(
-              label: 'Keluar',
-              icon: Icons.logout_rounded,
-              onPressed: _showLogoutConfirmation,
-            ),
-            const SizedBox(height: 18),
-            const Center(
-              child: Text(
-                'HRIS Dignity V2.9.6',
-                style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
               ),
             ),
           ],
@@ -2000,11 +1902,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
     );
   }
 
-  @override
-  void dispose() {
-    LeaveBalanceService.quotaRevision.removeListener(_onQuotaRevision);
-    super.dispose();
-  }
 }
 
 class _PasswordResult {

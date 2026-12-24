@@ -3,23 +3,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'helpers/pump.dart';
+import 'package:hris_mobile/config/app_version.dart';
 import 'package:hris_mobile/main.dart';
 import 'package:hris_mobile/screens/absen_success_screen.dart';
 import 'package:hris_mobile/screens/edit_perusahaan_screen.dart';
 import 'package:hris_mobile/screens/hr_ticket_screen.dart';
 import 'package:hris_mobile/screens/main_screen.dart';
 import 'package:hris_mobile/screens/room_chat_screen.dart';
+import 'package:hris_mobile/screens/settings_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
 import 'package:hris_mobile/screens/login_screen.dart';
 import 'package:hris_mobile/services/company_profile.dart';
 import 'package:hris_mobile/widgets/glass_bottom_nav.dart';
-import 'package:hris_mobile/widgets/primary_button.dart';
 import 'package:hris_mobile/widgets/selfie_preview_card.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  Finder logoutHr() => find.descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.text('Logout'),
+      );
+
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await AppSession.clear();
@@ -340,11 +346,28 @@ void main() {
       ),
     );
     await pumpHinggaTenang(tester);
+    await tester.scrollUntilVisible(
+      find.text('Logout').last,
+      600,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await pumpHinggaTenang(tester);
+
+    expect(find.text('Logout'), findsWidgets);
+    expect(find.text(AppVersion.label), findsWidgets);
+
+    await tester.scrollUntilVisible(
+      find.byTooltip('Edit profil'),
+      -600,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await pumpHinggaTenang(tester);
     await tester.tap(find.byTooltip('Edit profil'));
     await pumpHinggaTenang(tester);
 
     expect(find.text('Profil'), findsWidgets);
-    expect(find.byType(DangerButton), findsOneWidget);
+    expect(find.text('Logout'), findsNothing);
+    expect(find.text(AppVersion.label), findsNothing);
     expect(find.text('Edit Profil Perusahaan'), findsNothing);
   });
 
@@ -374,6 +397,22 @@ void main() {
       ),
     );
     await pumpHinggaTenang(tester);
+    await tester.scrollUntilVisible(
+      logoutHr(),
+      600,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await pumpHinggaTenang(tester);
+
+    expect(logoutHr(), findsOneWidget);
+    expect(find.text(AppVersion.label), findsWidgets);
+
+    await tester.scrollUntilVisible(
+      find.byTooltip('Edit profil'),
+      -600,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await pumpHinggaTenang(tester);
     await tester.tap(find.byTooltip('Edit profil'));
     await pumpHinggaTenang(tester);
 
@@ -381,10 +420,12 @@ void main() {
     expect(find.text('Admin HR'), findsWidgets);
     expect(find.text('admin'), findsWidgets);
     expect(find.text('HRD'), findsWidgets);
-    expect(find.text('PT Dignity'), findsWidgets);
-    expect(find.text('DGN-2026'), findsWidgets);
     expect(find.text('Email'), findsOneWidget);
-    expect(find.byType(DangerButton), findsOneWidget);
+    expect(find.text('Nama Perusahaan'), findsNothing);
+    expect(find.text('Kode Perusahaan'), findsNothing);
+    expect(find.text('Sisa Kuota Cuti'), findsNothing);
+    expect(find.text('Jabatan'), findsNothing);
+    expect(find.text('Logout'), findsNothing);
   });
 
   testWidgets('HR dapat membuka form edit profil perusahaan', (
@@ -438,12 +479,14 @@ void main() {
       ),
     );
     await pumpHinggaTenang(tester);
-    await tester.tap(find.byTooltip('Edit profil'));
-    await pumpHinggaTenang(tester);
 
-    await tester.ensureVisible(find.byType(DangerButton));
+    await tester.scrollUntilVisible(
+      logoutHr(),
+      600,
+      scrollable: find.byType(Scrollable).last,
+    );
     await pumpHinggaTenang(tester);
-    await tester.tap(find.byType(DangerButton));
+    await tester.tap(logoutHr());
     await pumpHinggaTenang(tester);
     await tester.tap(find.text('Ya'));
     await pumpHinggaTenang(tester);

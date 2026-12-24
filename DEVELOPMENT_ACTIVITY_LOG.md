@@ -38,3 +38,37 @@
 - Backend: Membatasi perubahan dokumen pribadi pemiliknya dan menambahkan daftar semua dokumen
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Profile (tab ke-5), ProfilScreen (edit profil)
+
+**Ringkasan:** Memindahkan tombol Logout dan tanda versi aplikasi ke paling bawah halaman Profile serta menyederhanakan halaman edit profil hanya berisi data yang dapat diubah.
+
+#### Fixed
+- [x] Tombol Logout dan tanda versi aplikasi tidak lagi tampil di halaman edit profil.
+- [x] Baris data yang tidak dapat diedit (Nama Perusahaan, Kode Perusahaan, Jabatan, Sisa Kuota Cuti) dihapus dari halaman edit profil.
+
+#### Add
+- [x] `AppVersion` dan `ProfileVersionFooter` menampilkan merek dan versi aplikasi (`HRIS Dignity V2.9.8`) di bawah tombol Logout pada halaman Profile karyawan maupun HR/super admin.
+
+#### UI Update
+- [x] `ProfileLogoutButton` dan `ProfileVersionFooter` ditempatkan berurutan di paling bawah `MenuLainnyaScreen` dan `SettingsScreen`.
+- [x] Pemisah garis pada baris informasi tersisa di `ProfilScreen` disesuaikan agar tidak ada divider di baris terakhir.
+
+#### Logic Update
+- [x] `ProfilScreen` tidak lagi memantau perubahan kuota cuti (`LeaveBalanceService.quotaRevision`) karena Sisa Kuota Cuti tidak ditampilkan di halaman edit profil.
+
+#### Backend Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- [x] Test profil, footer Profile, dan widget diperbarui; `flutter analyze` bersih dan seluruh test suite lulus 327 test.
+- [x] Build web (`web.zip`) diperbarui.
+
+**Commit terkait:**
+- Memindahkan logout dan versi aplikasi ke halaman Profile serta merapikan edit profil
+
+---

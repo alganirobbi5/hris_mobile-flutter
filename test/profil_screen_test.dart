@@ -6,7 +6,6 @@ import 'helpers/pump.dart';
 import 'package:hris_mobile/screens/profil_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
 import 'package:hris_mobile/services/employee_request.dart';
-import 'package:hris_mobile/services/leave_balance.dart';
 import 'package:hris_mobile/services/profile_credential_service.dart';
 import 'package:hris_mobile/utils/whatsapp_helper.dart';
 import 'package:http/http.dart' as http;
@@ -25,7 +24,6 @@ void main() {
     await prefs.setString('role', 'employee');
     AppSession.username = 'lama';
     AppSession.role = null;
-    LeaveBalanceService.applyQuota(null);
   });
 
   test('body update kredensial hanya memuat password', () {
@@ -162,21 +160,27 @@ void main() {
     expect(find.text('Password'), findsOneWidget);
     expect(_editIcon(tester, 'Username'), findsNothing);
     expect(_editIcon(tester, 'Password'), findsOneWidget);
-    expect(find.text('Sisa Kuota Cuti'), findsOneWidget);
+    expect(find.text('Sisa Kuota Cuti'), findsNothing);
   });
 
-  testWidgets('profil memakai sisa kuota terbaru dari service cuti', (
+  testWidgets('edit profil hanya menampilkan data yang dapat diubah', (
     WidgetTester tester,
   ) async {
-    LeaveBalanceService.applyQuota(
-      const MyLeaveQuota(remainingDays: 11.5, username: 'lama'),
-    );
-
     await tester.pumpWidget(const MaterialApp(home: ProfilScreen()));
     await pumpHinggaTenang(tester);
 
-    expect(find.text('Sisa Kuota Cuti'), findsOneWidget);
-    expect(find.text('11.5 Hari'), findsOneWidget);
+    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('Username'), findsOneWidget);
+    expect(find.text('Password'), findsOneWidget);
+    expect(find.text('No. HP (WhatsApp)'), findsOneWidget);
+
+    expect(find.text('Nama Perusahaan'), findsNothing);
+    expect(find.text('Kode Perusahaan'), findsNothing);
+    expect(find.text('Sisa Kuota Cuti'), findsNothing);
+    expect(find.text('Jabatan'), findsNothing);
+    expect(find.text('Keluar'), findsNothing);
+    expect(find.text('Logout'), findsNothing);
+    expect(find.textContaining('HRIS Dignity'), findsNothing);
   });
 
   testWidgets('leader tidak bisa mengubah username sendiri', (

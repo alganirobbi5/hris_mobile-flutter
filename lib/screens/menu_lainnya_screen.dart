@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../widgets/badge_dot.dart';
 import '../widgets/profile_info_card.dart';
 import '../widgets/profile_logout_button.dart';
+import '../widgets/profile_version_footer.dart';
 import '../widgets/personal_documents_card.dart';
 import 'approval_cuti_screen.dart';
 import 'approval_resign_screen.dart';
@@ -74,6 +75,7 @@ class MenuLainnyaScreen extends StatelessWidget {
             const PersonalDocumentsCard(),
             const SizedBox(height: 14),
             const ProfileLogoutButton(),
+            const ProfileVersionFooter(),
           ],
         ),
       ),
