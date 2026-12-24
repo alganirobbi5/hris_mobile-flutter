@@ -752,7 +752,7 @@ class EmployeeRequest {
     if (raw.isEmpty) return '';
     final String normalized = raw.replaceAll('\\', '/');
     final String? managed = ApiConfig.managedRelativePath(normalized);
-    if (managed != null && managed.startsWith('storage/')) {
+    if (managed != null) {
       return ApiConfig.lampiranProxyUrl(managed);
     }
     final Uri? parsed = Uri.tryParse(normalized);

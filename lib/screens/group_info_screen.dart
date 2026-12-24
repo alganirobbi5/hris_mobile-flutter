@@ -768,7 +768,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           onTap: () => LampiranViewer.buka(context, sumber: a.url, namaFile: a.fileName, mime: a.mime),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: Image.network(ApiConfig.secureWebUrl(a.url), fit: BoxFit.cover, errorBuilder: (_, _, _) => Container(color: AppColors.field, child: const Icon(Icons.broken_image_outlined))),
+            child: Image.network(ApiConfig.resolveFileUrl(a.url), headers: ApiConfig.fileHeaders(AppSession.token), fit: BoxFit.cover, errorBuilder: (_, _, _) => Container(color: AppColors.field, child: const Icon(Icons.broken_image_outlined))),
           ),
         );
       },
