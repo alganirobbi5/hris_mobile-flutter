@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../services/leave_leader_service.dart';
 import '../theme/app_theme.dart';
 
-/// Dropdown pemberi persetujuan cuti/izin keluar dengan urutan:
-/// Head Divisi terlebih dahulu, lalu SLT lainnya.
+/// Dropdown pemberi persetujuan cuti/izin keluar: hanya Head Divisi.
+/// SLT tidak lagi dipakai sebagai pemberi persetujuan.
 class ApproverDropdown extends StatelessWidget {
   const ApproverDropdown({
     super.key,
@@ -18,7 +18,8 @@ class ApproverDropdown extends StatelessWidget {
 
   final List<LeaveLeader> leaders;
 
-  /// Employee ID yang tercatat sebagai Ketua/Head Divisi.
+  /// Employee ID yang tercatat sebagai Ketua/Head Divisi, dipakai bila server
+  /// belum mengirim penanda Head Divisi.
   final Set<int> headEmployeeIds;
   final int? selectedUserId;
   final ValueChanged<int?> onChanged;
@@ -26,38 +27,29 @@ class ApproverDropdown extends StatelessWidget {
   final FormFieldValidator<int>? validator;
 
   List<DropdownMenuItem<int>> _items() {
-    final List<LeaveLeader> kepala = <LeaveLeader>[];
-    final List<LeaveLeader> slt = <LeaveLeader>[];
-    for (final LeaveLeader leader in leaders) {
-      final int? employeeId = leader.employeeId;
-      if (employeeId != null && headEmployeeIds.contains(employeeId)) {
-        kepala.add(leader);
-      } else {
-        slt.add(leader);
-      }
-    }
+    // Hanya karyawan yang tercatat sebagai Head/Ketua Divisi yang boleh
+    // menjadi pemberi persetujuan.
+    final List<LeaveLeader> kepala =
+        LeaveLeaderService.hanyaHeadDivisi(leaders, headEmployeeIds);
 
     final List<DropdownMenuItem<int>> items = <DropdownMenuItem<int>>[];
-    int headerValue = -1;
-    Widget label(String text) => Text(
-          text,
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.6,
-            color: AppColors.textSecondary,
-          ),
-        );
-    void tambahGrup(String judul, List<LeaveLeader> anggota) {
-      if (anggota.isEmpty) return;
+    if (kepala.isNotEmpty) {
       items.add(
-        DropdownMenuItem<int>(
-          value: headerValue--,
+        const DropdownMenuItem<int>(
+          value: -1,
           enabled: false,
-          child: label(judul),
+          child: Text(
+            'Head Divisi',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.6,
+              color: AppColors.textSecondary,
+            ),
+          ),
         ),
       );
-      for (final LeaveLeader leader in anggota) {
+      for (final LeaveLeader leader in kepala) {
         items.add(
           DropdownMenuItem<int>(
             value: leader.userId,
@@ -70,24 +62,26 @@ class ApproverDropdown extends StatelessWidget {
         );
       }
     }
-
-    tambahGrup('Head Divisi', kepala);
-    tambahGrup('SLT', slt);
     return items;
   }
 
   @override
   Widget build(BuildContext context) {
+    final List<DropdownMenuItem<int>> items = _items();
+    // Pilihan lama yang sudah tidak tersedia dikosongkan agar wajib dipilih ulang.
+    final bool masihTersedia = items.any(
+      (DropdownMenuItem<int> item) => item.value == selectedUserId,
+    );
     return DropdownButtonFormField<int>(
-      initialValue: selectedUserId,
+      initialValue: masihTersedia ? selectedUserId : null,
       isExpanded: true,
       decoration: const InputDecoration(
-        labelText: 'Pilih Head Pemberi Persetujuan',
+        labelText: 'Pilih Head Divisi Pemberi Persetujuan',
       ),
       hint: Text(
-        isLoading ? 'Memuat pemberi persetujuan...' : 'Pilih Head/SLT',
+        isLoading ? 'Memuat Head Divisi...' : 'Pilih Head Divisi',
       ),
-      items: _items(),
+      items: items,
       validator: validator ??
           (int? value) =>
               value == null ? 'Head pemberi persetujuan wajib dipilih' : null,

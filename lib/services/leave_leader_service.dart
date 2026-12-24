@@ -15,6 +15,7 @@ class LeaveLeader {
     required this.namaLengkap,
     required this.keterangan,
     this.jabatan = '',
+    this.isHeadDivisi,
   });
 
   final int id;
@@ -24,6 +25,9 @@ class LeaveLeader {
   final String namaLengkap;
   final String keterangan;
   final String jabatan;
+
+  /// Penanda Head Divisi dari server; null bila server belum mengirimkannya.
+  final bool? isHeadDivisi;
 
   String get nama => namaLengkap.isNotEmpty
       ? namaLengkap
@@ -61,7 +65,16 @@ class LeaveLeader {
       ),
       keterangan: jabatan.isNotEmpty ? jabatan : rawKeterangan,
       jabatan: jabatan,
+      isHeadDivisi: _bool(json['is_head_divisi']),
     );
+  }
+
+  static bool? _bool(dynamic value) {
+    if (value is bool) return value;
+    final String text = _text(value).toLowerCase();
+    if (text == '1' || text == 'true') return true;
+    if (text == '0' || text == 'false') return false;
+    return null;
   }
 
   static String _resolveJabatan(
@@ -106,6 +119,7 @@ class EligibleLeaveUser {
     required this.namaLengkap,
     required this.employeeId,
     this.jabatan = '',
+    this.divisionName = '',
   });
 
   final int userId;
@@ -113,6 +127,7 @@ class EligibleLeaveUser {
   final String namaLengkap;
   final int? employeeId;
   final String jabatan;
+  final String divisionName;
 
   String get displayName => namaLengkap.isNotEmpty ? namaLengkap : username;
 
@@ -120,9 +135,10 @@ class EligibleLeaveUser {
     return EligibleLeaveUser(
       userId:
           LeaveLeader._int(json['user_id']) ?? LeaveLeader._int(json['id']) ?? 0,
-      username: LeaveLeader._text(json['username']),
-      namaLengkap: LeaveLeader._text(json['nama_lengkap']),
+      username: LeaveLeader._text(json['username'] ?? json['user_name']),
+      namaLengkap: LeaveLeader._text(json['nama_lengkap'] ?? json['full_name']),
       employeeId: LeaveLeader._int(json['employee_id']),
+      divisionName: LeaveLeader._text(json['division_name']),
       jabatan: LeaveLeader._text(
         json['jabatan'] ?? json['designation_title'] ?? json['position'],
       ),
@@ -196,6 +212,19 @@ class LeaveLeaderService {
     }
   }
 
+  /// Hanya pemberi persetujuan yang menjabat Head Divisi. Penanda dari server
+  /// diutamakan; [headEmployeeIds] dipakai bila server belum mengirimkannya.
+  static List<LeaveLeader> hanyaHeadDivisi(
+    List<LeaveLeader> leaders,
+    Set<int> headEmployeeIds,
+  ) {
+    return leaders
+        .where((LeaveLeader leader) =>
+            leader.isHeadDivisi ??
+            headEmployeeIds.contains(leader.employeeId))
+        .toList();
+  }
+
   static List<LeaveLeader> tanpaDiriSendiri(
     List<LeaveLeader> leaders,
     int? currentUserId,
@@ -228,10 +257,10 @@ class LeaveLeaderService {
     }
     final Map<String, dynamic> envelope = _decode(response.body);
     if (response.statusCode != 200) {
-      throw LeaveLeaderException(_message(envelope, 'Gagal memuat daftar SLT.'));
+      throw LeaveLeaderException(_message(envelope, 'Gagal memuat daftar Head Divisi.'));
     }
     if (envelope['success'] == false) {
-      throw LeaveLeaderException(_message(envelope, 'Gagal memuat daftar SLT.'));
+      throw LeaveLeaderException(_message(envelope, 'Gagal memuat daftar Head Divisi.'));
     }
 
     final List<dynamic> rawLeaders = _extractList(envelope, const <String>[
@@ -287,7 +316,7 @@ class LeaveLeaderService {
     final Map<String, dynamic> envelope = _decode(response.body);
     if (response.statusCode != 200 || envelope['success'] != true) {
       throw LeaveLeaderException(
-        _message(envelope, 'Gagal menambahkan SLT.'),
+        _message(envelope, 'Gagal menambahkan Head Divisi.'),
       );
     }
     notifyChanged();
@@ -322,7 +351,7 @@ class LeaveLeaderService {
     final Map<String, dynamic> envelope = _decode(response.body);
     if (response.statusCode != 200 || envelope['success'] != true) {
       throw LeaveLeaderException(
-        _message(envelope, 'Gagal memperbarui data SLT.'),
+        _message(envelope, 'Gagal memperbarui data Head Divisi.'),
       );
     }
     notifyChanged();
@@ -350,7 +379,7 @@ class LeaveLeaderService {
     final Map<String, dynamic> envelope = _decode(response.body);
     if (response.statusCode != 200 || envelope['success'] != true) {
       throw LeaveLeaderException(
-        _message(envelope, 'Gagal menghapus SLT.'),
+        _message(envelope, 'Gagal menghapus Head Divisi.'),
       );
     }
     notifyChanged();

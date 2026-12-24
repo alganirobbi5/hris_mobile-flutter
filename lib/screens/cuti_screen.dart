@@ -1771,14 +1771,18 @@ class _CutiScreenState extends State<CutiScreen>
                           setState(() => _selectedLeaderId = value);
                         },
                       ),
-                      if (!_isLoadingLeaders && _leaders.isEmpty)
+                      if (!_isLoadingLeaders &&
+                          LeaveLeaderService.hanyaHeadDivisi(
+                            _leaders,
+                            _headEmployeeIds,
+                          ).isEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Row(
                             children: <Widget>[
                               const Expanded(
                                 child: Text(
-                                  'Daftar SLT belum tersedia atau gagal dimuat.',
+                                  'Belum ada Head Divisi yang dapat dipilih. Hubungi HR atau muat ulang.',
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: AppColors.danger,
@@ -1786,7 +1790,10 @@ class _CutiScreenState extends State<CutiScreen>
                                 ),
                               ),
                               TextButton.icon(
-                                onPressed: _fetchLeaders,
+                                onPressed: () {
+                                  _fetchLeaders();
+                                  _fetchHeadEmployeeIds();
+                                },
                                 icon: const Icon(Icons.refresh_rounded, size: 16),
                                 label: const Text('Muat Ulang'),
                                 style: TextButton.styleFrom(

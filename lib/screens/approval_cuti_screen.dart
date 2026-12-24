@@ -904,7 +904,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'Daftar SLT Pemberi Persetujuan Cuti',
+                      'Daftar Head Divisi Pemberi Persetujuan Cuti',
                       style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
@@ -913,7 +913,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Senior Leadership Team',
+                      'Hanya karyawan yang ditetapkan sebagai Head Divisi',
                       style: TextStyle(
                         fontSize: 10.5,
                         color: AppColors.textSecondary,
@@ -926,7 +926,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                 TextButton.icon(
                   onPressed: _tambahLeaderDialog,
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Tambah SLT'),
+                  label: const Text('Tambah Head Divisi'),
                 ),
             ],
           ),
@@ -938,7 +938,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
             )
           else if (_leaders.isEmpty)
             const Text(
-              'Belum ada SLT terdaftar.',
+              'Belum ada Head Divisi terdaftar.',
               style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
             )
           else
@@ -955,7 +955,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                     columnWidth: FixedColumnWidth(44),
                   ),
                   const DataColumn(
-                    label: Text('Nama SLT'),
+                    label: Text('Nama'),
                     columnWidth: FixedColumnWidth(170),
                   ),
                   const DataColumn(
@@ -992,7 +992,11 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                       ),
                       DataCell(
                         Text(
-                          leader.jabatan.isEmpty ? '-' : leader.jabatan,
+                          <String>[
+                            leader.jabatan.isEmpty ? '-' : leader.jabatan,
+                            if (leader.isHeadDivisi == false)
+                              '(bukan Head Divisi)',
+                          ].join(' '),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 11.5),
@@ -1005,7 +1009,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                             children: <Widget>[
                               IconButton(
                                 visualDensity: VisualDensity.compact,
-                                tooltip: 'Hapus SLT',
+                                tooltip: 'Hapus Head Divisi',
                                 icon: const Icon(
                                   Icons.delete_outline_rounded,
                                   size: 18,
@@ -1040,7 +1044,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
         client: _client,
       );
       if (!mounted) return;
-      _showMessage('SLT berhasil ditambahkan');
+      _showMessage('Head Divisi berhasil ditambahkan');
       await _fetchLeaders();
     } on LeaveLeaderException catch (e) {
       if (mounted) _showMessage(e.message);
@@ -1051,8 +1055,8 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
     final bool? yakin = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) => AlertDialog(
-        title: const Text('Hapus SLT?'),
-        content: Text('${leader.displayName} akan dihapus dari daftar SLT.'),
+        title: const Text('Hapus Head Divisi?'),
+        content: Text('${leader.displayName} akan dihapus dari daftar Head Divisi.'),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -1069,14 +1073,14 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
     try {
       await LeaveLeaderService.remove(leader.id, client: _client);
       if (!mounted) return;
-      _showMessage('SLT berhasil dihapus');
+      _showMessage('Head Divisi berhasil dihapus');
       await _fetchLeaders();
     } on LeaveLeaderException catch (e) {
       if (!mounted) return;
       await showDialog<void>(
         context: context,
         builder: (BuildContext dialogContext) => AlertDialog(
-          title: const Text('Gagal menghapus SLT'),
+          title: const Text('Gagal menghapus Head Divisi'),
           content: Text(e.message),
           actions: <Widget>[
             FilledButton(
@@ -2055,7 +2059,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
             if (item.catatanLeader.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(
-                'Catatan SLT: ${item.catatanLeader}',
+                'Catatan Head Divisi: ${item.catatanLeader}',
                 style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.textSecondary,
@@ -2323,7 +2327,7 @@ class _TambahLeaderDialogState extends State<_TambahLeaderDialog> {
       final KaryawanOptionsResult master = results[1] as KaryawanOptionsResult;
       final Set<int> eligibleIds = widget.users.map((e) => e.userId).toSet();
       List<KaryawanItem> filtered = employees
-          .where((e) => eligibleIds.contains(e.userId) || eligibleIds.contains(e.id))
+          .where((e) => eligibleIds.contains(e.userId > 0 ? e.userId : e.id))
           .toList();
       if (filtered.isEmpty && widget.users.isNotEmpty) {
         filtered = widget.users
@@ -2398,7 +2402,7 @@ class _TambahLeaderDialogState extends State<_TambahLeaderDialog> {
 
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: const Text('Tambah SLT', style: TextStyle(fontWeight: FontWeight.w800)),
+      title: const Text('Tambah Head Divisi', style: TextStyle(fontWeight: FontWeight.w800)),
       content: SizedBox(
         width: 460,
         child: _loading
@@ -2467,7 +2471,7 @@ class _TambahLeaderDialogState extends State<_TambahLeaderDialog> {
                               padding: const EdgeInsets.only(top: 8),
                               child: Text(
                                 _searchController.text.trim().isEmpty
-                                    ? 'Tidak ada karyawan yang tersedia untuk ditambahkan.'
+                                    ? 'Tidak ada Head Divisi yang dapat ditambahkan. Tetapkan ketua divisi di Struktur Company.'
                                     : 'Karyawan tidak ditemukan.',
                                 style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                               ),

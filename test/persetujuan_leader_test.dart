@@ -92,7 +92,7 @@ void main() {
     expect(find.text('Persetujuan Izin Keluar (1)'), findsOneWidget);
     expect(find.text('Setujui'), findsOneWidget);
     expect(find.text('Tolak'), findsOneWidget);
-    expect(find.text('Tambah SLT'), findsNothing);
+    expect(find.text('Tambah Head Divisi'), findsNothing);
     expect(scopes, contains('leader'));
     expect(scopes.where((String scope) => scope == 'leader').length, 2);
 
@@ -178,8 +178,8 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
-    expect(find.text('Tambah SLT'), findsOneWidget);
-    expect(find.byTooltip('Hapus SLT'), findsOneWidget);
+    expect(find.text('Tambah Head Divisi'), findsOneWidget);
+    expect(find.byTooltip('Hapus Head Divisi'), findsOneWidget);
     expect(find.text('Jabatan'), findsWidgets);
     expect(find.text('Leader Satu'), findsOneWidget);
     expect(find.text('Kepala Bagian'), findsWidgets);
@@ -261,7 +261,7 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
-    expect(find.text('Tambah SLT'), findsOneWidget);
+    expect(find.text('Tambah Head Divisi'), findsOneWidget);
     expect(find.text('Setujui'), findsOneWidget);
     expect(find.text('Tolak'), findsOneWidget);
     expect(scopes.where((String scope) => scope == 'leader').length, 2);
@@ -324,10 +324,10 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
-    await tester.tap(find.text('Tambah SLT'));
+    await tester.tap(find.text('Tambah Head Divisi'));
     await pumpHinggaTenang(tester);
 
-    expect(find.text('Tambah SLT'), findsWidgets);
+    expect(find.text('Tambah Head Divisi'), findsWidgets);
     expect(find.text('Cari Karyawan'), findsOneWidget);
     expect(find.text('Nama Karyawan'), findsOneWidget);
     expect(find.text('Jabatan'), findsWidgets);
@@ -374,12 +374,12 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
-    await tester.tap(find.byTooltip('Hapus SLT'));
+    await tester.tap(find.byTooltip('Hapus Head Divisi'));
     await pumpHinggaTenang(tester);
     await tester.tap(find.text('Hapus'));
     await pumpHinggaTenang(tester);
 
-    expect(find.text('Gagal menghapus SLT'), findsOneWidget);
+    expect(find.text('Gagal menghapus Head Divisi'), findsOneWidget);
     expect(find.text('Leader masih memiliki pengajuan pending'), findsOneWidget);
     client.close();
   });

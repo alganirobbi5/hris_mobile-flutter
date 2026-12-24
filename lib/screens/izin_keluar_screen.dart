@@ -132,7 +132,7 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
         _leaders = const <LeaveLeader>[];
         _isLoadingLeaders = false;
         _selectedLeaderId = null;
-        _leaderError = 'Gagal memuat daftar SLT.';
+        _leaderError = 'Gagal memuat daftar Head Divisi.';
         _leaderFieldToken++;
       });
     }
@@ -348,14 +348,19 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
               setState(() => _selectedLeaderId = value);
             },
           ),
-          if (!_isLoadingLeaders && _leaders.isEmpty)
+          if (!_isLoadingLeaders &&
+              LeaveLeaderService.hanyaHeadDivisi(
+                _leaders,
+                _headEmployeeIds,
+              ).isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Row(
                 children: <Widget>[
                   Expanded(
                     child: Text(
-                      _leaderError ?? 'Daftar SLT belum tersedia atau gagal dimuat.',
+                      _leaderError ??
+                          'Belum ada Head Divisi yang dapat dipilih. Hubungi HR atau muat ulang.',
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.danger,
@@ -363,7 +368,10 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
                     ),
                   ),
                   TextButton.icon(
-                    onPressed: _fetchLeaders,
+                    onPressed: () {
+                      _fetchLeaders();
+                      _fetchHeadEmployeeIds();
+                    },
                     icon: const Icon(Icons.refresh_rounded, size: 16),
                     label: const Text('Muat Ulang'),
                     style: TextButton.styleFrom(

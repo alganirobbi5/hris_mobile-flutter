@@ -175,3 +175,77 @@
 - Backend: Menjaga query daftar karyawan tetap aman saat kolom lokasi belum ada
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Pengajuan Cuti, Izin Keluar, Persetujuan, `LeaveLeaderService`
+
+**Ringkasan:** Pemberi persetujuan cuti dan izin keluar kini hanya Head Divisi, dijaga di aplikasi maupun backend.
+
+#### Fixed
+- [x] SLT lama yang bukan ketua divisi tidak lagi diberi label "Head Divisi".
+- [x] Karyawan yang memimpin beberapa divisi tampil satu kali dengan nama divisi digabung.
+- [x] Pemberi persetujuan tidak lagi tertukar saat ID dari tabel berbeda bernilai sama; `user_id` diutamakan.
+- [x] Pilihan calon Head Divisi tidak lagi mencocokkan ID karyawan dengan ID akun.
+- [x] Pilihan pemberi persetujuan yang sudah tidak tersedia dikosongkan agar dipilih ulang.
+
+#### Add
+- [x] Penanda `is_head_divisi` dari server dibaca aplikasi, dengan daftar ketua divisi sebagai cadangan.
+- [x] Test dropdown untuk penanda server, pilihan yang tidak berlaku, dan pembacaan respons.
+
+#### UI Update
+- [x] Dropdown Pengajuan Cuti dan Izin Keluar hanya menampilkan Head Divisi.
+- [x] Pesan dan tombol Muat Ulang tampil saat tidak ada Head Divisi yang dapat dipilih.
+- [x] Teks SLT pada halaman cuti, izin keluar, persetujuan, dan detail riwayat diganti menjadi Head Divisi.
+- [x] Daftar kelola HR menandai SLT lama dengan "(bukan Head Divisi)".
+
+#### Logic Update
+- [x] Kartu pemberi izin di halaman Cuti & Izin tidak menampilkan SLT lama yang bukan Head Divisi.
+
+#### Backend Update
+- [x] `cuti.php`, `leave-requests.php`, dan `izin_keluar.php` menolak pengajuan baru yang ditujukan kepada selain Head Divisi terdaftar.
+- [x] Persetujuan tanpa tujuan hanya dapat diputuskan Head Divisi; pengajuan lama yang sudah ditujukan kepada seorang SLT tetap dapat diselesaikan olehnya.
+- [x] Penambahan pemberi persetujuan ditolak bila karyawan belum menjadi ketua divisi di Struktur Company.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- [x] Aturan backend diuji pada database MySQL sementara; `php -l`, analyzer Dart, dan seluruh test suite lulus 334 test.
+- [x] Build web (`web.zip`) diperbarui.
+
+**Commit terkait:**
+- Membatasi pemberi persetujuan cuti dan izin keluar hanya Head Divisi
+- Backend: Membatasi pemberi persetujuan cuti dan izin keluar hanya Head Divisi
+
+---
+
+### Project: hris_mobile
+**Modul/Halaman:** Ubah Lokasi
+
+**Ringkasan:** Memperluas pencarian karyawan dan menampilkan kegagalan memuat daftar karyawan.
+
+#### Fixed
+- [x] Kegagalan memuat daftar karyawan kini menampilkan pesan error, bukan daftar kosong.
+
+#### Add
+- Tidak ada perubahan pada bagian ini.
+
+#### UI Update
+- [x] Tombol Coba lagi ditambahkan saat daftar karyawan gagal dimuat.
+
+#### Logic Update
+- [x] Pencarian karyawan mencakup nama, username, NIK, dan email.
+
+#### Backend Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- [x] Analyzer Dart bersih dan seluruh test suite lulus 334 test; belum ada test khusus untuk halaman ini.
+
+**Commit terkait:**
+- Memperbaiki pencarian dan pesan gagal daftar karyawan pada Ubah Lokasi
+
+---

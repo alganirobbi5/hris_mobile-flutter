@@ -168,7 +168,10 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
       );
       if (!mounted) return;
       setState(() {
-        _leaders = result.leaders;
+        // SLT lama yang bukan Head Divisi tidak lagi memberi persetujuan.
+        _leaders = result.leaders
+            .where((LeaveLeader leader) => leader.isHeadDivisi != false)
+            .toList();
         _isLoading = false;
       });
     } on LeaveLeaderException catch (e) {
@@ -236,7 +239,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                'SLT Pemberi Izin Cuti',
+                'Head Divisi Pemberi Izin Cuti',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
@@ -245,7 +248,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
               ),
               SizedBox(height: 2),
               Text(
-                'Senior Leadership Team',
+                'Pemberi persetujuan cuti dan izin keluar',
                 style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
               ),
             ],
@@ -289,7 +292,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                'Belum ada SLT terdaftar.',
+                'Belum ada Head Divisi terdaftar.',
                 style: TextStyle(
                   fontSize: 11.5,
                   color: AppColors.textSecondary,
@@ -311,7 +314,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
                     columnWidth: FixedColumnWidth(44),
                   ),
                   DataColumn(
-                    label: Text('Nama SLT'),
+                    label: Text('Nama'),
                     columnWidth: FixedColumnWidth(170),
                   ),
                   DataColumn(

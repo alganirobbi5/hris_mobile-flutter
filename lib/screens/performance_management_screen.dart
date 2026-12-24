@@ -1009,6 +1009,9 @@ class _PerformanceCard extends StatelessWidget {
         author: atasan.isNotEmpty ? atasan : 'SLT',
         onTap: () {
           Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RiwayatDetailScreen(
+            processPendingSubtitle: 'Menunggu persetujuan SLT',
+            processReplyTitle: 'BALASAN SLT',
+            processReplyActor: 'SLT',
             title: title.isEmpty ? 'Performance' : title,
             category: 'Performance',
             dateLabel: RiwayatDetailScreen.formatDate(date),
