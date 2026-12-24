@@ -255,37 +255,52 @@ class KaryawanService {
   const KaryawanService._();
 
   static Future<List<KaryawanItem>> fetchAll({http.Client? client}) async {
+    final bool ownsClient = client == null;
     final http.Client httpClient = client ?? http.Client();
     try {
       final String? token = await AppSession.resolveToken();
-      final http.Response response = await httpClient
-          .get(
-            ApiConfig.uri('employees.php'),
-            headers: ApiConfig.authHeaders(token),
-          )
-          .timeout(const Duration(seconds: 20));
-      if (response.statusCode != 200) {
-        throw KaryawanServiceException(
-          'Gagal memuat daftar karyawan (HTTP ${response.statusCode}).',
-        );
+      String? lastError;
+      for (final String endpoint in const <String>[
+        'employees.php',
+        'kontak_karyawan.php',
+      ]) {
+        try {
+          final http.Response response = await httpClient
+              .get(
+                ApiConfig.uri(endpoint),
+                headers: ApiConfig.authHeaders(token),
+              )
+              .timeout(const Duration(seconds: 20));
+          if (response.statusCode != 200) {
+            lastError =
+                'Gagal memuat daftar karyawan (HTTP ${response.statusCode}).';
+            continue;
+          }
+          final dynamic decoded = jsonDecode(response.body);
+          dynamic raw = decoded;
+          if (decoded is Map<String, dynamic>) {
+            raw = decoded['data'] ?? decoded['employees'] ?? decoded['result'];
+          }
+          if (raw is! List) {
+            lastError = 'Format data karyawan tidak valid.';
+            continue;
+          }
+          return raw
+              .whereType<Map<String, dynamic>>()
+              .map(KaryawanItem.fromJson)
+              .where((KaryawanItem item) => item.id > 0)
+              .toList();
+        } on KaryawanServiceException catch (e) {
+          lastError = e.message;
+        } catch (_) {
+          lastError = 'Gagal terhubung ke server.';
+        }
       }
-      final dynamic decoded = jsonDecode(response.body);
-      dynamic raw = decoded;
-      if (decoded is Map<String, dynamic>) {
-        raw = decoded['data'] ?? decoded['employees'] ?? decoded['result'];
-      }
-      if (raw is! List) {
-        throw const KaryawanServiceException('Format data karyawan tidak valid.');
-      }
-      return raw
-          .whereType<Map<String, dynamic>>()
-          .map(KaryawanItem.fromJson)
-          .where((KaryawanItem item) => item.id > 0)
-          .toList();
-    } on KaryawanServiceException {
-      rethrow;
-    } catch (_) {
-      throw const KaryawanServiceException('Gagal terhubung ke server.');
+      throw KaryawanServiceException(
+        lastError ?? 'Gagal memuat daftar karyawan.',
+      );
+    } finally {
+      if (ownsClient) httpClient.close();
     }
   }
 

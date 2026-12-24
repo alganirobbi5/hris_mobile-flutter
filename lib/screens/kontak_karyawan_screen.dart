@@ -87,7 +87,14 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
         _karyawan = hasil;
         _isLoading = false;
       });
-    } on KaryawanServiceException {
+    } on KaryawanServiceException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _karyawan = const <KaryawanItem>[];
+        _isLoading = false;
+        _error = e.message;
+      });
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _karyawan = const <KaryawanItem>[];
@@ -301,7 +308,6 @@ class _KontakKaryawanScreenState extends State<KontakKaryawanScreen> {
       ),
     );
   }
-  @override
   @override
   Widget build(BuildContext context) {
     final List<KaryawanItem> tampil = _filtered;

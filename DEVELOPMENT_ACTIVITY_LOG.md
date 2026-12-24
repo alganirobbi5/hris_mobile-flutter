@@ -140,3 +140,38 @@
 - Backend: Menghapus batasan jenis dan ukuran unggah dokumen pribadi
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Hubungi Karyawan, `KaryawanService`, `employees.php`
+
+**Ringkasan:** Memperbaiki kegagalan memuat daftar karyawan pada Hubungi Karyawan akibat kolom kunci lokasi yang belum tersedia di database server.
+
+#### Fixed
+- [x] `employees.php` kini memastikan kolom `location_locked` dan `locked_location_id` ada serta memilihnya secara dinamis, sehingga query daftar karyawan tidak gagal bila skema belum termigrasi.
+- [x] `KaryawanService.fetchAll` memiliki fallback ke `kontak_karyawan.php` bila `employees.php` gagal, sehingga Hubungi Karyawan tetap menampilkan daftar karyawan.
+- [x] `KontakKaryawanScreen` menampilkan pesan error dari service dan annotation `@override` ganda dihapus.
+
+#### Add
+- [x] Test fallback `fetchAll` dan test tampilan Hubungi Karyawan saat endpoint utama gagal.
+
+#### UI Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Logic Update
+- [x] `KaryawanService.fetchAll` menutup klien HTTP internal setelah selesai dan mencoba kedua endpoint secara berurutan.
+
+#### Backend Update
+- [x] `employees.php` menambahkan helper `employeesEnsureColumns` dan `employeesLocationSelect` untuk query yang tahan terhadap perbedaan skema database.
+
+#### Database Update
+- [x] Kolom `location_locked` dan `locked_location_id` dibuat otomatis bila belum ada pada tabel `employees`.
+
+#### Integration Update
+- [x] `flutter analyze`, `php -l`, dan seluruh test suite lulus 331 test.
+- [x] Build web (`web.zip`) diperbarui.
+
+**Commit terkait:**
+- Memperbaiki pemuatan daftar karyawan pada Hubungi Karyawan
+- Backend: Menjaga query daftar karyawan tetap aman saat kolom lokasi belum ada
+
+---

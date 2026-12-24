@@ -178,4 +178,74 @@ void main() {
     expect(find.text('Budi Santoso'), findsOneWidget);
     expect(find.text('Andi Pratama'), findsNothing);
   });
+
+  test('fetchAll memakai kontak_karyawan.php saat employees.php gagal', () async {
+    final List<String> dipanggil = <String>[];
+    final http.Client client = MockClient((http.Request request) async {
+      dipanggil.add(request.url.pathSegments.last);
+      if (request.url.path.endsWith('/employees.php')) {
+        return http.Response('{"success":false}', 500);
+      }
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'success': true,
+          'data': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 8,
+              'user_name': 'muji.sapari',
+              'full_name': 'Muji Sapari',
+              'phone': '08123456789',
+              'division_name': 'Operasional',
+              'department_name': 'Lapangan',
+              'is_leader': 0,
+            },
+          ],
+        }),
+        200,
+      );
+    });
+
+    final List<KaryawanItem> hasil =
+        await KaryawanService.fetchAll(client: client);
+
+    expect(dipanggil, <String>['employees.php', 'kontak_karyawan.php']);
+    expect(hasil, hasLength(1));
+    expect(hasil.first.namaLengkap, 'Muji Sapari');
+    expect(hasil.first.mobileNo, '08123456789');
+    expect(hasil.first.divisi, 'Operasional');
+  });
+
+  testWidgets('Hubungi Karyawan tampil saat endpoint utama gagal', (
+    WidgetTester tester,
+  ) async {
+    final http.Client client = MockClient((http.Request request) async {
+      if (request.url.path.endsWith('/employees.php')) {
+        return http.Response('{"success":false}', 500);
+      }
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'success': true,
+          'data': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 9,
+              'user_name': 'rina.w',
+              'full_name': 'Rina Wulandari',
+              'phone': '08129876543',
+              'is_leader': 0,
+            },
+          ],
+        }),
+        200,
+      );
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(home: KontakKaryawanScreen(httpClient: client)),
+    );
+    await pumpHinggaTenang(tester);
+
+    expect(find.text('Gagal memuat daftar karyawan.'), findsNothing);
+    expect(find.text('Rina Wulandari'), findsOneWidget);
+    expect(find.text('08129876543'), findsOneWidget);
+  });
 }
