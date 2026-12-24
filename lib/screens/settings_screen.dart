@@ -122,8 +122,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
             ],
             const SizedBox(height: 14),
-            const PersonalDocumentsCard(),
-            const SizedBox(height: 14),
+            // Super Admin bukan karyawan, jadi tidak punya dokumen pribadi.
+            if (!widget.isSuperAdmin) ...<Widget>[
+              const PersonalDocumentsCard(),
+              const SizedBox(height: 14),
+            ],
             const ProfileLogoutButton(),
             const ProfileVersionFooter(),
           ],

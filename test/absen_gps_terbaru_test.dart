@@ -95,7 +95,7 @@ void main() {
   test('daftar lokasi kantor dimuat dari server dengan company_id', () async {
     AppSession.companyId = 17;
     final http.Client client = MockClient((http.Request request) async {
-      expect(request.url.path, endsWith('/get_lokasi.php'));
+      expect(request.url.path, endsWith('/locations.php'));
       expect(request.url.queryParameters['company_id'], '17');
       return http.Response(
         jsonEncode(<String, dynamic>{

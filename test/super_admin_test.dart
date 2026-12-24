@@ -107,6 +107,7 @@ void main() {
     expect(find.text('Kelola HR / Admin'), findsOneWidget);
     expect(find.text('Tambah Karyawan'), findsNothing);
     expect(find.text('Persetujuan'), findsNothing);
+    expect(find.text('Dokumen Pribadi'), findsNothing);
   });
 
   testWidgets('Kelola Perusahaan menampilkan daftar dan menyimpan data', (
@@ -253,7 +254,7 @@ void main() {
     final List<Map<String, dynamic>> posts = <Map<String, dynamic>>[];
     final http.Client client = MockClient((http.Request request) async {
       final String path = request.url.path;
-      if (path.endsWith('/get_lokasi.php')) {
+      if (request.method == 'GET' && path.endsWith('/locations.php')) {
         gets.add(request.url);
         return http.Response(
           jsonEncode(<String, dynamic>{
@@ -264,7 +265,7 @@ void main() {
         );
       }
       if (path.endsWith('/tambah_lokasi.php') ||
-          path.endsWith('/hapus_lokasi.php')) {
+          path.endsWith('/locations.php')) {
         posts.add(jsonDecode(request.body) as Map<String, dynamic>);
         return http.Response(
           jsonEncode(<String, dynamic>{'success': true}),
@@ -288,7 +289,11 @@ void main() {
     expect(gets.single.queryParameters['company_id'], '11');
     expect(posts.first['company_id'], 11);
     expect(posts.first['nama_lokasi'], 'Kantor Pusat');
-    expect(posts.last, <String, dynamic>{'id': 5, 'company_id': 11});
+    expect(posts.last, <String, dynamic>{
+      'action': 'delete',
+      'id': 5,
+      'company_id': 11,
+    });
   });
 
   testWidgets('Settings HR menaruh Ubah Lokasi setelah Edit Perusahaan', (
@@ -399,7 +404,7 @@ void main() {
           200,
         );
       }
-      if (path.endsWith('/get_lokasi.php')) {
+      if (request.method == 'GET' && path.endsWith('/locations.php')) {
         expect(request.url.queryParameters['company_id'], '11');
         return http.Response(
           jsonEncode(<String, dynamic>{
@@ -418,7 +423,7 @@ void main() {
         );
       }
       if (path.endsWith('/tambah_lokasi.php') ||
-          path.endsWith('/hapus_lokasi.php')) {
+          path.endsWith('/locations.php')) {
         lokasiPosts.add(jsonDecode(request.body) as Map<String, dynamic>);
         return http.Response(
           jsonEncode(<String, dynamic>{'success': true}),
@@ -451,7 +456,11 @@ void main() {
 
     await tester.tap(find.byTooltip('Hapus lokasi'));
     await pumpHinggaTenang(tester);
-    expect(lokasiPosts.last, <String, dynamic>{'id': 5, 'company_id': 11});
+    expect(lokasiPosts.last, <String, dynamic>{
+      'action': 'delete',
+      'id': 5,
+      'company_id': 11,
+    });
   });
 }
 

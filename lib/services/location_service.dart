@@ -65,7 +65,7 @@ class LocationService {
     http.Client? client,
   }) async {
     final http.Client httpClient = client ?? http.Client();
-    final Uri base = ApiConfig.uri('get_lokasi.php');
+    final Uri base = ApiConfig.uri('locations.php');
     final Uri uri = companyId == null
         ? base
         : base.replace(
@@ -130,8 +130,9 @@ class LocationService {
     http.Client? client,
   }) async {
     await _post(
-      'hapus_lokasi.php',
+      'locations.php',
       <String, dynamic>{
+        'action': 'delete',
         'id': id,
         'company_id': ?companyId,
       },
