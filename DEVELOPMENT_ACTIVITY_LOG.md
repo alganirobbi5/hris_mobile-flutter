@@ -36,6 +36,7 @@
 - [x] **Ubah Lokasi:** Daftar dan penghapusan lokasi kantor di Kelola Perusahaan tidak lagi gagal karena alamat endpoint yang salah.
 - [x] **Cuti & Izin Keluar:** Riwayat Semua milik HR kini berisi data seluruh karyawan, bukan hanya milik HR sendiri.
 - [x] **Room Chat:** Lampiran yang berhasil terkirim tidak lagi ditampilkan sebagai gagal.
+- [x] **Lampiran:** Lampiran dibuka di browser lewat tautan sementara, dan foto di grup chat dimuat dengan akses akun.
 - [x] **Super Admin:** Data profil kini dapat dimuat dan akun HR baru dapat dibuat.
 - [x] **Notifikasi:** Notifikasi untuk satu penerima kini tersimpan; sebelumnya gagal tanpa pesan.
 - [x] **Laporan:** `laporan_absensi_admin.php` dan `ringkasan_cuti.php` tidak lagi error.
@@ -121,6 +122,10 @@
 - [x] **Keamanan:** Profil, pengaktifan kembali karyawan, dan penggantian foto dibatasi sesuai perusahaan dan peran.
 - [x] **Keamanan:** No. KTP, NPWP, BPJS, rekening, alamat, dan kontak darurat karyawan lain tidak lagi dikirim ke karyawan biasa.
 - [x] **Keamanan:** Unduhan absensi `export_excel.php` hanya untuk HR.
+- [x] **Keamanan:** Lampiran hanya dapat dibuka oleh pemilik, HR, dan pihak yang berhak di fiturnya; akses langsung ke folder file ditutup.
+- [x] **Keamanan:** Endpoint `lampiran_tautan.php` memberi tautan yang berlaku 15 menit untuk membuka lampiran di browser.
+- [x] **Notifikasi:** Performance mengirim notifikasi saat pengajuan, pemilihan karyawan, revisi, komentar, dan tinjauan.
+- [x] **Notifikasi:** Resign mengirim notifikasi saat pengajuan, pembatalan, keputusan head, dan keputusan HR.
 - [x] **Room Chat:** Grup buatan pengguna dipisahkan dari grup perusahaan.
 - [x] **Hari Libur:** Pengambilan kalender dibatasi 8 detik dan tidak diulang selama 6 jam bila gagal; libur perusahaan terlihat oleh semua karyawan.
 - [x] **Edit Perusahaan:** Kode perusahaan yang sudah dipakai ditolak sebelum data disimpan.
@@ -137,10 +142,11 @@
 - [x] **Absen:** 18 pemeriksaan endpoint lulus pada PHP 8.3 dan 7.4 dengan database sementara.
 - [x] **Ubah Lokasi:** Pemeriksaan endpoint divisi lulus pada PHP 8.3 dan 7.4 dengan database sementara.
 - [x] **Peta:** Alur Google lulus dengan server tiruan pada PHP 8.3 dan 7.4; belum diuji dengan API key asli.
-- [x] **Semua modul:** Analyzer Dart bersih; test bertambah dari 325 menjadi 365 dan seluruhnya lulus.
+- [x] **Semua modul:** Analyzer Dart bersih; test bertambah dari 325 menjadi 369 dan seluruhnya lulus.
 - [x] **Build web:** `web.zip` diperbarui sampai pembatasan persetujuan ke Head Divisi.
 - [x] **Login dan loading:** Tampilan diperiksa pada ukuran 390 dan 320 piksel; login juga pada lebar 1280 piksel.
 - [x] **Semua modul:** 224 pemeriksaan layanan aplikasi lulus untuk Super Admin, HR, head, dan karyawan pada server lokal dengan database sementara (PHP 8.3).
+- [x] **Lampiran:** Hak akses diperiksa untuk tanpa login, pemilik, karyawan lain, head, HR, dan HR perusahaan lain; penutupan folder file diuji pada Apache.
 
 **Commit terkait:**
 - Menambahkan halaman dokumen karyawan hanya baca untuk HR
@@ -179,5 +185,9 @@
 - Backend: Memperbaiki daftar hari libur yang lambat dan tidak lengkap
 - Backend: Memperbaiki pembuatan akun HR, laporan absensi, dan data perusahaan
 - Mencatat hasil pemeriksaan seluruh fitur aplikasi
+- Membuka lampiran lewat tautan sementara yang aman
+- Backend: Membatasi lampiran hanya untuk akun yang berhak
+- Backend: Menambahkan notifikasi performance dan resign
+- Mencatat pengamanan lampiran dan notifikasi baru
 
 ---
