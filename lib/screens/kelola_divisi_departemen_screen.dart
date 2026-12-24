@@ -5,12 +5,13 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../services/app_session.dart';
+import '../services/company_profile.dart';
 import '../services/karyawan_service.dart';
 import '../services/struktur_company.dart';
 import '../theme/app_theme.dart';
 import '../widgets/animated_empty_state.dart';
 import '../widgets/app_toast.dart';
-import '../widgets/glass_app_bar.dart';
+import '../widgets/gedung_struktur.dart';
 import '../widgets/karyawan_picker_sheet.dart';
 
 class _OrgItem {
@@ -156,22 +157,29 @@ class _KelolaDivisiDepartemenScreenState
   static const Duration _slideDuration = Duration(milliseconds: 380);
 
   /// Anggota BOD diambil dari jabatan yang ditandai HR (is_bod).
-  List<({String nama, String jabatan})> get _bod {
-    final List<({String nama, String jabatan})> hasil =
-        <({String nama, String jabatan})>[];
+  List<StrukturKaryawan> get _bod {
+    final List<StrukturKaryawan> hasil = <StrukturKaryawan>[];
     for (final _OrgItem jabatan in _jabatan) {
       if (!jabatan.isBod) continue;
-      bool adaPemegang = false;
-      for (final KaryawanItem orang in _karyawan) {
-        if (orang.designationId != jabatan.id) continue;
-        adaPemegang = true;
-        hasil.add((
+      final Iterable<KaryawanItem> pemegang = _karyawan.where(
+        (KaryawanItem orang) => orang.designationId == jabatan.id,
+      );
+      for (final KaryawanItem orang in pemegang) {
+        hasil.add(StrukturKaryawan(
+          id: orang.id,
           nama: orang.namaLengkap.isEmpty ? orang.username : orang.namaLengkap,
           jabatan: jabatan.name,
+          aktif: orang.statusAktif,
+          avatar: orang.avatar,
         ));
       }
-      if (!adaPemegang) {
-        hasil.add((nama: jabatan.name, jabatan: 'Jabatan BOD'));
+      if (pemegang.isEmpty) {
+        hasil.add(StrukturKaryawan(
+          id: 0,
+          nama: jabatan.name,
+          jabatan: 'Belum ada pemegang jabatan',
+          aktif: true,
+        ));
       }
     }
     return hasil;
@@ -183,8 +191,6 @@ class _KelolaDivisiDepartemenScreenState
   List<_OrgItem> _departemen = const <_OrgItem>[];
   List<_OrgItem> _jabatan = const <_OrgItem>[];
   List<KaryawanItem> _karyawan = const <KaryawanItem>[];
-  final Set<String> _expandedStruktur = <String>{'bod'};
-  int? _filterDivisiId;
   bool _isLoading = false;
   String? _error;
 
@@ -1408,9 +1414,7 @@ class _KelolaDivisiDepartemenScreenState
     final IconData icon = isDivisi
         ? Icons.account_tree_rounded
         : (isJabatan ? Icons.badge_outlined : Icons.apartment_rounded);
-    final Color accent = isDivisi
-        ? AppColors.primary
-        : (isJabatan ? AppColors.blue : AppColors.success);
+    const Color accent = AppColors.textPrimary;
 
     return _SlideIn(
       child: Container(
@@ -1471,7 +1475,7 @@ class _KelolaDivisiDepartemenScreenState
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.blue.withValues(alpha: 0.1),
+                              color: AppColors.primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: const Text(
@@ -1479,7 +1483,7 @@ class _KelolaDivisiDepartemenScreenState
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,
-                                color: AppColors.blue,
+                                color: AppColors.primary,
                               ),
                             ),
                           ),
@@ -1600,17 +1604,13 @@ class _KelolaDivisiDepartemenScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const GlassAppBar(title: Text('Struktur Company')),
+      appBar: AppBar(title: const Text('Struktur Company')),
       body: SafeArea(
         top: false,
         child: Column(
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-              child: _buildHeader(),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
               child: _buildSegmentedTabs(),
             ),
             if (!_isStrukturTab)
@@ -1634,66 +1634,6 @@ class _KelolaDivisiDepartemenScreenState
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: AppColors.primaryGradient,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.22),
-            blurRadius: 22,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: const Icon(
-              Icons.account_tree_rounded,
-              color: Colors.white,
-              size: 25,
-            ),
-          ),
-          const SizedBox(width: 14),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  'Struktur Company',
-                  style: TextStyle(
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
-                ),
-                SizedBox(height: 3),
-                Text(
-                  'BOD, divisi, departemen, jabatan, dan karyawan perusahaan',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    height: 1.4,
-                    color: Colors.white70,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1724,15 +1664,8 @@ class _KelolaDivisiDepartemenScreenState
                   width: tabWidth,
                   height: 38,
                   decoration: BoxDecoration(
-                    gradient: AppColors.primaryGradient,
+                    color: AppColors.primary,
                     borderRadius: BorderRadius.circular(12),
-                    boxShadow: <BoxShadow>[
-                      BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.25),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
                   ),
                 ),
               ),
@@ -1853,21 +1786,14 @@ class _KelolaDivisiDepartemenScreenState
         ],
       );
 
-  String _divisiKey(StrukturDivisi divisi) => 'div:${divisi.id}:${divisi.nama}';
-
-  String _departemenKey(
-    StrukturDivisi divisi,
-    StrukturDepartemen dept,
-  ) =>
-      'dept:${divisi.id}:${dept.id}:${dept.nama}';
-
-  String _jabatanKey(StrukturDepartemen dept, StrukturJabatan jabatan) =>
-      'jab:${dept.id}:${jabatan.id}:${jabatan.nama}';
-
-  void _toggleStruktur(String key) {
-    setState(() {
-      if (!_expandedStruktur.remove(key)) _expandedStruktur.add(key);
-    });
+  /// Membuka tab data master lalu form edit untuk item yang dipilih.
+  void _ubahDariGedung(int tab, List<_OrgItem> daftar, int id) {
+    for (final _OrgItem item in daftar) {
+      if (item.id != id) continue;
+      _selectTab(tab);
+      _showForm(item: item);
+      return;
+    }
   }
 
   Widget _buildStrukturTab() {
@@ -1917,627 +1843,15 @@ class _KelolaDivisiDepartemenScreenState
       );
     }
 
-    final List<StrukturDivisi> struktur = _struktur;
-    final List<StrukturDivisi> tampil = _filterDivisiId == null
-        ? struktur
-        : struktur
-            .where((StrukturDivisi d) => d.id == _filterDivisiId)
-            .toList();
-
-    return RefreshIndicator(
+    final String perusahaan = CompanyProfile.current.name.trim();
+    return GedungStruktur(
+      namaPerusahaan: perusahaan.isEmpty ? 'HRIS Dignity' : perusahaan,
+      struktur: _struktur,
+      bod: _bod,
+      ketuaDivisi: _ketuaDivisi,
       onRefresh: _fetchAll,
-      color: AppColors.primary,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 110),
-        children: <Widget>[
-          _buildRingkasanStruktur(struktur),
-          const SizedBox(height: 12),
-          _buildFilterDivisi(struktur),
-          if (struktur.isNotEmpty) const SizedBox(height: 12),
-          _buildBodNode(tampil),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRingkasanStruktur(List<StrukturDivisi> struktur) {
-    int jumlahDepartemen = 0;
-    int jumlahJabatan = 0;
-    int jumlahKaryawan = 0;
-    for (final StrukturDivisi divisi in struktur) {
-      jumlahDepartemen += divisi.departemen.length;
-      for (final StrukturDepartemen dept in divisi.departemen) {
-        jumlahJabatan += dept.jabatan.length;
-        jumlahKaryawan += dept.jumlahKaryawan;
-      }
-    }
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: <Widget>[
-        _buildStatChip(
-          Icons.account_tree_rounded,
-          '${struktur.length} Divisi',
-          AppColors.primary,
-        ),
-        _buildStatChip(
-          Icons.apartment_rounded,
-          '$jumlahDepartemen Departemen',
-          AppColors.success,
-        ),
-        _buildStatChip(
-          Icons.badge_outlined,
-          '$jumlahJabatan Jabatan',
-          AppColors.blue,
-        ),
-        _buildStatChip(
-          Icons.people_outline_rounded,
-          '$jumlahKaryawan Karyawan',
-          AppColors.warning,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStatChip(IconData icon, String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.18)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFilterDivisi(List<StrukturDivisi> struktur) {
-    if (struktur.length <= 1) return const SizedBox.shrink();
-    Widget chip(String label, bool aktif, VoidCallback onTap) {
-      return Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: GestureDetector(
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: aktif ? AppColors.primary : AppColors.surface,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: aktif ? AppColors.primary : AppColors.border,
-              ),
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: aktif ? Colors.white : AppColors.textSecondary,
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return SizedBox(
-      height: 32,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: <Widget>[
-          chip(
-            'Semua Divisi',
-            _filterDivisiId == null,
-            () => setState(() => _filterDivisiId = null),
-          ),
-          for (final StrukturDivisi divisi in struktur)
-            chip(
-              divisi.nama,
-              _filterDivisiId == divisi.id,
-              () => setState(() {
-                _filterDivisiId =
-                    _filterDivisiId == divisi.id ? null : divisi.id;
-                _expandedStruktur.add(_divisiKey(divisi));
-              }),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBodNode(List<StrukturDivisi> divisi) {
-    final bool expanded = _expandedStruktur.contains('bod');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            gradient: AppColors.primaryGradient,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.22),
-                blurRadius: 20,
-                offset: const Offset(0, 9),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.groups_rounded,
-                      color: Colors.white,
-                      size: 21,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          'Board of Directors (BOD)',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Pimpinan tertinggi perusahaan',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.white70,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: expanded ? 'Tutup struktur' : 'Buka struktur',
-                    onPressed: () => _toggleStruktur('bod'),
-                    icon: AnimatedRotation(
-                      turns: expanded ? 0.5 : 0,
-                      duration: const Duration(milliseconds: 200),
-                      child: const Icon(
-                        Icons.expand_more_rounded,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              if (_bod.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(top: 4),
-                  child: Text(
-                    'Belum ada jabatan BOD. Tandai jabatan sebagai BOD di tab Jabatan.',
-                    style: TextStyle(fontSize: 11, color: Colors.white70),
-                  ),
-                )
-              else
-                for (final ({String nama, String jabatan}) person in _bod)
-                  _buildBodPerson(person.nama, person.jabatan),
-            ],
-          ),
-        ),
-        if (expanded)
-          _buildTreeChildren(
-            divisi.isEmpty
-                ? <Widget>[
-                    _buildCatatanKosong('Belum ada divisi terdaftar.'),
-                  ]
-                : <Widget>[
-                    for (final StrukturDivisi item in divisi)
-                      _buildDivisiNode(item),
-                  ],
-          ),
-      ],
-    );
-  }
-
-  Widget _buildBodPerson(String nama, String jabatan) {
-    final String inisial = nama
-        .split(RegExp(r'\s+'))
-        .where((String part) => part.isNotEmpty)
-        .map((String part) => part.substring(0, 1))
-        .take(2)
-        .join()
-        .toUpperCase();
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: Row(
-        children: <Widget>[
-          CircleAvatar(
-            radius: 15,
-            backgroundColor: Colors.white.withValues(alpha: 0.22),
-            child: Text(
-              inisial.isEmpty ? '?' : inisial,
-              style: const TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  nama,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-                Text(
-                  jabatan,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Colors.white70,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDivisiNode(StrukturDivisi divisi) {
-    final String key = _divisiKey(divisi);
-    final bool expanded = _expandedStruktur.contains(key);
-    final String ketua = _ketuaDivisi(divisi.id);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        _buildNodeCard(
-          icon: Icons.account_tree_rounded,
-          accent: AppColors.primary,
-          title: divisi.nama,
-          subtitle: <String>[
-            if (ketua.isNotEmpty) 'Ketua: $ketua',
-            '${divisi.departemen.length} departemen',
-            '${divisi.jumlahKaryawan} karyawan',
-          ].join(' • '),
-          expanded: expanded,
-          onToggle: () => _toggleStruktur(key),
-        ),
-        if (expanded)
-          _buildTreeChildren(
-            divisi.departemen.isEmpty
-                ? <Widget>[
-                    _buildCatatanKosong('Belum ada departemen di divisi ini.'),
-                  ]
-                : <Widget>[
-                    for (final StrukturDepartemen dept in divisi.departemen)
-                      _buildDepartemenNode(divisi, dept),
-                  ],
-          ),
-      ],
-    );
-  }
-
-  Widget _buildDepartemenNode(
-    StrukturDivisi divisi,
-    StrukturDepartemen dept,
-  ) {
-    final String key = _departemenKey(divisi, dept);
-    final bool expanded = _expandedStruktur.contains(key);
-    final String induk = divisi.nama.trim().isEmpty
-        ? 'Tanpa Divisi'
-        : divisi.nama;
-    final int jumlahJabatan = dept.jabatan.length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        _buildNodeCard(
-          icon: Icons.apartment_rounded,
-          accent: AppColors.success,
-          title: dept.nama,
-          subtitle: 'Divisi induk: $induk',
-          trailing: '${dept.jumlahKaryawan} karyawan',
-          expanded: expanded,
-          onToggle: () => _toggleStruktur(key),
-          chips: <String>[
-            '$jumlahJabatan jabatan',
-          ],
-        ),
-        if (expanded)
-          _buildTreeChildren(
-            dept.jabatan.isEmpty
-                ? <Widget>[
-                    _buildCatatanKosong(
-                      'Belum ada jabatan/karyawan di departemen ini.',
-                    ),
-                  ]
-                : <Widget>[
-                    for (final StrukturJabatan jabatan in dept.jabatan)
-                      _buildJabatanNode(dept, jabatan),
-                  ],
-          ),
-      ],
-    );
-  }
-
-  Widget _buildJabatanNode(
-    StrukturDepartemen dept,
-    StrukturJabatan jabatan,
-  ) {
-    final String key = _jabatanKey(dept, jabatan);
-    final bool expanded = _expandedStruktur.contains(key);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        _buildNodeCard(
-          icon: Icons.badge_outlined,
-          accent: AppColors.blue,
-          title: jabatan.nama,
-          subtitle:
-              '${jabatan.karyawan.length} karyawan',
-          expanded: expanded,
-          onToggle: () => _toggleStruktur(key),
-        ),
-        if (expanded)
-          _buildTreeChildren(
-            <Widget>[
-              for (final StrukturKaryawan karyawan in jabatan.karyawan)
-                _buildKaryawanRow(karyawan),
-            ],
-          ),
-      ],
-    );
-  }
-
-  Widget _buildNodeCard({
-    required IconData icon,
-    required Color accent,
-    required String title,
-    required String subtitle,
-    required bool expanded,
-    required VoidCallback onToggle,
-    String? trailing,
-    List<String> chips = const <String>[],
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: const <BoxShadow>[
-          BoxShadow(
-            color: Color(0x080F172A),
-            blurRadius: 12,
-            offset: Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onToggle,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
-            child: Row(
-              children: <Widget>[
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, size: 20, color: accent),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      if (chips.isNotEmpty) ...<Widget>[
-                        const SizedBox(height: 5),
-                        Wrap(
-                          spacing: 5,
-                          runSpacing: 5,
-                          children: <Widget>[
-                            for (final String chip in chips)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.field,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  chip,
-                                  style: const TextStyle(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (trailing != null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: Text(
-                      trailing,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                AnimatedRotation(
-                  turns: expanded ? 0.5 : 0,
-                  duration: const Duration(milliseconds: 200),
-                  child: const Icon(
-                    Icons.expand_more_rounded,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildKaryawanRow(StrukturKaryawan karyawan) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: <Widget>[
-          CircleAvatar(
-            radius: 14,
-            backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-            child: Text(
-              karyawan.inisial,
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                color: AppColors.primary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              karyawan.nama,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ),
-          if (!karyawan.aktif)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.danger.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: const Text(
-                'Nonaktif',
-                style: TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.danger,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTreeChildren(List<Widget> children) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 14, bottom: 4),
-      child: Container(
-        padding: const EdgeInsets.only(left: 12, top: 2),
-        decoration: const BoxDecoration(
-          border: Border(
-            left: BorderSide(color: AppColors.border, width: 1.5),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCatatanKosong(String pesan) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-      child: Text(
-        pesan,
-        style: const TextStyle(
-          fontSize: 11.5,
-          color: AppColors.textSecondary,
-        ),
-      ),
+      onUbahDivisi: (int id) => _ubahDariGedung(1, _divisi, id),
+      onUbahDepartemen: (int id) => _ubahDariGedung(2, _departemen, id),
     );
   }
 

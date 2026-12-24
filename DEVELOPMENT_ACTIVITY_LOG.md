@@ -3,9 +3,9 @@
 ## 24 Desember 2026
 
 ### Project: hris_mobile
-**Modul/Halaman:** Login, Loading setelah login, Dokumen Karyawan, Profil, Hubungi Karyawan, Cuti & Izin Keluar, Resign, Performance, Absen, Detail Absensi, Ubah Lokasi, dan backend terkait
+**Modul/Halaman:** Login, Loading setelah login, Dokumen Karyawan, Profil, Hubungi Karyawan, Cuti & Izin Keluar, Resign, Performance, Absen, Detail Absensi, Ubah Lokasi, Struktur Company, dan backend terkait
 
-**Ringkasan:** Merapikan profil dan dokumen karyawan, mengarahkan persetujuan ke head divisi masing-masing, memperbaiki performance, menampilkan peta dan aturan lokasi absen per karyawan dan per divisi, serta memperbarui tampilan login dan loading setelah login.
+**Ringkasan:** Merapikan profil dan dokumen karyawan, mengarahkan persetujuan ke head divisi masing-masing, memperbaiki performance, menampilkan peta dan aturan lokasi absen per karyawan dan per divisi, serta memperbarui tampilan login, loading setelah login, dan Struktur Company.
 
 #### Fixed
 - [x] **Dokumen Karyawan:** HR tidak lagi dapat mengunggah, mengubah, atau menghapus dokumen pribadi karyawan lain dari halaman Edit Karyawan.
@@ -49,6 +49,7 @@
 - [x] **Ubah Lokasi:** Tombol "Atur per divisi" untuk membebaskan, mengunci ke satu lokasi, atau mengikuti pengaturan perusahaan.
 - [x] **Peta:** Lapisan peta bersama yang memakai Google Maps, atau OpenStreetMap bila Google belum aktif atau gagal.
 - [x] **Loading setelah login:** Kartu karyawan menampilkan foto profil, nama, jabatan, dan perusahaan pengguna; inisial dipakai bila belum ada foto.
+- [x] **Struktur Company:** Pencarian divisi, departemen, dan nama karyawan pada tampilan struktur.
 
 #### UI Update
 - [x] **Dokumen Karyawan:** `PersonalDocumentsCard` memiliki mode `readOnly` yang menyembunyikan tombol Unggah Dokumen dan ikon hapus, menggantinya dengan ikon lihat dan keterangan hanya baca.
@@ -72,6 +73,8 @@
 - [x] **Peta:** Teks sumber dan hak cipta peta tampil pada kedua halaman.
 - [x] **Login:** Tampilan baru dengan logo Dignity, avatar tim, sapaan sesuai jam, dan isian berikon.
 - [x] **Login:** Gambar atas mengecil saat keyboard terbuka, dan tampilan dua kolom dipakai di layar lebar.
+- [x] **Struktur Company:** Struktur ditampilkan sebagai gedung: BOD di atap, divisi sebagai lantai, departemen sebagai ruangan berisi foto karyawan, dan tombol lift untuk pindah lantai.
+- [x] **Struktur Company:** Warna disederhanakan menjadi hitam, putih, abu, dan satu warna aksen pada seluruh tab.
 
 #### Logic Update
 - [x] **Dokumen Karyawan:** Karyawan tetap dapat mengunggah dan menghapus dokumen pribadinya sendiri dari halaman Profile/Menu Karyawan.
@@ -119,7 +122,7 @@
 - [x] **Absen:** 18 pemeriksaan endpoint lulus pada PHP 8.3 dan 7.4 dengan database sementara.
 - [x] **Ubah Lokasi:** Pemeriksaan endpoint divisi lulus pada PHP 8.3 dan 7.4 dengan database sementara.
 - [x] **Peta:** Alur Google lulus dengan server tiruan pada PHP 8.3 dan 7.4; belum diuji dengan API key asli.
-- [x] **Semua modul:** Analyzer Dart bersih; test bertambah dari 325 menjadi 358 dan seluruhnya lulus.
+- [x] **Semua modul:** Analyzer Dart bersih; test bertambah dari 325 menjadi 363 dan seluruhnya lulus.
 - [x] **Build web:** `web.zip` diperbarui sampai pembatasan persetujuan ke Head Divisi.
 - [x] **Login dan loading:** Tampilan diperiksa pada ukuran 390 dan 320 piksel; login juga pada lebar 1280 piksel.
 
@@ -151,5 +154,6 @@
 - Menggabungkan log development menjadi satu bagian per hari
 - Memperbarui tampilan halaman login
 - Menampilkan kartu karyawan dengan foto profil saat loading setelah login
+- Mengubah tampilan Struktur Company menjadi gedung perusahaan
 
 ---

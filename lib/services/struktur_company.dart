@@ -20,12 +20,16 @@ class StrukturKaryawan {
     required this.nama,
     required this.jabatan,
     required this.aktif,
+    this.avatar = '',
   });
 
   final int id;
   final String nama;
   final String jabatan;
   final bool aktif;
+
+  /// Nilai foto dari server; kosong bila belum ada foto.
+  final String avatar;
 
   String get inisial {
     final List<String> parts = nama
@@ -96,6 +100,7 @@ class StrukturEmployeeInput {
     this.designationName = '',
     this.divisionName = '',
     this.aktif = true,
+    this.avatar = '',
   });
 
   final int id;
@@ -107,6 +112,7 @@ class StrukturEmployeeInput {
   final String designationName;
   final String divisionName;
   final bool aktif;
+  final String avatar;
 
   String get namaTampil => nama.trim().isNotEmpty ? nama.trim() : username;
 
@@ -121,6 +127,7 @@ class StrukturEmployeeInput {
       designationName: item.jabatan,
       divisionName: item.divisi,
       aktif: item.statusAktif,
+      avatar: item.avatar,
     );
   }
 }
@@ -239,6 +246,7 @@ class StrukturCompany {
           nama: orang.namaTampil,
           jabatan: orang.designationName,
           aktif: orang.aktif,
+          avatar: orang.avatar,
         ),
       );
     }
