@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../services/leave_leader_service.dart';
 import '../theme/app_theme.dart';
 
-/// Dropdown pemberi persetujuan cuti/izin keluar: hanya Head Divisi.
-/// SLT tidak lagi dipakai sebagai pemberi persetujuan.
+/// Dropdown pemberi persetujuan cuti/izin keluar: hanya Head/Atasan Divisi.
+/// Formulir memuat head divisi pemohon sendiri.
 class ApproverDropdown extends StatelessWidget {
   const ApproverDropdown({
     super.key,
@@ -18,8 +18,8 @@ class ApproverDropdown extends StatelessWidget {
 
   final List<LeaveLeader> leaders;
 
-  /// Employee ID yang tercatat sebagai Ketua/Head Divisi, dipakai bila server
-  /// belum mengirim penanda Head Divisi.
+  /// Employee ID yang tercatat sebagai Ketua/Head/Atasan Divisi, dipakai bila server
+  /// belum mengirim penanda Head/Atasan Divisi.
   final Set<int> headEmployeeIds;
   final int? selectedUserId;
   final ValueChanged<int?> onChanged;
@@ -39,7 +39,7 @@ class ApproverDropdown extends StatelessWidget {
           value: -1,
           enabled: false,
           child: Text(
-            'Head Divisi',
+            'Head/Atasan Divisi',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w800,
@@ -76,15 +76,15 @@ class ApproverDropdown extends StatelessWidget {
       initialValue: masihTersedia ? selectedUserId : null,
       isExpanded: true,
       decoration: const InputDecoration(
-        labelText: 'Pilih Head Divisi Pemberi Persetujuan',
+        labelText: 'Pilih Head/Atasan Divisi Pemberi Persetujuan',
       ),
       hint: Text(
-        isLoading ? 'Memuat Head Divisi...' : 'Pilih Head Divisi',
+        isLoading ? 'Memuat Head/Atasan Divisi...' : 'Pilih Head/Atasan Divisi',
       ),
       items: items,
       validator: validator ??
           (int? value) =>
-              value == null ? 'Head pemberi persetujuan wajib dipilih' : null,
+              value == null ? 'Head/Atasan Divisi wajib dipilih' : null,
       onChanged: onChanged,
     );
   }

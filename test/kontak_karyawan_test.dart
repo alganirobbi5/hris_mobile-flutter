@@ -46,8 +46,8 @@ void main() {
           isLeader: isLeader,
         );
 
-    expect(item(role: 'leader').roleLabel, 'SLT');
-    expect(item(role: 'employee', isLeader: true).roleLabel, 'SLT');
+    expect(item(role: 'leader').roleLabel, 'Head/Atasan Divisi');
+    expect(item(role: 'employee', isLeader: true).roleLabel, 'Head/Atasan Divisi');
     expect(item(role: 'hr').roleLabel, 'HR');
     expect(item(role: 'admin').roleLabel, 'HR');
     expect(item(role: 'super_admin').roleLabel, 'SUPER ADMIN');
@@ -61,7 +61,7 @@ void main() {
       'nama_lengkap': 'Pimpinan',
       'is_leader': true,
     });
-    expect(dariJson.roleLabel, 'SLT');
+    expect(dariJson.roleLabel, 'Head/Atasan Divisi');
   });
 
   testWidgets('Settings HR menampilkan menu Hubungi Karyawan', (
@@ -153,7 +153,7 @@ void main() {
     expect(find.text('08123456789'), findsOneWidget);
     expect(find.byTooltip('Chat WhatsApp'), findsNWidgets(3));
 
-    expect(find.text('SLT'), findsNWidgets(2));
+    expect(find.text('Head/Atasan Divisi'), findsNWidgets(2));
     expect(find.text('HR'), findsOneWidget);
     expect(find.text('EMPLOYEE'), findsOneWidget);
     expect(find.text('TEACHER'), findsNothing);

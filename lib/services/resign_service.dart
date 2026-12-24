@@ -67,7 +67,7 @@ class ResignRequest {
   String get statusLabel {
     switch (status) {
       case 'pending_leader':
-        return 'Menunggu Leader';
+        return 'Menunggu Head/Atasan Divisi';
       case 'approved':
         return 'Disetujui';
       case 'rejected':
@@ -358,7 +358,7 @@ class ResignService {
     );
   }
 
-  /// Persetujuan tahap Leader/SLT. Jika disetujui, pengajuan diteruskan ke HR.
+  /// Persetujuan tahap Head/Atasan Divisi. Jika disetujui, pengajuan diteruskan ke HR.
   static Future<void> leaderReview({
     required int id,
     required bool approve,

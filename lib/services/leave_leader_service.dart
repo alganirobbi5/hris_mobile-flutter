@@ -26,7 +26,7 @@ class LeaveLeader {
   final String keterangan;
   final String jabatan;
 
-  /// Penanda Head Divisi dari server; null bila server belum mengirimkannya.
+  /// Penanda Head/Atasan Divisi dari server; null bila server belum mengirimkannya.
   final bool? isHeadDivisi;
 
   String get nama => namaLengkap.isNotEmpty
@@ -174,7 +174,7 @@ class LeaveLeaderService {
     revision.value = revision.value + 1;
   }
 
-  /// Employee ID yang tercatat sebagai Ketua/Head Divisi pada master divisi.
+  /// Employee ID yang tercatat sebagai Ketua/Head/Atasan Divisi pada master divisi.
   static Future<Set<int>> fetchDivisionHeadEmployeeIds({
     http.Client? client,
   }) async {
@@ -212,7 +212,7 @@ class LeaveLeaderService {
     }
   }
 
-  /// Hanya pemberi persetujuan yang menjabat Head Divisi. Penanda dari server
+  /// Hanya pemberi persetujuan yang menjabat Head/Atasan Divisi. Penanda dari server
   /// diutamakan; [headEmployeeIds] dipakai bila server belum mengirimkannya.
   static List<LeaveLeader> hanyaHeadDivisi(
     List<LeaveLeader> leaders,
@@ -225,6 +225,18 @@ class LeaveLeaderService {
         .toList();
   }
 
+  /// Pilihan lama dipertahankan bila masih tersedia; bila hanya ada satu head,
+  /// ia langsung terpilih.
+  static int? pilihOtomatis(
+    List<LeaveLeader> leaders,
+    Set<int> headEmployeeIds,
+    int? terpilih,
+  ) {
+    final List<LeaveLeader> kepala = hanyaHeadDivisi(leaders, headEmployeeIds);
+    if (kepala.any((LeaveLeader l) => l.userId == terpilih)) return terpilih;
+    return kepala.length == 1 ? kepala.single.userId : null;
+  }
+
   static List<LeaveLeader> tanpaDiriSendiri(
     List<LeaveLeader> leaders,
     int? currentUserId,
@@ -235,15 +247,19 @@ class LeaveLeaderService {
         .toList();
   }
 
+  /// [milikSaya] hanya mengambil head divisi pengguna yang sedang login, untuk
+  /// formulir pengajuan.
   static Future<LeaveLeadersResult> fetch({
     bool includeEligible = false,
+    bool milikSaya = false,
     http.Client? client,
   }) async {
     final String? token = await AppSession.resolveToken();
     final Uri uri = ApiConfig.uri('leave_leaders.php').replace(
-      queryParameters: includeEligible
-          ? <String, String>{'eligible': '1'}
-          : <String, String>{},
+      queryParameters: <String, String>{
+        if (includeEligible) 'eligible': '1',
+        if (milikSaya) 'mine': '1',
+      },
     );
     final bool ownsClient = client == null;
     final http.Client httpClient = client ?? http.Client();
@@ -257,10 +273,10 @@ class LeaveLeaderService {
     }
     final Map<String, dynamic> envelope = _decode(response.body);
     if (response.statusCode != 200) {
-      throw LeaveLeaderException(_message(envelope, 'Gagal memuat daftar Head Divisi.'));
+      throw LeaveLeaderException(_message(envelope, 'Gagal memuat daftar Head/Atasan Divisi.'));
     }
     if (envelope['success'] == false) {
-      throw LeaveLeaderException(_message(envelope, 'Gagal memuat daftar Head Divisi.'));
+      throw LeaveLeaderException(_message(envelope, 'Gagal memuat daftar Head/Atasan Divisi.'));
     }
 
     final List<dynamic> rawLeaders = _extractList(envelope, const <String>[
@@ -316,7 +332,7 @@ class LeaveLeaderService {
     final Map<String, dynamic> envelope = _decode(response.body);
     if (response.statusCode != 200 || envelope['success'] != true) {
       throw LeaveLeaderException(
-        _message(envelope, 'Gagal menambahkan Head Divisi.'),
+        _message(envelope, 'Gagal menambahkan Head/Atasan Divisi.'),
       );
     }
     notifyChanged();
@@ -351,7 +367,7 @@ class LeaveLeaderService {
     final Map<String, dynamic> envelope = _decode(response.body);
     if (response.statusCode != 200 || envelope['success'] != true) {
       throw LeaveLeaderException(
-        _message(envelope, 'Gagal memperbarui data Head Divisi.'),
+        _message(envelope, 'Gagal memperbarui data Head/Atasan Divisi.'),
       );
     }
     notifyChanged();
@@ -379,7 +395,7 @@ class LeaveLeaderService {
     final Map<String, dynamic> envelope = _decode(response.body);
     if (response.statusCode != 200 || envelope['success'] != true) {
       throw LeaveLeaderException(
-        _message(envelope, 'Gagal menghapus Head Divisi.'),
+        _message(envelope, 'Gagal menghapus Head/Atasan Divisi.'),
       );
     }
     notifyChanged();

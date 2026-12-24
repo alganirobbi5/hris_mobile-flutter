@@ -162,7 +162,7 @@ class _ResignRequestScreenState extends State<ResignRequestScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Kirim Pengajuan Resign?'),
         content: const Text(
-          'Pengajuan akan dikirim ke Leader/SLT untuk disetujui, lalu diproses HR. '
+          'Pengajuan akan dikirim ke Head/Atasan Divisi untuk disetujui, lalu diproses HR. '
           'Kamu masih bisa membatalkannya selama belum diproses.',
         ),
         actions: <Widget>[
@@ -355,7 +355,7 @@ class _ResignRequestScreenState extends State<ResignRequestScreen> {
             if (item.leaderNote.isNotEmpty) ...<Widget>[
               const SizedBox(height: 4),
               Text(
-                'Catatan Leader: ${item.leaderNote}',
+                'Catatan Head/Atasan Divisi: ${item.leaderNote}',
                 style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.textSecondary,
@@ -521,7 +521,7 @@ class _ResignRequestScreenState extends State<ResignRequestScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   _lampiran == null
-                                      ? 'Foto atau PDF surat yang sudah ditandatangani Leader'
+                                      ? 'Foto atau PDF surat yang sudah ditandatangani Head/Atasan Divisi'
                                       : _lampiran!.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,

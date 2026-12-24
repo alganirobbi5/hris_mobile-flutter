@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hris_mobile/services/app_session.dart';
 import 'package:hris_mobile/services/leave_leader_service.dart';
 import 'package:hris_mobile/widgets/approver_dropdown.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 LeaveLeader _leader(int id, String nama, {bool? isHead}) => LeaveLeader(
       id: id,
@@ -34,7 +37,7 @@ Future<void> _tampilkan(
 }
 
 void main() {
-  testWidgets('dropdown hanya menampilkan Head Divisi, bukan SLT', (
+  testWidgets('dropdown hanya menampilkan Head/Atasan Divisi, bukan SLT', (
     WidgetTester tester,
   ) async {
     await _tampilkan(
@@ -45,7 +48,7 @@ void main() {
     await tester.tap(find.byType(DropdownButtonFormField<int>));
     await tester.pumpAndSettle();
 
-    expect(find.text('Head Divisi'), findsOneWidget);
+    expect(find.text('Head/Atasan Divisi'), findsOneWidget);
     expect(find.text('B'), findsOneWidget);
     expect(find.text('A'), findsNothing);
     expect(find.text('SLT'), findsNothing);
@@ -68,7 +71,7 @@ void main() {
     expect(find.text('A'), findsNothing);
   });
 
-  testWidgets('pilihan yang bukan lagi Head Divisi dikosongkan', (
+  testWidgets('pilihan yang bukan lagi Head/Atasan Divisi dikosongkan', (
     WidgetTester tester,
   ) async {
     await _tampilkan(
@@ -78,7 +81,7 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Pilih Head Divisi'), findsOneWidget);
+    expect(find.text('Pilih Head/Atasan Divisi'), findsOneWidget);
   });
 
   test('is_head_divisi dibaca dari berbagai bentuk respons', () {
@@ -91,5 +94,33 @@ void main() {
     expect(baca(1), isTrue);
     expect(baca('0'), isFalse);
     expect(baca(null), isNull);
+  });
+
+  test('head tunggal langsung terpilih, pilihan sah dipertahankan', () {
+    final LeaveLeader ict = _leader(1, 'ICT', isHead: true);
+    final LeaveLeader ops = _leader(2, 'Ops', isHead: true);
+    final LeaveLeader lama = _leader(3, 'Lama', isHead: false);
+    int? pilih(List<LeaveLeader> daftar, int? terpilih) =>
+        LeaveLeaderService.pilihOtomatis(daftar, const <int>{}, terpilih);
+
+    expect(pilih(<LeaveLeader>[ict, lama], null), 1);
+    expect(pilih(<LeaveLeader>[ict, ops], null), isNull);
+    expect(pilih(<LeaveLeader>[ict, ops], 2), 2);
+    expect(pilih(<LeaveLeader>[ict], 2), 1);
+    expect(pilih(<LeaveLeader>[lama], 3), isNull);
+  });
+
+  test('formulir hanya meminta head divisi milik pemohon', () async {
+    AppSession.token = 'test-token';
+    final List<Uri> diminta = <Uri>[];
+    final http.Client client = MockClient((http.Request request) async {
+      diminta.add(request.url);
+      return http.Response('{"success":true,"data":{"leaders":[]}}', 200);
+    });
+    await LeaveLeaderService.fetch(milikSaya: true, client: client);
+    await LeaveLeaderService.fetch(client: client);
+
+    expect(diminta.first.queryParameters['mine'], '1');
+    expect(diminta.last.queryParameters.containsKey('mine'), isFalse);
   });
 }

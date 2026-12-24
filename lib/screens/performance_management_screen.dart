@@ -184,7 +184,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
     return id > 0 && _downloadedIds.contains(id);
   }
 
-  // Semua karyawan non-HR boleh mengajukan performance, termasuk SLT yang
+  // Semua karyawan non-HR boleh mengajukan performance, termasuk Head/Atasan Divisi yang
   // mungkin belum terdaftar sebagai leave leader.
   bool _canSubmitPerformance() => !_isHr;
 
@@ -323,40 +323,29 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
       AppToast.warning('Identitas karyawan tidak ditemukan. Pastikan akun terhubung ke data karyawan.');
       return;
     }
-    // Tujuan boleh semua user aktif, bukan hanya SLT.
-    List<_TargetOption> targets = <_TargetOption>[];
+    // Tujuan hanya head divisi pengguna sendiri.
+    final List<_TargetOption> targets;
     try {
-      final LeaveLeadersResult result = await LeaveLeaderService.fetch();
+      final LeaveLeadersResult result =
+          await LeaveLeaderService.fetch(milikSaya: true);
       final int? saya = await AppSession.resolveUserId();
-      final Map<int, _TargetOption> unik = <int, _TargetOption>{};
-      for (final LeaveLeader leader in result.leaders) {
-        if (leader.userId > 0) {
-          unik[leader.userId] = _TargetOption(
-            id: leader.userId,
-            name: leader.nama,
-            jabatan: leader.jabatan,
-          );
-        }
-      }
-      for (final EligibleLeaveUser user in result.eligibleUsers) {
-        if (user.userId > 0) {
-          unik[user.userId] = _TargetOption(
-            id: user.userId,
-            name: user.displayName,
-            jabatan: user.jabatan,
-          );
-        }
-      }
-      unik.remove(saya);
-      targets = unik.values.toList()
-        ..sort(
-          (_TargetOption a, _TargetOption b) =>
-              a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-        );
-    } catch (_) {}
+      targets = <_TargetOption>[
+        for (final LeaveLeader leader
+            in LeaveLeaderService.tanpaDiriSendiri(result.leaders, saya))
+          if (leader.isHeadDivisi != false)
+            _TargetOption(
+              id: leader.userId,
+              name: leader.nama,
+              jabatan: leader.jabatan,
+            ),
+      ];
+    } catch (_) {
+      AppToast.error('Gagal memuat Head/Atasan Divisi. Coba lagi.');
+      return;
+    }
     if (!mounted) return;
     if (targets.isEmpty) {
-      AppToast.warning('Belum ada karyawan yang dapat dijadikan tujuan');
+      AppToast.warning('Head/Atasan Divisi Anda belum ditetapkan. Hubungi HR.');
       return;
     }
     final bool? saved = await showModalBottomSheet<bool>(
@@ -446,7 +435,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
       context: context,
       builder: (BuildContext ctx) => StatefulBuilder(
         builder: (BuildContext ctx, StateSetter setLocal) => AlertDialog(
-          title: const Text('Balas ke SLT'),
+          title: const Text('Balas ke Head/Atasan Divisi'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -811,7 +800,7 @@ class _PerformanceManagementScreenState extends State<PerformanceManagementScree
           const SizedBox(width: 8),
           Expanded(
             child: ChoiceChip(
-              label: const Text('Perlu Review SLT'),
+              label: const Text('Perlu Review Head/Atasan Divisi'),
               selected: _tab == 1,
               onSelected: (bool _) => setState(() => _tab = 1),
             ),
@@ -1006,18 +995,18 @@ class _PerformanceCard extends StatelessWidget {
         dateLabel: RiwayatDetailScreen.formatDate(date),
         statusLabel: _perfLabel(status),
         statusColor: _perfColor(status),
-        author: atasan.isNotEmpty ? atasan : 'SLT',
+        author: atasan.isNotEmpty ? atasan : 'Head/Atasan Divisi',
         onTap: () {
           Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RiwayatDetailScreen(
-            processPendingSubtitle: 'Menunggu persetujuan SLT',
-            processReplyTitle: 'BALASAN SLT',
-            processReplyActor: 'SLT',
+            processPendingSubtitle: 'Menunggu persetujuan Head/Atasan Divisi',
+            processReplyTitle: 'BALASAN HEAD/ATASAN DIVISI',
+            processReplyActor: 'Head/Atasan Divisi',
             title: title.isEmpty ? 'Performance' : title,
             category: 'Performance',
             dateLabel: RiwayatDetailScreen.formatDate(date),
             statusLabel: _perfLabel(status),
             statusColor: _perfColor(status),
-            author: atasan.isNotEmpty ? atasan : 'SLT',
+            author: atasan.isNotEmpty ? atasan : 'Head/Atasan Divisi',
             description: deskripsi,
             attachment: adaLampiran
                 ? LampiranDaftar(value: attachmentsRaw, showDownload: false, showShare: true, showTitle: false)
@@ -1048,7 +1037,7 @@ class _PerformanceCard extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: () { Navigator.pop(context); onComment(); },
                   icon: const Icon(Icons.reply_rounded, size: 16),
-                  label: const Text('Balas ke SLT'),
+                  label: const Text('Balas ke Head/Atasan Divisi'),
                 ),
               if (canReview)
                 FilledButton.icon(
@@ -1136,7 +1125,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
             TextField(
               controller: _notes,
               maxLines: 4,
-              decoration: const InputDecoration(labelText: 'Catatan / Komentar SLT'),
+              decoration: const InputDecoration(labelText: 'Catatan / Komentar Head/Atasan Divisi'),
             ),
             if (widget.fileUrl.isNotEmpty) ...<Widget>[
               const SizedBox(height: 12),
@@ -1178,7 +1167,7 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
   @override
   void initState() {
     super.initState();
-    _atasanId = widget.targets.isEmpty ? 0 : widget.targets.first.id;
+    _atasanId = widget.targets.length == 1 ? widget.targets.first.id : 0;
   }
 
   _TargetOption? get _targetTerpilih {
@@ -1217,7 +1206,7 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
   Future<void> _submit() async {
     final String periode = _periode.text.trim();
     if (_atasanId <= 0) {
-      AppToast.warning('Pilih pemberi tujuan terlebih dahulu');
+      AppToast.warning('Pilih Head/Atasan Divisi terlebih dahulu');
       return;
     }
     if (_judul.text.trim().isEmpty) {
@@ -1343,12 +1332,12 @@ class _PerformanceFormSheetState extends State<_PerformanceFormSheet> {
       onTap: _pilihAtasan,
       borderRadius: BorderRadius.circular(12),
       child: InputDecorator(
-        decoration: _dec('Pemberi Tujuan').copyWith(
+        decoration: _dec('Head/Atasan Divisi').copyWith(
           prefixIcon: const Icon(Icons.person_search_outlined),
           suffixIcon: const Icon(Icons.search_rounded),
         ),
         child: Text(
-          terpilih == null ? 'Cari karyawan...' : terpilih.name,
+          terpilih == null ? 'Pilih Head/Atasan Divisi' : terpilih.name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
@@ -1466,7 +1455,7 @@ class _PilihAtasanSheetState extends State<_PilihAtasanSheet> {
                 children: <Widget>[
                   const Expanded(
                     child: Text(
-                      'Pilih Pemberi Tujuan',
+                      'Pilih Head/Atasan Divisi',
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
@@ -1509,7 +1498,7 @@ class _PilihAtasanSheetState extends State<_PilihAtasanSheet> {
               child: tampil.isEmpty
                   ? const Center(
                       child: Text(
-                        'Karyawan tidak ditemukan.',
+                        'Head/Atasan Divisi tidak ditemukan.',
                         style: TextStyle(
                           fontSize: 13,
                           color: AppColors.textSecondary,

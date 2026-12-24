@@ -70,6 +70,11 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
     if (!mounted) return;
     setState(() {
       _headEmployeeIds = ids;
+      _selectedLeaderId = LeaveLeaderService.pilihOtomatis(
+        _leaders,
+        ids,
+        _selectedLeaderId,
+      );
       _leaderFieldToken++;
     });
   }
@@ -102,7 +107,7 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
       final int? currentUserId = await AppSession.resolveUserId();
       final LeaveLeadersResult result = widget.leaderLoader != null
           ? await widget.leaderLoader!()
-          : await LeaveLeaderService.fetch();
+          : await LeaveLeaderService.fetch(milikSaya: true);
       if (!mounted) return;
       final List<LeaveLeader> leaders = LeaveLeaderService.tanpaDiriSendiri(
         result.leaders,
@@ -111,11 +116,12 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
       setState(() {
         _leaders = leaders;
         _isLoadingLeaders = false;
-        if (_selectedLeaderId != null &&
-            !leaders.any((LeaveLeader l) => l.userId == _selectedLeaderId)) {
-          _selectedLeaderId = null;
-          _leaderFieldToken++;
-        }
+        _selectedLeaderId = LeaveLeaderService.pilihOtomatis(
+          leaders,
+          _headEmployeeIds,
+          _selectedLeaderId,
+        );
+        _leaderFieldToken++;
       });
     } on LeaveLeaderException catch (e) {
       if (!mounted) return;
@@ -132,7 +138,7 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
         _leaders = const <LeaveLeader>[];
         _isLoadingLeaders = false;
         _selectedLeaderId = null;
-        _leaderError = 'Gagal memuat daftar Head Divisi.';
+        _leaderError = 'Gagal memuat daftar Head/Atasan Divisi.';
         _leaderFieldToken++;
       });
     }
@@ -163,7 +169,7 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
       return;
     }
     if (_selectedLeaderId == null) {
-      AppToast.warning('Pilih Head pemberi persetujuan terlebih dahulu.');
+      AppToast.warning('Pilih Head/Atasan Divisi terlebih dahulu.');
       return;
     }
     if (!mounted) return;
@@ -360,7 +366,7 @@ class _IzinKeluarScreenState extends State<IzinKeluarScreen> {
                   Expanded(
                     child: Text(
                       _leaderError ??
-                          'Belum ada Head Divisi yang dapat dipilih. Hubungi HR atau muat ulang.',
+                          'Head/Atasan Divisi Anda belum ditetapkan. Hubungi HR atau muat ulang.',
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.danger,

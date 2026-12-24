@@ -485,7 +485,7 @@ class EmployeeRequest {
   // Performance Management API
   // ──────────────────────────────────────────────────────────────────────
   /// GET daftar pengajuan performance beserta `comments` dan `can_review`.
-  /// `reviewScope=true` dipakai tab "Perlu Review SLT".
+  /// `reviewScope=true` dipakai tab "Perlu Review Head/Atasan Divisi".
   static Uri performanceManagementUri({
     int? employeeId,
     String? status,
@@ -536,7 +536,7 @@ class EmployeeRequest {
     };
   }
 
-  /// Ubah status oleh SLT. [status] salah satu dari 10 status resmi:
+  /// Ubah status oleh Head/Atasan Divisi. [status] salah satu dari 10 status resmi:
   /// submitted, on_reviewed, feedback, need_revise, revised, need_action,
   /// approved, rejected, completed, not_completed.
   static Map<String, dynamic> performanceReviewBody({
@@ -611,7 +611,7 @@ class EmployeeRequest {
     if (response.statusCode < 200 ||
         response.statusCode >= 300 ||
         envelope['success'] == false) {
-      throw Exception(responseMessage(envelope, 'Gagal memperbarui data SLT.'));
+      throw Exception(responseMessage(envelope, 'Gagal memperbarui data Head/Atasan Divisi.'));
     }
   }
 
@@ -626,7 +626,7 @@ class EmployeeRequest {
         .replace(queryParameters: params.isEmpty ? null : params);
   }
 
-  /// POST multipart pengajuan administrasi karyawan/SLT.
+  /// POST multipart pengajuan administrasi karyawan/Head/Atasan Divisi.
   static Map<String, String> hrTicketCreateFields({
     required String adminType,
     required String title,

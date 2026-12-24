@@ -193,7 +193,7 @@ class AbsenPollingService {
   }
 
   /// Pengumuman selalu ditampilkan; pengajuan cuti/izin keluar hanya untuk
-  /// SLT (leader cuti) dan HR.
+  /// Head/Atasan Divisi (leader cuti) dan HR.
   static bool bolehTampilkan({
     required String type,
     bool isHr = false,

@@ -126,7 +126,7 @@ class _ProfileInfoCardState extends State<ProfileInfoCard> {
     if (jabatan.isNotEmpty) return jabatan;
     if (widget.isSuperAdmin) return 'Super Admin';
     if (widget.isHr) return 'HR / Admin';
-    if (AppSession.isLeader) return 'SLT / Leader';
+    if (AppSession.isLeader) return 'Head/Atasan Divisi';
     return 'Karyawan';
   }
 

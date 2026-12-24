@@ -163,12 +163,12 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
     });
     try {
       final LeaveLeadersResult result = await LeaveLeaderService.fetch(
-        includeEligible: false,
+        milikSaya: true,
         client: widget.httpClient,
       );
       if (!mounted) return;
       setState(() {
-        // SLT lama yang bukan Head Divisi tidak lagi memberi persetujuan.
+        // Yang bukan ketua divisi tidak lagi memberi persetujuan.
         _leaders = result.leaders
             .where((LeaveLeader leader) => leader.isHeadDivisi != false)
             .toList();
@@ -239,7 +239,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                'Head Divisi Pemberi Izin Cuti',
+                'Head/Atasan Divisi Pemberi Izin Cuti',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
@@ -292,7 +292,7 @@ class _LayananCutiScreenState extends State<LayananCutiScreen> {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                'Belum ada Head Divisi terdaftar.',
+                'Head/Atasan Divisi Anda belum ditetapkan.',
                 style: TextStyle(
                   fontSize: 11.5,
                   color: AppColors.textSecondary,

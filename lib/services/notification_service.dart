@@ -5,7 +5,7 @@ import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 /// Notifikasi lokal aplikasi untuk pengumuman dan pengajuan cuti/izin keluar.
-/// Pengajuan hanya ditampilkan untuk SLT dan HR (lihat AbsenPollingService);
+/// Pengajuan hanya ditampilkan untuk Head/Atasan Divisi dan HR (lihat AbsenPollingService);
 /// fitur lain memakai tampilan di dalam aplikasi.
 class AppNotificationService {
   AppNotificationService._();
@@ -135,7 +135,7 @@ class AppNotificationService {
     android: AndroidNotificationDetails(
       'pengajuan_hr',
       'Pengajuan Cuti & Izin',
-      channelDescription: 'Pengajuan cuti dan izin keluar baru untuk SLT dan HR',
+      channelDescription: 'Pengajuan cuti dan izin keluar baru untuk Head/Atasan Divisi dan HR',
       importance: Importance.high,
       priority: Priority.high,
       icon: '@mipmap/ic_launcher',

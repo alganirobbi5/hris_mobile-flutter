@@ -853,7 +853,7 @@ Future<void> _expectFormPengajuanUntukRole(
 
   expect(find.text('Pengajuan Izin Keluar'), findsWidgets);
   expect(find.text('Persetujuan Izin Keluar'), findsNothing);
-  expect(find.text('Pilih Head Divisi Pemberi Persetujuan'), findsOneWidget);
+  expect(find.text('Pilih Head/Atasan Divisi Pemberi Persetujuan'), findsOneWidget);
   expect(find.text('Tanggal'), findsOneWidget);
   expect(find.text('Jam Keluar'), findsOneWidget);
   expect(find.text('Kembali ke kantor setelah selesai'), findsOneWidget);

@@ -113,7 +113,7 @@ class _ResignKaryawanScreenState extends State<ResignKaryawanScreen> {
   String _statusLabel(String status) {
     switch (status) {
       case 'pending_leader':
-        return 'Menunggu Leader';
+        return 'Menunggu Head/Atasan Divisi';
       case 'approved':
         return 'Disetujui';
       case 'rejected':
@@ -365,7 +365,7 @@ class _ResignKaryawanScreenState extends State<ResignKaryawanScreen> {
               ),
             if (item.leaderNote.isNotEmpty)
               Text(
-                'Catatan Leader: ${item.leaderNote}',
+                'Catatan Head/Atasan Divisi: ${item.leaderNote}',
                 style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.textSecondary,
@@ -392,7 +392,7 @@ class _ResignKaryawanScreenState extends State<ResignKaryawanScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Text(
-                  'Menunggu persetujuan Leader/SLT sebelum diproses HR.',
+                  'Menunggu persetujuan Head/Atasan Divisi sebelum diproses HR.',
                   style: TextStyle(
                     fontSize: 11.5,
                     color: AppColors.textSecondary,

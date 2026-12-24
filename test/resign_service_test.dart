@@ -153,7 +153,7 @@ void main() {
 
     expect(item.isPendingLeader, isTrue);
     expect(item.isPending, isTrue);
-    expect(item.statusLabel, 'Menunggu Leader');
+    expect(item.statusLabel, 'Menunggu Head/Atasan Divisi');
     expect(item.periodeLabel, '2026-12-01 s/d 2026-12-31');
     expect(item.hasAttachment, isTrue);
     expect(item.attachmentLabel, 'surat.pdf');

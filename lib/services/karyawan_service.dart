@@ -113,7 +113,7 @@ class KaryawanItem {
       orElse: () => '',
     );
     if (kustom.isNotEmpty) return kustom;
-    if (isLeader || roleText == 'leader') return 'SLT';
+    if (isLeader || roleText == 'leader') return 'Head/Atasan Divisi';
     if (roleText == 'hr' ||
         roleText == 'super_admin' ||
         roleText == 'superadmin') {
@@ -126,7 +126,7 @@ class KaryawanItem {
 
   String get roleLabel {
     final String value = role.trim().toLowerCase();
-    if (isLeader || value == 'leader') return 'SLT';
+    if (isLeader || value == 'leader') return 'Head/Atasan Divisi';
     if (value == 'hr' || value == 'admin') return 'HR';
     if (value == 'super_admin' || value == 'superadmin') return 'SUPER ADMIN';
     return 'EMPLOYEE';

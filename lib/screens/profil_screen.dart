@@ -277,7 +277,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
         roleText == 'superadmin') {
       return 'HRD';
     }
-    if (_isLeaderProfile || roleText == 'leader') return 'Leader';
+    if (_isLeaderProfile || roleText == 'leader') return 'Head/Atasan Divisi';
     return 'Employee';
   }
 

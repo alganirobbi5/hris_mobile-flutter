@@ -249,3 +249,40 @@
 - Memperbaiki pencarian dan pesan gagal daftar karyawan pada Ubah Lokasi
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Persetujuan Cuti, Izin Keluar, Performance, dan Resign
+
+**Ringkasan:** Mengganti istilah SLT menjadi Head/Atasan Divisi dan membatasi tujuan pengajuan ke head divisi pemohon sendiri.
+
+#### Fixed
+- [x] Head yang terdaftar kini dapat meninjau performance; sebelumnya dianggap HR dan ditolak.
+- [x] Karyawan non-HR kini dapat mengajukan performance; sebelumnya pengecekan akses di backend gagal.
+
+#### Add
+- [x] Head divisi langsung terpilih bila hanya ada satu pilihan.
+
+#### UI Update
+- [x] Istilah SLT dan SLT/Leader diganti menjadi Head/Atasan Divisi.
+- [x] Pesan khusus tampil bila head divisi pemohon belum ditetapkan.
+
+#### Logic Update
+- [x] Cuti, izin keluar, dan performance hanya menampilkan head divisi pemohon.
+- [x] Ketua divisi dan karyawan tanpa divisi memilih dari head divisi lain.
+
+#### Backend Update
+- [x] Head diambil otomatis dari ketua divisi di Struktur Company.
+- [x] Pengajuan ke head divisi lain ditolak.
+- [x] Resign hanya terlihat dan diproses oleh head divisi karyawan; tanpa head langsung ke HR.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- [x] 31 pemeriksaan endpoint lulus pada database MySQL sementara; analyzer Dart bersih dan 336 test lulus.
+
+**Commit terkait:**
+- Mengganti SLT menjadi Head Divisi dan membatasi pilihan ke divisi sendiri
+- Backend: Membatasi pemberi persetujuan ke head divisi pemohon sendiri
+
+---

@@ -76,7 +76,7 @@ void main() {
     );
     await pumpHinggaTenang(tester);
 
-    expect(find.text('Head Divisi Pemberi Izin Cuti'), findsOneWidget);
+    expect(find.text('Head/Atasan Divisi Pemberi Izin Cuti'), findsOneWidget);
     expect(find.text('Hari Libur Terdekat'), findsOneWidget);
     expect(find.text('Log Perubahan Kuota Cuti'), findsOneWidget);
     expect(find.text('andi'), findsOneWidget);
@@ -84,7 +84,7 @@ void main() {
     expect(find.text('Izin Keluar'), findsWidgets);
     expect(find.text('Riwayat Cuti & Izin Keluar'), findsOneWidget);
 
-    final double leaderY = _y(tester, 'Head Divisi Pemberi Izin Cuti');
+    final double leaderY = _y(tester, 'Head/Atasan Divisi Pemberi Izin Cuti');
     final double liburY = _y(tester, 'Hari Libur Terdekat');
     final double logY = _y(tester, 'Log Perubahan Kuota Cuti');
     final double usernameY = _y(tester, 'andi');
@@ -100,7 +100,7 @@ void main() {
     expect(izinY, lessThan(riwayatY));
   });
 
-  testWidgets('tabel Head Divisi Pemberi Izin Cuti menampilkan nama dan jabatan', (
+  testWidgets('tabel Head/Atasan Divisi Pemberi Izin Cuti menampilkan nama dan jabatan', (
     WidgetTester tester,
   ) async {
     final http.Client client = MockClient((http.Request request) async {

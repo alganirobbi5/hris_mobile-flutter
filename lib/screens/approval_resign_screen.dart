@@ -8,7 +8,7 @@ import '../widgets/glass_app_bar.dart';
 import '../widgets/lampiran_preview.dart';
 import '../widgets/section_card.dart';
 
-/// Halaman persetujuan resign untuk Leader/SLT sebelum diteruskan ke HR.
+/// Halaman persetujuan resign untuk Head/Atasan Divisi sebelum diteruskan ke HR.
 class ApprovalResignScreen extends StatefulWidget {
   const ApprovalResignScreen({super.key});
 

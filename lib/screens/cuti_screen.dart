@@ -117,6 +117,11 @@ class _CutiScreenState extends State<CutiScreen>
     if (!mounted) return;
     setState(() {
       _headEmployeeIds = ids;
+      _selectedLeaderId = LeaveLeaderService.pilihOtomatis(
+        _leaders,
+        ids,
+        _selectedLeaderId,
+      );
       _leaderFieldToken++;
     });
   }
@@ -140,7 +145,7 @@ class _CutiScreenState extends State<CutiScreen>
     try {
       final int? currentUserId = await AppSession.resolveUserId();
       final LeaveLeadersResult result =
-          await LeaveLeaderService.fetch(includeEligible: false);
+          await LeaveLeaderService.fetch(milikSaya: true);
       if (!mounted) return;
       final List<LeaveLeader> leaders = LeaveLeaderService.tanpaDiriSendiri(
         result.leaders,
@@ -149,11 +154,12 @@ class _CutiScreenState extends State<CutiScreen>
       setState(() {
         _leaders = leaders;
         _isLoadingLeaders = false;
-        if (_selectedLeaderId != null &&
-            !leaders.any((LeaveLeader l) => l.userId == _selectedLeaderId)) {
-          _selectedLeaderId = null;
-          _leaderFieldToken++;
-        }
+        _selectedLeaderId = LeaveLeaderService.pilihOtomatis(
+          leaders,
+          _headEmployeeIds,
+          _selectedLeaderId,
+        );
+        _leaderFieldToken++;
       });
     } on LeaveLeaderException catch (e) {
       if (!mounted) return;
@@ -713,7 +719,7 @@ class _CutiScreenState extends State<CutiScreen>
     }
 
     if (_selectedLeaderId == null) {
-      _showMessage('Pilih Head pemberi persetujuan terlebih dahulu');
+      _showMessage('Pilih Head/Atasan Divisi terlebih dahulu');
       return;
     }
 
@@ -856,7 +862,11 @@ class _CutiScreenState extends State<CutiScreen>
       _jamSelesai = null;
       _replacementId = null;
       _penggantiError = null;
-      _selectedLeaderId = null;
+      _selectedLeaderId = LeaveLeaderService.pilihOtomatis(
+        _leaders,
+        _headEmployeeIds,
+        null,
+      );
       _formResetToken++;
     });
   }
@@ -1782,7 +1792,7 @@ class _CutiScreenState extends State<CutiScreen>
                             children: <Widget>[
                               const Expanded(
                                 child: Text(
-                                  'Belum ada Head Divisi yang dapat dipilih. Hubungi HR atau muat ulang.',
+                                  'Head/Atasan Divisi Anda belum ditetapkan. Hubungi HR atau muat ulang.',
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: AppColors.danger,

@@ -904,7 +904,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'Daftar Head Divisi Pemberi Persetujuan Cuti',
+                      'Daftar Head/Atasan Divisi Pemberi Persetujuan Cuti',
                       style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
@@ -913,7 +913,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Hanya karyawan yang ditetapkan sebagai Head Divisi',
+                      'Otomatis mengikuti ketua divisi di Struktur Company',
                       style: TextStyle(
                         fontSize: 10.5,
                         color: AppColors.textSecondary,
@@ -926,7 +926,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                 TextButton.icon(
                   onPressed: _tambahLeaderDialog,
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Tambah Head Divisi'),
+                  label: const Text('Tambah Head/Atasan Divisi'),
                 ),
             ],
           ),
@@ -938,7 +938,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
             )
           else if (_leaders.isEmpty)
             const Text(
-              'Belum ada Head Divisi terdaftar.',
+              'Belum ada Head/Atasan Divisi terdaftar.',
               style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
             )
           else
@@ -995,7 +995,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                           <String>[
                             leader.jabatan.isEmpty ? '-' : leader.jabatan,
                             if (leader.isHeadDivisi == false)
-                              '(bukan Head Divisi)',
+                              '(bukan Head/Atasan Divisi)',
                           ].join(' '),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -1007,9 +1007,11 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: <Widget>[
-                              IconButton(
+                              // Head dari Struktur Company tidak punya baris
+                              // pendaftaran untuk dihapus.
+                              if (leader.id > 0) IconButton(
                                 visualDensity: VisualDensity.compact,
-                                tooltip: 'Hapus Head Divisi',
+                                tooltip: 'Hapus Head/Atasan Divisi',
                                 icon: const Icon(
                                   Icons.delete_outline_rounded,
                                   size: 18,
@@ -1044,7 +1046,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
         client: _client,
       );
       if (!mounted) return;
-      _showMessage('Head Divisi berhasil ditambahkan');
+      _showMessage('Head/Atasan Divisi berhasil ditambahkan');
       await _fetchLeaders();
     } on LeaveLeaderException catch (e) {
       if (mounted) _showMessage(e.message);
@@ -1055,8 +1057,14 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
     final bool? yakin = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) => AlertDialog(
-        title: const Text('Hapus Head Divisi?'),
-        content: Text('${leader.displayName} akan dihapus dari daftar Head Divisi.'),
+        title: const Text('Hapus Head/Atasan Divisi?'),
+        content: Text(
+          leader.isHeadDivisi == false
+              ? '${leader.displayName} akan dihapus dari daftar.'
+              : 'Pendaftaran ${leader.displayName} akan dihapus. Selama masih '
+                    'menjadi ketua divisi di Struktur Company, ia tetap '
+                    'memberi persetujuan untuk divisinya.',
+        ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -1073,14 +1081,14 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
     try {
       await LeaveLeaderService.remove(leader.id, client: _client);
       if (!mounted) return;
-      _showMessage('Head Divisi berhasil dihapus');
+      _showMessage('Head/Atasan Divisi berhasil dihapus');
       await _fetchLeaders();
     } on LeaveLeaderException catch (e) {
       if (!mounted) return;
       await showDialog<void>(
         context: context,
         builder: (BuildContext dialogContext) => AlertDialog(
-          title: const Text('Gagal menghapus Head Divisi'),
+          title: const Text('Gagal menghapus Head/Atasan Divisi'),
           content: Text(e.message),
           actions: <Widget>[
             FilledButton(
@@ -2059,7 +2067,7 @@ class _ApprovalCutiScreenState extends State<ApprovalCutiScreen> {
             if (item.catatanLeader.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(
-                'Catatan Head Divisi: ${item.catatanLeader}',
+                'Catatan Head/Atasan Divisi: ${item.catatanLeader}',
                 style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.textSecondary,
@@ -2402,7 +2410,7 @@ class _TambahLeaderDialogState extends State<_TambahLeaderDialog> {
 
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: const Text('Tambah Head Divisi', style: TextStyle(fontWeight: FontWeight.w800)),
+      title: const Text('Tambah Head/Atasan Divisi', style: TextStyle(fontWeight: FontWeight.w800)),
       content: SizedBox(
         width: 460,
         child: _loading
@@ -2471,7 +2479,7 @@ class _TambahLeaderDialogState extends State<_TambahLeaderDialog> {
                               padding: const EdgeInsets.only(top: 8),
                               child: Text(
                                 _searchController.text.trim().isEmpty
-                                    ? 'Tidak ada Head Divisi yang dapat ditambahkan. Tetapkan ketua divisi di Struktur Company.'
+                                    ? 'Tidak ada Head/Atasan Divisi yang dapat ditambahkan. Tetapkan ketua divisi di Struktur Company.'
                                     : 'Karyawan tidak ditemukan.',
                                 style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                               ),
