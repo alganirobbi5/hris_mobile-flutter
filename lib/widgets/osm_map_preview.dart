@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'map_tile_layer.dart';
 
 class OsmMapPreview extends StatelessWidget {
   const OsmMapPreview({
@@ -44,48 +45,6 @@ class OsmMapPreview extends StatelessWidget {
         final double originX = centerPixelX - width / 2;
         final double originY = centerPixelY - height / 2;
 
-        final int minTileX = (originX / tileSize).floor() - 1;
-        final int maxTileX = ((originX + width) / tileSize).ceil() + 1;
-        final int minTileY = (originY / tileSize).floor() - 1;
-        final int maxTileY = ((originY + height) / tileSize).ceil() + 1;
-        final int tileCount = math.pow(2, zoom).toInt();
-
-        final List<Widget> tiles = <Widget>[];
-        for (int x = minTileX; x <= maxTileX; x++) {
-          for (int y = minTileY; y <= maxTileY; y++) {
-            final int wrappedX = ((x % tileCount) + tileCount) % tileCount;
-            final int safeY = y < 0
-                ? 0
-                : (y >= tileCount ? tileCount - 1 : y);
-            tiles.add(
-              Positioned(
-                left: x * tileSize - originX,
-                top: y * tileSize - originY,
-                child: Image.network(
-                  'https://tile.openstreetmap.org/$zoom/$wrappedX/$safeY.png',
-                  headers: const <String, String>{'User-Agent': userAgent},
-                  width: tileSize,
-                  height: tileSize,
-                  fit: BoxFit.cover,
-                  errorBuilder: (
-                    BuildContext context,
-                    Object error,
-                    StackTrace? stackTrace,
-                  ) =>
-                      Container(
-                    width: tileSize,
-                    height: tileSize,
-                    decoration: BoxDecoration(
-                      color: AppColors.field,
-                      border: Border.all(color: AppColors.border),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }
-        }
-
         final double pinX = centerPixelX - originX;
         final double pinY = centerPixelY - originY;
 
@@ -101,7 +60,13 @@ class OsmMapPreview extends StatelessWidget {
               ),
               child: Stack(
                 children: <Widget>[
-                  ...tiles,
+                  Positioned.fill(
+                    child: MapTileLayer(
+                      zoom: zoom,
+                      asal: Offset(originX, originY),
+                      ukuran: Size(width, height),
+                    ),
+                  ),
                   Positioned(
                     left: pinX - 14,
                     top: pinY - 28,

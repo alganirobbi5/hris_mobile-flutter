@@ -420,3 +420,36 @@
 - Backend: Menambahkan pengaturan lokasi absen per divisi
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Absen dan Detail Absensi
+
+**Ringkasan:** Peta dapat memakai gambar Google Maps setelah API key dipasang di server.
+
+#### Fixed
+- Tidak ada perubahan pada bagian ini.
+
+#### Add
+- [x] Lapisan peta bersama yang memakai Google Maps, atau OpenStreetMap bila Google belum aktif atau gagal.
+
+#### UI Update
+- [x] Teks sumber dan hak cipta peta tampil pada kedua halaman.
+
+#### Logic Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Backend Update
+- [x] Endpoint `peta_google.php` mengambil peta dari Google tanpa mengirim API key ke aplikasi.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- [x] Alur Google lulus dengan server tiruan pada PHP 8.3 dan 7.4; belum diuji dengan API key asli.
+- [x] Analyzer Dart bersih dan 354 test lulus.
+
+**Commit terkait:**
+- Menyiapkan peta Google Maps pada halaman Absen dan Detail Absensi
+- Backend: Menyiapkan peta Google Maps dengan API key di server
+
+---

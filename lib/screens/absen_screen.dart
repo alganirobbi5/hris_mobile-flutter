@@ -1916,6 +1916,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
             lokasi: lokasi,
             fokus: info?.location ?? lokasi.firstOrNull,
             diDalamArea: info?.withinRadius ?? false,
+            client: _httpClient,
           ),
           Positioned(
             right: 12,

@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../services/location_service.dart';
 import '../theme/app_theme.dart';
+import 'map_tile_layer.dart';
 import 'osm_map_preview.dart';
 
 /// Titik GPS pengguna pada peta absen.
@@ -93,6 +95,7 @@ class AbsenMap extends StatelessWidget {
     this.lokasi = const <LocationItem>[],
     this.fokus,
     this.diDalamArea = false,
+    this.client,
   });
 
   final double height;
@@ -103,6 +106,7 @@ class AbsenMap extends StatelessWidget {
   final List<LocationItem> lokasi;
   final LocationItem? fokus;
   final bool diDalamArea;
+  final http.Client? client;
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +147,14 @@ class AbsenMap extends StatelessWidget {
               color: AppColors.field,
               child: Stack(
                 children: <Widget>[
-                  ..._ubin(proyeksi, ukuran),
+                  Positioned.fill(
+                    child: MapTileLayer(
+                      zoom: proyeksi.zoom,
+                      asal: proyeksi.asal,
+                      ukuran: ukuran,
+                      client: client,
+                    ),
+                  ),
                   Positioned.fill(
                     child: CustomPaint(
                       key: const ValueKey<String>('batas-lokasi-absen'),
@@ -170,18 +181,6 @@ class AbsenMap extends StatelessWidget {
                         ],
                       ),
                     ),
-                  const Positioned(
-                    left: 8,
-                    top: 6,
-                    child: Text(
-                      '© OpenStreetMap',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: AppColors.textPrimary,
-                        backgroundColor: Color(0xB3FFFFFF),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -189,35 +188,6 @@ class AbsenMap extends StatelessWidget {
         },
       ),
     );
-  }
-
-  List<Widget> _ubin(AbsenMapProyeksi p, Size ukuran) {
-    const double sisi = OsmMapPreview.tileSize;
-    final int jumlah = 1 << p.zoom;
-    return <Widget>[
-      for (int x = (p.asal.dx / sisi).floor();
-          x * sisi < p.asal.dx + ukuran.width;
-          x++)
-        for (int y = math.max(0, (p.asal.dy / sisi).floor());
-            y < jumlah && y * sisi < p.asal.dy + ukuran.height;
-            y++)
-          Positioned(
-            key: ValueKey<String>('${p.zoom}/$x/$y'),
-            left: x * sisi - p.asal.dx,
-            top: y * sisi - p.asal.dy,
-            child: Image.network(
-              'https://tile.openstreetmap.org/${p.zoom}/${x % jumlah}/$y.png',
-              headers: const <String, String>{
-                'User-Agent': OsmMapPreview.userAgent,
-              },
-              width: sisi,
-              height: sisi,
-              gaplessPlayback: true,
-              errorBuilder: (_, _, _) =>
-                  const SizedBox(width: sisi, height: sisi),
-            ),
-          ),
-    ];
   }
 }
 
