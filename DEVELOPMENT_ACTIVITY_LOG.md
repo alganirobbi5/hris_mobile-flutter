@@ -352,3 +352,39 @@
 - Backend: Memperbaiki upload lampiran performance
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Absen
+
+**Ringkasan:** Halaman Absen memakai desain peta dengan batas lokasi sesuai aturan tiap karyawan.
+
+#### Fixed
+- [x] Karyawan bebas lokasi tidak lagi ditolak saat absen pulang di luar kantor.
+- [x] Karyawan yang dikunci ke satu lokasi kini diperiksa ke lokasi yang sama saat absen pulang.
+- [x] Peta pada Detail Absensi kini menampilkan koordinat yang benar.
+
+#### Add
+- [x] Peta posisi GPS dengan garis batas dari koordinat dan radius lokasi kantor.
+- [x] Tombol untuk membuka lokasi di Google Maps.
+
+#### UI Update
+- [x] Jam, langkah absen, dan tombol absen berada tepat di bawah peta.
+
+#### Logic Update
+- [x] Tampilan dibedakan untuk karyawan terkunci, ikut perusahaan, dan bebas lokasi.
+
+#### Backend Update
+- [x] Endpoint `lokasi_absen.php` memberi aturan lokasi milik pengguna yang login.
+- [x] Absen masuk, absen pulang, dan peta memakai satu aturan lokasi yang sama.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- [x] 18 pemeriksaan endpoint lulus pada PHP 8.3 dan 7.4 dengan database sementara; analyzer Dart bersih dan 349 test lulus.
+
+**Commit terkait:**
+- Menerapkan desain peta pada halaman Absen sesuai kunci lokasi karyawan
+- Backend: Menyamakan aturan lokasi absen masuk, pulang, dan peta
+
+---

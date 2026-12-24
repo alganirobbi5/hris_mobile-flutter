@@ -322,8 +322,8 @@ void main() {
       lessThan(tester.getTopLeft(find.byType(SelfiePreviewCard)).dy),
     );
     expect(
-      tester.getTopLeft(find.byType(SelfiePreviewCard)).dy,
-      lessThan(tester.getTopLeft(tombol).dy),
+      tester.getTopLeft(tombol).dy,
+      lessThan(tester.getTopLeft(find.byType(SelfiePreviewCard)).dy),
     );
   });
 

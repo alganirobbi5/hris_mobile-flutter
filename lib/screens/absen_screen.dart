@@ -7,9 +7,11 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config/api_config.dart';
 import '../services/absen_error_message.dart';
+import '../services/absen_location_rule.dart';
 import '../services/absen_location_service.dart';
 import '../services/absen_status.dart';
 import '../services/app_session.dart';
@@ -21,6 +23,7 @@ import '../services/work_duration.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/absen_camera_capture.dart';
+import '../widgets/absen_map.dart';
 import '../widgets/birthday_card.dart';
 import '../widgets/company_regulation_files.dart';
 import '../widgets/dashboard_welcome.dart';
@@ -103,7 +106,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   bool _isGpsEnabled = true;
   bool _memintaIzinLokasi = false;
   bool _lokasiPerluIzin = false;
-  bool _lokasiTerbuka = false;
+  AbsenMapPosisi? _posisi;
+  AbsenLocationRule? _aturanLokasi;
+  bool _memuatAturan = true;
   StreamSubscription<ServiceStatus>? _gpsStatusSubscription;
   Timer? _bannerTimer;
 
@@ -173,7 +178,28 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     await Future.wait<void>(<Future<void>>[
       _cekStatusAbsen(),
       _fetchJamKerja(),
+      _muatAturanLokasi(),
     ]);
+  }
+
+  Future<void> _muatAturanLokasi() async {
+    final AbsenLocationRule? aturan = await AbsenLocationRule.muat(_httpClient);
+    if (!mounted) return;
+    setState(() {
+      _memuatAturan = false;
+      _aturanLokasi = aturan ?? _aturanLokasi;
+    });
+  }
+
+  void _simpanPosisi(Position position) {
+    if (!mounted) return;
+    setState(() {
+      _posisi = AbsenMapPosisi(
+        position.latitude,
+        position.longitude,
+        position.accuracy,
+      );
+    });
   }
 
   void _resetStateAbsenLokal() {
@@ -844,6 +870,10 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
 
   Future<void> _dapatkanLokasi({bool dariTombol = false}) async {
     if (_memintaIzinLokasi) return;
+    if (widget.positionProvider != null) {
+      _simpanPosisi(await widget.positionProvider!());
+      return;
+    }
     if (mounted) setState(() => _memintaIzinLokasi = dariTombol);
     try {
       final bool serviceEnabled = await _timeoutLokasi(
@@ -957,6 +987,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       }
 
       if (!mounted) return;
+      _simpanPosisi(position);
       setState(() {
         _lokasiPerluIzin = false;
         _koordinatTeks =
@@ -1077,29 +1108,12 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     );
   }
 
-  Future<Position> _ambilPosisiAbsen() =>
-      AbsenLocationService.ambilPosisiTerbaru(
-        provider: widget.positionProvider,
-      );
-
-  Future<void> _tandaiLokasiTerdekat(Position position) async {
-    try {
-      final List<LocationItem> locations =
-          await AbsenLocationService.muatLokasiKantor(client: _httpClient);
-      final AbsenLocationInfo? info = AbsenLocationService.lokasiTerdekat(
-        latitude: position.latitude,
-        longitude: position.longitude,
-        accuracyMeter: position.accuracy,
-        locations: locations,
-      );
-      if (!mounted || info == null) return;
-      final String jarak = '${info.distanceMeter.round()} m';
-      setState(() {
-        _lokasiTeks = info.withinRadius
-            ? '${info.location.name} ($jarak)'
-            : 'Terdekat: ${info.location.name} ($jarak)';
-      });
-    } catch (_) {}
+  Future<Position> _ambilPosisiAbsen() async {
+    final Position position = await AbsenLocationService.ambilPosisiTerbaru(
+      provider: widget.positionProvider,
+    );
+    _simpanPosisi(position);
+    return position;
   }
 
   Uint8List? _kompresSelfieBytes(Uint8List rawBytes) {
@@ -1200,7 +1214,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
             '${position.longitude.toStringAsFixed(6)}';
         _lokasiTeks = 'Lokasi terverifikasi';
       });
-      unawaited(_tandaiLokasiTerdekat(position));
 
       final Uint8List? selfieBytes = await _ambilSelfieUntukAbsen();
       if (!mounted) return;
@@ -1515,7 +1528,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
             '${position.longitude.toStringAsFixed(6)}';
         _lokasiTeks = 'Lokasi terverifikasi';
       });
-      unawaited(_tandaiLokasiTerdekat(position));
 
       final Uint8List? selfieBytes = await _ambilSelfieUntukAbsen();
       if (!mounted) return;
@@ -1722,110 +1734,404 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildLokasiBar() {
-    final String lokasi = !_isGpsEnabled
-        ? 'Lokasi GPS dimatikan'
-        : (_lokasiPerluIzin ? 'Izin lokasi diperlukan' : _lokasiTeks);
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        return Align(
-          alignment: Alignment.centerRight,
-          child: AnimatedSize(
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutCubic,
-            child: Container(
-              constraints: BoxConstraints(maxWidth: constraints.maxWidth),
-              padding: const EdgeInsets.fromLTRB(12, 5, 6, 5),
-              decoration: BoxDecoration(
+  /// Tinggi mengikuti layar agar tombol absen tetap terlihat tanpa digulir.
+  double get _tinggiPeta =>
+      (MediaQuery.sizeOf(context).height * 0.30).clamp(216, 320).toDouble();
+
+  static const double _panelMenutupPeta = 26;
+
+  AbsenLocationInfo? get _lokasiTerdekat {
+    final AbsenMapPosisi? posisi = _posisi;
+    if (posisi == null) return null;
+    return _aturanLokasi?.terdekat(
+      latitude: posisi.latitude,
+      longitude: posisi.longitude,
+      accuracyMeter: posisi.akurasiMeter,
+    );
+  }
+
+  ({String teks, IconData ikon, Color warna}) _statusLokasi() {
+    if (!_isGpsEnabled) {
+      return (
+        teks: 'GPS tidak aktif',
+        ikon: Icons.location_disabled_rounded,
+        warna: AppColors.danger,
+      );
+    }
+    if (_lokasiPerluIzin && _posisi == null) {
+      return (
+        teks: 'Aktifkan lokasi',
+        ikon: Icons.my_location_rounded,
+        warna: AppColors.primary,
+      );
+    }
+    final AbsenLocationRule? aturan = _aturanLokasi;
+    if (aturan == null) {
+      return (
+        teks: _memuatAturan
+            ? 'Memuat batas lokasi...'
+            : 'Batas lokasi belum termuat',
+        ikon: Icons.info_outline_rounded,
+        warna: AppColors.textSecondary,
+      );
+    }
+    if (aturan.bebas) {
+      return (
+        teks: 'Bebas lokasi',
+        ikon: Icons.lock_open_rounded,
+        warna: AppColors.success,
+      );
+    }
+    if (aturan.locations.isEmpty) {
+      return (
+        teks: 'Lokasi kantor belum diatur HR',
+        ikon: Icons.warning_amber_rounded,
+        warna: AppColors.danger,
+      );
+    }
+    final AbsenLocationInfo? info = _lokasiTerdekat;
+    if (info == null) {
+      return (
+        teks: 'Mencari posisi Anda...',
+        ikon: Icons.my_location_rounded,
+        warna: AppColors.textSecondary,
+      );
+    }
+    final String jarak = formatJarak(info.distanceMeter);
+    return info.withinRadius
+        ? (
+            teks: 'Di area absen · $jarak',
+            ikon: Icons.check_circle_rounded,
+            warna: AppColors.success,
+          )
+        : (
+            teks: 'Di luar area absen · $jarak',
+            ikon: Icons.wrong_location_rounded,
+            warna: AppColors.danger,
+          );
+  }
+
+  /// Penjelasan aturan lokasi yang berlaku untuk karyawan ini.
+  ({String judul, String isi, IconData ikon}) _infoLokasi() {
+    final AbsenLocationRule? aturan = _aturanLokasi;
+    if (aturan == null) {
+      return (
+        judul: 'Lokasi absen',
+        isi: 'Izinkan akses kamera dan lokasi saat melakukan absensi.',
+        ikon: Icons.info_outline_rounded,
+      );
+    }
+    if (aturan.bebas) {
+      return (
+        judul: 'Bebas lokasi',
+        isi: _posisi == null
+            ? 'Anda bisa absen di mana saja. Koordinat Anda tetap dicatat.'
+            : 'Anda bisa absen di mana saja. Posisi Anda: '
+                '${_posisi!.latitude.toStringAsFixed(6)}, '
+                '${_posisi!.longitude.toStringAsFixed(6)}'
+                '${_lokasiTeks.startsWith('Mencari') ? '' : ' ($_lokasiTeks)'}',
+        ikon: Icons.lock_open_rounded,
+      );
+    }
+    final LocationItem? lokasi =
+        _lokasiTerdekat?.location ?? aturan.locations.firstOrNull;
+    if (lokasi == null) {
+      return (
+        judul: 'Lokasi kantor belum diatur',
+        isi: 'Hubungi HR agar lokasi absen ditetapkan.',
+        ikon: Icons.warning_amber_rounded,
+      );
+    }
+    final bool terkunci = aturan.mode == AbsenLocationMode.terkunci;
+    return (
+      judul: terkunci ? 'Dikunci di ${lokasi.name}' : lokasi.name,
+      isi: terkunci
+          ? 'Absen hanya bisa dalam radius ${lokasi.radiusMeter} m dari titik ini.'
+          : 'Absen dalam radius ${lokasi.radiusMeter} m dari lokasi kantor'
+              '${aturan.locations.length > 1 ? ' terdekat' : ''}.',
+      ikon: terkunci ? Icons.lock_rounded : Icons.business_rounded,
+    );
+  }
+
+  Future<void> _bukaGoogleMaps() async {
+    final LocationItem? tujuan =
+        _lokasiTerdekat?.location ?? _aturanLokasi?.locations.firstOrNull;
+    final AbsenMapPosisi? posisi = _posisi;
+    if (tujuan == null && posisi == null) {
+      AppToast.warning('Posisi belum ditemukan. Aktifkan lokasi terlebih dahulu.');
+      return;
+    }
+    final Uri url = tujuan != null
+        ? Uri.https('www.google.com', '/maps/dir/', <String, String>{
+            'api': '1',
+            'destination': '${tujuan.latitude},${tujuan.longitude}',
+          })
+        : Uri.https('www.google.com', '/maps/search/', <String, String>{
+            'api': '1',
+            'query': '${posisi!.latitude},${posisi.longitude}',
+          });
+    try {
+      if (await launchUrl(url, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {}
+    AppToast.error('Tidak dapat membuka Google Maps');
+  }
+
+  Widget _tombolPeta({
+    required String tooltip,
+    required Widget child,
+    required VoidCallback? onPressed,
+  }) {
+    return Material(
+      color: AppColors.surface,
+      elevation: 2,
+      shadowColor: Colors.black38,
+      shape: const CircleBorder(),
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        color: AppColors.primary,
+        icon: child,
+      ),
+    );
+  }
+
+  Widget _buildPeta() {
+    final AbsenLocationInfo? info = _lokasiTerdekat;
+    final List<LocationItem> lokasi =
+        _aturanLokasi?.locations ?? const <LocationItem>[];
+    final ({String teks, IconData ikon, Color warna}) status = _statusLokasi();
+    void segarkan() {
+      _dapatkanLokasi(dariTombol: true);
+      _muatAturanLokasi();
+    }
+
+    return SizedBox(
+      height: _tinggiPeta,
+      child: Stack(
+        children: <Widget>[
+          AbsenMap(
+            height: _tinggiPeta,
+            ruang: const EdgeInsets.fromLTRB(60, 16, 60, _panelMenutupPeta + 56),
+            posisi: _posisi,
+            lokasi: lokasi,
+            fokus: info?.location ?? lokasi.firstOrNull,
+            diDalamArea: info?.withinRadius ?? false,
+          ),
+          Positioned(
+            right: 12,
+            top: 12,
+            child: Column(
+              children: <Widget>[
+                _tombolPeta(
+                  tooltip: 'Perbarui lokasi',
+                  onPressed: _memintaIzinLokasi ? null : segarkan,
+                  child: _memintaIzinLokasi
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.my_location_rounded, size: 21),
+                ),
+                const SizedBox(height: 8),
+                _tombolPeta(
+                  tooltip: 'Buka di Google Maps',
+                  onPressed: _bukaGoogleMaps,
+                  child: const Icon(Icons.directions_rounded, size: 21),
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: _panelMenutupPeta + 12,
+            child: Center(
+              child: Material(
                 color: AppColors.surface,
+                elevation: 3,
+                shadowColor: Colors.black38,
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  if (_lokasiTerbuka) ...<Widget>[
-                    Flexible(
-                      child: Text(
-                        lokasi,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    TextButton.icon(
-                      onPressed: _memintaIzinLokasi
-                          ? null
-                          : () => _dapatkanLokasi(dariTombol: true),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.primary,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        minimumSize: const Size(0, 30),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      icon: _memintaIzinLokasi
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.my_location_rounded, size: 15),
-                      label: const Text(
-                        'Aktifkan Lokasi',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                  InkWell(
-                    borderRadius: BorderRadius.circular(999),
-                    onTap: () =>
-                        setState(() => _lokasiTerbuka = !_lokasiTerbuka),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 6,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          const Icon(
-                            Icons.location_on_outlined,
-                            size: 15,
-                            color: AppColors.primary,
-                          ),
-                          const SizedBox(width: 4),
-                          const Text(
-                            'Lokasi',
-                            style: TextStyle(
-                              fontSize: 11.5,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: _memintaIzinLokasi ? null : segarkan,
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(status.ikon, size: 17, color: status.warna),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            status.teks,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.primary,
+                              color: AppColors.textPrimary,
                             ),
                           ),
-                          Icon(
-                            _lokasiTerbuka
-                                ? Icons.chevron_right_rounded
-                                : Icons.chevron_left_rounded,
-                            size: 16,
-                            color: AppColors.primary,
-                          ),
-                        ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _keteranganWaktu() {
+    if (_sudahAbsenPulang) return 'Absen hari ini selesai';
+    final DateTime? batas =
+        _batasKerja(_sudahAbsenMasuk ? _jamKeluarKerja : _jamMasukKerja);
+    if (batas == null) return 'Waktu sekarang';
+    final DateTime wib = _wibSekarang();
+    final int menit = batas
+        .subtract(const Duration(minutes: 1))
+        .difference(DateTime(wib.year, wib.month, wib.day, wib.hour, wib.minute))
+        .inMinutes;
+    final String jam = _sudahAbsenMasuk ? 'jam pulang' : 'jam masuk';
+    if (menit < 0) return 'Sudah lewat $jam';
+    if (menit == 0) return 'Tepat $jam';
+    final String sisa = menit < 60
+        ? '$menit menit'
+        : '${menit ~/ 60} jam${menit % 60 == 0 ? '' : ' ${menit % 60} menit'}';
+    return '$sisa lagi $jam';
+  }
+
+  Widget _buildLangkahAbsen() {
+    final int aktif = !_sudahAbsenMasuk
+        ? 0
+        : (_sudahAbsenPulang ? -1 : (_sudahAbsenKedua ? 2 : 1));
+    final List<({IconData ikon, String label, String jam, bool selesai})>
+        langkah = <({IconData ikon, String label, String jam, bool selesai})>[
+      (
+        ikon: Icons.login_rounded,
+        label: 'Masuk',
+        jam: _jamAbsenTeks,
+        selesai: _sudahAbsenMasuk,
+      ),
+      (
+        ikon: Icons.photo_camera_outlined,
+        label: 'Kedua',
+        jam: _jamAbsenKeduaTeks,
+        selesai: _sudahAbsenKedua,
+      ),
+      (
+        ikon: Icons.logout_rounded,
+        label: 'Pulang',
+        jam: _jamPulangTeks,
+        selesai: _sudahAbsenPulang,
+      ),
+    ];
+    return Row(
+      children: <Widget>[
+        for (int i = 0; i < langkah.length; i++) ...<Widget>[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: langkah[i].selesai
+                    ? AppColors.success.withValues(alpha: 0.10)
+                    : (i == aktif
+                        ? AppColors.primary.withValues(alpha: 0.09)
+                        : AppColors.field),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  width: 1.5,
+                  color: i == aktif ? AppColors.primary : Colors.transparent,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Icon(
+                        langkah[i].selesai
+                            ? Icons.check_circle_rounded
+                            : langkah[i].ikon,
+                        size: 15,
+                        color: langkah[i].selesai
+                            ? AppColors.success
+                            : (i == aktif
+                                ? AppColors.primary
+                                : AppColors.textSecondary),
                       ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          langkah[i].label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    langkah[i].jam.length >= 5
+                        ? langkah[i].jam.substring(0, 5)
+                        : langkah[i].jam,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ],
               ),
             ),
           ),
-        );
-      },
+        ],
+      ],
+    );
+  }
+
+  Widget _buildInfoLokasi() {
+    final ({String judul, String isi, IconData ikon}) info = _infoLokasi();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Icon(info.ikon, size: 18, color: AppColors.primary),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                info.judul,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                info.isi,
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -1928,59 +2234,68 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildJamKerjaHeader() {
+  Widget _buildWaktu() {
+    final DateTime wib = _wibSekarang();
     return Row(
       children: <Widget>[
-        const _IconBox(icon: Icons.schedule_rounded),
-        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              const Text(
-                'Jam kerja hari ini',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textSecondary,
+              Text(
+                '${wib.hour.toString().padLeft(2, '0')}:'
+                '${wib.minute.toString().padLeft(2, '0')}',
+                style: const TextStyle(
+                  fontSize: 32,
+                  height: 1.1,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  color: AppColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 2),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  '$_jamMasukKerja - $_jamKeluarKerja',
-                  maxLines: 1,
-                  softWrap: false,
-                  style: const TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
+              Text(
+                _keteranganWaktu(),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
                 ),
               ),
             ],
           ),
         ),
-        TextButton(
-          onPressed: _bukaDetailAbsen,
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.primary,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            minimumSize: const Size(0, 32),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                'Detail Absen',
-                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+        const SizedBox(width: 12),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            Text(
+              '$_jamMasukKerja - $_jamKeluarKerja',
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
               ),
-              Icon(Icons.chevron_right_rounded, size: 16),
-            ],
-          ),
+            ),
+            TextButton(
+              onPressed: _bukaDetailAbsen,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                padding: const EdgeInsets.only(left: 6),
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    'Detail Absen',
+                    style:
+                        TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                  ),
+                  Icon(Icons.chevron_right_rounded, size: 16),
+                ],
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -2148,6 +2463,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         title: const Text('Absen'),
         subtitle: Text(_tanggalHariIni()),
         showBackButton: false,
+        actions: <Widget>[_buildNotifButton()],
       ),
       body: SafeArea(
         top: false,
@@ -2157,19 +2473,28 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
             await Future.wait(<Future<void>>[
               _fetchJamKerja(),
               _cekStatusAbsen(),
+              _muatAturanLokasi(),
+              if (_posisi != null) _dapatkanLokasi(),
             ]);
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 116),
-            child: Column(
+            child: Stack(
+              children: <Widget>[
+                _buildPeta(),
+                Container(
+                  margin: EdgeInsets.only(
+                    top: _tinggiPeta - _panelMenutupPeta,
+                  ),
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 116),
+                  decoration: const BoxDecoration(
+                    color: AppColors.background,
+                    borderRadius:
+                        BorderRadius.vertical(top: Radius.circular(28)),
+                  ),
+                  child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                DashboardWelcome(
-                  usernameLoader: AppSession.resolveNamaDepanBelakang,
-                  trailing: _buildNotifButton(),
-                ),
-                const SizedBox(height: 12),
                 if (_isClockOutOverdue) ...[
                   Container(
                     width: double.infinity,
@@ -2190,42 +2515,10 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ],
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      _buildJamKerjaHeader(),
-                      const SizedBox(height: 10),
-                      SelfiePreviewCard(
-                  sudahMasuk: _sudahAbsenMasuk,
-                  sudahPulang: _sudahAbsenPulang,
-                  sudahKedua: _sudahAbsenKedua,
-                  jamMasuk: _jamAbsenTeks,
-                  jamPulang: _jamPulangTeks,
-                  jamKedua: _jamAbsenKeduaTeks,
-                  lokalMasuk: _selfieMasukPath,
-                  lokalPulang: _selfiePulangPath,
-                  lokalKedua: _selfieKeduaPath,
-                  bytesMasuk: _selfieMasukBytes,
-                  bytesPulang: _selfiePulangBytes,
-                  bytesKedua: _selfieKeduaBytes,
-                  urlMasuk: _selfieMasukUrl,
-                  urlPulang: _selfiePulangUrl,
-                  urlKedua: _selfieKeduaUrl,
-                  headers: ApiConfig.authHeaders(_token),
-                  koordinat: (_sudahAbsenKedua && _koordinatAbsenKeduaTeks.isNotEmpty)
-                      ? _koordinatAbsenKeduaTeks
-                      : (_koordinatAbsenTeks.isEmpty
-                          ? _koordinatTeks
-                          : _koordinatAbsenTeks),
-                ),
-                const SizedBox(height: 12),
+                _buildWaktu(),
+                const SizedBox(height: 10),
+                _buildLangkahAbsen(),
+                const SizedBox(height: 14),
                 if (!_sudahAbsenMasuk) ...[
                   PrimaryButton(
                     label: _isProcessing
@@ -2303,41 +2596,45 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ],
-                    ],
-                  ),
+                const SizedBox(height: 12),
+                _buildInfoLokasi(),
+                const SizedBox(height: 18),
+                DashboardWelcome(
+                  usernameLoader: AppSession.resolveNamaDepanBelakang,
                 ),
-                const SizedBox(height: 10),
-                const Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      size: 15,
-                      color: AppColors.textSecondary,
-                    ),
-                    SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Pastikan kamu berada di area kantor dan izinkan akses kamera serta lokasi saat melakukan absensi.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.4,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 12),
+                SelfiePreviewCard(
+                  sudahMasuk: _sudahAbsenMasuk,
+                  sudahPulang: _sudahAbsenPulang,
+                  sudahKedua: _sudahAbsenKedua,
+                  jamMasuk: _jamAbsenTeks,
+                  jamPulang: _jamPulangTeks,
+                  jamKedua: _jamAbsenKeduaTeks,
+                  lokalMasuk: _selfieMasukPath,
+                  lokalPulang: _selfiePulangPath,
+                  lokalKedua: _selfieKeduaPath,
+                  bytesMasuk: _selfieMasukBytes,
+                  bytesPulang: _selfiePulangBytes,
+                  bytesKedua: _selfieKeduaBytes,
+                  urlMasuk: _selfieMasukUrl,
+                  urlPulang: _selfiePulangUrl,
+                  urlKedua: _selfieKeduaUrl,
+                  headers: ApiConfig.authHeaders(_token),
+                  koordinat: (_sudahAbsenKedua && _koordinatAbsenKeduaTeks.isNotEmpty)
+                      ? _koordinatAbsenKeduaTeks
+                      : (_koordinatAbsenTeks.isEmpty
+                          ? _koordinatTeks
+                          : _koordinatAbsenTeks),
                 ),
                 const SizedBox(height: 14),
                 const BirthdayCard(),
                 const SizedBox(height: 14),
                 _buildAksiCepat(),
                 const SizedBox(height: 14),
-
-                _buildLokasiBar(),
-                const SizedBox(height: 14),
                 CompanyRegulationFiles(client: _httpClient),
-
+              ],
+                  ),
+                ),
               ],
             ),
           ),

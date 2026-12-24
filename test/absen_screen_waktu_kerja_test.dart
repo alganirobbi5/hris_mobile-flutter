@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'helpers/pump.dart';
 import 'package:hris_mobile/screens/absen_screen.dart';
 import 'package:hris_mobile/services/app_session.dart';
+import 'package:hris_mobile/widgets/absen_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,7 +34,7 @@ void main() {
     expect(find.text('Ambil Foto & Absen Masuk'), findsNothing);
   });
 
-  testWidgets('tombol absen langsung terlihat di bawah preview selfie', (
+  testWidgets('tombol absen langsung terlihat di bawah peta tanpa menggulir', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(360, 740);
@@ -53,16 +54,14 @@ void main() {
     expect(tombol, findsOneWidget);
     expect(tester.getBottomLeft(tombol).dy, lessThan(740));
     expect(
-      tester.getTopLeft(find.textContaining(', Karyawan!')).dy,
-      lessThan(tester.getTopLeft(find.text('Belum ada foto selfie hari ini')).dy),
-    );
-    expect(
-      tester.getTopLeft(find.text('Belum ada foto selfie hari ini')).dy,
+      tester.getTopLeft(find.byType(AbsenMap)).dy,
       lessThan(tester.getTopLeft(tombol).dy),
     );
     expect(
       tester.getTopLeft(tombol).dy,
-      lessThan(tester.getTopLeft(find.text('Lokasi')).dy),
+      lessThan(
+        tester.getTopLeft(find.text('Belum ada foto selfie hari ini')).dy,
+      ),
     );
   });
 

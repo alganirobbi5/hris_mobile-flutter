@@ -39,8 +39,8 @@ class OsmMapPreview extends StatelessWidget {
         final double width = constraints.maxWidth.isFinite
             ? constraints.maxWidth
             : 320;
-        final double centerPixelX = tileX(longitude, zoom);
-        final double centerPixelY = tileY(latitude, zoom);
+        final double centerPixelX = tileX(longitude, zoom) * tileSize;
+        final double centerPixelY = tileY(latitude, zoom) * tileSize;
         final double originX = centerPixelX - width / 2;
         final double originY = centerPixelY - height / 2;
 

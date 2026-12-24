@@ -326,7 +326,7 @@ class _SelfiePreviewCardState extends State<SelfiePreviewCard> {
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: 24),
                     child: Text(
-                      'Tekan tombol di bawah untuk mengambil foto absen masuk',
+                      'Tekan tombol absen untuk mengambil foto absen masuk',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 11.5,
