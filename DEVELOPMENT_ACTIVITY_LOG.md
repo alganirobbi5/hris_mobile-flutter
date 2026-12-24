@@ -106,3 +106,37 @@
 - Menyederhanakan header dan tampilan edit profil
 
 ---
+
+### Project: hris_mobile
+**Modul/Halaman:** Dokumen Pribadi, `employee_documents.php`
+
+**Ringkasan:** Menghapus batasan jenis file dan ukuran file pada unggah dokumen pribadi karyawan.
+
+#### Fixed
+- [x] Unggah dokumen pribadi tidak lagi menolak ekstensi di luar daftar tertentu dan tidak lagi membatasi ukuran 20 MB di level endpoint.
+
+#### Add
+- Tidak ada perubahan pada bagian ini.
+
+#### UI Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Logic Update
+- [x] `PersonalDocumentsCard` memakai pemilih file tanpa filter ekstensi (`FileType.any`).
+- [x] `employee_documents.php` memanggil `UploadStorage::storeUploadedFile` tanpa batas ukuran aplikasi, mengikuti batas konfigurasi PHP server.
+
+#### Backend Update
+- [x] Daftar ekstensi yang diizinkan pada `employee_documents.php` dihapus; nama file tetap dibersihkan oleh `UploadStorage`.
+
+#### Database Update
+- Tidak ada perubahan pada bagian ini.
+
+#### Integration Update
+- [x] Test dokumen pribadi diperbarui dengan kasus ekstensi bebas; `flutter analyze`, `php -l`, dan seluruh test suite lulus 329 test.
+- [x] Build web (`web.zip`) diperbarui.
+
+**Commit terkait:**
+- Menghapus batasan jenis dan ukuran file pada dokumen pribadi
+- Backend: Menghapus batasan jenis dan ukuran unggah dokumen pribadi
+
+---

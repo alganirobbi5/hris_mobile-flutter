@@ -192,4 +192,43 @@ void main() {
     expect(find.text('RINA WULANDARI'), findsOneWidget);
     expect(find.text('MUJI SAPARI'), findsNothing);
   });
+
+  testWidgets('dokumen dengan ekstensi apa pun tetap ditampilkan', (
+    WidgetTester tester,
+  ) async {
+    final http.Client client = MockClient((http.Request request) async {
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'success': true,
+          'data': <Map<String, dynamic>>[
+            _dokumen(
+              id: 5,
+              employeeId: 5,
+              employeeName: 'MUJI SAPARI',
+              fileName: 'arsip.zip',
+            ),
+            _dokumen(
+              id: 6,
+              employeeId: 5,
+              employeeName: 'MUJI SAPARI',
+              fileName: 'desain.psd',
+            ),
+          ],
+        }),
+        200,
+      );
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: PersonalDocumentsCard(client: client)),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('arsip.zip'), findsOneWidget);
+    expect(find.text('desain.psd'), findsOneWidget);
+    expect(find.text('Unggah Dokumen'), findsOneWidget);
+  });
 }

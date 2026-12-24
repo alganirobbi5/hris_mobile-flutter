@@ -31,21 +31,6 @@ class PersonalDocumentsCard extends StatefulWidget {
 }
 
 class _PersonalDocumentsCardState extends State<PersonalDocumentsCard> {
-  static const List<String> _ekstensi = <String>[
-    'pdf',
-    'doc',
-    'docx',
-    'xls',
-    'xlsx',
-    'ppt',
-    'pptx',
-    'txt',
-    'jpg',
-    'jpeg',
-    'png',
-    'webp',
-  ];
-
   List<EmployeeDocument> _docs = const <EmployeeDocument>[];
   bool _isLoading = true;
   bool _isUploading = false;
@@ -92,8 +77,6 @@ class _PersonalDocumentsCardState extends State<PersonalDocumentsCard> {
   Future<void> _unggah() async {
     if (widget.readOnly || _isUploading) return;
     final FilePickerResult? result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: _ekstensi,
       withData: true,
     );
     if (result == null || result.files.isEmpty) return;
