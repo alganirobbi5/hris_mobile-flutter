@@ -883,7 +883,8 @@ class RoomChatService {
       final bool statusOk = statusRaw == true ||
           statusRaw == 1 ||
           statusRaw?.toString().toLowerCase() == 'true' ||
-          statusRaw?.toString().toLowerCase() == 'success';
+          statusRaw?.toString().toLowerCase() == 'success' ||
+          statusRaw?.toString().toLowerCase() == 'ok';
       final bool ok = (response.statusCode >= 200 && response.statusCode < 300) &&
           (statusRaw == null || statusOk);
       if (!ok) {

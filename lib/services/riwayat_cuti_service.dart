@@ -207,6 +207,7 @@ class RiwayatCutiService {
             EmployeeRequest.leaveHistory(
               employeeId,
               role: role,
+              scope: 'all',
               page: page,
               limit: limit,
               search: search,
