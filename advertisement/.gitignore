@@ -1,0 +1,5 @@
+# urutan gambar dibongkar ulang dari film/klip oleh rakit.mjs
+source/film/rekaman/*/
+# hasil antara
+keluaran/
+source/audio/campuran.wav

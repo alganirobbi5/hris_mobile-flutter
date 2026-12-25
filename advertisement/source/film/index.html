@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>Iklan Dignity HRIS</title><canvas id="c" width="1920" height="1080"></canvas>
+<script type="module">
+const kirim=(p,b)=>fetch(p,{method:'POST',body:b});
+addEventListener('error',e=>kirim('/galat',e.message+' '+(e.filename||'')+':'+e.lineno)); addEventListener('unhandledrejection',e=>kirim('/galat',(e.reason&&e.reason.stack)||String(e.reason)));
+const {buatFilm}=await import('./film.js'); const q=new URLSearchParams(location.search); const film=await buatFilm(document.getElementById('c'));
+const daftar=q.get('foto')?q.get('foto').split(',').map(Number):Array.from({length:(+q.get('sampai')||film.jumlah)-(+q.get('dari')||0)},(_,i)=>i+(+q.get('dari')||0));
+for(const n of daftar){ await film.siapkan(n); const b=film.gambar(n,+q.get('sampel')||0); await kirim('/frame?no='+n,b); }
+await kirim('/selesai','');
+</script>

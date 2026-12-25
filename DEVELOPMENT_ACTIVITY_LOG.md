@@ -1,5 +1,23 @@
 # DEVELOPMENT ACTIVITY LOG
 
+## 25 Desember 2026
+
+### Project: hris_mobile
+**Modul/Halaman:** Video iklan aplikasi (folder `advertisement`)
+
+**Ringkasan:** Membuat video iklan Dignity HRIS berdurasi 42 detik dari tampilan aplikasi yang asli, lengkap dengan musik, efek suara, dan berkas sumbernya.
+
+#### Add
+- [x] **Video Iklan:** `advertisement/dignity-hris-iklan.mp4` berdurasi 42 detik, 1920x1080, 30 fps, video H.264 dan audio AAC.
+- [x] **Video Iklan:** Tampilan absen, cuti, persetujuan, struktur perusahaan, slip gaji, klaim medis, kinerja, tiket HR, izin keluar, dan laporan direkam langsung dari aplikasi dengan data contoh.
+- [x] **Video Iklan:** Musik dan efek suara dibuat sendiri tanpa sampel pihak lain; keterangan hak pakai dicatat di `advertisement/LISENSI.md`.
+- [x] **Video Iklan:** Berkas sumber dan panduan merender ulang tersedia di `advertisement/source` dan `advertisement/README.md`.
+
+**Commit terkait:**
+- Menambahkan video iklan Dignity HRIS beserta berkas sumbernya
+
+---
+
 ## 24 Desember 2026
 
 ### Project: hris_mobile
